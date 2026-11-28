@@ -2556,7 +2556,7 @@
       }
     } else if (data.type === "ATTACK_DEFENSE_ACTION") {
       if (isCurrentUserHost()) {
-        executeHostDefenseOutcome(data.defenderId, data.outcome, data.player, data.discardPile);
+        executeHostDefenseOutcome(data.defenderId, data.outcome, data.usedCards || []);
       }
     }
   }
@@ -2910,6 +2910,7 @@
     gameState.generalStoreQueue = [];
     gameState.winner = null;
     gameState.pendingInterrupt = null;
+    gameState.publicSuspicion = {};
 
     // Check if any human player needs to choose a character
     const humansNeedingChoice = playerList.filter(p => !p.isBot && !p.charKey);
@@ -3152,7 +3153,13 @@
             return;
           }
         } else {
-          const nextLiving = getNextLivingPlayer(activePlayer.id);
+          let nextLiving = getNextLivingPlayer(activePlayer.id);
+          // Never give a second Dynamite to a player: skip ahead to the next player without one
+          const startId = nextLiving ? nextLiving.id : null;
+          while (nextLiving && nextLiving.inPlay.some(c => c.sub === "dynamite")) {
+            nextLiving = getNextLivingPlayer(nextLiving.id);
+            if (!nextLiving || nextLiving.id === startId || nextLiving.id === activePlayer.id) { nextLiving = null; break; }
+          }
           if (nextLiving) {
             nextLiving.inPlay.push(dynCard);
             addActivityLog(`🧨 Dynamite safely passed to ${nextLiving.name}.`);
@@ -3701,23 +3708,33 @@
           gameState.discardPile.push(oldWep);
         }
       }
+      // Jail can only be played on other living players (not Sheriff), once per target
+      if (card.sub === "jail") {
+        const jailTgt = targetId ? roomPlayers[targetId] : null;
+        if (!jailTgt || targetId === playerId || !jailTgt.isAlive || jailTgt.role === "sheriff") {
+          if (playerId === clientId) alert("Jail cannot be played on yourself, a dead player, or the Sheriff!");
+          return;
+        }
+        if (jailTgt.inPlay.some(c => c.sub === "jail")) {
+          if (playerId === clientId) alert(`${jailTgt.name} is already in Jail!`);
+          return;
+        }
+        if (card.suit === "D" && (playerHasAbility(jailTgt, "APACHE_KID") || jailTgt.immuneToDiamonds)) {
+          if (playerId === clientId) alert("Target is immune to cards of the Diamond suit!");
+          return;
+        }
+        if (typeof recordHostileAction === "function") recordHostileAction(playerId, targetId);
+        player.hand.splice(cardIndex, 1);
+        jailTgt.inPlay.push(card);
+        addActivityLog(`🔒 ${player.name} threw ${jailTgt.name} in Jail!`);
+        broadcastGameState();
+        return;
+      }
+
       // Check 1 of each card name in play
       const duplicateIdx = player.inPlay.findIndex(c => c.name === card.name);
       if (duplicateIdx !== -1) {
         if (playerId === clientId) alert(`You already have a ${card.name} in play!`);
-        return;
-      }
-
-      // Jail can only be played on other players (not Sheriff)
-      if (card.sub === "jail") {
-        if (!targetId || targetId === playerId || roomPlayers[targetId]?.role === "sheriff") {
-          if (playerId === clientId) alert("Jail cannot be played on yourself or the Sheriff!");
-          return;
-        }
-        player.hand.splice(cardIndex, 1);
-        roomPlayers[targetId].inPlay.push(card);
-        addActivityLog(`🔒 ${player.name} threw ${roomPlayers[targetId].name} in Jail!`);
-        broadcastGameState();
         return;
       }
 
@@ -3768,6 +3785,16 @@
     if (card.name === "Missed!") {
       // Calamity Janet can play Missed! as BANG!
       if (playerHasAbility(player, "CALAMITY_JANET")) {
+        if (gameState.activeHighNoonCard?.effect === "no_bangs") {
+          if (playerId === clientId) alert("The Sermon is active! No BANG! cards can be played this round.");
+          return;
+        }
+        const cjUnlimited = player.inPlay.some(c => c.unlimitedBang) || playerHasAbility(player, "WILLY_THE_KID");
+        const cjShootout = (gameState.activeHighNoonCard?.effect === "extra_bang" && gameState.turnBangCount < 2);
+        if (!cjUnlimited && !cjShootout && gameState.turnBangCount >= 1) {
+          if (playerId === clientId) alert("You can only play 1 BANG! card per turn!");
+          return;
+        }
         if (!targetId || !canPlayerShootTarget(playerId, targetId)) {
           if (playerId === clientId) alert("Target is out of range!");
           return;
@@ -4527,30 +4554,76 @@
     }, 1000);
   }
 
+  // Cards a (non-host) human defender used during the current attack modal; the host replays these itself
+  let defenseUsedCards = [];
+
   function finalizeAttackInterrupt(outcome) {
     const modal = document.getElementById("interrupt-modal");
     if (modal) modal.classList.remove("active");
 
+    const usedCards = defenseUsedCards;
+    defenseUsedCards = [];
     if (isCurrentUserHost()) {
-      executeHostDefenseOutcome(clientId, outcome, roomPlayers[clientId], gameState.discardPile);
+      executeHostDefenseOutcome(clientId, outcome, null);
     } else {
       publishMessage({
         type: "ATTACK_DEFENSE_ACTION",
         defenderId: clientId,
         outcome: outcome,
-        player: roomPlayers[clientId],
-        discardPile: gameState.discardPile
+        usedCards: usedCards
       });
     }
   }
 
-  function executeHostDefenseOutcome(defenderId, outcome, updatedPlayer, updatedDiscard) {
-    if (updatedPlayer && defenderId !== clientId) {
-      roomPlayers[defenderId] = updatedPlayer;
-    }
-    if (updatedDiscard && defenderId !== clientId) {
-      gameState.discardPile = updatedDiscard;
-      updateDiscardPileUI();
+  // Host-side: apply the specific cards a remote defender played, validated against host state.
+  // Returns the number of misses those cards provide.
+  function applyRemoteDefenseCards(defenderId, usedCards, attackType) {
+    const defender = roomPlayers[defenderId];
+    if (!defender || !Array.isArray(usedCards)) return 0;
+    const isIndians = (attackType === "Indians!");
+    const isCJ = playerHasAbility(defender, "CALAMITY_JANET");
+    let misses = 0;
+    usedCards.forEach(u => {
+      if (!u || !u.id) return;
+      if (u.fromInPlay) {
+        const idx = defender.inPlay.findIndex(c => c.id === u.id && c.type === "green" && c.isReady);
+        if (idx === -1) return;
+        const gc = defender.inPlay[idx];
+        const okIndians = ["Pepperbox", "Buffalo Rifle", "Knife", "Derringer"].includes(gc.name);
+        const okDefense = ["Iron Plate", "Sombrero", "Ten Gallon Hat", "Dodge", "Bible"].includes(gc.name);
+        if (isIndians ? !okIndians : !okDefense) return;
+        defender.inPlay.splice(idx, 1);
+        gameState.discardPile.push(gc);
+        if (!isIndians && (gc.name === "Dodge" || gc.name === "Bible")) {
+          const extra = drawFromDeck();
+          if (extra) defender.hand.push(extra);
+        }
+      } else {
+        const idx = defender.hand.findIndex(c => c.id === u.id);
+        if (idx === -1) return;
+        const c = defender.hand[idx];
+        const ok = isIndians
+          ? (c.name === "BANG!" || (isCJ && c.name === "Missed!"))
+          : (!playerHasAbility(defender, "BIG_SPENCER") && (c.name === "Missed!" || (isCJ && c.name === "BANG!") || playerHasAbility(defender, "ELENA_FUENTE")));
+        if (!ok) return;
+        defender.hand.splice(idx, 1);
+        gameState.discardPile.push(c);
+      }
+      misses++;
+      if (playerHasAbility(defender, "MOLLY_STARK")) {
+        const mollyBonus = drawFromDeck();
+        if (mollyBonus) defender.hand.push(mollyBonus);
+      }
+    });
+    updateDiscardPileUI();
+    return misses;
+  }
+
+  function executeHostDefenseOutcome(defenderId, outcome, usedCards) {
+    if (defenderId !== clientId && gameState.pendingInterrupt && gameState.pendingInterrupt.defenderId !== defenderId) return;
+    if (usedCards && defenderId !== clientId) {
+      const atkType = gameState.pendingInterrupt ? gameState.pendingInterrupt.attackType : (gameState.attackChain ? gameState.attackChain.attackType : "Attack");
+      applyRemoteDefenseCards(defenderId, usedCards, atkType);
     }
 
     const attackerId = gameState.pendingInterrupt ? gameState.pendingInterrupt.attackerId : (gameState.attackChain ? gameState.attackChain.attackerId : null);
@@ -4578,6 +4651,7 @@
     const defender = roomPlayers[defenderId];
     const attacker = roomPlayers[attackerId];
     if (!defender || !defender.isAlive) return;
+    if (typeof recordHostileAction === "function") recordHostileAction(attackerId, defenderId);
 
     if (!suppressLog && attacker) {
       const isAttackingMe = (defenderId === clientId);
@@ -4805,6 +4879,7 @@
           bangBtn.innerHTML = `<span>🏹 Discard BANG! to Fend Off Indians (${bangIndices.length} available)</span>`;
           bangBtn.onclick = () => {
             const removed = me.hand.splice(bangIndices[0], 1)[0];
+            defenseUsedCards.push({ id: removed.id });
             gameState.discardPile.push(removed);
             updateDiscardPileUI();
             if (playerHasAbility(me, "MOLLY_STARK")) {
@@ -4832,6 +4907,7 @@
             const idx = me.inPlay.indexOf(gc);
             if (idx !== -1) {
               me.inPlay.splice(idx, 1);
+              defenseUsedCards.push({ id: gc.id, fromInPlay: true });
               gameState.discardPile.push(gc);
               updateDiscardPileUI();
               if (playerHasAbility(me, "MOLLY_STARK")) {
@@ -4925,6 +5001,7 @@
         dodgeBtn.onclick = () => {
           for (let i = 0; i < actualCount; i++) {
             const removed = me.hand.splice(missedIndices[i] - i, 1)[0];
+            defenseUsedCards.push({ id: removed.id });
             gameState.discardPile.push(removed);
             if (playerHasAbility(me, "MOLLY_STARK")) {
               const mollyBonus = drawFromDeck();
@@ -4959,6 +5036,7 @@
         greenDefBtn.innerHTML = `<span>🛡️ Use ${gc.name} (In Play)</span>`;
         greenDefBtn.onclick = () => {
           me.inPlay.splice(greenDefIdx, 1);
+          defenseUsedCards.push({ id: gc.id, fromInPlay: true });
           gameState.discardPile.push(gc);
           updateDiscardPileUI();
           neededMisses--;
@@ -5045,6 +5123,7 @@
      DUEL RESOLUTION ENGINE
      ========================================================================== */
   function initiateDuel(challengerId, targetId) {
+    if (typeof recordHostileAction === "function") recordHostileAction(challengerId, targetId);
     gameState.activeDuel = {
       challengerId,
       targetId,
@@ -5061,8 +5140,13 @@
     const opponentId = (currentTurn === challengerId) ? targetId : challengerId;
     const opponent = roomPlayers[opponentId];
 
+    // Clear any stale "waiting for remote duel response" flag before re-prompting
+    if (gameState.pendingInterrupt && gameState.pendingInterrupt.type === "duel") gameState.pendingInterrupt = null;
+
     if (!responder || !responder.isAlive || !opponent || !opponent.isAlive) {
       gameState.activeDuel = null;
+      gameState.pendingInterrupt = null;
+      broadcastGameState();
       return;
     }
 
@@ -5089,6 +5173,7 @@
         } else {
           addActivityLog(`🩸 <strong>${escapeHTML(responder.name)}</strong> had no BANG! cards and lost the duel!`);
           gameState.activeDuel = null;
+          gameState.pendingInterrupt = null;
           damagePlayer(responder.id, 1, opponentId, "Duel");
           broadcastGameState();
         }
@@ -5193,14 +5278,20 @@
 
   function handleRemoteDuelAction(responderId, action) {
     if (!gameState.activeDuel) return;
-    const { challengerId, targetId } = gameState.activeDuel;
+    const { challengerId, targetId, currentTurn } = gameState.activeDuel;
+    // Only the player whose duel turn it is may respond
+    if (responderId !== currentTurn) return;
     const opponentId = (responderId === challengerId) ? targetId : challengerId;
     const responder = roomPlayers[responderId];
     if (!responder) return;
+    gameState.pendingInterrupt = null;
 
     if (action === "counter") {
-      const bangIdx = responder.hand.findIndex(c => c.name === "BANG!" || (responder.charKey === "CALAMITY_JANET" && c.name === "Missed!"));
-      if (bangIdx !== -1) {
+      const bangIdx = responder.hand.findIndex(c => c.name === "BANG!" || (playerHasAbility(responder, "CALAMITY_JANET") && c.name === "Missed!"));
+      if (bangIdx === -1) {
+        // Claimed a counter without a valid card: treat as conceding
+        action = "concede";
+      } else {
         const removed = responder.hand.splice(bangIdx, 1)[0];
         gameState.discardPile.push(removed);
         updateDiscardPileUI();
@@ -5211,14 +5302,16 @@
             addActivityLog(`🛡️ Molly Stark drew 1 card for playing a card out of turn in a duel!`);
           }
         }
+        addActivityLog(`⚔️ <strong>${escapeHTML(responder.name)}</strong> returned fire with a BANG! in the duel!`);
+        playGunshot();
+        broadcastGameState("bang");
+        gameState.activeDuel.currentTurn = opponentId;
+        gameState.activeDuel.round++;
+        promptDuelTurn();
+        return;
       }
-      addActivityLog(`⚔️ <strong>${escapeHTML(responder.name)}</strong> returned fire with a BANG! in the duel!`);
-      playGunshot();
-      broadcastGameState("bang");
-      gameState.activeDuel.currentTurn = opponentId;
-      gameState.activeDuel.round++;
-      promptDuelTurn();
-    } else {
+    }
+    if (action !== "counter") {
       gameState.activeDuel = null;
       gameState.pendingInterrupt = null;
       addActivityLog(`🩸 <strong>${escapeHTML(responder.name)}</strong> conceded the duel and took 1 damage!`);
@@ -5298,12 +5391,17 @@
     if (victim.currentLp <= 0) {
       // Emergency Beer check in hand (unless Shadow Gunslinger)
       if (!victim.isShadow) {
-        const beerIdx = victim.hand.findIndex(c => c.name === "Beer");
-        if (beerIdx !== -1 && getLivingPlayersCircle().length > 2) {
-          const beer = victim.hand.splice(beerIdx, 1)[0];
-          gameState.discardPile.push(beer);
-          victim.currentLp = 1;
-          addActivityLog(`🍺 ${victim.name} drank an emergency Beer and survived at 1 LP!`);
+        const beersHeld = victim.hand.filter(c => c.name === "Beer").length;
+        const beerHeal = playerHasAbility(victim, "TEQUILA_JOE") ? 2 : 1;
+        const beersNeeded = Math.ceil((1 - victim.currentLp) / beerHeal);
+        const beerAllowed = getLivingPlayersCircle().length > 2 && gameState.activeHighNoonCard?.effect !== "no_beer";
+        if (beerAllowed && beersNeeded > 0 && beersHeld >= beersNeeded) {
+          for (let b = 0; b < beersNeeded; b++) {
+            const beer = victim.hand.splice(victim.hand.findIndex(c => c.name === "Beer"), 1)[0];
+            gameState.discardPile.push(beer);
+            victim.currentLp = Math.min(victim.maxLp, victim.currentLp + beerHeal);
+          }
+          addActivityLog(`🍺 ${victim.name} drank ${beersNeeded} emergency Beer(s) and survived at ${victim.currentLp} LP!`);
           if (playerHasAbility(victim, "MOLLY_STARK")) {
             const mollyBonus = drawFromDeck();
             if (mollyBonus) {
@@ -5356,6 +5454,7 @@
       // Player Eliminated
       victim.isAlive = false;
       victim.currentLp = 0;
+      victim.killedBy = (attackerId && attackerId !== victimId) ? attackerId : null;
       addActivityLog(`💀 <strong>${escapeHTML(victim.name)}</strong> was ELIMINATED! They were the <strong>${escapeHTML(victim.role.toUpperCase())}</strong>!`);
 
       // Character-Specific & Equipment Abilities upon any elimination
@@ -5984,12 +6083,13 @@
 
     // 3-Player Dodge City Win Conditions
     if (players.length === 3) {
-      const livingDep = living.find(p => p.role === "deputy");
-      const livingOut = living.find(p => p.role === "outlaw");
-      const livingRen = living.find(p => p.role === "renegade");
-      if (!livingRen && livingDep) return "deputy";
-      if (!livingOut && livingRen) return "renegade";
-      if (!livingDep && livingOut) return "outlaw";
+      // Winner is whoever personally eliminates their own target:
+      // Deputy -> Outlaw, Outlaw -> Renegade, Renegade -> Deputy
+      const hunterOf = { outlaw: "deputy", renegade: "outlaw", deputy: "renegade" };
+      for (const dead of players.filter(p => !p.isAlive)) {
+        const killer = dead.killedBy ? roomPlayers[dead.killedBy] : null;
+        if (killer && killer.isAlive && killer.role === hunterOf[dead.role]) return killer.role;
+      }
       if (living.length === 1) return living[0].role;
       return null;
     }

@@ -12,7 +12,13 @@
   ];
 
   function generateRoomCode(len = 4) {
-    return Math.random().toString(36).substring(2, 2 + len).toUpperCase();
+    // Unambiguous alphabet (no 0/O, 1/I/L); always exactly `len` chars
+    const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+    let code = '';
+    for (let i = 0; i < len; i++) {
+      code += alphabet.charAt(Math.floor(Math.random() * alphabet.length));
+    }
+    return code;
   }
 
   function getRoomCodeFromUrl() {
@@ -47,7 +53,8 @@
       this.brokerIndex = 0;
       this.reconnectTimer = null;
       this.reconnectAttempts = 0;
-      this.maxReconnectAttempts = 10;
+      this.maxReconnectDelay = 30000;
+      this.intentionalDisconnect = false;
       this.brokers = options.brokers || DEFAULT_BROKERS;
 
       this.onMessage = options.onMessage || (() => {});
@@ -64,6 +71,7 @@
       if (!roomCode) return;
       this.currentRoom = roomCode.toUpperCase().trim();
       this.reconnectAttempts = 0;
+      this.intentionalDisconnect = false;
       this._attemptConnect();
     }
 
@@ -98,7 +106,7 @@
           useSSL: broker.ssl,
           timeout: 6,
           keepAliveInterval: 30,
-          cleanSession: false,
+          cleanSession: true,
           onSuccess: () => this._onConnectSuccess(broker),
           onFailure: (err) => this._onConnectFailure(err)
         });
@@ -108,6 +116,10 @@
     }
 
     _onConnectSuccess(broker) {
+      if (this.intentionalDisconnect) {
+        try { this.client.disconnect(); } catch (e) {}
+        return;
+      }
       console.log(`[Network] Connected successfully to ${broker.name}!`);
       this.isConnected = true;
       this.reconnectAttempts = 0;
@@ -124,6 +136,7 @@
     _onConnectFailure(err) {
       console.warn(`[Network] Connection failed:`, err);
       this.isConnected = false;
+      if (this.intentionalDisconnect) return;
       this.onStatusChange('disconnected');
 
       // Failover to next broker
@@ -136,21 +149,28 @@
       this.isConnected = false;
       this.onStatusChange('disconnected');
       this.onDisconnect(responseObject);
+      if (this.intentionalDisconnect) return;
+      // Rotate broker after repeated drops so a flaky broker doesn't trap us
+      if (this.reconnectAttempts > 0) this.brokerIndex++;
       this._scheduleReconnect();
     }
 
     _scheduleReconnect() {
       if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
-      if (this.reconnectAttempts >= this.maxReconnectAttempts) {
-        console.warn(`[Network] Max reconnection attempts reached.`);
-        return;
-      }
+      this.reconnectTimer = null;
+      if (this.intentionalDisconnect) return;
 
+      // Keep retrying forever with capped exponential backoff
       this.reconnectAttempts++;
-      const delay = Math.min(1000 * Math.pow(1.5, this.reconnectAttempts), 10000);
+      const exp = Math.min(this.reconnectAttempts, 20);
+      const delay = Math.min(1000 * Math.pow(1.5, exp), this.maxReconnectDelay);
+      const secs = Math.round(delay / 1000);
       console.log(`[Network] Reconnecting in ${Math.round(delay)}ms (Attempt ${this.reconnectAttempts})...`);
+      this.onStatusChange('disconnected', `Disconnected - retrying in ${secs}s (attempt ${this.reconnectAttempts})`);
 
       this.reconnectTimer = setTimeout(() => {
+        this.reconnectTimer = null;
+        if (this.intentionalDisconnect) return;
         this._attemptConnect();
       }, delay);
     }
@@ -171,9 +191,12 @@
     }
 
     disconnect() {
+      this.intentionalDisconnect = true;
       if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
       if (this.client) {
         try {
+          this.client.onConnectionLost = null;
           this.client.disconnect();
         } catch (e) {}
       }

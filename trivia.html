@@ -232,6 +232,7 @@
   <span style="font-size: 4rem; margin-bottom: 12px;">🧠</span>
   <h1>Trivia Showdown</h1>
   <p class="subtitle">Answer 10 rapid-fire questions across science, history, and pop culture. How many can you get right?</p>
+  <p class="subtitle best-score-label" style="margin-top: -6px;"></p>
   <button class="cta-btn" onclick="startTrivia()">Start Trivia</button>
 </div>
 
@@ -253,7 +254,8 @@
 <div id="end-screen" class="screen">
   <span style="font-size: 4rem; margin-bottom: 12px;" id="result-icon">🏆</span>
   <h1>Trivia Complete!</h1>
-  <p class="subtitle">You scored <span id="final-score" style="color: #32D74B; font-weight: bold;">0</span> out of 10!</p>
+  <p class="subtitle">You scored <span id="final-score" style="color: #32D74B; font-weight: bold;">0</span> out of <span id="final-total">10</span>!</p>
+  <p class="subtitle best-score-label" id="best-score-end" style="margin-top: -6px;"></p>
   <div style="display: flex; gap: 14px; margin-top: 10px;">
     <button class="cta-btn" onclick="startTrivia()">Play Again</button>
     <a href="index.html" style="text-decoration: none;">
@@ -263,58 +265,120 @@
 </div>
 
 <script>
-  const triviaQuestions = [
-    {
-      question: "Which planet is known as the Red Planet?",
-      options: ["Venus", "Mars", "Jupiter", "Saturn"],
-      answer: 1
-    },
-    {
-      question: "What is the capital city of Australia?",
-      options: ["Sydney", "Melbourne", "Canberra", "Brisbane"],
-      answer: 2
-    },
-    {
-      question: "Who painted the Mona Lisa?",
-      options: ["Vincent van Gogh", "Pablo Picasso", "Leonardo da Vinci", "Claude Monet"],
-      answer: 2
-    },
-    {
-      question: "What is the chemical symbol for Gold?",
-      options: ["Ag", "Au", "Fe", "Gd"],
-      answer: 1
-    },
-    {
-      question: "How many continents are there on Earth?",
-      options: ["5", "6", "7", "8"],
-      answer: 2
-    },
-    {
-      question: "Which ocean is the largest on Earth?",
-      options: ["Atlantic Ocean", "Indian Ocean", "Arctic Ocean", "Pacific Ocean"],
-      answer: 3
-    },
-    {
-      question: "In what year did the Titanic sink?",
-      options: ["1912", "1905", "1920", "1898"],
-      answer: 0
-    },
-    {
-      question: "What is the hardest natural substance on Earth?",
-      options: ["Gold", "Iron", "Diamond", "Platinum"],
-      answer: 2
-    },
-    {
-      question: "What gas do plants absorb from the atmosphere for photosynthesis?",
-      options: ["Oxygen", "Carbon Dioxide", "Nitrogen", "Hydrogen"],
-      answer: 1
-    },
-    {
-      question: "Which country invented paper?",
-      options: ["Egypt", "Greece", "China", "India"],
-      answer: 2
+  // Question bank: [question, options, index of correct option]
+  const QUESTION_BANK = [
+    ["Which planet is known as the Red Planet?", ["Venus", "Mars", "Jupiter", "Saturn"], 1],
+    ["What is the capital city of Australia?", ["Sydney", "Melbourne", "Canberra", "Brisbane"], 2],
+    ["Who painted the Mona Lisa?", ["Vincent van Gogh", "Pablo Picasso", "Leonardo da Vinci", "Claude Monet"], 2],
+    ["What is the chemical symbol for Gold?", ["Ag", "Au", "Fe", "Gd"], 1],
+    ["How many continents are there on Earth?", ["5", "6", "7", "8"], 2],
+    ["Which ocean is the largest on Earth?", ["Atlantic Ocean", "Indian Ocean", "Arctic Ocean", "Pacific Ocean"], 3],
+    ["In what year did the Titanic sink?", ["1912", "1905", "1920", "1898"], 0],
+    ["What is the hardest natural substance on Earth?", ["Gold", "Iron", "Diamond", "Platinum"], 2],
+    ["What gas do plants absorb from the atmosphere for photosynthesis?", ["Oxygen", "Carbon Dioxide", "Nitrogen", "Hydrogen"], 1],
+    ["Which country invented paper?", ["Egypt", "Greece", "China", "India"], 2],
+    ["What is the largest planet in our solar system?", ["Saturn", "Jupiter", "Neptune", "Earth"], 1],
+    ["What is the boiling point of water at sea level in Celsius?", ["90°C", "100°C", "110°C", "212°C"], 1],
+    ["How many legs does a spider have?", ["6", "8", "10", "12"], 1],
+    ["What is the largest mammal in the world?", ["African Elephant", "Blue Whale", "Giraffe", "Sperm Whale"], 1],
+    ["Who wrote 'Romeo and Juliet'?", ["Charles Dickens", "William Shakespeare", "Jane Austen", "Mark Twain"], 1],
+    ["What is the smallest prime number?", ["0", "1", "2", "3"], 2],
+    ["Which element has the chemical symbol 'O'?", ["Osmium", "Oxygen", "Gold", "Oganesson"], 1],
+    ["What is the capital of Canada?", ["Toronto", "Vancouver", "Montreal", "Ottawa"], 3],
+    ["Who was the first person to walk on the Moon?", ["Buzz Aldrin", "Yuri Gagarin", "Neil Armstrong", "Michael Collins"], 2],
+    ["In what year did World War II end?", ["1943", "1944", "1945", "1946"], 2],
+    ["What is the longest river in South America?", ["Amazon", "Paraná", "Orinoco", "Magdalena"], 0],
+    ["How many sides does a hexagon have?", ["5", "6", "7", "8"], 1],
+    ["What is the main language spoken in Brazil?", ["Spanish", "Portuguese", "French", "English"], 1],
+    ["Which organ pumps blood through the human body?", ["Lungs", "Liver", "Heart", "Kidneys"], 2],
+    ["What is the freezing point of water in Fahrenheit?", ["0°F", "32°F", "50°F", "100°F"], 1],
+    ["Which planet is closest to the Sun?", ["Venus", "Earth", "Mercury", "Mars"], 2],
+    ["Who developed the theory of relativity?", ["Isaac Newton", "Albert Einstein", "Niels Bohr", "Galileo Galilei"], 1],
+    ["What is the currency of Japan?", ["Yuan", "Won", "Yen", "Ringgit"], 2],
+    ["How many bones are in the adult human body?", ["186", "206", "226", "256"], 1],
+    ["Which country gifted the Statue of Liberty to the United States?", ["England", "Spain", "France", "Italy"], 2],
+    ["What is the square root of 144?", ["10", "11", "12", "14"], 2],
+    ["Which instrument has 88 keys on a standard model?", ["Organ", "Piano", "Accordion", "Harpsichord"], 1],
+    ["What is the tallest mountain on Earth above sea level?", ["K2", "Kangchenjunga", "Mount Everest", "Lhotse"], 2],
+    ["Which band released the album 'Abbey Road'?", ["The Rolling Stones", "The Beatles", "Queen", "Pink Floyd"], 1],
+    ["What is the capital of Italy?", ["Milan", "Venice", "Rome", "Naples"], 2],
+    ["How many minutes are in a full day?", ["1,240", "1,440", "1,640", "2,400"], 1],
+    ["What is the chemical formula for water?", ["H2O", "CO2", "O2", "H2O2"], 0],
+    ["Who wrote the 'Harry Potter' book series?", ["J.R.R. Tolkien", "J.K. Rowling", "C.S. Lewis", "Roald Dahl"], 1],
+    ["What is the largest country in the world by area?", ["Canada", "China", "United States", "Russia"], 3],
+    ["Which vitamin does the body produce when exposed to sunlight?", ["Vitamin A", "Vitamin B12", "Vitamin C", "Vitamin D"], 3],
+    ["What is the capital of Japan?", ["Kyoto", "Osaka", "Tokyo", "Hiroshima"], 2],
+    ["In which city is the Eiffel Tower located?", ["London", "Paris", "Berlin", "Madrid"], 1],
+    ["How many players are on the field for one soccer team during a match?", ["9", "10", "11", "12"], 2],
+    ["What is the most abundant gas in Earth's atmosphere?", ["Oxygen", "Nitrogen", "Carbon Dioxide", "Argon"], 1],
+    ["Who was the first President of the United States?", ["Thomas Jefferson", "Abraham Lincoln", "John Adams", "George Washington"], 3],
+    ["What is the largest organ of the human body?", ["Liver", "Brain", "Skin", "Lungs"], 2],
+    ["Which planet has the most prominent ring system?", ["Jupiter", "Saturn", "Uranus", "Neptune"], 1],
+    ["What is 7 multiplied by 8?", ["54", "56", "58", "64"], 1],
+    ["Which country is home to the kangaroo?", ["New Zealand", "South Africa", "Australia", "Argentina"], 2],
+    ["What color do you get by mixing blue and yellow paint?", ["Purple", "Green", "Orange", "Brown"], 1],
+    ["Which famous ship carried the Pilgrims to America in 1620?", ["Santa Maria", "Mayflower", "Endeavour", "Beagle"], 1],
+    ["What is the hottest planet in our solar system?", ["Mercury", "Venus", "Mars", "Jupiter"], 1],
+    ["Which language has the most native speakers worldwide?", ["English", "Spanish", "Mandarin Chinese", "Hindi"], 2],
+    ["Who painted 'The Starry Night'?", ["Claude Monet", "Vincent van Gogh", "Salvador Dalí", "Rembrandt"], 1],
+    ["What is the capital of Egypt?", ["Alexandria", "Cairo", "Luxor", "Giza"], 1],
+    ["How many hearts does an octopus have?", ["1", "2", "3", "4"], 2],
+    ["What does 'CPU' stand for?", ["Central Processing Unit", "Computer Power Unit", "Core Program Utility", "Central Program Unit"], 0],
+    ["Which metal is liquid at room temperature?", ["Lead", "Mercury", "Aluminum", "Tin"], 1],
+    ["Which wall was torn down in 1989?", ["Great Wall of China", "Hadrian's Wall", "Berlin Wall", "Western Wall"], 2],
+    ["What is the largest bone in the human body?", ["Humerus", "Tibia", "Femur", "Pelvis"], 2],
+    ["How many strings does a standard guitar have?", ["4", "5", "6", "7"], 2],
+    ["What is the smallest country in the world by area?", ["Monaco", "Vatican City", "San Marino", "Liechtenstein"], 1],
+    ["Which scientist proposed the three laws of motion?", ["Albert Einstein", "Isaac Newton", "Johannes Kepler", "Nikola Tesla"], 1],
+    ["What is the capital of Spain?", ["Barcelona", "Seville", "Madrid", "Valencia"], 2],
+    ["Which blood type is known as the universal donor for red blood cells?", ["A+", "AB+", "O-", "B-"], 2],
+    ["How many days are in a leap year?", ["364", "365", "366", "367"], 2]
+  ].map(([question, options, answer]) => ({ question, options, answer }));
+
+  const QUESTIONS_PER_GAME = 10;
+  const HIGH_SCORE_KEY = "trivia_best_score_v1";
+  let unplayedPool = []; // questions not yet asked this session (avoids repeats on Play Again)
+
+  function shuffleArray(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
     }
-  ];
+    return arr;
+  }
+
+  function pickQuestions() {
+    if (unplayedPool.length < QUESTIONS_PER_GAME) {
+      // Top up with a fresh shuffle of every question not already left in the pool
+      const leftover = new Set(unplayedPool);
+      unplayedPool = unplayedPool.concat(shuffleArray(QUESTION_BANK.filter(q => !leftover.has(q))));
+    }
+    const picked = unplayedPool.slice(0, QUESTIONS_PER_GAME);
+    unplayedPool = unplayedPool.slice(QUESTIONS_PER_GAME);
+    return picked;
+  }
+
+  function loadBestScore() {
+    try {
+      const raw = localStorage.getItem(HIGH_SCORE_KEY);
+      const val = raw ? JSON.parse(raw) : null;
+      return val && typeof val.pct === "number" ? val : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function saveBestScore(rec) {
+    try {
+      localStorage.setItem(HIGH_SCORE_KEY, JSON.stringify(rec));
+    } catch (e) { /* storage unavailable */ }
+  }
+
+  function renderBestScore() {
+    const best = loadBestScore();
+    const text = best ? `🏆 Best Score: ${best.score} / ${best.total}` : "🏆 Best Score: none yet";
+    document.querySelectorAll(".best-score-label").forEach(el => { el.innerText = text; });
+  }
 
   let currentQuestionIndex = 0;
   let score = 0;
@@ -336,7 +400,7 @@
   function startTrivia() {
     score = 0;
     currentQuestionIndex = 0;
-    shuffledQuestions = triviaQuestions.slice().sort(() => Math.random() - 0.5);
+    shuffledQuestions = pickQuestions();
 
     startScreen.classList.remove("active");
     endScreen.classList.remove("active");
@@ -419,16 +483,29 @@
     clearInterval(timerInterval);
     gameScreen.classList.remove("active");
     endScreen.classList.add("active");
+    const total = shuffledQuestions.length;
+    const pct = total > 0 ? score / total : 0;
     finalScoreEl.innerText = score;
+    document.getElementById("final-total").innerText = total;
 
-    if (score >= 8) {
+    const best = loadBestScore();
+    const isNewBest = !best || pct > best.pct;
+    if (isNewBest) saveBestScore({ score, total, pct });
+    renderBestScore();
+    if (isNewBest && score > 0) {
+      document.getElementById("best-score-end").innerText = `🎉 New Best Score: ${score} / ${total}!`;
+    }
+
+    if (pct >= 0.8) {
       resultIconEl.innerText = "🏆";
-    } else if (score >= 5) {
+    } else if (pct >= 0.5) {
       resultIconEl.innerText = "⭐";
     } else {
       resultIconEl.innerText = "💡";
     }
   }
+
+  renderBestScore();
 </script>
 </body>
 </html>

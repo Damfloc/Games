@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Ultimate Charades - Team Party Game</title>
-<meta name="description" content="Fast-paced team charades with 900+ words across Movies, Animals, Food, Actions, Characters, and Objects. Custom teams, timers, and tilt/swipe controls!">
+<meta name="description" content="Fast-paced team charades with 850+ words across Movies, Animals, Food, Actions, Characters, and Objects. Custom teams, timers, and tilt/swipe controls!">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="manifest" href="site.webmanifest">
 <meta name="theme-color" content="#0d0e12">
@@ -12,13 +12,13 @@
 <!-- Open Graph / Social Previews -->
 <meta property="og:type" content="website">
 <meta property="og:title" content="Ultimate Charades - Play at Your Party">
-<meta property="og:description" content="Team vs Team party action! 900+ curated words, custom timers, and swipe/tilt scoring.">
+<meta property="og:description" content="Team vs Team party action! 850+ curated words, custom timers, and swipe/tilt scoring.">
 <meta property="og:image" content="favicon.svg">
 
 <!-- Twitter Card -->
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Ultimate Charades - Play at Your Party">
-<meta name="twitter:description" content="Fast-paced team charades with 900+ prompts. Play with friends on any phone!">
+<meta name="twitter:description" content="Fast-paced team charades with 850+ prompts. Play with friends on any phone!">
 <meta name="twitter:image" content="favicon.svg">
 
 <!-- iOS Mobile Web App -->
@@ -680,7 +680,7 @@
   <!-- Category Packs Picker -->
   <div class="config-section">
     <div class="config-title">
-      <span>Categories (900+ Words)</span>
+      <span>Categories (850+ Words)</span>
       <span id="words-count-label" style="color: #fff;">All Selected</span>
     </div>
     <div class="category-grid" id="category-grid">
@@ -711,7 +711,7 @@
     </div>
   </div>
 
-  <button class="btn-primary" onclick="startCountdown()">Ready! Start Round →</button>
+  <button class="btn-primary" onclick="this.blur(); startCountdown()">Ready! Start Round →</button>
 </div>
 
 <!-- SCREEN 3: Active Round Game Screen -->
@@ -737,10 +737,10 @@
   </div>
 
   <div class="play-actions">
-    <button class="action-btn skip" onclick="triggerSkip()">
+    <button class="action-btn skip" onclick="this.blur(); triggerSkip()">
       <span>✕ Skip</span>
     </button>
-    <button class="action-btn correct" onclick="triggerCorrect()">
+    <button class="action-btn correct" onclick="this.blur(); triggerCorrect()">
       <span>✓ Got It!</span>
     </button>
   </div>
@@ -783,25 +783,25 @@
 
 <script>
   /* ==========================================================================
-     1. EXTENSIVE 900+ WORD BANK (Categorized & Non-Repeating)
+     1. EXTENSIVE 850+ WORD BANK (Categorized & Non-Repeating)
      ========================================================================== */
   const WORD_CATEGORIES = {
     movies: {
       name: "Movies & TV",
       icon: "🎬",
       words: [
-        "Harry Potter", "Jurassic Park", "Spider-Man", "Titanic", "Star Wars",
-        "The Lion King", "Shrek", "Stranger Things", "SpongeBob",
-        "Batman", "Barbie", "Frozen", "The Matrix", "Finding Nemo", "Avatar",
-        "Ghostbusters", "The Avengers", "Toy Story", "Home Alone", "Wednesday Addams",
-        "Indiana Jones", "Lord of the Rings", "Pirates of the Caribbean", "E.T.",
+        "Harry Potter", "Jurassic Park", "Titanic", "Star Wars",
+        "The Lion King", "Stranger Things", "SpongeBob",
+        "Barbie", "Frozen", "The Matrix", "Finding Nemo", "Avatar",
+        "Ghostbusters", "The Avengers", "Toy Story", "Home Alone",
+        "Lord of the Rings", "Pirates of the Caribbean", "E.T.",
         "Back to the Future", "Grease", "Jaws", "The Simpsons", "Game of Thrones",
-        "Willy Wonka", "Mary Poppins", "The Hunger Games", "Men in Black", "Twilight",
+        "Mary Poppins", "The Hunger Games", "Men in Black", "Twilight",
         "The Wizard of Oz", "Squid Game", "Mission: Impossible", "The Incredibles", "Transformers",
-        "Godzilla", "Oppenheimer", "Top Gun", "Black Panther", "Iron Man",
-        "Thor", "Captain America", "Guardians of the Galaxy", "Deadpool", "Wolverine",
-        "Doctor Strange", "Black Widow", "The Flash", "Wonder Woman",
-        "Aquaman", "Super Mario Bros", "Monsters, Inc.", "Up", "Inside Out",
+        "Godzilla", "Oppenheimer", "Top Gun",
+        "Guardians of the Galaxy",
+        "The Flash", "Wonder Woman",
+        "Super Mario Bros", "Monsters, Inc.", "Up", "Inside Out",
         "Coco", "Ratatouille", "Cars", "WALL-E", "Aladdin",
         "Beauty and the Beast", "The Little Mermaid", "Mulan", "Moana", "Encanto",
         "Tangled", "Zootopia", "Kung Fu Panda", "How to Train Your Dragon", "Madagascar",
@@ -811,23 +811,23 @@
         "Peaky Blinders", "Euphoria", "Ted Lasso", "The Mandalorian", "Doctor Who",
         "The Big Bang Theory", "Modern Family", "Brooklyn Nine-Nine", "Parks and Recreation", "Grey's Anatomy",
         "The Crown", "Bridgerton", "Cobra Kai", "Money Heist", "Alice in Wonderland",
-        "The Karate Kid", "Rocky", "Creed", "Forrest Gump", "Cast Away",
+        "The Karate Kid", "Rocky", "Creed", "Cast Away",
         "The Terminator", "Alien", "Predator", "Fight Club", "The Shining",
-        "Psycho", "A Quiet Place", "Scream", "Halloween", "Beetlejuice",
-        "Edward Scissorhands", "The Truman Show", "Legally Blonde", "Mean Girls", "Clueless",
-        "Ferris Bueller", "The Breakfast Club", "Groundhog Day", "Ghost", "Dirty Dancing",
+        "Psycho", "A Quiet Place", "Scream", "Halloween",
+        "The Truman Show", "Legally Blonde", "Mean Girls", "Clueless",
+        "The Breakfast Club", "Groundhog Day", "Ghost", "Dirty Dancing",
         "Footloose", "La La Land", "The Greatest Showman", "Mamma Mia!", "School of Rock",
-        "Pitch Perfect", "Elf", "The Polar Express", "The Grinch", "Dune",
-        "Interstellar", "Inception", "Gravity", "Planet of the Apes", "King Kong",
+        "Pitch Perfect", "Elf", "The Polar Express", "Dune",
+        "Interstellar", "Inception", "Gravity", "Planet of the Apes",
         "The Twilight Zone", "WandaVision", "The Bear", "Succession", "Severance",
         "The Last of Us", "The White Lotus", "Abbott Elementary", "Yellowstone", "The Boys",
         "Invincible", "Arcane", "Loki", "House of the Dragon", "Knives Out",
         "Glass Onion", "The Wolf of Wall Street", "Pulp Fiction", "The Godfather",
         "Goodfellas", "Gladiator", "Braveheart", "Shawshank Redemption", "Saving Private Ryan",
-        "National Treasure", "Fast & Furious", "John Wick", "Taken", "Die Hard",
-        "Speed", "Dodgeball", "Zoolander", "Step Brothers", "Superbad",
-        "Anchorman", "The Hangover", "Dumb and Dumber", "Ace Ventura", "The Mask",
-        "Austin Powers", "Night at the Museum", "Singin' in the Rain", "Wicked", "Wonka"
+        "National Treasure", "Fast & Furious", "Taken", "Die Hard",
+        "Speed", "Zoolander", "Step Brothers", "Superbad",
+        "Anchorman", "The Hangover", "Dumb and Dumber", "The Mask",
+        "Night at the Museum", "Singin' in the Rain", "Wicked", "Wonka"
       ]
     },
     animals: {
@@ -872,7 +872,7 @@
       words: [
         "Spaghetti", "Pancakes", "Ice Cream", "Peeling an Onion", "Hot Soup",
         "Sour Lemon", "Grilling Burgers", "Bubble Gum", "Birthday Cake", "Sushi",
-        "Lobster", "Tacos", "Milkshake", "Popcorn", "Chocolate Fondue",
+        "Tacos", "Milkshake", "Popcorn", "Chocolate Fondue",
         "Popping Champagne", "Roasting Marshmallows", "Pizza", "Hot Chili Pepper", "Coffee",
         "Cotton Candy", "Hot Dog", "Banana", "Waffles", "Sour Milk",
         "Burrito", "Doughnut", "Toast", "Chicken Wings", "French Fries",
@@ -916,7 +916,7 @@
         "Parallel Parking", "Running on Treadmill", "Stuck in Elevator", "Spider Web", "Walking into Glass",
         "Folding a Sheet", "Popping a Balloon", "Singing in Shower", "Airport Sprint", "Slow Motion Run",
         "The Worm", "Disco Dancing", "Salsa Dancing", "Sword Fight", "Archery",
-        "Defusing a Bomb", "Moon Landing", "Kayaking", "Pogo Stick", "Synchronized Swimming",
+        "Defusing a Bomb", "Moon Landing", "Kayaking", "Synchronized Swimming",
         "Slam Dunk", "Soccer Goal", "Home Run", "Dodgeball", "Air Guitar",
         "Playing Drums", "The Floss Dance", "The Robot", "Trapped in Box", "Bathroom Line",
         "Sneaking in Late", "Dropping Your Phone", "Squeaky Shoes", "Bad Haircut", "Cold Shower",
@@ -943,27 +943,27 @@
         "Mermaid", "Robot", "Superman", "Surgeon", "Opera Singer",
         "Paparazzi", "Pro Wrestler", "Mime", "Bodybuilder", "Flight Attendant",
         "Auctioneer", "Lifeguard", "Secret Service", "Cowboy", "Cheerleader",
-        "Matador", "Gladiator", "Samurai", "Viking", "Pharaoh",
-        "Zeus", "Medusa", "Alien", "Ghost", "Zombie",
+        "Matador", "Samurai", "Viking", "Pharaoh",
+        "Zeus", "Medusa", "Zombie",
         "Werewolf", "Witch", "Tooth Fairy", "Easter Bunny", "Leprechaun",
         "Cupid", "Cinderella", "Snow White", "Pinocchio", "Peter Pan",
         "Captain Hook", "Tinker Bell", "Zorro", "Indiana Jones", "Luke Skywalker",
         "Darth Vader", "Yoda", "The Joker", "Batman", "Harley Quinn",
-        "Wolverine", "Thor", "The Hulk", "Iron Man", "Captain America",
-        "Groot", "Gollum", "Harry Potter", "Voldemort", "Dumbledore",
+        "Thor", "The Hulk", "Iron Man", "Captain America",
+        "Groot", "Gollum", "Voldemort", "Dumbledore",
         "Jack Sparrow", "Willy Wonka", "Wednesday Addams", "Austin Powers", "Katniss Everdeen",
-        "Neo", "John Wick", "The Terminator", "Shrek", "Donkey",
+        "Neo", "John Wick", "Shrek",
         "Princess Fiona", "Buzz Lightyear", "Woody", "Elsa", "Cruella de Vil",
-        "Maui", "Mary Poppins", "Chewbacca", "Beetlejuice", "The Grinch",
-        "Edward Scissorhands", "Ace Ventura", "The Mask", "Legolas", "Forrest Gump",
+        "Maui", "Chewbacca", "Beetlejuice", "The Grinch",
+        "Edward Scissorhands", "Ace Ventura", "Legolas", "Forrest Gump",
         "Tom Hanks (Cast Away)", "Rocky Balboa", "Mr. Bean", "Napoleon Dynamite", "Dwight Schrute",
         "Michael Scott", "Kermit the Frog", "Miss Piggy", "Cookie Monster", "Big Bird",
         "Gru", "Minion", "Lightning McQueen", "Mike Wazowski", "Aquaman",
         "Ant-Man", "Winnie the Pooh", "Eeyore", "Tigger", "Puss in Boots",
-        "Scarecrow", "Tin Man", "Cowardly Lion", "The Godfather", "Pennywise",
+        "Scarecrow", "Tin Man", "Cowardly Lion", "Pennywise",
         "Ghostface", "Freddy Krueger", "Doc Brown", "Marty McFly", "Ferris Bueller",
-        "Darth Maul", "Obi-Wan Kenobi", "Barbie", "Ken", "Spider-Man",
-        "Black Widow", "Deadpool", "Doctor Strange", "Black Panther", "Princess Leia"
+        "Darth Maul", "Obi-Wan Kenobi", "Ken", "Spider-Man",
+        "Black Widow", "Deadpool", "Doctor Strange", "Princess Leia"
       ]
     },
     objects: {
@@ -1006,36 +1006,9 @@
   /* ==========================================================================
      2. AUDIO SYNTHESIZER (Native Web Audio API)
      ========================================================================== */
-  let audioCtx = null;
-  let isSoundEnabled = true;
-
-  function initAudio() {
-    if (!audioCtx) {
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (AudioContextClass) audioCtx = new AudioContextClass();
-    }
-    if (audioCtx && audioCtx.state === 'suspended') {
-      audioCtx.resume();
-    }
-  }
-
-  function playTone(freq, duration, type = 'sine', gainVal = 0.15) {
-    if (!isSoundEnabled) return;
-    try {
-      initAudio();
-      if (!audioCtx) return;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = type;
-      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-      gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start();
-      osc.stop(audioCtx.currentTime + duration);
-    } catch (e) { /* ignore audio errors */ }
-  }
+  // Uses the shared audio module (js/shared/audio.js): initAudio/playTone come from
+  // there so the shared mute state is respected. isSoundEnabled mirrors it.
+  let isSoundEnabled = !(typeof isAudioMuted === 'function' && isAudioMuted());
 
   function playCorrectSound() {
     if (!isSoundEnabled) return;
@@ -1071,6 +1044,7 @@
 
   function toggleSound() {
     isSoundEnabled = !isSoundEnabled;
+    if (typeof setAudioMuted === 'function') setAudioMuted(!isSoundEnabled);
     const btn = document.getElementById('sound-toggle-btn');
     btn.innerText = isSoundEnabled ? "🔊 Sound ON" : "🔇 Sound OFF";
   }
@@ -1133,6 +1107,13 @@
 
   const sessionUsedWords = loadSessionUsedWords();
 
+  function returnWordToPool(item) {
+    sessionUsedWords.delete(item.word.toLowerCase().trim());
+    saveSessionUsedWords();
+    if (gameState.activeDeck) gameState.activeDeck.unshift(item);
+    updateCategoryCountLabel();
+  }
+
   function markWordAsUsedThisSession(word) {
     if (!word) return;
     sessionUsedWords.add(String(word).toLowerCase().trim());
@@ -1141,7 +1122,7 @@
   }
 
   function manualResetSessionWords() {
-    if (confirm("Reset session history? This will make all 900+ words available again for new games.")) {
+    if (confirm("Reset session history? This will make all 850+ words available again for new games.")) {
       sessionUsedWords.clear();
       saveSessionUsedWords();
       updateCategoryCountLabel();
@@ -1185,6 +1166,12 @@
     renderTeamInputs();
   }
 
+  function escapeHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
   function renderTeamInputs() {
     const container = document.getElementById("teams-inputs-container");
     container.innerHTML = "";
@@ -1195,7 +1182,7 @@
       row.innerHTML = `
         <span class="team-dot" style="background: ${defaultTeam.color};"></span>
         <input type="text" class="team-name-input" id="team-name-input-${i}" 
-          value="${config.teams[i] && config.teams[i].name !== defaultTeam.name ? config.teams[i].name : ''}" 
+          value="${config.teams[i] && config.teams[i].name !== defaultTeam.name ? escapeHtml(config.teams[i].name) : ''}" 
           maxlength="20" placeholder="Team ${i + 1}" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false">
       `;
       container.appendChild(row);
@@ -1309,6 +1296,9 @@
         }
       });
       saveSessionUsedWords();
+      if (typeof showToast === 'function') {
+        showToast("♻️ Almost all words used — reshuffling previously played words back in.", 3500);
+      }
 
       pool = [];
       config.selectedCategories.forEach(key => {
@@ -1389,14 +1379,18 @@
     config.teams.forEach(t => {
       const item = document.createElement("div");
       item.className = "scoreboard-item";
-      item.innerHTML = `<span style="color: ${t.color}">●</span> ${t.name}: <strong>${t.score} pts</strong>`;
+      item.innerHTML = `<span style="color: ${t.color}">●</span> ${escapeHtml(t.name)}: <strong>${t.score} pts</strong>`;
       sb.appendChild(item);
     });
 
     switchScreen(readyScreen);
   }
 
+  let countdownActive = false;
+
   function startCountdown() {
+    if (countdownActive) return;
+    countdownActive = true;
     initAudio();
     countdownOverlay.classList.add("active");
     let count = 3;
@@ -1414,6 +1408,7 @@
       } else {
         clearInterval(interval);
         countdownOverlay.classList.remove("active");
+        countdownActive = false;
         launchActiveRound();
       }
     }, 850);
@@ -1423,6 +1418,8 @@
      7. ACTIVE ROUND SCREEN
      ========================================================================== */
   let currentWordItem = null;
+  let cardTransitionLock = false; // true while the 200ms card fly-out animation runs
+  let roundActive = false;        // false once endRound() has fired
 
   function launchActiveRound() {
     const team = config.teams[gameState.currentTeamIndex];
@@ -1436,6 +1433,8 @@
     hudTimer.innerText = gameState.timeLeft;
     hudTimer.classList.remove("urgent");
 
+    roundActive = true;
+    cardTransitionLock = false;
     displayNextCard();
     switchScreen(gameScreen);
 
@@ -1460,6 +1459,8 @@
   }
 
   function displayNextCard() {
+    cardTransitionLock = false;
+    if (!roundActive) return; // round ended during the card animation
     currentWordItem = getNextWord();
     wordCard.style.transition = "none";
     wordCard.style.transform = "translateX(0)";
@@ -1470,6 +1471,8 @@
 
   function triggerCorrect() {
     if (!gameScreen.classList.contains("active") || !currentWordItem) return;
+    if (!roundActive || cardTransitionLock) return;
+    cardTransitionLock = true;
     playCorrectSound();
     if (navigator.vibrate) navigator.vibrate(50);
 
@@ -1481,6 +1484,7 @@
       category: currentWordItem.category,
       status: 'correct'
     });
+    currentWordItem = null;
 
     // Card Animation
     wordCard.style.transition = "transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.2s";
@@ -1492,6 +1496,8 @@
 
   function triggerSkip() {
     if (!gameScreen.classList.contains("active") || !currentWordItem) return;
+    if (!roundActive || cardTransitionLock) return;
+    cardTransitionLock = true;
     playSkipSound();
     if (navigator.vibrate) navigator.vibrate([30, 30]);
 
@@ -1500,6 +1506,7 @@
       category: currentWordItem.category,
       status: 'skipped'
     });
+    currentWordItem = null;
 
     // Card Animation
     wordCard.style.transition = "transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.2s";
@@ -1544,18 +1551,28 @@
   // Desktop Keyboard Shortcuts
   window.addEventListener('keydown', e => {
     if (!gameScreen.classList.contains("active")) return;
-    if (e.key === 'ArrowRight' || e.key === 'Enter') {
-      triggerCorrect();
-    } else if (e.key === 'ArrowLeft' || e.key === 'Backspace' || e.key === ' ') {
-      triggerSkip();
-    }
+    const isCorrectKey = e.key === 'ArrowRight' || e.key === 'Enter';
+    const isSkipKey = e.key === 'ArrowLeft' || e.key === 'Backspace' || e.key === ' ';
+    if (!isCorrectKey && !isSkipKey) return;
+    // Prevent native button activation (Enter/Space on a focused button would also fire its click)
+    e.preventDefault();
+    if (e.repeat) return;
+    if (isCorrectKey) triggerCorrect();
+    else triggerSkip();
   });
 
   /* ==========================================================================
      8. POST-ROUND REVIEW & SCORE ADJUSTMENT
      ========================================================================== */
   function endRound() {
+    if (!roundActive) return;
+    roundActive = false;
     clearInterval(gameState.timerInterval);
+    // Word still on screen at time-up was never attempted: return it to the pool
+    if (currentWordItem) {
+      returnWordToPool(currentWordItem);
+      currentWordItem = null;
+    }
     playRoundOverSound();
     if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
 
@@ -1580,7 +1597,7 @@
       const row = document.createElement("div");
       row.className = "review-item";
       row.innerHTML = `
-        <span class="review-word">${item.word}</span>
+        <span class="review-word">${escapeHtml(item.word)}</span>
         <span class="review-status ${item.status}" id="review-status-${index}">
           ${item.status === 'correct' ? '✓ Got It (+1)' : '✕ Skipped (0)'}
         </span>
@@ -1654,7 +1671,7 @@
       row.innerHTML = `
         <div style="display: flex; align-items: center; gap: 10px;">
           <span style="font-size: 1.4rem;">${medals[rank] || "🏅"}</span>
-          <span style="font-weight: 700; color: ${team.color};">${team.name}</span>
+          <span style="font-weight: 700; color: ${team.color};">${escapeHtml(team.name)}</span>
         </div>
         <span style="font-weight: 800; font-size: 1.2rem;">${team.score} pts</span>
       `;

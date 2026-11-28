@@ -4,6 +4,23 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>404 - Page Not Found | Game Night Hub</title>
+<script>
+  // 404 pages are served at whatever (possibly nested) URL was requested, so relative
+  // links would resolve against the bad path. Compute the site root and emit a <base>
+  // so favicon/manifest/links resolve correctly. GitHub Pages project sites live under
+  // /<repo>/ on *.github.io; everything else (custom domain, local) uses "/".
+  window.SITE_BASE = (function () {
+    try {
+      var host = window.location.hostname;
+      var segs = window.location.pathname.split('/').filter(Boolean);
+      if (/\.github\.io$/i.test(host) && segs.length > 0 && !/\.html?$/i.test(segs[0])) {
+        return '/' + segs[0] + '/';
+      }
+    } catch (e) {}
+    return '/';
+  })();
+  document.write('<base href="' + window.location.origin + window.SITE_BASE + '">');
+</script>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="manifest" href="site.webmanifest">
 <meta name="theme-color" content="#0d0e12">
@@ -118,10 +135,12 @@
   <h1>Room Not Found</h1>
   <p>The page or game link you entered doesn't exist or has moved. Let's get you back into the action!</p>
   <div class="countdown-text">Redirecting to Game Hub in <strong id="cd">5</strong> seconds...</div>
-  <a href="index.html" class="btn-hub">← Return to Game Hub</a>
+  <a href="index.html" class="btn-hub" id="hub-link">← Return to Game Hub</a>
 </div>
 
 <script>
+  // Explicit absolute href in case <base> wasn't applied
+  document.getElementById("hub-link").href = window.location.origin + window.SITE_BASE + "index.html";
   let seconds = 5;
   const cdEl = document.getElementById("cd");
   const timer = setInterval(() => {
@@ -129,7 +148,7 @@
     if (cdEl) cdEl.innerText = seconds;
     if (seconds <= 0) {
       clearInterval(timer);
-      window.location.href = "index.html";
+      window.location.href = window.location.origin + window.SITE_BASE + "index.html";
     }
   }, 1000);
 </script>

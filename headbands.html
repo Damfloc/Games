@@ -1087,6 +1087,7 @@
     <div style="font-size: 0.85rem; color: var(--accent-gold); font-weight: 700; text-align: center; margin-top: 14px;" id="assignment-status-tally">
       0 / 0 Players Submitted
     </div>
+    <button class="btn-secondary" id="force-start-game-btn" onclick="forceStartGame()" style="display: none; margin-top: 10px; border-color: rgba(255, 214, 10, 0.4); color: var(--accent-gold);">Host: Start Without Remaining Words ⏩</button>
   </div>
 </div>
 
@@ -1099,6 +1100,7 @@
     <div style="font-size: 0.75rem; font-weight: 800; color: var(--accent-gold); text-transform: uppercase; letter-spacing: 0.06em;">Current Turn</div>
     <div style="font-size: 1.35rem; font-weight: 800; color: #fff; margin-top: 2px;" id="hud-turn-player">🦁 Diego's Turn</div>
     <div style="font-size: 0.85rem; color: #a1a1a6; margin-top: 4px;" id="hud-category-name">Category: Stuff Found in the Home</div>
+    <div style="font-size: 0.85rem; color: #a1a1a6; margin-top: 4px; font-weight: 700; display: none;" id="hud-turn-timer"></div>
   </div>
 
   <!-- YOUR OWN HEADBAND (Secret from you!) -->
@@ -1286,7 +1288,7 @@
     </div>
 
     <button class="btn-primary" id="next-round-btn" onclick="startNextRound()" style="margin-top: 16px;">Next Round 🚀</button>
-    <button class="btn-secondary" onclick="returnToLobby()" style="margin-top: 8px;">Return to Lobby</button>
+    <button class="btn-secondary" id="return-lobby-btn" onclick="returnToLobby()" style="margin-top: 8px;">Return to Lobby</button>
   </div>
 </div>
 
@@ -1420,13 +1422,14 @@
   let currentRoom = null;
   let isConnected = false;
   let savedClientId = null;
+  // Per-tab identity (sessionStorage) so multiple tabs/devices sharing localStorage don't collide
   try {
-    savedClientId = localStorage.getItem("party_games_client_id");
+    savedClientId = sessionStorage.getItem("party_headbands_client_id");
   } catch(e) {}
   if (!savedClientId) {
-    savedClientId = "hdb_" + Math.random().toString(36).substring(2, 9);
+    savedClientId = "hdb_" + Math.random().toString(36).substring(2, 9) + Math.random().toString(36).substring(2, 5);
     try {
-      localStorage.setItem("party_games_client_id", savedClientId);
+      sessionStorage.setItem("party_headbands_client_id", savedClientId);
     } catch(e) {}
   }
   let clientId = savedClientId;
@@ -1449,13 +1452,112 @@
     solvedPlayers: {}, // { [playerId]: true }
     eliminatedPlayers: {}, // { [playerId]: { guess, actualWord } }
     turnActionTaken: false,
-    nextTurnTimer: null,
+    peekedPlayers: {}, // { [playerId]: true } gave up & peeked (no points, can't guess)
+    turnEndsAt: null, // synced end timestamp for the per-turn question timer
     activeQuestion: null, // { qId, authorId, authorName, text, votes: { [playerId]: 'yes'|'no'|'maybe' }, timestamp }
     playerHistories: {} // { [playerId]: [ { type: 'question'|'guess', ... } ] }
   };
 
   let activeHistoryPlayerId = null;
   const seenMessageIds = new Set();
+
+  // Local-only timers (never stored in synced gameState)
+  let nextTurnTimer = null;
+  let turnTimerInterval = null;
+  let startGameScheduled = false;
+  let pendingGuess = false;
+
+  /* Presence tracking (heartbeat + last will) */
+  const HEARTBEAT_MS = 5000;
+  const PRESENCE_TIMEOUT_MS = 16000;
+  const lastSeen = {}; // { [playerId]: timestamp }
+  let heartbeatInterval = null;
+
+  function markSeen(id) {
+    if (id) lastSeen[id] = Date.now();
+  }
+
+  function isPlayerActive(id) {
+    if (!id) return false;
+    if (id === clientId) return true;
+    return !!lastSeen[id] && (Date.now() - lastSeen[id]) < PRESENCE_TIMEOUT_MS;
+  }
+
+  function getActivePlayerIds() {
+    return Object.keys(roomRoster).filter(isPlayerActive);
+  }
+
+  // Explicit host set by room creator; deterministic failover to lowest active id if host departs
+  function getEffectiveHostId() {
+    if (!gameState.hostId) return null;
+    if (isPlayerActive(gameState.hostId)) return gameState.hostId;
+    const active = getActivePlayerIds().sort();
+    return active.length > 0 ? active[0] : null;
+  }
+
+  function isFromHost(data) {
+    if (!data || !data.senderId) return false;
+    return data.senderId === gameState.hostId || data.senderId === getEffectiveHostId();
+  }
+
+  // Participants of the current round (mid-game joiners are spectators until next round)
+  function getParticipantIds() {
+    if (gameState.status === "assignment") return Object.keys(gameState.targetMap || {});
+    return gameState.speakerOrder || [];
+  }
+
+  function isParticipant(id) {
+    return getParticipantIds().includes(id);
+  }
+
+  function isPlayerDone(id) {
+    return !!((gameState.solvedPlayers && gameState.solvedPlayers[id]) ||
+      (gameState.eliminatedPlayers && gameState.eliminatedPlayers[id]) ||
+      (gameState.peekedPlayers && gameState.peekedPlayers[id]));
+  }
+
+  function getEligibleVoterIds(authorId) {
+    return getParticipantIds().filter(id => id !== authorId && isPlayerActive(id));
+  }
+
+  function getTurnKey() {
+    return `${gameState.roundNumber}|${gameState.speakerIndex}|${gameState.turnEndsAt || ""}`;
+  }
+
+  function presenceTick() {
+    if (!isConnected) return;
+    publishMessage({
+      type: "HEARTBEAT",
+      hostId: gameState.hostId,
+      status: gameState.status,
+      roundNumber: gameState.roundNumber
+    });
+
+    // Host failover: adopt hostship if the previous host has departed
+    if (gameState.hostId && gameState.hostId !== clientId && getEffectiveHostId() === clientId) {
+      gameState.hostId = clientId;
+      if (roomRoster[clientId]) roomRoster[clientId].isHost = true;
+      publishMessage({ type: "ROOM_SYNC", roster: roomRoster, state: gameState });
+    }
+
+    if (gameState.status === "lobby") {
+      renderRosterUI();
+    } else if (gameState.status === "assignment") {
+      updateAssignmentTallyUI();
+      checkIfAllWordsSubmitted();
+    } else if (gameState.status === "game") {
+      const hostEndBtn = document.getElementById("host-conclude-btn");
+      if (hostEndBtn) hostEndBtn.style.display = isCurrentUserHost() ? "block" : "none";
+      const speakerId = (gameState.speakerOrder || [])[gameState.speakerIndex];
+      if (isCurrentUserHost()) {
+        if (speakerId && !isPlayerActive(speakerId)) {
+          passTurnToNextPlayer(); // skip departed speaker
+        } else {
+          checkIfAllVotesCast();
+        }
+      }
+    }
+  }
 
   let reconnectTimer = null;
   function connectToRoom(roomCode) {
@@ -1488,18 +1590,34 @@
           }
         } catch(e) {}
 
-        client = new Paho.MQTT.Client(host, port, path, clientId);
+        // Random connection suffix so stale sessions / other tabs never kick this connection
+        const connId = clientId + "_" + Math.random().toString(36).substring(2, 8);
+        client = new Paho.MQTT.Client(host, port, path, connId);
         client.onConnectionLost = onConnectionLost;
         client.onMessageArrived = onMessageArrived;
 
-        client.connect({
+        let willMessage = null;
+        try {
+          willMessage = new Paho.MQTT.Message(JSON.stringify({
+            type: "PLAYER_LEAVE",
+            playerId: clientId,
+            senderId: clientId,
+            msgId: clientId + "_will_" + Math.random().toString(36).substring(2, 8)
+          }));
+          willMessage.destinationName = `games/headbands/${currentRoom}`;
+          willMessage.qos = 1;
+        } catch (e) { willMessage = null; }
+
+        const connectOpts = {
           useSSL: true,
           timeout: 5,
           keepAliveInterval: 30,
-          cleanSession: false,
+          cleanSession: true,
           onSuccess: onConnectSuccess,
           onFailure: onConnectFailure
-        });
+        };
+        if (willMessage) connectOpts.willMessage = willMessage;
+        client.connect(connectOpts);
       } else {
         console.warn("Paho MQTT library not ready yet.");
       }
@@ -1529,6 +1647,10 @@
     publishMessage({
       type: "REQUEST_SYNC"
     });
+
+    if (heartbeatInterval) clearInterval(heartbeatInterval);
+    heartbeatInterval = setInterval(presenceTick, HEARTBEAT_MS);
+    presenceTick();
 
     if (gameState.status && gameState.status !== "lobby") {
       syncToActiveGameState();
@@ -1603,8 +1725,19 @@
 
   function handleNetworkMessage(data) {
     if (data.senderId === clientId) return;
+    if (data.type !== "PLAYER_LEAVE") markSeen(data.senderId);
 
-    if (data.type === "REQUEST_SYNC") {
+    if (data.type === "HEARTBEAT") {
+      if (!gameState.hostId && data.hostId) gameState.hostId = data.hostId;
+      // If the host is in a different phase/round than us, we missed something: resync
+      if (isFromHost(data) && (data.status !== gameState.status || data.roundNumber !== gameState.roundNumber)) {
+        publishMessage({ type: "REQUEST_SYNC" });
+      }
+      if (!roomRoster[data.senderId]) publishMessage({ type: "REQUEST_SYNC" });
+    } else if (data.type === "PLAYER_LEAVE") {
+      if (data.playerId === data.senderId) delete lastSeen[data.playerId];
+      presenceTick();
+    } else if (data.type === "REQUEST_SYNC") {
       if (isCurrentUserHost()) {
         publishMessage({
           type: "ROOM_SYNC",
@@ -1613,21 +1746,67 @@
         });
       }
     } else if (data.type === "ROOM_SYNC") {
+      // Accept sync only from the host (or adopt host if we don't know one yet)
+      if (gameState.hostId && !isFromHost(data) && !(data.state && data.state.hostId === data.senderId)) return;
       if (data.roster) {
-        Object.assign(roomRoster, data.roster);
+        Object.keys(data.roster).forEach(id => {
+          if (id === clientId) {
+            const mine = roomRoster[clientId] || {};
+            roomRoster[clientId] = { ...data.roster[id], ...mine, score: data.roster[id].score !== undefined ? data.roster[id].score : mine.score };
+          } else {
+            if (!roomRoster[id]) markSeen(id); // grace period for newly learned players
+            roomRoster[id] = data.roster[id];
+          }
+        });
         if (gameState.status === "lobby") renderRosterUI();
       }
       if (data.state) {
-        Object.assign(gameState, data.state);
-        renderCategoryVotingUI();
-        updateSettingsUI();
-        renderPlayerHistoryUI();
-        if (data.state.status && data.state.status !== "lobby") {
-          syncToActiveGameState();
+        const incoming = { ...data.state };
+        delete incoming.nextTurnTimer;
+        const samePhase = incoming.status === gameState.status && incoming.roundNumber === gameState.roundNumber;
+        if (samePhase && gameState.status === "game") {
+          // Idempotent merge: keep my in-flight question/votes and action lock for the same turn
+          const sameTurn = incoming.speakerIndex === gameState.speakerIndex;
+          const localQ = gameState.activeQuestion;
+          const localTaken = gameState.turnActionTaken;
+          Object.assign(gameState, incoming);
+          if (sameTurn) {
+            if (!gameState.activeQuestion && localQ) gameState.activeQuestion = localQ;
+            else if (gameState.activeQuestion && localQ && gameState.activeQuestion.qId === localQ.qId) {
+              gameState.activeQuestion.votes = Object.assign({}, gameState.activeQuestion.votes || {}, localQ.votes || {});
+            }
+            gameState.turnActionTaken = localTaken || gameState.turnActionTaken;
+          }
+          updateTurnUI();
+          if (gameState.activeQuestion) showActiveQuestionLocally(true);
+          startTurnTimer();
+          renderPlayerHistoryUI();
+        } else if (samePhase && gameState.status === "assignment") {
+          const localWords = gameState.wordAssignments || {};
+          Object.assign(gameState, incoming);
+          gameState.wordAssignments = Object.assign({}, gameState.wordAssignments || {}, localWords);
+          updateAssignmentTallyUI();
+          checkIfAllWordsSubmitted();
+        } else if (samePhase) {
+          Object.assign(gameState, incoming);
+          renderCategoryVotingUI();
+          updateSettingsUI();
+          if (gameState.status === "lobby") renderRosterUI();
+        } else {
+          Object.assign(gameState, incoming);
+          renderCategoryVotingUI();
+          updateSettingsUI();
+          renderPlayerHistoryUI();
+          if (gameState.status === "lobby") {
+            enterLobbyLocally();
+          } else {
+            syncToActiveGameState();
+          }
         }
       }
     } else if (data.type === "PLAYER_JOIN") {
-      if (data.player && data.player.id) {
+      if (data.player && data.player.id && data.player.id === data.senderId) {
+        markSeen(data.player.id);
         if (roomRoster[data.player.id]) {
           const existing = roomRoster[data.player.id];
           roomRoster[data.player.id] = {
@@ -1640,11 +1819,8 @@
         } else {
           roomRoster[data.player.id] = data.player;
         }
-        const playerIds = Object.keys(roomRoster);
-        if (!gameState.hostId || !roomRoster[gameState.hostId]) {
-          gameState.hostId = playerIds[0];
-          if (roomRoster[playerIds[0]]) roomRoster[playerIds[0]].isHost = true;
-        }
+        // Joiners never claim host; only the creator's explicit hostId counts
+        roomRoster[data.player.id].isHost = data.player.id === gameState.hostId;
         if (gameState.status === "lobby") renderRosterUI();
         renderPlayerHistoryUI();
         if (isCurrentUserHost()) {
@@ -1656,20 +1832,31 @@
         }
       }
     } else if (data.type === "SETTINGS_UPDATE") {
-      if (data.selectedCategory) gameState.selectedCategory = data.selectedCategory;
-      if (data.roundTime !== undefined) gameState.roundTime = data.roundTime;
-      if (data.customCategories) gameState.customCategories = data.customCategories;
+      if (data.customCategories) {
+        if (!gameState.customCategories) gameState.customCategories = [];
+        data.customCategories.forEach(c => {
+          if (typeof c === "string" && !gameState.customCategories.includes(c)) gameState.customCategories.push(c);
+        });
+      }
+      if (isFromHost(data)) {
+        if (data.selectedCategory) gameState.selectedCategory = data.selectedCategory;
+        if (data.roundTime !== undefined) gameState.roundTime = data.roundTime;
+      }
       renderCategoryVotingUI();
       updateSettingsUI();
     } else if (data.type === "CATEGORY_VOTE") {
+      if (data.playerId !== data.senderId) return;
       if (!gameState.categoryVotes) gameState.categoryVotes = {};
       gameState.categoryVotes[data.playerId] = data.categoryName;
       renderCategoryVotingUI();
     } else if (data.type === "START_ASSIGNMENT") {
+      if (!isFromHost(data)) return;
       gameState = data.state;
       if (data.roster) Object.assign(roomRoster, data.roster);
       startAssignmentLocally();
     } else if (data.type === "WORD_SUBMITTED") {
+      if (data.authorId !== data.senderId) return;
+      if (gameState.targetMap && gameState.targetMap[data.authorId] !== data.targetId) return;
       if (!gameState.wordAssignments) gameState.wordAssignments = {};
       gameState.wordAssignments[data.targetId] = {
         authorId: data.authorId,
@@ -1679,39 +1866,62 @@
       updateAssignmentTallyUI();
       checkIfAllWordsSubmitted();
     } else if (data.type === "START_GAME") {
+      if (!isFromHost(data)) return;
       gameState = data.state;
       if (data.roster) Object.assign(roomRoster, data.roster);
       startGameLocally();
     } else if (data.type === "SUBMIT_QUESTION") {
+      const speakerId = (gameState.speakerOrder || [])[gameState.speakerIndex];
+      if (!data.question || data.question.authorId !== data.senderId || data.senderId !== speakerId) return;
       gameState.activeQuestion = data.question;
+      gameState.turnActionTaken = true;
       showActiveQuestionLocally();
       renderPlayerHistoryUI();
     } else if (data.type === "QUESTION_VOTE") {
+      if (data.playerId !== data.senderId) return;
       if (gameState.activeQuestion) {
+        if (data.qId && gameState.activeQuestion.qId !== data.qId) return;
         if (!gameState.activeQuestion.votes) gameState.activeQuestion.votes = {};
         gameState.activeQuestion.votes[data.playerId] = data.response;
         updateQuestionVotesUI();
         renderPlayerHistoryUI();
         checkIfAllVotesCast();
       }
+    } else if (data.type === "GUESS_SUBMIT") {
+      // Host judges guesses
+      if (isCurrentUserHost()) judgeGuess(data.senderId, data.guess);
     } else if (data.type === "GUESS_RESULT") {
+      if (!isFromHost(data)) return;
       handleGuessResult(data);
+    } else if (data.type === "PLAYER_PEEKED") {
+      if (data.playerId !== data.senderId) return;
+      applyPeek(data.playerId);
+    } else if (data.type === "REQUEST_PASS_TURN") {
+      const speakerId = (gameState.speakerOrder || [])[gameState.speakerIndex];
+      if (isCurrentUserHost() && data.senderId === speakerId && gameState.status === "game") {
+        passTurnToNextPlayer();
+      }
     } else if (data.type === "NEXT_TURN") {
+      if (!isFromHost(data)) return;
       if (data.archivedQuestion || gameState.activeQuestion) {
         archiveQuestion(data.archivedQuestion || gameState.activeQuestion);
       }
-      if (gameState.nextTurnTimer) {
-        clearTimeout(gameState.nextTurnTimer);
-        gameState.nextTurnTimer = null;
+      if (nextTurnTimer) {
+        clearTimeout(nextTurnTimer);
+        nextTurnTimer = null;
       }
       gameState.speakerIndex = data.speakerIndex;
+      gameState.turnEndsAt = data.turnEndsAt || null;
       gameState.activeQuestion = null;
       gameState.turnActionTaken = false;
+      pendingGuess = false;
       const box = document.getElementById("question-display-box");
       if (box) box.style.display = "none";
       updateTurnUI();
+      startTurnTimer();
       renderPlayerHistoryUI();
     } else if (data.type === "REVEAL_ALL") {
+      if (!isFromHost(data)) return;
       if (gameState.activeQuestion) {
         archiveQuestion(gameState.activeQuestion);
       }
@@ -1719,9 +1929,8 @@
       if (data.roster) Object.assign(roomRoster, data.roster);
       showRecapLocally();
     } else if (data.type === "RETURN_TO_LOBBY") {
-      gameState.status = "lobby";
-      switchScreen("lobby-screen");
-      renderRosterUI();
+      if (!isFromHost(data)) return;
+      enterLobbyLocally();
     }
   }
 
@@ -1739,11 +1948,8 @@
   }
 
   function isCurrentUserHost() {
-    if (gameState.hostId && gameState.hostId === clientId) return true;
-    if (roomRoster[clientId] && roomRoster[clientId].isHost) return true;
-    const playerIds = Object.keys(roomRoster);
-    if (playerIds.length > 0 && playerIds[0] === clientId) return true;
-    return false;
+    // Explicit synced hostId (set by creator, adopted by joiners from ROOM_SYNC), with presence failover
+    return getEffectiveHostId() === clientId;
   }
 
   function switchScreen(screenId) {
@@ -1853,7 +2059,7 @@
   }
 
   function renderRosterUI() {
-    const players = Object.values(roomRoster);
+    const players = Object.values(roomRoster).filter(p => isPlayerActive(p.id));
     const grid = document.getElementById("roster-grid");
     if (!grid) return;
     grid.innerHTML = "";
@@ -1867,12 +2073,12 @@
     if (guestWaitMsg) guestWaitMsg.style.display = isMeHost ? "none" : "block";
 
     players.forEach(p => {
-      const isHost = p.id === gameState.hostId || (players[0] && players[0].id === p.id);
+      const isHost = p.id === getEffectiveHostId();
       const isMe = p.id === clientId;
       const div = document.createElement("div");
       div.className = `player-tile ${isHost ? 'is-host' : ''} ${isMe ? 'is-me' : ''}`;
       div.innerHTML = `
-        <div class="player-avatar">${p.avatar}</div>
+        <div class="player-avatar">${escapeHTML(p.avatar)}</div>
         <div class="player-tile-name">${escapeHTML(p.name)}</div>
         <div class="player-tile-tag">${isHost ? '👑 Host' : (isMe ? 'You' : 'Player')}</div>
       `;
@@ -1997,7 +2203,8 @@
 
   function requestStartAssignment() {
     initAudio();
-    const players = Object.values(roomRoster);
+    if (!isCurrentUserHost()) return; // host-only
+    const players = Object.values(roomRoster).filter(p => isPlayerActive(p.id));
     if (players.length < 2 && !confirm("Recommended at least 2 players. Continue for testing?")) {
       return;
     }
@@ -2006,14 +2213,13 @@
     const votes = gameState.categoryVotes || {};
     const voteCounts = {};
     Object.values(votes).forEach(cName => { voteCounts[cName] = (voteCounts[cName] || 0) + 1; });
-    let maxV = -1;
     let chosenName = gameState.selectedCategory ? gameState.selectedCategory.name : PREMADE_CATEGORIES[0].name;
-    Object.keys(voteCounts).forEach(cName => {
-      if (voteCounts[cName] > maxV) {
-        maxV = voteCounts[cName];
-        chosenName = cName;
-      }
-    });
+    const maxV = Math.max(0, ...Object.values(voteCounts));
+    const tied = Object.keys(voteCounts).filter(cName => voteCounts[cName] === maxV && maxV > 0);
+    if (tied.length > 0) {
+      // Random tie-break between top categories
+      chosenName = tied[Math.floor(Math.random() * tied.length)];
+    }
 
     const all = getAllCategories();
     const resolvedCategory = all.find(c => c.name === chosenName) || PREMADE_CATEGORIES[0];
@@ -2036,6 +2242,12 @@
     gameState.playerHistories = {};
     gameState.speakerIndex = 0;
     gameState.speakerOrder = shuffledIds;
+    gameState.peekedPlayers = {};
+    gameState.activeQuestion = null;
+    gameState.turnActionTaken = false;
+    gameState.turnEndsAt = null;
+    gameState.categoryVotes = {}; // clear votes each round
+    startGameScheduled = false;
 
     publishMessage({
       type: "START_ASSIGNMENT",
@@ -2047,26 +2259,33 @@
   }
 
   function startAssignmentLocally() {
+    renderedPhaseKey = currentPhaseKey();
+    clearTurnTimer();
     switchScreen("assignment-screen");
     playChime();
 
     const targetMap = gameState.targetMap || {};
-    myAssignedTargetId = targetMap[clientId] || Object.keys(roomRoster).find(id => id !== clientId) || clientId;
+    const isSpectator = !targetMap[clientId];
+    myAssignedTargetId = targetMap[clientId] || null;
 
     const targetPlayer = roomRoster[myAssignedTargetId] || { name: "Your Friend", avatar: "👤" };
-    document.getElementById("assignment-target-name").innerText = `${targetPlayer.avatar} ${targetPlayer.name}`;
+    document.getElementById("assignment-target-name").innerText = isSpectator
+      ? "👀 Spectating (you'll join next round)"
+      : `${targetPlayer.avatar} ${targetPlayer.name}`;
     document.getElementById("assignment-category-tag").innerText = `Category: ${gameState.selectedCategory.name}`;
 
+    const alreadySubmitted = !isSpectator && gameState.wordAssignments && gameState.wordAssignments[myAssignedTargetId] &&
+      gameState.wordAssignments[myAssignedTargetId].authorId === clientId;
     const input = document.getElementById("secret-word-input");
     if (input) {
-      input.value = "";
-      input.disabled = false;
-      input.focus();
+      input.value = alreadySubmitted ? gameState.wordAssignments[myAssignedTargetId].word : "";
+      input.disabled = isSpectator || alreadySubmitted;
+      if (!input.disabled) input.focus();
     }
     const btn = document.getElementById("submit-word-btn");
     if (btn) {
-      btn.disabled = false;
-      btn.innerText = "Submit Secret Word ✓";
+      btn.disabled = isSpectator || alreadySubmitted;
+      btn.innerText = isSpectator ? "Spectating this round" : (alreadySubmitted ? "Word Submitted ✓" : "Submit Secret Word ✓");
     }
 
     shuffleInspirationChips();
@@ -2096,6 +2315,7 @@
   }
 
   function submitSecretWord() {
+    if (!myAssignedTargetId || gameState.status !== "assignment") return; // spectators can't submit
     const input = document.getElementById("secret-word-input");
     const word = input ? input.value.trim() : "";
     if (!word) {
@@ -2129,27 +2349,61 @@
     checkIfAllWordsSubmitted();
   }
 
+  // Only authors in targetMap who are still present count toward the start condition
+  function getWordSubmissionCounts() {
+    const targetMap = gameState.targetMap || {};
+    const words = gameState.wordAssignments || {};
+    const authors = Object.keys(targetMap).filter(isPlayerActive);
+    const submitted = authors.filter(a => words[targetMap[a]] && words[targetMap[a]].authorId === a);
+    return { total: authors.length, count: submitted.length, anyWords: Object.keys(words).length };
+  }
+
   function updateAssignmentTallyUI() {
-    const total = Object.keys(roomRoster).length;
-    const count = Object.keys(gameState.wordAssignments || {}).length;
+    const { total, count, anyWords } = getWordSubmissionCounts();
     const tally = document.getElementById("assignment-status-tally");
     if (tally) tally.innerText = `${count} / ${total} Players Submitted`;
+    const forceBtn = document.getElementById("force-start-game-btn");
+    if (forceBtn) forceBtn.style.display = (isCurrentUserHost() && anyWords > 0 && count < total) ? "block" : "none";
   }
 
   function checkIfAllWordsSubmitted() {
-    const total = Object.keys(roomRoster).length;
-    const count = Object.keys(gameState.wordAssignments || {}).length;
+    if (gameState.status !== "assignment") return;
+    const { total, count } = getWordSubmissionCounts();
     if (isCurrentUserHost() && count >= total && total > 0) {
-      setTimeout(() => {
-        gameState.status = "game";
-        publishMessage({
-          type: "START_GAME",
-          state: gameState,
-          roster: roomRoster
-        });
-        startGameLocally();
-      }, 800);
+      beginGameFromAssignment();
     }
+  }
+
+  // Host-only: move from word writing to the game (also used by host force-proceed)
+  function beginGameFromAssignment() {
+    if (!isCurrentUserHost() || gameState.status !== "assignment" || startGameScheduled) return;
+    startGameScheduled = true;
+    setTimeout(() => {
+      startGameScheduled = false;
+      if (gameState.status !== "assignment" || !isCurrentUserHost()) return;
+      const words = gameState.wordAssignments || {};
+      // Only players who received a word take part; others spectate this round
+      const order = (gameState.speakerOrder || []).filter(id => words[id]);
+      if (order.length === 0) return;
+      gameState.speakerOrder = order;
+      gameState.speakerIndex = 0;
+      gameState.status = "game";
+      gameState.activeQuestion = null;
+      gameState.turnActionTaken = false;
+      gameState.turnEndsAt = gameState.roundTime > 0 ? Date.now() + gameState.roundTime * 1000 : null;
+      publishMessage({
+        type: "START_GAME",
+        state: gameState,
+        roster: roomRoster
+      });
+      startGameLocally();
+    }, 800);
+  }
+
+  function forceStartGame() {
+    if (!isCurrentUserHost()) return;
+    if (!confirm("Start now? Players without a word will spectate this round.")) return;
+    beginGameFromAssignment();
   }
 
   /* =========================================================================
@@ -2157,20 +2411,34 @@
      ========================================================================= */
   let selectedTurnMode = "question";
 
-  function startGameLocally() {
+  let renderedPhaseKey = null;
+  let renderedTurnKey = null;
+  function currentPhaseKey() {
+    return `${gameState.status}|${gameState.roundNumber}`;
+  }
+
+  function startGameLocally(fromSync = false) {
+    renderedPhaseKey = currentPhaseKey();
+    renderedTurnKey = null;
     switchScreen("game-screen");
-    playVictorySound();
+    if (!fromSync) playVictorySound();
 
     if (!gameState.solvedPlayers) gameState.solvedPlayers = {};
     if (!gameState.eliminatedPlayers) gameState.eliminatedPlayers = {};
+    if (!gameState.peekedPlayers) gameState.peekedPlayers = {};
     if (!gameState.playerHistories) gameState.playerHistories = {};
     activeHistoryPlayerId = clientId;
-    gameState.turnActionTaken = false;
-    gameState.activeQuestion = null;
-    if (gameState.nextTurnTimer) {
-      clearTimeout(gameState.nextTurnTimer);
-      gameState.nextTurnTimer = null;
+    pendingGuess = false;
+    if (!fromSync) {
+      gameState.turnActionTaken = false;
+      gameState.activeQuestion = null;
     }
+    if (nextTurnTimer) {
+      clearTimeout(nextTurnTimer);
+      nextTurnTimer = null;
+    }
+    const qBox = document.getElementById("question-display-box");
+    if (qBox) qBox.style.display = "none";
 
     document.getElementById("hud-category-name").innerText = `Category: ${gameState.selectedCategory.name}`;
     const hostEndBtn = document.getElementById("host-conclude-btn");
@@ -2178,7 +2446,43 @@
 
     renderHeadbandsGrid();
     updateTurnUI();
+    if (gameState.activeQuestion) showActiveQuestionLocally(true);
+    startTurnTimer();
     renderPlayerHistoryUI();
+  }
+
+  /* Per-turn question timer (host-driven, synced end timestamp) */
+  function clearTurnTimer() {
+    if (turnTimerInterval) {
+      clearInterval(turnTimerInterval);
+      turnTimerInterval = null;
+    }
+  }
+
+  function startTurnTimer() {
+    clearTurnTimer();
+    const el = document.getElementById("hud-turn-timer");
+    if (!gameState.turnEndsAt || gameState.status !== "game") {
+      if (el) el.style.display = "none";
+      return;
+    }
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((gameState.turnEndsAt - Date.now()) / 1000));
+      if (el) {
+        el.style.display = "block";
+        const mins = Math.floor(left / 60);
+        const secs = left % 60;
+        el.innerText = `⏱️ ${mins}:${secs < 10 ? '0' : ''}${secs} left this turn`;
+        el.style.color = left <= 10 ? "var(--no-red)" : "#a1a1a6";
+      }
+      if (left <= 0) {
+        clearTurnTimer();
+        // Host advances the turn when time runs out
+        if (isCurrentUserHost() && gameState.status === "game") passTurnToNextPlayer();
+      }
+    };
+    tick();
+    turnTimerInterval = setInterval(tick, 1000);
   }
 
   function renderHeadbandsGrid() {
@@ -2189,8 +2493,19 @@
     const myCluesBtn = document.getElementById("btn-view-my-clues");
     const isMySolved = gameState.solvedPlayers && gameState.solvedPlayers[clientId];
     const isMyEliminated = gameState.eliminatedPlayers && gameState.eliminatedPlayers[clientId];
+    const isMyPeeked = gameState.peekedPlayers && gameState.peekedPlayers[clientId];
 
-    if (isMySolved && myAssignment) {
+    if (!myAssignment || !isParticipant(clientId)) {
+      myHeadbandEl.className = "headband-word-tag hidden-word";
+      myHeadbandEl.innerText = "👀 Spectating this round";
+      if (myDescEl) myDescEl.innerText = "You joined mid-round. You'll get a headband next round!";
+      if (btnPeek) btnPeek.style.display = "none";
+    } else if (isMyPeeked && !isMySolved && !isMyEliminated) {
+      myHeadbandEl.className = "headband-word-tag eliminated";
+      myHeadbandEl.innerText = `👁️ "${myAssignment.word}" (GAVE UP)`;
+      if (myDescEl) myDescEl.innerText = "You peeked at your word, so you can't guess or score this round. You can still answer others' questions!";
+      if (btnPeek) btnPeek.style.display = "none";
+    } else if (isMySolved && myAssignment) {
       myHeadbandEl.className = "headband-word-tag solved";
       myHeadbandEl.innerText = `🎉 "${myAssignment.word}" (SOLVED!)`;
       if (myDescEl) myDescEl.innerHTML = `<span style="color:var(--yes-green); font-weight:700;">🎉 You solved your headband! Help others guess theirs by voting on their questions!</span>`;
@@ -2224,11 +2539,13 @@
 
     Object.values(roomRoster).forEach(p => {
       if (p.id === clientId) return; // Don't duplicate self in other grid
+      if (!isParticipant(p.id)) return; // spectators have no headband
 
       const assignment = gameState.wordAssignments ? gameState.wordAssignments[p.id] : null;
       const wordText = assignment ? assignment.word : "???";
       const isSolved = gameState.solvedPlayers && gameState.solvedPlayers[p.id];
       const isEliminated = gameState.eliminatedPlayers && gameState.eliminatedPlayers[p.id];
+      const isPeeked = gameState.peekedPlayers && gameState.peekedPlayers[p.id];
       const isTurn = p.id === activeSpeakerId;
 
       const pHistory = (gameState.playerHistories && gameState.playerHistories[p.id]) || [];
@@ -2248,6 +2565,12 @@
         cardClass += " is-eliminated";
         tagClass += " eliminated";
         statusHtml = `<span style="color:var(--no-red); font-weight:800;">❌ OUT (Eliminated)</span>`;
+      } else if (isPeeked) {
+        cardClass += " is-eliminated";
+        tagClass += " eliminated";
+        statusHtml = `<span style="color:#8e8e93; font-weight:800;">👁️ Gave Up (Peeked)</span>`;
+      } else if (!isPlayerActive(p.id)) {
+        statusHtml = `<span style="color:#8e8e93; font-weight:600;">📴 Disconnected</span>`;
       } else {
         if (isTurn) {
           cardClass += " is-active-turn";
@@ -2261,7 +2584,7 @@
       card.id = `headband-card-${p.id}`;
       card.innerHTML = `
         <div class="headband-strap"></div>
-        <div class="player-avatar">${p.avatar}</div>
+        <div class="player-avatar">${escapeHTML(p.avatar)}</div>
         <div style="font-weight:700; font-size:0.9rem; margin-bottom:2px;">${escapeHTML(p.name)}</div>
         <div class="${tagClass}">
           ${escapeHTML(wordText)}
@@ -2269,7 +2592,7 @@
         <div style="font-size:0.72rem; margin-top:2px;">
           ${statusHtml}
         </div>
-        <button class="btn-card-history" onclick="viewPlayerHistoryTab('${p.id}')">
+        <button class="btn-card-history" onclick="viewPlayerHistoryTab('${escapeHTML(p.id)}')">
           📜 Clues (${pHistoryCount})
         </button>
       `;
@@ -2304,24 +2627,18 @@
     const order = gameState.speakerOrder || Object.keys(roomRoster);
     if (!order || order.length === 0) return;
 
-    // Check remaining active players (neither solved nor eliminated)
-    const remainingEligible = order.filter(id => 
-      !(gameState.solvedPlayers && gameState.solvedPlayers[id]) &&
-      !(gameState.eliminatedPlayers && gameState.eliminatedPlayers[id])
-    );
+    // Check remaining players (not solved / eliminated / gave up, and still present)
+    const remainingEligible = order.filter(id => !isPlayerDone(id) && isPlayerActive(id));
 
     if (remainingEligible.length === 0) {
       if (isCurrentUserHost()) concludeRound();
       return;
     }
 
-    // If current speaker is solved or eliminated, advance
+    // If current speaker is done or departed, the host advances
     const activeSpeakerId = order[gameState.speakerIndex];
-    const isSpeakerSolved = gameState.solvedPlayers && gameState.solvedPlayers[activeSpeakerId];
-    const isSpeakerEliminated = gameState.eliminatedPlayers && gameState.eliminatedPlayers[activeSpeakerId];
-
-    if (isSpeakerSolved || isSpeakerEliminated) {
-      if (isCurrentUserHost()) {
+    if (isPlayerDone(activeSpeakerId) || !isPlayerActive(activeSpeakerId)) {
+      if (isCurrentUserHost() && !nextTurnTimer) {
         passTurnToNextPlayer();
         return;
       }
@@ -2330,7 +2647,8 @@
     const activePlayer = roomRoster[activeSpeakerId] || { name: "Player", avatar: "👤" };
     const isMyTurn = activeSpeakerId === clientId;
     const isMeSolved = gameState.solvedPlayers && gameState.solvedPlayers[clientId];
-    const isMeEliminated = gameState.eliminatedPlayers && gameState.eliminatedPlayers[clientId];
+    const isMeEliminated = (gameState.eliminatedPlayers && gameState.eliminatedPlayers[clientId]) ||
+      (gameState.peekedPlayers && gameState.peekedPlayers[clientId]);
 
     const hudPlayer = document.getElementById("hud-turn-player");
     if (hudPlayer) {
@@ -2344,7 +2662,18 @@
     const myControls = document.getElementById("my-turn-controls");
     const otherHint = document.getElementById("other-turn-hint");
 
-    if (isMyTurn && !isMeSolved && !isMeEliminated) {
+    // Only reset the turn controls when a new turn starts (resync must not wipe them)
+    const turnKey = getTurnKey();
+    const isNewTurn = turnKey !== renderedTurnKey;
+    renderedTurnKey = turnKey;
+
+    if (isMyTurn && !isMeSolved && !isMeEliminated && (!isNewTurn || gameState.turnActionTaken)) {
+      if (myControls) myControls.style.display = "block";
+      if (otherHint) otherHint.style.display = "none";
+      const locked = gameState.turnActionTaken || pendingGuess;
+      const tabs = document.getElementById("turn-action-tabs");
+      if (tabs) tabs.style.pointerEvents = locked ? "none" : "auto";
+    } else if (isMyTurn && !isMeSolved && !isMeEliminated) {
       if (myControls) myControls.style.display = "block";
       if (otherHint) otherHint.style.display = "none";
 
@@ -2370,8 +2699,10 @@
       if (myControls) myControls.style.display = "none";
       if (otherHint) {
         otherHint.style.display = "block";
-        if (isMeEliminated) {
-          otherHint.innerHTML = `<span style="color:var(--no-red); font-weight:700;">❌ You are eliminated from guessing.</span> You can see your word above, and can vote Yes / No / Sometimes on others' questions!`;
+        if (!isParticipant(clientId)) {
+          otherHint.innerText = "👀 You're spectating this round and will join next round.";
+        } else if (isMeEliminated) {
+          otherHint.innerHTML = `<span style="color:var(--no-red); font-weight:700;">❌ You are out of guessing this round.</span> You can see your word above, and can vote Yes / No / Sometimes on others' questions!`;
         } else if (isMeSolved) {
           otherHint.innerHTML = `<span style="color:var(--yes-green); font-weight:700;">🎉 You solved your headband!</span> Help others by voting Yes / No / Sometimes on their questions!`;
         } else {
@@ -2389,7 +2720,8 @@
   }
 
   function submitMyQuestion() {
-    if (gameState.turnActionTaken) return;
+    if (gameState.turnActionTaken || pendingGuess) return;
+    if ((gameState.speakerOrder || [])[gameState.speakerIndex] !== clientId || isPlayerDone(clientId)) return;
     const input = document.getElementById("my-question-input");
     const text = input ? input.value.trim() : "";
     if (!text) {
@@ -2432,7 +2764,7 @@
     renderPlayerHistoryUI();
   }
 
-  function showActiveQuestionLocally() {
+  function showActiveQuestionLocally(fromSync = false) {
     if (!gameState.activeQuestion) return;
     const box = document.getElementById("question-display-box");
     box.style.display = "block";
@@ -2444,21 +2776,27 @@
     const countdownEl = document.getElementById("vote-countdown-status");
     if (countdownEl) countdownEl.style.display = "none";
 
-    // Reset vote buttons styling
+    // Reset vote buttons styling (keep my existing answer highlighted)
     document.querySelectorAll(".btn-vote-resp").forEach(b => b.classList.remove("selected"));
+    const myResp = q.votes && q.votes[clientId];
+    if (myResp) {
+      const sel = document.getElementById(`btn-resp-${myResp}`);
+      if (sel) sel.classList.add("selected");
+    }
 
-    // If I asked the question, hide my voting buttons (I'm listening!)
+    // If I asked the question (or I'm spectating), hide my voting buttons
     const isMeAuthor = q.authorId === clientId;
     const voterPanel = document.getElementById("voter-buttons-panel");
-    if (voterPanel) voterPanel.style.display = isMeAuthor ? "none" : "block";
+    if (voterPanel) voterPanel.style.display = (isMeAuthor || !isParticipant(clientId)) ? "none" : "block";
 
-    playTone(659.25, 0.15, 'sine', 0.2);
+    if (!fromSync) playTone(659.25, 0.15, 'sine', 0.2);
     updateQuestionVotesUI();
     renderPlayerHistoryUI();
   }
 
   function castQuestionResponse(response) {
     if (!gameState.activeQuestion) return;
+    if (gameState.activeQuestion.authorId === clientId || !isParticipant(clientId)) return;
     if (!gameState.activeQuestion.votes) gameState.activeQuestion.votes = {};
 
     gameState.activeQuestion.votes[clientId] = response;
@@ -2474,6 +2812,7 @@
     publishMessage({
       type: "QUESTION_VOTE",
       playerId: clientId,
+      qId: gameState.activeQuestion.qId,
       response: response
     });
 
@@ -2500,10 +2839,10 @@
 
   function checkIfAllVotesCast() {
     if (!gameState.activeQuestion) return;
-    // Eligible voters are everyone except the question author
-    const eligibleVoters = Object.keys(roomRoster).filter(id => id !== gameState.activeQuestion.authorId);
+    // Eligible voters: present participants except the question author
+    const eligibleVoters = getEligibleVoterIds(gameState.activeQuestion.authorId);
     const votes = gameState.activeQuestion.votes || {};
-    const votesCount = Object.keys(votes).length;
+    const votesCount = eligibleVoters.filter(id => votes[id]).length;
 
     if (votesCount >= eligibleVoters.length && eligibleVoters.length > 0) {
       // All answers in! Show countdown and auto advance
@@ -2513,11 +2852,13 @@
         countdownEl.innerText = "✓ All answers in! Advancing to next player in 2s...";
       }
 
-      if (!gameState.nextTurnTimer) {
+      if (!nextTurnTimer) {
         playChime();
-        gameState.nextTurnTimer = setTimeout(() => {
-          gameState.nextTurnTimer = null;
-          if (gameState.activeQuestion && (gameState.activeQuestion.authorId === clientId || isCurrentUserHost())) {
+        const qId = gameState.activeQuestion.qId;
+        nextTurnTimer = setTimeout(() => {
+          nextTurnTimer = null;
+          // Host-only advance (avoids double NEXT_TURN)
+          if (gameState.activeQuestion && gameState.activeQuestion.qId === qId && isCurrentUserHost()) {
             passTurnToNextPlayer();
           }
         }, 2200);
@@ -2525,8 +2866,28 @@
     }
   }
 
+  // Normalized exact match: lowercase, strip accents/punctuation/leading articles, tolerate simple plural 's'
+  function normalizeGuessText(str) {
+    let t = String(str || "").toLowerCase();
+    try { t = t.normalize("NFD").replace(/[\u0300-\u036f]/g, ""); } catch (e) {}
+    t = t.replace(/&/g, " and ").replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+    t = t.replace(/^(a|an|the)\s+/, "");
+    return t;
+  }
+
+  function isGuessCorrect(guess, actual) {
+    const g = normalizeGuessText(guess);
+    const a = normalizeGuessText(actual);
+    if (!g || !a) return false;
+    if (g === a) return true;
+    if (g.replace(/\s/g, "") === a.replace(/\s/g, "")) return true;
+    // Simple plural tolerance on the whole phrase ("cat" == "cats", "box" == "boxes")
+    return g === a + "s" || a === g + "s" || g === a + "es" || a === g + "es";
+  }
+
   function submitMyGuess() {
-    if (gameState.turnActionTaken) return;
+    if (gameState.turnActionTaken || pendingGuess) return;
+    if ((gameState.speakerOrder || [])[gameState.speakerIndex] !== clientId || isPlayerDone(clientId)) return;
     const input = document.getElementById("my-guess-input");
     const guess = input ? input.value.trim() : "";
     if (!guess) {
@@ -2535,10 +2896,8 @@
       return;
     }
 
-    const myAssignment = (gameState.wordAssignments && gameState.wordAssignments[clientId]);
-    if (!myAssignment) return;
-
     gameState.turnActionTaken = true;
+    pendingGuess = true;
 
     // Lock UI: 1 action per turn allowed
     const btnGuess = document.getElementById("btn-guess-submit");
@@ -2546,31 +2905,43 @@
     if (input) input.disabled = true;
     const tabs = document.getElementById("turn-action-tabs");
     if (tabs) tabs.style.pointerEvents = "none";
+    const banner = document.getElementById("action-submitted-banner");
+    if (banner) {
+      banner.style.display = "block";
+      banner.innerText = "🎯 Guess sent! Waiting for the host to judge...";
+    }
 
-    const actualWord = myAssignment.word.toLowerCase().replace(/^(a|an|the)\s+/, "").trim();
-    const cleanGuess = guess.toLowerCase().replace(/^(a|an|the)\s+/, "").trim();
+    // The host judges guesses; guests send the guess and wait for GUESS_RESULT
+    if (isCurrentUserHost()) {
+      judgeGuess(clientId, guess);
+    } else {
+      publishMessage({ type: "GUESS_SUBMIT", guess: guess });
+    }
+  }
 
-    const isCorrect = cleanGuess === actualWord || actualWord.includes(cleanGuess) || cleanGuess.includes(actualWord);
-
-    publishMessage({
+  // Host-only: validate a guess and broadcast the result
+  function judgeGuess(playerId, guess) {
+    if (!isCurrentUserHost() || gameState.status !== "game") return;
+    const speakerId = (gameState.speakerOrder || [])[gameState.speakerIndex];
+    if (playerId !== speakerId || isPlayerDone(playerId)) return;
+    const assignment = gameState.wordAssignments && gameState.wordAssignments[playerId];
+    if (!assignment || typeof guess !== "string" || !guess.trim()) return;
+    const player = roomRoster[playerId] || { name: "Player" };
+    const result = {
       type: "GUESS_RESULT",
-      playerId: clientId,
-      playerName: playerName,
-      guess: guess,
-      actualWord: myAssignment.word,
-      isCorrect: isCorrect
-    });
-
-    handleGuessResult({
-      playerId: clientId,
-      playerName: playerName,
-      guess: guess,
-      actualWord: myAssignment.word,
-      isCorrect: isCorrect
-    });
+      playerId: playerId,
+      playerName: player.name,
+      guess: guess.trim().slice(0, 80),
+      actualWord: assignment.word,
+      isCorrect: isGuessCorrect(guess, assignment.word)
+    };
+    publishMessage({ ...result });
+    handleGuessResult(result);
   }
 
   function handleGuessResult(data) {
+    if (data.playerId === clientId) pendingGuess = false;
+    if (isPlayerDone(data.playerId)) return; // duplicate result
     if (!gameState.playerHistories) gameState.playerHistories = {};
     if (!gameState.playerHistories[data.playerId]) gameState.playerHistories[data.playerId] = [];
     gameState.playerHistories[data.playerId].push({
@@ -2607,15 +2978,14 @@
     renderHeadbandsGrid();
     renderPlayerHistoryUI();
 
-    // After brief reveal pause, auto-advance to next player
-    if (!gameState.nextTurnTimer) {
-      gameState.nextTurnTimer = setTimeout(() => {
-        gameState.nextTurnTimer = null;
-        if (data.playerId === clientId || isCurrentUserHost()) {
-          passTurnToNextPlayer();
-        }
-      }, 2800);
-    }
+    // After brief reveal pause, the host auto-advances to the next player
+    if (nextTurnTimer) clearTimeout(nextTurnTimer);
+    nextTurnTimer = setTimeout(() => {
+      nextTurnTimer = null;
+      if (isCurrentUserHost() && gameState.status === "game") {
+        passTurnToNextPlayer();
+      }
+    }, 2800);
   }
 
   /* =========================================================================
@@ -2738,7 +3108,7 @@
       tabBtn.className = `history-tab-btn ${isSelected ? 'active' : ''}`;
       tabBtn.onclick = () => selectHistoryPlayer(pid);
       tabBtn.innerHTML = `
-        <span>${isMe ? "🌟 You" : `${p.avatar} ${escapeHTML(p.name)}`}${statusIcon}</span>
+        <span>${isMe ? "🌟 You" : `${escapeHTML(p.avatar)} ${escapeHTML(p.name)}`}${statusIcon}</span>
         <span class="tab-count-badge">${count}</span>
       `;
       tabsContainer.appendChild(tabBtn);
@@ -2765,7 +3135,7 @@
     if (headerContainer) {
       headerContainer.innerHTML = `
         <div style="display: flex; align-items: center; gap: 8px;">
-          <span style="font-size: 1.4rem;">${targetPlayer.avatar}</span>
+          <span style="font-size: 1.4rem;">${escapeHTML(targetPlayer.avatar)}</span>
           <div>
             <div style="font-weight: 800; font-size: 0.95rem; color: #fff;">
               ${isTargetMe ? "Your Personal Clue Log" : `${escapeHTML(targetPlayer.name)}'s Clue Log`}
@@ -2811,8 +3181,8 @@
         else if (v === 'maybe') maybe++;
       });
 
-      // Eligible voters (everyone except question author)
-      const eligibleVoters = playerIds.filter(id => id !== activeHistoryPlayerId);
+      // Eligible voters (present participants except question author)
+      const eligibleVoters = getEligibleVoterIds(activeHistoryPlayerId);
 
       const liveCard = document.createElement("div");
       liveCard.className = "history-entry-card is-live";
@@ -2835,9 +3205,9 @@
             if (resp) {
               const chipClass = resp === 'yes' ? 'yes' : (resp === 'no' ? 'no' : 'maybe');
               const text = resp === 'yes' ? '🟢 YES' : (resp === 'no' ? '🔴 NO' : '🟡 SOMETIMES');
-              return `<div class="history-voter-chip ${chipClass}"><span>${vp.avatar} ${escapeHTML(vp.name)}:</span><strong>${text}</strong></div>`;
+              return `<div class="history-voter-chip ${chipClass}"><span>${escapeHTML(vp.avatar)} ${escapeHTML(vp.name)}:</span><strong>${text}</strong></div>`;
             } else {
-              return `<div class="history-voter-chip pending"><span>${vp.avatar} ${escapeHTML(vp.name)}:</span><strong>⏳ Thinking...</strong></div>`;
+              return `<div class="history-voter-chip pending"><span>${escapeHTML(vp.avatar)} ${escapeHTML(vp.name)}:</span><strong>⏳ Thinking...</strong></div>`;
             }
           }).join('')}
         </div>
@@ -2882,7 +3252,7 @@
             ${voters.length > 0 ? voters.map(v => {
               const chipClass = v.response === 'yes' ? 'yes' : (v.response === 'no' ? 'no' : 'maybe');
               const text = v.response === 'yes' ? '🟢 YES' : (v.response === 'no' ? '🔴 NO' : '🟡 SOMETIMES');
-              return `<div class="history-voter-chip ${chipClass}"><span>${v.avatar} ${escapeHTML(v.name)}:</span><strong>${text}</strong></div>`;
+              return `<div class="history-voter-chip ${chipClass}"><span>${escapeHTML(v.avatar)} ${escapeHTML(v.name)}:</span><strong>${text}</strong></div>`;
             }).join('') : '<span style="font-size:0.75rem; color:#8e8e93;">No individual answers recorded</span>'}
           </div>
         `;
@@ -2925,25 +3295,29 @@
   }
 
   function passTurnToNextPlayer() {
+    if (gameState.status !== "game") return;
+    // Only the host advances turns; the current speaker may request a pass
+    if (!isCurrentUserHost()) {
+      const speakerId = (gameState.speakerOrder || [])[gameState.speakerIndex];
+      if (speakerId === clientId) publishMessage({ type: "REQUEST_PASS_TURN" });
+      return;
+    }
     if (gameState.activeQuestion) {
       archiveQuestion(gameState.activeQuestion);
     }
     const box = document.getElementById("question-display-box");
     if (box) box.style.display = "none";
 
-    if (gameState.nextTurnTimer) {
-      clearTimeout(gameState.nextTurnTimer);
-      gameState.nextTurnTimer = null;
+    if (nextTurnTimer) {
+      clearTimeout(nextTurnTimer);
+      nextTurnTimer = null;
     }
 
     const order = gameState.speakerOrder || Object.keys(roomRoster);
     if (!order || order.length === 0) return;
 
-    // Remaining eligible players who are neither solved nor eliminated
-    const remainingEligible = order.filter(id => 
-      !(gameState.solvedPlayers && gameState.solvedPlayers[id]) && 
-      !(gameState.eliminatedPlayers && gameState.eliminatedPlayers[id])
-    );
+    // Remaining eligible players: not solved / eliminated / gave up, and still present
+    const remainingEligible = order.filter(id => !isPlayerDone(id) && isPlayerActive(id));
 
     // If nobody left to guess/ask, game round concludes!
     if (remainingEligible.length === 0) {
@@ -2959,9 +3333,7 @@
     for (let i = 1; i <= order.length; i++) {
       const idx = (gameState.speakerIndex + i) % order.length;
       const pid = order[idx];
-      const isSolved = gameState.solvedPlayers && gameState.solvedPlayers[pid];
-      const isEliminated = gameState.eliminatedPlayers && gameState.eliminatedPlayers[pid];
-      if (!isSolved && !isEliminated) {
+      if (!isPlayerDone(pid) && isPlayerActive(pid)) {
         nextIndex = idx;
         found = true;
         break;
@@ -2977,15 +3349,33 @@
     gameState.speakerIndex = nextIndex;
     gameState.activeQuestion = null;
     gameState.turnActionTaken = false;
+    gameState.turnEndsAt = gameState.roundTime > 0 ? Date.now() + gameState.roundTime * 1000 : null;
+    renderedTurnKey = null;
 
     publishMessage({
       type: "NEXT_TURN",
       speakerIndex: gameState.speakerIndex,
+      turnEndsAt: gameState.turnEndsAt,
       archivedQuestion: previousQuestion
     });
 
     updateTurnUI();
+    startTurnTimer();
     renderPlayerHistoryUI();
+  }
+
+  // Mark a player as having given up (peeked): no points, can't guess, turn skipped
+  function applyPeek(playerId) {
+    if (!gameState.peekedPlayers) gameState.peekedPlayers = {};
+    if (gameState.peekedPlayers[playerId]) return;
+    gameState.peekedPlayers[playerId] = true;
+    renderHeadbandsGrid();
+    updateTurnUI();
+    renderPlayerHistoryUI();
+    const speakerId = (gameState.speakerOrder || [])[gameState.speakerIndex];
+    if (isCurrentUserHost() && speakerId === playerId && gameState.status === "game") {
+      passTurnToNextPlayer();
+    }
   }
 
   function togglePeekModal() {
@@ -2995,6 +3385,12 @@
       modal.style.display = "none";
     } else {
       const myAssignment = (gameState.wordAssignments && gameState.wordAssignments[clientId]);
+      if (!myAssignment || gameState.status !== "game") return;
+      if (!isPlayerDone(clientId)) {
+        if (!confirm("Give up and peek? You won't be able to guess or earn points this round.")) return;
+        publishMessage({ type: "PLAYER_PEEKED", playerId: clientId });
+        applyPeek(clientId);
+      }
       document.getElementById("peek-word-content").innerText = myAssignment ? `"${myAssignment.word}"` : "???";
       modal.style.display = "flex";
     }
@@ -3004,17 +3400,20 @@
      8. PHASE 3: ROUND RECAP & SCOREBOARD
      ========================================================================= */
   function concludeRound() {
+    if (!isCurrentUserHost() || gameState.status !== "game") return; // host-only
+    clearTurnTimer();
     if (gameState.activeQuestion) {
       archiveQuestion(gameState.activeQuestion);
     }
     const box = document.getElementById("question-display-box");
     if (box) box.style.display = "none";
 
-    if (gameState.nextTurnTimer) {
-      clearTimeout(gameState.nextTurnTimer);
-      gameState.nextTurnTimer = null;
+    if (nextTurnTimer) {
+      clearTimeout(nextTurnTimer);
+      nextTurnTimer = null;
     }
     gameState.status = "recap";
+    gameState.activeQuestion = null;
     publishMessage({
       type: "REVEAL_ALL",
       state: gameState,
@@ -3024,6 +3423,9 @@
   }
 
   function showRecapLocally() {
+    renderedPhaseKey = currentPhaseKey();
+    clearTurnTimer();
+    if (nextTurnTimer) { clearTimeout(nextTurnTimer); nextTurnTimer = null; }
     switchScreen("recap-screen");
     playVictorySound();
     fireConfetti();
@@ -3034,7 +3436,9 @@
 
     Object.keys(roomRoster).forEach(pId => {
       const p = roomRoster[pId];
+      if (gameState.speakerOrder && gameState.speakerOrder.length && !gameState.speakerOrder.includes(pId)) return; // spectators
       const assignment = gameState.wordAssignments ? gameState.wordAssignments[pId] : null;
+      const isPeeked = gameState.peekedPlayers && gameState.peekedPlayers[pId];
       const isSolved = gameState.solvedPlayers && gameState.solvedPlayers[pId];
       const isEliminated = gameState.eliminatedPlayers && gameState.eliminatedPlayers[pId];
 
@@ -3043,6 +3447,8 @@
         statusHtml = `<span style="color:var(--yes-green); font-weight:800; font-size:1.05rem;">🎉 Guessed (+100)</span>`;
       } else if (isEliminated) {
         statusHtml = `<span style="color:var(--no-red); font-weight:800; font-size:0.95rem;">❌ Eliminated<br><span style="font-size:0.75rem; color:#8e8e93; font-weight:normal;">Guessed: "${escapeHTML(isEliminated.guess)}"</span></span>`;
+      } else if (isPeeked) {
+        statusHtml = `<span style="color:#8e8e93; font-weight:700;">👁️ Gave Up</span>`;
       } else {
         statusHtml = `<span style="color:#8e8e93; font-weight:700;">Unsolved</span>`;
       }
@@ -3051,7 +3457,7 @@
       div.className = "score-row";
       div.innerHTML = `
         <div>
-          <div style="font-weight:700;">${p.avatar} ${escapeHTML(p.name)}'s Word:</div>
+          <div style="font-weight:700;">${escapeHTML(p.avatar)} ${escapeHTML(p.name)}'s Word:</div>
           <div style="font-size:1.15rem; font-weight:800; color:var(--accent-gold);">${assignment ? escapeHTML(assignment.word) : "???"}</div>
           <div style="font-size:0.75rem; color:#8e8e93;">Written by ${assignment ? escapeHTML(assignment.authorName) : "Friend"}</div>
         </div>
@@ -3065,7 +3471,7 @@
     // Scoreboard
     const sb = document.getElementById("recap-scoreboard");
     sb.innerHTML = "";
-    const sorted = Object.values(roomRoster).sort((a, b) => b.score - a.score);
+    const sorted = Object.values(roomRoster).sort((a, b) => (b.score || 0) - (a.score || 0));
     const medals = ["🥇", "🥈", "🥉"];
 
     sorted.forEach((p, idx) => {
@@ -3074,36 +3480,54 @@
       row.innerHTML = `
         <div style="display:flex; align-items:center; gap:8px;">
           <span>${medals[idx] || "🎖️"}</span>
-          <span style="font-weight:700;">${p.avatar} ${escapeHTML(p.name)}</span>
+          <span style="font-weight:700;">${escapeHTML(p.avatar)} ${escapeHTML(p.name)}</span>
         </div>
-        <span style="font-weight:800; color:var(--accent-gold);">${p.score} pts</span>
+        <span style="font-weight:800; color:var(--accent-gold);">${Number(p.score) || 0} pts</span>
       `;
       sb.appendChild(row);
     });
 
     const nextBtn = document.getElementById("next-round-btn");
     if (nextBtn) nextBtn.style.display = isCurrentUserHost() ? "block" : "none";
+    const lobbyBtn = document.getElementById("return-lobby-btn");
+    if (lobbyBtn) lobbyBtn.style.display = isCurrentUserHost() ? "block" : "none";
   }
 
   function startNextRound() {
-    if (!isCurrentUserHost()) return;
+    if (!isCurrentUserHost() || gameState.status !== "recap") return;
     gameState.roundNumber++;
     requestStartAssignment();
   }
 
   function returnToLobby() {
+    if (!isCurrentUserHost()) return; // host-only
     publishMessage({ type: "RETURN_TO_LOBBY" });
+    enterLobbyLocally();
+  }
+
+  function enterLobbyLocally() {
+    clearTurnTimer();
+    if (nextTurnTimer) { clearTimeout(nextTurnTimer); nextTurnTimer = null; }
     gameState.status = "lobby";
     gameState.playerHistories = {};
+    gameState.activeQuestion = null;
+    renderedPhaseKey = currentPhaseKey();
     switchScreen("lobby-screen");
+    const entryBox = document.getElementById("entry-box");
+    if (entryBox) entryBox.style.display = "none";
+    const roomDashboard = document.getElementById("room-dashboard");
+    if (roomDashboard) roomDashboard.style.display = "block";
     renderRosterUI();
+    renderCategoryVotingUI();
   }
 
   function syncToActiveGameState() {
+    // Idempotent: only (re-)enter a phase if it differs from what is already rendered
+    if (renderedPhaseKey === currentPhaseKey()) return;
     if (gameState.status === "assignment") {
       startAssignmentLocally();
     } else if (gameState.status === "game") {
-      startGameLocally();
+      startGameLocally(true);
     } else if (gameState.status === "recap") {
       showRecapLocally();
     }

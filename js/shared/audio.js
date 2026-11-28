@@ -128,5 +128,6 @@
   global.playVictoryFanfare = playVictoryFanfare;
   global.setAudioMuted = setMuted;
   global.toggleAudioMuted = toggleMuted;
+  global.isAudioMuted = () => isMuted;
 
 })(typeof window !== 'undefined' ? window : this);

@@ -1024,7 +1024,7 @@
       team: "town",
       icon: "🏛️",
       badgeClass: "town",
-      desc: "Town Leader. Your vote counts as 2 votes during daytime eliminations once revealed.",
+      desc: "Town Leader. During the day you may publicly reveal yourself as Mayor. Once revealed, everyone knows your role and your vote counts as 2.",
       nightPrompt: "You have no night action. Rest up for tomorrow's debates.",
       hasNightAction: false
     },
@@ -1146,14 +1146,15 @@
   let client = null;
   let isConnected = false;
   let currentRoom = "";
+  // Per-tab identity (sessionStorage) so multiple tabs act as separate players.
   let savedClientId = null;
   try {
-    savedClientId = localStorage.getItem("party_games_client_id");
+    savedClientId = sessionStorage.getItem("party_mafia_client_id");
   } catch(e) {}
   if (!savedClientId) {
     savedClientId = "usr_" + Math.random().toString(36).substring(2, 9);
     try {
-      localStorage.setItem("party_games_client_id", savedClientId);
+      sessionStorage.setItem("party_mafia_client_id", savedClientId);
     } catch(e) {}
   }
   const clientId = savedClientId;
@@ -1186,12 +1187,105 @@
     return AVATARS[Math.abs(hash) % AVATARS.length];
   }
 
+  // Host is ONLY the explicit, synced gameState.hostId (set by room creator,
+  // adopted by joiners from ROOM_SYNC, or self-claimed after a timeout).
   function isCurrentUserHost() {
-    if (gameState.hostId && gameState.hostId === clientId) return true;
-    const playerIds = Object.keys(roomRoster);
-    if (playerIds.length > 0 && playerIds[0] === clientId) return true;
-    return false;
+    return !!gameState.hostId && gameState.hostId === clientId;
   }
+
+  /* ---- Presence / phase bookkeeping ---- */
+  const PRESENCE_TIMEOUT_MS = 15000;
+  const lastSeen = {}; // playerId -> timestamp of last message (0 = left)
+  let connectedAt = 0;
+  let hostClaimTimer = null;
+  let localPhaseKey = "";     // phase this client has currently entered locally
+  let startedNightKey = "";   // host: night already started (gameId|night)
+  let resolvedNightKey = "";  // host: night already resolved
+  let scheduledNightKey = ""; // host: early night resolve already scheduled
+  let resolvedDayKey = "";
+  let scheduledDayKey = "";
+  let revealTimerInterval = null;
+  let nightLocked = false;
+
+  function isPresent(id) {
+    if (id === clientId) return true;
+    const t = lastSeen[id];
+    if (t === undefined) return true; // unknown yet: grace
+    return t > 0 && (Date.now() - t) < PRESENCE_TIMEOUT_MS;
+  }
+
+  function phaseKey(s) {
+    return `${s.gameId || ""}|${s.status}|${s.nightCount}|${s.roundNumber}`;
+  }
+
+  function mergeRoster(r) {
+    if (!r) return;
+    Object.keys(r).forEach(id => {
+      if (lastSeen[id] === undefined) lastSeen[id] = Date.now();
+    });
+    Object.assign(roomRoster, r);
+  }
+
+  // Convert sender's phaseEndsAt into local clock using sender's sentAt.
+  function adoptState(s, data) {
+    if (!s) return;
+    if (s.phaseEndsAt && data && data.sentAt) {
+      s.phaseEndsAt = Date.now() + (s.phaseEndsAt - data.sentAt);
+    }
+    gameState = s;
+  }
+
+  function broadcastRoomSync(target) {
+    const msg = { type: "ROOM_SYNC", roster: roomRoster, state: gameState };
+    if (target) msg.target = target;
+    publishMessage(msg);
+  }
+
+  function claimHost() {
+    gameState.hostId = clientId;
+    Object.values(roomRoster).forEach(p => { p.isHost = p.id === clientId; });
+    if (gameState.status === "lobby") renderLobbyRoster();
+    broadcastRoomSync();
+  }
+
+  function getVoteWeight(voterId) {
+    const v = roomRoster[voterId];
+    if (!v || !v.isAlive || !v.role || v.spectator) return 0;
+    return (v.role === "MAYOR" && v.mayorRevealed) ? 2 : 1;
+  }
+
+  function tallyVotes(votes) {
+    const tally = {};
+    Object.keys(votes || {}).forEach(voterId => {
+      const w = getVoteWeight(voterId);
+      if (w > 0) tally[votes[voterId]] = (tally[votes[voterId]] || 0) + w;
+    });
+    return tally;
+  }
+
+  // Heartbeat: presence + host housekeeping + host failover
+  setInterval(() => {
+    if (!client || !isConnected || !currentRoom) return;
+    publishMessage({ type: "HEARTBEAT" });
+
+    if (isCurrentUserHost()) {
+      if (gameState.status === "lobby") {
+        let changed = false;
+        Object.keys(roomRoster).forEach(id => {
+          if (!isPresent(id)) { delete roomRoster[id]; changed = true; }
+        });
+        if (changed) { renderLobbyRoster(); broadcastRoomSync(); }
+      } else if (gameState.status === "night") {
+        checkAllNightActionsSubmitted();
+      } else if (gameState.status === "day") {
+        checkAllDayVotesSubmitted();
+      }
+    } else if (gameState.hostId && !isPresent(gameState.hostId) && Date.now() - connectedAt > PRESENCE_TIMEOUT_MS) {
+      // Host gone: lowest present id takes over
+      const candidates = Object.keys(roomRoster).filter(id => id !== gameState.hostId && isPresent(id)).sort();
+      if (candidates[0] === clientId) claimHost();
+    }
+  }, 5000);
 
   let reconnectTimer = null;
   function connectToRoom(code) {
@@ -1222,15 +1316,26 @@
           }
         } catch(e) {}
 
-        client = new Paho.MQTT.Client(host, port, path, clientId);
+        const connId = clientId + "_" + Math.random().toString(36).substring(2, 8);
+        client = new Paho.MQTT.Client(host, port, path, connId);
         client.onConnectionLost = onConnectionLost;
         client.onMessageArrived = onMessageArrived;
+
+        // Last will: broker announces our departure on unclean disconnect
+        const will = new Paho.MQTT.Message(JSON.stringify({
+          type: "PLAYER_LEAVE",
+          senderId: clientId,
+          msgId: `${clientId}_will_${Date.now()}`
+        }));
+        will.destinationName = `games/mafia/${currentRoom}`;
+        will.qos = 1;
 
         client.connect({
           useSSL: true,
           timeout: 5,
-          keepAliveInterval: 30,
-          cleanSession: false,
+          keepAliveInterval: 15,
+          cleanSession: true,
+          willMessage: will,
           onSuccess: onConnectSuccess,
           onFailure: onConnectFailure
         });
@@ -1260,9 +1365,18 @@
       }
     });
 
+    connectedAt = Date.now();
     publishMessage({ type: "REQUEST_SYNC" });
 
-    if (gameState.status && gameState.status !== "lobby") {
+    // Joiners never self-assign host unless nobody answers within a timeout
+    if (hostClaimTimer) clearTimeout(hostClaimTimer);
+    if (!gameState.hostId) {
+      hostClaimTimer = setTimeout(() => {
+        if (!gameState.hostId && isConnected) claimHost();
+      }, 4000);
+    }
+
+    if (gameState.status && gameState.status !== "lobby" && phaseKey(gameState) !== localPhaseKey) {
       syncToActiveGameState();
     }
   }
@@ -1303,12 +1417,16 @@
   });
   window.addEventListener("focus", checkAndRestoreConnection);
   window.addEventListener("pageshow", checkAndRestoreConnection);
+  window.addEventListener("pagehide", () => {
+    try { publishMessage({ type: "PLAYER_LEAVE" }); } catch(e) {}
+  });
 
   const seenMessageIds = new Set();
   function publishMessage(payload) {
     if (!client || !isConnected) return;
     try {
       payload.senderId = clientId;
+      payload.sentAt = Date.now();
       payload.msgId = `${clientId}_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
       const message = new Paho.MQTT.Message(JSON.stringify(payload));
       message.destinationName = `games/mafia/${currentRoom}`;
@@ -1332,29 +1450,50 @@
       }
 
       if (data.senderId === clientId) return; // avoid self-echo
+      if (data.senderId && data.type !== "PLAYER_LEAVE") lastSeen[data.senderId] = Date.now();
       handleNetworkMessage(data);
     } catch (e) {}
   }
 
   function handleNetworkMessage(data) {
-    if (data.type === "REQUEST_SYNC") {
+    if (data.type === "HEARTBEAT") {
+      return;
+    } else if (data.type === "PLAYER_LEAVE") {
+      const id = data.senderId;
+      if (!id) return;
+      lastSeen[id] = 0;
+      if (gameState.status === "lobby") {
+        if (roomRoster[id]) delete roomRoster[id];
+        renderLobbyRoster();
+      } else if (isCurrentUserHost()) {
+        if (gameState.status === "night") checkAllNightActionsSubmitted();
+        else if (gameState.status === "day") checkAllDayVotesSubmitted();
+      }
+    } else if (data.type === "REQUEST_SYNC") {
       if (isCurrentUserHost()) {
-        publishMessage({
-          type: "ROOM_SYNC",
-          roster: roomRoster,
-          state: gameState
-        });
+        // Reply only to the requester
+        broadcastRoomSync(data.senderId);
       }
     } else if (data.type === "ROOM_SYNC") {
-      if (data.roster) {
-        Object.assign(roomRoster, data.roster);
-        if (gameState.status === "lobby") renderLobbyRoster();
+      if (data.target && data.target !== clientId) return;
+      if (!data.state || !data.state.hostId) return;
+      // Only accept sync from the host the state names
+      if (data.senderId !== data.state.hostId) return;
+      if (isCurrentUserHost() && data.senderId !== clientId) {
+        // Two hosts (e.g. simultaneous timeout claims): lower id wins
+        if (clientId < data.senderId) { broadcastRoomSync(); return; }
       }
-      if (data.state) {
-        gameState = data.state;
-        if (gameState.status && gameState.status !== "lobby") {
-          syncToActiveGameState();
-        }
+      if (hostClaimTimer) { clearTimeout(hostClaimTimer); hostClaimTimer = null; }
+      mergeRoster(data.roster);
+      adoptState(data.state, data);
+      if (gameState.status === "lobby") {
+        renderLobbyRoster();
+      } else if (phaseKey(gameState) !== localPhaseKey) {
+        // Out of date: enter the phase
+        syncToActiveGameState();
+      } else if (gameState.status === "day") {
+        // Already in this phase: refresh tallies only (no timer/selection reset)
+        renderDayVotingGrid();
       }
     } else if (data.type === "PLAYER_JOIN") {
       if (data.player && data.player.id) {
@@ -1368,31 +1507,23 @@
             role: existing.role || data.player.role,
             isAlive: existing.isAlive !== undefined ? existing.isAlive : data.player.isAlive
           };
+        } else if (gameState.status && gameState.status !== "lobby") {
+          // Mid-game joiner: spectator (not alive, no role, no vote)
+          roomRoster[data.player.id] = { ...data.player, role: null, isAlive: false, spectator: true, isHost: false };
         } else {
-          roomRoster[data.player.id] = data.player;
-        }
-        const pids = Object.keys(roomRoster);
-        if (!gameState.hostId || !roomRoster[gameState.hostId]) {
-          gameState.hostId = pids[0];
-          if (roomRoster[pids[0]]) roomRoster[pids[0]].isHost = true;
+          roomRoster[data.player.id] = { ...data.player, isHost: false };
         }
         if (gameState.status === "lobby") renderLobbyRoster();
-        if (isCurrentUserHost()) {
-          publishMessage({
-            type: "ROOM_SYNC",
-            roster: roomRoster,
-            state: gameState
-          });
-        }
+        if (isCurrentUserHost()) broadcastRoomSync();
       }
-    } else if (data.type === "START_GAME") {
-      gameState = data.state;
-      if (data.roster) Object.assign(roomRoster, data.roster);
-      startRoleRevealPhase();
+    } else if (data.type === "START_GAME" || data.type === "REMATCH") {
+      if (data.roster) mergeRoster(data.roster);
+      adoptState(data.state, data);
+      if (phaseKey(gameState) !== localPhaseKey) startRoleRevealPhase();
     } else if (data.type === "START_NIGHT") {
-      gameState = data.state;
-      if (data.roster) Object.assign(roomRoster, data.roster);
-      startNightPhaseLocally();
+      if (data.roster) mergeRoster(data.roster);
+      adoptState(data.state, data);
+      if (phaseKey(gameState) !== localPhaseKey) startNightPhaseLocally();
     } else if (data.type === "MAFIA_TARGET_PREVIEW") {
       const me = roomRoster[clientId];
       if (me && ROLES[me.role] && ROLES[me.role].team === "mafia") {
@@ -1402,29 +1533,34 @@
       }
     } else if (data.type === "NIGHT_ACTION_UPDATE") {
       if (!gameState.nightActions) gameState.nightActions = {};
+      if (data.playerId !== data.senderId) return;
+      if (gameState.nightActions[data.playerId]) return; // already locked in
       gameState.nightActions[data.playerId] = data.targetId;
       // If host, check if all night actions are submitted
       if (isCurrentUserHost()) checkAllNightActionsSubmitted();
     } else if (data.type === "DAY_VERDICT") {
-      if (data.roster) Object.assign(roomRoster, data.roster);
+      if (data.roster) mergeRoster(data.roster);
       showDayVerdictModal(data.title, data.message, data.isGameOver, data.winner);
     } else if (data.type === "START_DAY") {
-      gameState = data.state;
-      if (data.roster) Object.assign(roomRoster, data.roster);
-      startDayPhaseLocally();
+      if (data.roster) mergeRoster(data.roster);
+      adoptState(data.state, data);
+      if (phaseKey(gameState) !== localPhaseKey) startDayPhaseLocally();
     } else if (data.type === "DAY_VOTE_UPDATE") {
       if (!gameState.dayVotes) gameState.dayVotes = {};
+      if (data.voterId !== data.senderId) return;
       gameState.dayVotes[data.voterId] = data.targetId;
       renderDayVotingGrid();
       if (isCurrentUserHost()) checkAllDayVotesSubmitted();
+    } else if (data.type === "MAYOR_REVEAL") {
+      const p = roomRoster[data.senderId];
+      if (p && p.role === "MAYOR" && p.isAlive) {
+        p.mayorRevealed = true;
+        if (gameState.status === "day") renderDayVotingGrid();
+      }
     } else if (data.type === "GAME_OVER") {
-      gameState = data.state;
-      if (data.roster) Object.assign(roomRoster, data.roster);
+      if (data.roster) mergeRoster(data.roster);
+      adoptState(data.state, data);
       showGameOverLocally();
-    } else if (data.type === "REMATCH") {
-      gameState = data.state;
-      if (data.roster) Object.assign(roomRoster, data.roster);
-      startRoleRevealPhase();
     }
   }
 
@@ -1536,7 +1672,7 @@
     if (countEl) countEl.innerText = players.length;
 
     players.forEach(p => {
-      const isHost = p.id === gameState.hostId || (players[0] && players[0].id === p.id);
+      const isHost = p.id === gameState.hostId;
       const isMe = p.id === clientId;
       const tile = document.createElement("div");
       tile.className = `roster-tile ${isHost ? 'is-host' : ''} ${isMe ? 'is-me' : ''}`;
@@ -1596,6 +1732,8 @@
      ========================================================================== */
   function requestStartGame() {
     if (!isCurrentUserHost()) return;
+    // Drop departed players before dealing roles
+    Object.keys(roomRoster).forEach(id => { if (!isPresent(id)) delete roomRoster[id]; });
     const players = Object.values(roomRoster);
     if (players.length < 4) {
       alert("At least 4 players are required to start Mafia!");
@@ -1613,12 +1751,20 @@
     players.forEach((p, idx) => {
       p.role = assignedRoles[idx];
       p.isAlive = true;
+      p.spectator = false;
+      p.shotsUsed = 0;
+      p.mayorRevealed = false;
     });
 
+    gameState.gameId = Math.random().toString(36).substring(2, 10);
     gameState.status = "reveal";
     gameState.roundNumber = 1;
     gameState.nightCount = 1;
     gameState.winner = null;
+    gameState.nightActions = {};
+    gameState.dayVotes = {};
+    gameState.lastNightReport = { deaths: [], healed: false, message: "" };
+    gameState.phaseEndsAt = Date.now() + 10000;
 
     publishMessage({
       type: "START_GAME",
@@ -1631,8 +1777,17 @@
 
   function startRoleRevealPhase() {
     switchScreen("role-reveal-screen");
+    localPhaseKey = phaseKey(gameState);
+    lastDoctorSelfHealNight = null; // reset per game (rematch)
+    if (revealTimerInterval) { clearInterval(revealTimerInterval); revealTimerInterval = null; }
     const me = roomRoster[clientId];
-    if (!me || !me.role) return;
+    if (!me || !me.role) {
+      const nameEl0 = document.getElementById("role-card-name");
+      const descEl0 = document.getElementById("role-card-desc");
+      if (nameEl0) nameEl0.innerText = "Spectator";
+      if (descEl0) descEl0.innerText = "You joined mid-game. Watch this round; you'll be dealt in on the rematch.";
+      return;
+    }
 
     const roleInfo = ROLES[me.role];
     const cardEl = document.getElementById("my-role-card");
@@ -1660,7 +1815,7 @@
     if (roleInfo.team === "mafia" && partnersEl) {
       const fellowMafia = Object.values(roomRoster)
         .filter(p => p.id !== clientId && ROLES[p.role] && ROLES[p.role].team === "mafia")
-        .map(p => `${p.avatar} ${p.name} (${ROLES[p.role].name})`);
+        .map(p => `${p.avatar} ${escapeHTML(p.name)} (${ROLES[p.role].name})`);
 
       if (fellowMafia.length > 0) {
         partnersEl.style.display = "block";
@@ -1674,16 +1829,20 @@
     }
 
     // 10s auto-advance or button click
-    let timeLeft = 10;
+    const endsAt = gameState.phaseEndsAt || (Date.now() + 10000);
     const cdMsg = document.getElementById("reveal-countdown-msg");
     const readyBtn = document.getElementById("reveal-ready-btn");
-    if (readyBtn) readyBtn.style.display = "inline-flex";
+    if (readyBtn) {
+      readyBtn.style.display = "inline-flex";
+      readyBtn.disabled = false;
+    }
 
-    const revealTimer = setInterval(() => {
-      timeLeft--;
+    revealTimerInterval = setInterval(() => {
+      const timeLeft = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
       if (cdMsg) cdMsg.innerText = `Night falls in ${timeLeft}s...`;
       if (timeLeft <= 0) {
-        clearInterval(revealTimer);
+        clearInterval(revealTimerInterval);
+        revealTimerInterval = null;
         if (isCurrentUserHost()) advanceToNightPhase();
       }
     }, 1000);
@@ -1707,8 +1866,15 @@
   let selectedNightTargetId = null;
 
   function advanceToNightPhase() {
+    if (!isCurrentUserHost()) return;
+    // Idempotent per night number
+    const key = `${gameState.gameId || ""}|${gameState.nightCount}`;
+    if (startedNightKey === key) return;
+    startedNightKey = key;
+
     gameState.status = "night";
     gameState.nightTimer = 25;
+    gameState.phaseEndsAt = Date.now() + 25000;
     gameState.nightActions = {};
 
     publishMessage({
@@ -1723,8 +1889,13 @@
   function startNightPhaseLocally() {
     switchScreen("night-screen");
     playNightChime();
+    localPhaseKey = phaseKey(gameState);
+    if (revealTimerInterval) { clearInterval(revealTimerInterval); revealTimerInterval = null; }
 
-    selectedNightTargetId = null;
+    // Restore a locked-in action if the host already has one for us
+    const priorAction = (gameState.nightActions || {})[clientId];
+    selectedNightTargetId = priorAction || null;
+    nightLocked = !!priorAction;
     mafiaPartnerSelections = {};
 
     const nightNumText = document.getElementById("night-number-text");
@@ -1748,9 +1919,9 @@
     }
 
     if (confirmBtn) {
-      confirmBtn.disabled = false;
-      confirmBtn.innerText = "Confirm Action";
-      confirmBtn.style.display = "none";
+      confirmBtn.disabled = nightLocked;
+      confirmBtn.innerText = nightLocked ? "✓ Action Locked In" : "Confirm Action";
+      confirmBtn.style.display = nightLocked ? "inline-flex" : "none";
     }
 
     if (isAlive && role && role.hasNightAction) {
@@ -1767,12 +1938,13 @@
 
     // Start night countdown
     if (nightCountdownInterval) clearInterval(nightCountdownInterval);
-    let secondsLeft = gameState.nightTimer || 25;
+    const nightEndsAt = gameState.phaseEndsAt || (Date.now() + (gameState.nightTimer || 25) * 1000);
     const timerEl = document.getElementById("night-timer");
-    if (timerEl) timerEl.innerText = secondsLeft;
+    const nightLeft = () => Math.max(0, Math.ceil((nightEndsAt - Date.now()) / 1000));
+    if (timerEl) timerEl.innerText = nightLeft();
 
     nightCountdownInterval = setInterval(() => {
-      secondsLeft--;
+      const secondsLeft = nightLeft();
       if (timerEl) timerEl.innerText = secondsLeft;
       if (secondsLeft <= 0) {
         clearInterval(nightCountdownInterval);
@@ -1821,10 +1993,17 @@
           disabledReason = "(No self-heal 2 nights in a row)";
         }
       } else if (role === ROLES.VIGILANTE) {
+        const meV = roomRoster[clientId];
         if (isSelf) {
           isInvalidTarget = true;
           disabledReason = "(You)";
+        } else if (meV && (meV.shotsUsed || 0) >= 1) {
+          isInvalidTarget = true;
+          disabledReason = "(Shot already used)";
         }
+      }
+      if (nightLocked && !isInvalidTarget) {
+        isInvalidTarget = true; // selection locked after confirm
       }
 
       const isPartnerPick = role.team === "mafia" && Object.values(mafiaPartnerSelections).includes(p.id);
@@ -1865,12 +2044,14 @@
       holdBtn.innerHTML = isHolding 
         ? "<span>✓ Holding Fire Tonight (Saved Shot)</span>" 
         : "<span>🎯 Hold Fire / Do Not Shoot Tonight</span>";
+      holdBtn.disabled = nightLocked;
       holdBtn.onclick = () => holdVigilanteShot();
       grid.appendChild(holdBtn);
     }
   }
 
   function holdVigilanteShot() {
+    if (nightLocked) return;
     selectedNightTargetId = "HOLD";
     const me = roomRoster[clientId];
     const role = me ? ROLES[me.role] : ROLES.VIGILANTE;
@@ -1885,6 +2066,7 @@
   }
 
   function selectNightTarget(targetId, role) {
+    if (nightLocked) return;
     selectedNightTargetId = targetId;
     renderNightTargetGrid(role);
 
@@ -1911,12 +2093,14 @@
   }
 
   function submitNightAction() {
-    if (!selectedNightTargetId) return;
+    if (!selectedNightTargetId || nightLocked) return;
     const me = roomRoster[clientId];
     const role = me ? ROLES[me.role] : null;
 
+    nightLocked = true;
     if (!gameState.nightActions) gameState.nightActions = {};
     gameState.nightActions[clientId] = selectedNightTargetId;
+    if (role) renderNightTargetGrid(role);
 
     // If Detective: Check good vs bad alignment accurately
     if (role === ROLES.DETECTIVE && selectedNightTargetId !== "HOLD") {
@@ -1975,12 +2159,17 @@
   }
 
   function checkAllNightActionsSubmitted() {
+    if (gameState.status !== "night") return;
+    const key = `${gameState.gameId || ""}|${gameState.nightCount}`;
+    if (resolvedNightKey === key || scheduledNightKey === key) return;
+    // Only connected, living players with night actions are awaited
     const livingActiveRoles = Object.values(roomRoster)
-      .filter(p => p.isAlive && ROLES[p.role] && ROLES[p.role].hasNightAction);
-
-    const actionCount = Object.keys(gameState.nightActions || {}).length;
-    if (actionCount >= livingActiveRoles.length) {
+      .filter(p => p.isAlive && isPresent(p.id) && ROLES[p.role] && ROLES[p.role].hasNightAction);
+    const actions = gameState.nightActions || {};
+    const submitted = livingActiveRoles.filter(p => actions[p.id]).length;
+    if (submitted >= livingActiveRoles.length) {
       // All submitted, speed up to sunrise!
+      scheduledNightKey = key;
       if (nightCountdownInterval) clearInterval(nightCountdownInterval);
       setTimeout(() => resolveNightAndAdvanceToDay(), 1500);
     }
@@ -1991,6 +2180,10 @@
      ========================================================================== */
   function resolveNightAndAdvanceToDay() {
     if (!isCurrentUserHost()) return;
+    if (gameState.status !== "night") return;
+    const nightKey = `${gameState.gameId || ""}|${gameState.nightCount}`;
+    if (resolvedNightKey === nightKey) return;
+    resolvedNightKey = nightKey;
     if (nightCountdownInterval) clearInterval(nightCountdownInterval);
 
     const actions = gameState.nightActions || {};
@@ -2035,6 +2228,9 @@
         skTargetId = targetId;
         skActorId = actor.id;
       } else if (actor.role === "VIGILANTE") {
+        // One shot per game
+        if ((actor.shotsUsed || 0) >= 1) return;
+        actor.shotsUsed = (actor.shotsUsed || 0) + 1;
         vigiTargetId = targetId;
         vigiActorId = actor.id;
       } else if (actor.role === "BODYGUARD") {
@@ -2141,6 +2337,7 @@
     // Advance to Day
     gameState.status = "day";
     gameState.dayTimer = 60;
+    gameState.phaseEndsAt = Date.now() + 60000;
     gameState.dayVotes = {};
 
     publishMessage({
@@ -2158,8 +2355,9 @@
   function startDayPhaseLocally() {
     switchScreen("day-screen");
     playSunriseChime();
+    localPhaseKey = phaseKey(gameState);
 
-    selectedDayVoteTargetId = null;
+    selectedDayVoteTargetId = (gameState.dayVotes || {})[clientId] || null;
     const dayNumText = document.getElementById("day-number-text");
     if (dayNumText) dayNumText.innerText = gameState.roundNumber;
 
@@ -2192,16 +2390,33 @@
       hostEndBox.style.display = isCurrentUserHost() ? "block" : "none";
     }
 
+    // Mayor reveal button (public reveal -> double vote)
+    let mayorBtn = document.getElementById("mayor-reveal-btn");
+    if (!mayorBtn && castBtn && castBtn.parentNode) {
+      mayorBtn = document.createElement("button");
+      mayorBtn.type = "button";
+      mayorBtn.id = "mayor-reveal-btn";
+      mayorBtn.className = "btn-secondary";
+      mayorBtn.style.marginTop = "10px";
+      mayorBtn.innerHTML = "<span>🏛️ Reveal Myself as Mayor (Vote x2)</span>";
+      mayorBtn.onclick = revealMayor;
+      castBtn.parentNode.insertBefore(mayorBtn, castBtn.nextSibling);
+    }
+    if (mayorBtn) {
+      mayorBtn.style.display = (isAlive && me.role === "MAYOR" && !me.mayorRevealed) ? "inline-flex" : "none";
+    }
+
     renderDayVotingGrid();
 
-    // Day timer countdown
+    // Day timer countdown (synced end timestamp)
     if (dayCountdownInterval) clearInterval(dayCountdownInterval);
-    let secondsLeft = gameState.dayTimer || 60;
+    const dayEndsAt = gameState.phaseEndsAt || (Date.now() + (gameState.dayTimer || 60) * 1000);
+    const dayLeft = () => Math.max(0, Math.ceil((dayEndsAt - Date.now()) / 1000));
     const timerEl = document.getElementById("day-timer");
-    if (timerEl) timerEl.innerText = secondsLeft;
+    if (timerEl) timerEl.innerText = dayLeft();
 
     dayCountdownInterval = setInterval(() => {
-      secondsLeft--;
+      const secondsLeft = dayLeft();
       if (timerEl) timerEl.innerText = secondsLeft;
       if (secondsLeft <= 0) {
         clearInterval(dayCountdownInterval);
@@ -2218,11 +2433,8 @@
     const livingPlayers = Object.values(roomRoster).filter(p => p.isAlive);
     const votes = gameState.dayVotes || {};
 
-    // Count votes per target
-    const voteCounts = {};
-    Object.values(votes).forEach(tgt => {
-      voteCounts[tgt] = (voteCounts[tgt] || 0) + 1;
-    });
+    // Count votes per target (same weighting as resolution)
+    const voteCounts = tallyVotes(votes);
 
     const me = roomRoster[clientId];
     const isAlive = me && me.isAlive;
@@ -2236,6 +2448,7 @@
       card.innerHTML = `
         <div class="target-avatar">${p.avatar}</div>
         <div class="target-name">${escapeHTML(p.name)}</div>
+        ${p.role === "MAYOR" && p.mayorRevealed ? `<div style="font-size: 0.72rem; color: #ffd60a; margin-top: 2px;">🏛️ Mayor (x2)</div>` : ''}
         ${count > 0 ? `<div class="vote-badge-counter">${count}</div>` : ''}
       `;
 
@@ -2290,11 +2503,28 @@
     if (isCurrentUserHost()) checkAllDayVotesSubmitted();
   }
 
-  function checkAllDayVotesSubmitted() {
-    const livingPlayers = Object.values(roomRoster).filter(p => p.isAlive);
-    const votesCast = Object.keys(gameState.dayVotes || {}).length;
+  function revealMayor() {
+    const me = roomRoster[clientId];
+    if (!me || me.role !== "MAYOR" || !me.isAlive || me.mayorRevealed) return;
+    if (!confirm("Publicly reveal yourself as Mayor? Everyone will know your role, and your vote will count as 2.")) return;
+    me.mayorRevealed = true;
+    publishMessage({ type: "MAYOR_REVEAL" });
+    const btn = document.getElementById("mayor-reveal-btn");
+    if (btn) btn.style.display = "none";
+    renderDayVotingGrid();
+  }
 
-    if (votesCast >= livingPlayers.length) {
+  function checkAllDayVotesSubmitted() {
+    if (gameState.status !== "day") return;
+    const key = `${gameState.gameId || ""}|${gameState.roundNumber}`;
+    if (resolvedDayKey === key || scheduledDayKey === key) return;
+    // Only connected, living, role-holding players are awaited
+    const voters = Object.values(roomRoster).filter(p => p.isAlive && p.role && !p.spectator && isPresent(p.id));
+    const votes = gameState.dayVotes || {};
+    const votesCast = voters.filter(p => votes[p.id]).length;
+
+    if (votesCast >= voters.length) {
+      scheduledDayKey = key;
       if (dayCountdownInterval) clearInterval(dayCountdownInterval);
       setTimeout(() => resolveDayVotesAndAdvance(), 1500);
     }
@@ -2313,21 +2543,17 @@
      ========================================================================== */
   function resolveDayVotesAndAdvance() {
     if (!isCurrentUserHost()) return;
+    if (gameState.status !== "day") return;
+    const dayKey = `${gameState.gameId || ""}|${gameState.roundNumber}`;
+    if (resolvedDayKey === dayKey) return;
+    resolvedDayKey = dayKey;
     if (dayCountdownInterval) clearInterval(dayCountdownInterval);
 
     playGavel();
 
     const votes = gameState.dayVotes || {};
-    const voteTally = {};
-    const livingPlayers = Object.values(roomRoster).filter(p => p.isAlive);
-
-    Object.keys(votes).forEach(voterId => {
-      const targetId = votes[voterId];
-      const voter = roomRoster[voterId];
-      // Mayor votes count as 2!
-      const weight = (voter && voter.role === "MAYOR") ? 2 : 1;
-      voteTally[targetId] = (voteTally[targetId] || 0) + weight;
-    });
+    // Revealed Mayor counts x2; dead/spectator votes count 0
+    const voteTally = tallyVotes(votes);
 
     let highestTarget = null;
     let highestCount = 0;
@@ -2350,12 +2576,14 @@
     if (!highestTarget || isTie || highestTarget === "SKIP") {
       eliminationMessage = isTie 
         ? "The vote resulted in a tie! The town could not reach a verdict. Nobody was eliminated."
-        : "The majority of the town voted to skip elimination today. Nobody was executed.";
+        : (highestTarget === "SKIP"
+          ? "Skipping received the most votes (plurality). Nobody was executed today."
+          : "No votes were cast. Nobody was executed today.");
     } else {
       eliminatedPlayer = roomRoster[highestTarget];
       if (eliminatedPlayer) {
         eliminatedPlayer.isAlive = false;
-        eliminationMessage = `By majority vote of the town, <strong>${escapeHTML(eliminatedPlayer.name)}</strong> has been executed! They were <strong>${ROLES[eliminatedPlayer.role]?.name || 'Citizen'}</strong>!`;
+        eliminationMessage = `With the most votes (plurality), <strong>${escapeHTML(eliminatedPlayer.name)}</strong> has been executed! They were <strong>${ROLES[eliminatedPlayer.role]?.name || 'Citizen'}</strong>!`;
 
         // Check if JESTER won!
         if (eliminatedPlayer.role === "JESTER") {
@@ -2445,8 +2673,10 @@
     const townCount = living.filter(p => ROLES[p.role]?.team === "town").length;
     const skCount = living.filter(p => p.role === "SERIAL_KILLER").length;
 
-    // Serial Killer solo win
-    if (skCount > 0 && living.length <= 2 && mafiaCount === 0) {
+    // Serial Killer solo win. Rule: when only the SK and one other player
+    // remain (including a lone Mafia member), the SK wins - day votes can only
+    // tie and the SK's night kill cannot be stopped, so it would stalemate.
+    if (skCount > 0 && living.length <= 2) {
       return "serial_killer";
     }
 
@@ -2465,6 +2695,7 @@
 
   function showGameOverLocally() {
     switchScreen("game-over-screen");
+    localPhaseKey = phaseKey(gameState);
     const win = gameState.winner || "town";
     const titleEl = document.getElementById("game-over-winner-title");
     const descEl = document.getElementById("game-over-winner-desc");
@@ -2499,9 +2730,9 @@
           <div style="display: flex; align-items: center; gap: 8px;">
             <span>${p.avatar}</span>
             <span style="font-weight: 700;">${escapeHTML(p.name)}</span>
-            ${!p.isAlive ? '<span style="color: #777; font-size: 0.8rem;">(Dead)</span>' : ''}
+            ${!p.role ? '<span style="color: #777; font-size: 0.8rem;">(Spectator)</span>' : (!p.isAlive ? '<span style="color: #777; font-size: 0.8rem;">(Dead)</span>' : '')}
           </div>
-          <span class="role-badge ${role.badgeClass}">${role.icon} ${role.name}</span>
+          ${p.role ? `<span class="role-badge ${role.badgeClass}">${role.icon} ${role.name}</span>` : ''}
         `;
         list.appendChild(row);
       });
@@ -2542,7 +2773,7 @@
 
   function escapeHTML(str) {
     if (!str) return "";
-    return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
   /* Check room invite URL parameter */

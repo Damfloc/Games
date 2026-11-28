@@ -1214,7 +1214,7 @@
   <p class="victory-reason" id="victory-reason-text">All secret agents were successfully contacted!</p>
   <div style="display: flex; gap: 12px;">
     <button class="btn-primary" onclick="returnToLobby()">Return to Lobby 👥</button>
-    <button class="btn-primary" style="background: rgba(255,255,255,0.15);" onclick="initNewMission(true)">New Cards ↺</button>
+    <button class="btn-primary" style="background: rgba(255,255,255,0.15);" onclick="promptNewGame()">New Cards ↺</button>
   </div>
 </div>
 
@@ -1332,15 +1332,26 @@
   let client = null;
   let currentRoom = null;
   let isConnected = false;
+  let isConnecting = false;
+  let connectionGen = 0;
+  let reconnectTimer = null;
+  let subscribedTopic = null;
+  let connectingRoom = null;
+
+  // Per-tab identity: sessionStorage survives reloads of this tab but is not shared
+  // between tabs (localStorage was, which made two tabs collide as one player).
+  function makeRandomId(prefix) {
+    return prefix + Math.random().toString(36).substring(2, 9) + Date.now().toString(36).substring(4);
+  }
   let clientId;
   try {
-    clientId = localStorage.getItem("party_games_client_id");
+    clientId = sessionStorage.getItem("codenames_tab_client_id");
     if (!clientId) {
-      clientId = "client_" + Math.random().toString(36).substring(2, 9) + Date.now().toString(36).substring(4);
-      localStorage.setItem("party_games_client_id", clientId);
+      clientId = makeRandomId("client_");
+      sessionStorage.setItem("codenames_tab_client_id", clientId);
     }
   } catch (e) {
-    clientId = "client_" + Math.random().toString(36).substring(2, 9);
+    clientId = makeRandomId("client_");
   }
   let playerName = "";
   try { playerName = localStorage.getItem("codenames_player_name") || ""; } catch (e) {}
@@ -1351,11 +1362,27 @@
 
   // Room Roster: { [clientId]: { id, name, team, role } }
   let roomRoster = {};
+  // Presence: { [clientId]: lastSeenTimestamp }
+  const lastSeen = {};
+  const HEARTBEAT_MS = 5000;
+  const STALE_MS = 17000;
+
+  // Host = single authority for game state. Creator starts as host; if the host
+  // disappears, the remaining player with the lowest id takes over.
+  let hostId = null;
+  let hasSynced = false;
+  let syncWaitTimer = null;
+
+  function isHost() { return hostId === clientId; }
+  function isInGame() { return gameState.status === "playing" || gameState.status === "over"; }
+
+  function escapeHtml(str) { return escapeHTML(str); }
 
   // Authoritative Game State
   let gameState = {
     room: "",
-    status: "lobby", // 'lobby' or 'playing'
+    gameId: null,
+    status: "lobby", // 'lobby', 'playing' or 'over'
     startingTeam: "red",
     currentTurn: "red",
     lastClueTeam: null,
@@ -1363,7 +1390,7 @@
     blueLeft: 8,
     cards: [],
     currentClue: null,
-    guessesLeft: 0,
+    guessesLeft: 0, // number, or null = unlimited (clue of 0 or ∞)
     winner: null,
     reason: ""
   };
@@ -1371,9 +1398,41 @@
   /* ==========================================================================
      4. NETWORKING: CONNECT & SYNC OVER FREE SECURE PUBLIC WEBSOCKETS
      ========================================================================== */
+  function roomTopic() { return `damfloc/codenames/${currentRoom}`; }
+
+  function teardownClient() {
+    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+    const old = client;
+    client = null;
+    isConnected = false;
+    if (!old) return;
+    old.onConnectionLost = function() {};
+    old.onMessageArrived = function() {};
+    try {
+      if (old.isConnected()) {
+        if (subscribedTopic) { try { old.unsubscribe(subscribedTopic); } catch (e) {} }
+        old.disconnect();
+      }
+    } catch (e) {}
+    subscribedTopic = null;
+  }
+
+  function scheduleReconnect(delay) {
+    if (reconnectTimer) clearTimeout(reconnectTimer);
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      if (currentRoom && !isConnected && !isConnecting) connectToRoom(currentRoom);
+    }, delay);
+  }
+
   function connectToRoom(roomCode) {
     initAudio();
-    currentRoom = roomCode.toUpperCase().trim();
+    const newRoom = roomCode.toUpperCase().trim();
+    if (isConnecting && connectingRoom === newRoom) return;
+    if (client && isConnected && client.isConnected() && subscribedTopic === `damfloc/codenames/${newRoom}`) return;
+
+    teardownClient();
+    currentRoom = newRoom;
     gameState.room = currentRoom;
 
     document.getElementById("hud-room-code-text").innerText = `ROOM: ${currentRoom}`;
@@ -1387,24 +1446,54 @@
 
     try {
       if (typeof Paho !== "undefined" && Paho.MQTT) {
-        client = new Paho.MQTT.Client(host, port, path, clientId);
-        client.onConnectionLost = onConnectionLost;
-        client.onMessageArrived = onMessageArrived;
+        const gen = ++connectionGen;
+        isConnecting = true;
+        connectingRoom = currentRoom;
+        // Unique MQTT connection id per attempt so a stale session never kicks us off
+        const c = new Paho.MQTT.Client(host, port, path, clientId + "_" + Math.random().toString(36).substring(2, 8));
+        client = c;
+        c.onConnectionLost = (resp) => { if (gen === connectionGen) onConnectionLost(resp); };
+        c.onMessageArrived = (msg) => { if (gen === connectionGen) onMessageArrived(msg); };
 
-        client.connect({
+        const will = new Paho.MQTT.Message(JSON.stringify({
+          type: "PLAYER_LEAVE", room: currentRoom, senderId: clientId, playerId: clientId,
+          msgId: `${clientId}_will_${Date.now()}`
+        }));
+        will.destinationName = roomTopic();
+        will.qos = 0;
+
+        c.connect({
           useSSL: true,
           timeout: 5,
           keepAliveInterval: 30,
-          cleanSession: false,
-          onSuccess: onConnectSuccess,
-          onFailure: onConnectFailure
+          cleanSession: true,
+          willMessage: will,
+          onSuccess: () => {
+            if (gen !== connectionGen) return;
+            isConnecting = false;
+            onConnectSuccess();
+          },
+          onFailure: (err) => {
+            if (gen !== connectionGen) return;
+            isConnecting = false;
+            onConnectFailure(err);
+          }
         });
       } else {
         console.warn("Paho MQTT library not ready yet.");
       }
     } catch (e) {
+      isConnecting = false;
       console.warn("MQTT connection error:", e);
     }
+  }
+
+  function myRosterEntry() {
+    if (!roomRoster[clientId]) {
+      roomRoster[clientId] = { id: clientId, name: playerName, team: myTeam, role: myRole };
+    }
+    roomRoster[clientId].name = playerName;
+    return roomRoster[clientId];
   }
 
   function onConnectSuccess() {
@@ -1412,40 +1501,37 @@
     const statusDot = document.getElementById("hud-status-dot");
     if (statusDot) statusDot.className = "status-dot";
 
-    const topic = `damfloc/codenames/${currentRoom}`;
-    client.subscribe(topic, { qos: 1 });
+    subscribedTopic = roomTopic();
+    client.subscribe(subscribedTopic, { qos: 1 });
 
-    // Register myself in roster (preserve team/role if already set)
-    if (!roomRoster[clientId]) {
-      roomRoster[clientId] = {
-        id: clientId,
-        name: playerName,
-        team: myTeam,
-        role: myRole
-      };
-    } else {
-      roomRoster[clientId].name = playerName;
-      myTeam = roomRoster[clientId].team || myTeam;
-      myRole = roomRoster[clientId].role || myRole;
+    const me = myRosterEntry();
+    myTeam = me.team || myTeam;
+    myRole = me.role || myRole;
+    lastSeen[clientId] = Date.now();
+
+    publishMessage({ type: "PLAYER_JOIN", player: me });
+    publishMessage({ type: "REQUEST_SYNC" });
+
+    // If no host answers shortly, we are alone in the room: become host.
+    if (!hasSynced && !isHost()) {
+      if (syncWaitTimer) clearTimeout(syncWaitTimer);
+      syncWaitTimer = setTimeout(() => {
+        syncWaitTimer = null;
+        if (!hasSynced && (!hostId || !roomRoster[hostId] || hostId === clientId)) {
+          hostId = clientId;
+          hasSynced = true;
+          renderRosterUI();
+        }
+      }, 2500);
+    } else if (isHost()) {
+      broadcastState(null);
     }
 
-    // Broadcast that I joined/reconnected
-    publishMessage({
-      type: "PLAYER_JOIN",
-      player: roomRoster[clientId]
-    });
-
-    // Request full state & presence from room
-    publishMessage({ type: "REQUEST_SYNC", sender: clientId });
-
-    // Maintain current screen if already in a game!
-    if (gameState && gameState.status === "playing") {
+    if (isInGame()) {
       switchScreen("game-screen");
       renderBoard();
       renderHUD();
       updateRoleView();
-    } else if (gameState && gameState.status === "over") {
-      switchScreen("game-over-screen");
     } else {
       switchScreen("lobby-screen");
       renderRosterUI();
@@ -1456,30 +1542,24 @@
     isConnected = false;
     const statusDot = document.getElementById("hud-status-dot");
     if (statusDot) statusDot.className = "status-dot disconnected";
-    setTimeout(() => {
-      if (!isConnected && currentRoom) connectToRoom(currentRoom);
-    }, 2000);
+    scheduleReconnect(2000);
   }
 
   function onConnectionLost(response) {
     isConnected = false;
+    subscribedTopic = null;
     const statusDot = document.getElementById("hud-status-dot");
     if (statusDot) statusDot.className = "status-dot disconnected";
-    setTimeout(() => {
-      if (currentRoom) connectToRoom(currentRoom);
-    }, 1200);
+    scheduleReconnect(1200);
   }
 
   function checkAndRestoreConnection() {
-    if (!currentRoom) return;
+    if (!currentRoom || isConnecting) return;
     if (!isConnected || !client || (typeof client.isConnected === "function" && !client.isConnected())) {
       connectToRoom(currentRoom);
     } else {
-      publishMessage({
-        type: "PLAYER_JOIN",
-        player: roomRoster[clientId] || { id: clientId, name: playerName, team: myTeam, role: myRole }
-      });
-      publishMessage({ type: "REQUEST_SYNC", sender: clientId });
+      publishMessage({ type: "PLAYER_JOIN", player: myRosterEntry() });
+      publishMessage({ type: "REQUEST_SYNC" });
     }
   }
 
@@ -1488,6 +1568,50 @@
   });
   window.addEventListener("focus", checkAndRestoreConnection);
   window.addEventListener("pageshow", checkAndRestoreConnection);
+  window.addEventListener("pagehide", () => {
+    if (isConnected) publishMessage({ type: "PLAYER_LEAVE", playerId: clientId });
+  });
+
+  // Heartbeat + stale-player pruning
+  setInterval(() => {
+    if (!currentRoom || !isConnected) return;
+    lastSeen[clientId] = Date.now();
+    publishMessage({ type: "HEARTBEAT", player: myRosterEntry(), hostId: isHost() ? clientId : undefined });
+    pruneStalePlayers();
+  }, HEARTBEAT_MS);
+
+  function removePlayer(id) {
+    if (!id || id === clientId || !roomRoster[id]) return false;
+    delete roomRoster[id];
+    delete lastSeen[id];
+    return true;
+  }
+
+  function pruneStalePlayers() {
+    const now = Date.now();
+    let changed = false;
+    Object.keys(roomRoster).forEach(id => {
+      if (id === clientId) return;
+      if (!lastSeen[id]) lastSeen[id] = now;
+      if (now - lastSeen[id] > STALE_MS) changed = removePlayer(id) || changed;
+    });
+    if (changed) onRosterChanged();
+  }
+
+  function electHostIfNeeded() {
+    if (hostId && roomRoster[hostId]) return;
+    if (!hasSynced) return;
+    const ids = Object.keys(roomRoster).sort();
+    hostId = ids[0] || clientId;
+    if (isHost()) broadcastState(null);
+  }
+
+  function onRosterChanged() {
+    electHostIfNeeded();
+    if (isHost()) broadcastState(null);
+    renderRosterUI();
+    if (isInGame()) renderHUD();
+  }
 
   const seenMessageIds = new Set();
 
@@ -1495,9 +1619,10 @@
     if (!client || !isConnected) return;
     try {
       payload.senderId = clientId;
+      payload.room = currentRoom;
       payload.msgId = `${clientId}_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
       const message = new Paho.MQTT.Message(JSON.stringify(payload));
-      message.destinationName = `damfloc/codenames/${currentRoom}`;
+      message.destinationName = roomTopic();
       message.qos = 1;
       client.send(message);
     } catch(e) {}
@@ -1510,96 +1635,228 @@
     } catch(e) {}
   }
 
+  // Host: broadcast the authoritative roster + game state (optionally with the action that caused it)
+  function broadcastState(action) {
+    if (!isHost()) return;
+    publishMessage({
+      type: "STATE",
+      hostId: clientId,
+      roster: roomRoster,
+      state: gameState,
+      action: action || null
+    });
+  }
+
+  // Send an action to the host (or process it directly if we are the host)
+  function sendAction(action) {
+    if (isHost()) {
+      hostHandleAction(clientId, action);
+    } else {
+      publishMessage({ type: "ACTION", action });
+    }
+  }
+
+  // Host-side validation of every game/roster action
+  function hostHandleAction(senderId, action) {
+    if (!isHost() || !action) return;
+    const sender = roomRoster[senderId];
+    if (!sender) return;
+
+    if (action.kind === "CLAIM_SLOT") {
+      let team = action.team, role = action.role;
+      if (!["red", "blue", "unassigned"].includes(team)) return;
+      if (team === "unassigned") role = "spectator";
+      if (role === "spymaster") {
+        const other = Object.values(roomRoster).find(p => p.team === team && p.role === "spymaster" && p.id !== senderId);
+        if (other) role = "operative"; // slot taken: first claim processed by host wins
+      }
+      sender.team = team;
+      sender.role = role;
+      if (senderId === clientId) { myTeam = team; myRole = role; }
+      broadcastState(null);
+      renderRosterUI();
+      if (isInGame()) { renderHUD(); refreshMyRoleUI(); }
+      return;
+    }
+
+    if (action.kind === "START_GAME" || action.kind === "NEW_GAME") {
+      if (senderId !== clientId) return; // only host may start/reshuffle
+      initNewMission(false);
+      gameState.status = "playing";
+      if (action.kind === "START_GAME") startGameLocally();
+      else addLog(`<span class="log-badge system">RESHUFFLE</span> <strong>${escapeHtml(playerName)}</strong> reshuffled with 25 new cards.`, "system");
+      broadcastState({ kind: action.kind, playerName: sender.name });
+      return;
+    }
+
+    if (action.kind === "RETURN_TO_LOBBY") {
+      if (senderId !== clientId) return;
+      applyReturnToLobby();
+      broadcastState({ kind: "RETURN_TO_LOBBY" });
+      return;
+    }
+
+    if (gameState.status !== "playing" || gameState.winner) return;
+    const turn = gameState.currentTurn;
+
+    if (action.kind === "GIVE_CLUE") {
+      if (sender.role !== "spymaster" || sender.team !== turn) return;
+      if (gameState.currentClue || gameState.lastClueTeam === turn) return;
+      const clue = action.clue || {};
+      const word = String(clue.word || "").trim().toUpperCase().substring(0, 40);
+      const number = String(clue.number);
+      if (!word || word.includes(" ")) return;
+      if (!["0","1","2","3","4","5","6","7","8","9","∞"].includes(number)) return;
+      const cleanClue = { word, number };
+      executeGiveClue(cleanClue, turn, sender.name);
+      broadcastState({ kind: "GIVE_CLUE", clue: cleanClue, team: turn, playerName: sender.name });
+    } else if (action.kind === "REVEAL_CARD") {
+      if (sender.role !== "operative" || sender.team !== turn) return;
+      if (!gameState.currentClue) return;
+      if (typeof gameState.guessesLeft === "number" && gameState.guessesLeft <= 0) return;
+      const card = gameState.cards[action.cardId];
+      if (!card || card.revealed) return;
+      executeCardReveal(action.cardId, sender.name);
+      broadcastState({ kind: "REVEAL_CARD", cardId: action.cardId, playerName: sender.name });
+    } else if (action.kind === "END_TURN") {
+      if (sender.role !== "operative" || sender.team !== turn || action.team !== turn) return;
+      if (!gameState.currentClue) return;
+      executeEndTurn(turn, sender.name);
+      broadcastState({ kind: "END_TURN", team: turn, playerName: sender.name });
+    }
+  }
+
+  // Non-host: adopt the host's authoritative state, replaying the action for logs/sounds
+  function applyHostState(data) {
+    const prevGameId = gameState.gameId;
+    const prevStatus = gameState.status;
+    const prevTeam = myTeam, prevRole = myRole;
+
+    hostId = data.hostId;
+    hasSynced = true;
+    if (syncWaitTimer) { clearTimeout(syncWaitTimer); syncWaitTimer = null; }
+
+    // Roster: host's list replaces ours, but our own entry keeps our name and
+    // only takes team/role from the host (the host resolves slot conflicts).
+    if (data.roster && typeof data.roster === "object") {
+      const mine = myRosterEntry();
+      const hostMine = data.roster[clientId];
+      const next = {};
+      const now = Date.now();
+      Object.keys(data.roster).forEach(id => {
+        const p = data.roster[id];
+        if (!p || id === clientId) return;
+        next[id] = { id, name: String(p.name || "Agent"), team: p.team, role: p.role };
+        if (!lastSeen[id]) lastSeen[id] = now;
+      });
+      if (hostMine) { mine.team = hostMine.team; mine.role = hostMine.role; }
+      next[clientId] = mine;
+      roomRoster = next;
+      myTeam = mine.team;
+      myRole = mine.role;
+      if (!hostMine) publishMessage({ type: "PLAYER_JOIN", player: mine });
+    }
+
+    const action = data.action;
+    const state = data.state;
+    const sameGame = state && state.gameId && state.gameId === prevGameId;
+
+    // Cosmetic replay (logs/sounds) on our local copy, then overwrite with host state
+    if (action && sameGame && prevStatus === "playing") {
+      if (action.kind === "GIVE_CLUE") executeGiveClue(action.clue, action.team, action.playerName);
+      else if (action.kind === "REVEAL_CARD") executeCardReveal(action.cardId, action.playerName);
+      else if (action.kind === "END_TURN") executeEndTurn(action.team, action.playerName);
+    }
+
+    if (state && typeof state === "object") {
+      gameState = state;
+      gameState.room = currentRoom;
+    }
+
+    if (gameState.status === "lobby") {
+      if (prevStatus !== "lobby") applyReturnToLobby();
+      else renderRosterUI();
+    } else if (isInGame()) {
+      if (!sameGame || prevStatus === "lobby") {
+        document.getElementById("victory-modal").classList.remove("active");
+        if (action && action.kind === "NEW_GAME" && prevStatus !== "lobby") {
+          addLog(`<span class="log-badge system">RESHUFFLE</span> <strong>${escapeHtml(action.playerName)}</strong> reshuffled with 25 new cards.`, "system");
+          switchScreen("game-screen");
+          renderBoard();
+          renderHUD();
+        } else {
+          startGameLocally();
+        }
+      } else {
+        renderBoard();
+        renderHUD();
+      }
+      if (gameState.winner && !document.getElementById("victory-modal").classList.contains("active")) {
+        showVictoryModal(gameState.winner, gameState.reason);
+      }
+      renderRosterUI();
+    }
+
+    if (prevTeam !== myTeam || prevRole !== myRole) refreshMyRoleUI();
+  }
+
   function handleNetworkMessage(data) {
     if (!data || typeof data !== "object") return;
+    if (data.room !== currentRoom) return;
 
     // Deduplicate: ignore if we already processed this message ID
     if (data.msgId) {
       if (seenMessageIds.has(data.msgId)) return;
       seenMessageIds.add(data.msgId);
-      if (seenMessageIds.size > 200) {
+      if (seenMessageIds.size > 300) {
         const first = seenMessageIds.values().next().value;
         seenMessageIds.delete(first);
       }
     }
 
-    // Ignore self-echo! Senders execute actions locally immediately.
-    if (data.senderId === clientId) {
-      return;
-    }
+    // Ignore self-echo (ids are unique per tab)
+    if (data.senderId === clientId) return;
+    if (data.senderId) lastSeen[data.senderId] = Date.now();
+
+    const upsertPeer = (p) => {
+      if (!p || !p.id || p.id === clientId || p.id !== data.senderId) return false;
+      const existing = roomRoster[p.id];
+      const entry = { id: p.id, name: String(p.name || "Agent"), team: p.team, role: p.role };
+      if (isHost() && entry.role === "spymaster") {
+        const other = Object.values(roomRoster).find(o => o.team === entry.team && o.role === "spymaster" && o.id !== entry.id);
+        if (other) entry.role = "operative";
+      }
+      roomRoster[p.id] = entry;
+      lastSeen[p.id] = Date.now();
+      return !existing || existing.name !== entry.name || existing.team !== entry.team || existing.role !== entry.role;
+    };
 
     if (data.type === "REQUEST_SYNC") {
-      // Respond to peer's sync request with full roster and game state
-      publishMessage({
-        type: "ROOM_SYNC",
-        roster: roomRoster,
-        gameState: gameState.status === "playing" ? gameState : null,
-        target: data.senderId
-      });
-    } else if (data.type === "ROOM_SYNC") {
-      if (data.roster) {
-        Object.assign(roomRoster, data.roster);
-        renderRosterUI();
-        if (gameState.status === "playing") renderHUD();
+      if (isHost()) broadcastState(null);
+    } else if (data.type === "STATE") {
+      if (data.senderId !== data.hostId) return;
+      if (isHost() && data.hostId !== clientId) {
+        // Two hosts (e.g. after a split): lowest id wins
+        if (data.hostId < clientId) applyHostState(data);
+        else broadcastState(null);
+        return;
       }
-      if (data.gameState && data.gameState.status === "playing" && gameState.status !== "playing") {
-        gameState = data.gameState;
-        startGameLocally();
-      }
+      applyHostState(data);
     } else if (data.type === "PLAYER_JOIN") {
-      if (data.player && data.player.id && data.player.id !== clientId) {
-        roomRoster[data.player.id] = data.player;
-        renderRosterUI();
-        if (gameState.status === "playing") renderHUD();
-        // Reply with our full roster so the newcomer sees everyone
-        publishMessage({
-          type: "ROOM_SYNC",
-          roster: roomRoster,
-          gameState: gameState.status === "playing" ? gameState : null,
-          target: data.player.id
-        });
+      const changed = upsertPeer(data.player);
+      if (isHost()) broadcastState(null);
+      if (changed) { renderRosterUI(); if (isInGame()) renderHUD(); }
+    } else if (data.type === "HEARTBEAT") {
+      const known = !!roomRoster[data.senderId];
+      if (!known) {
+        upsertPeer(data.player);
+        onRosterChanged();
       }
-    } else if (data.type === "PLAYER_SYNC") {
-      if (data.player && data.player.id && data.player.id !== clientId) {
-        roomRoster[data.player.id] = data.player;
-        renderRosterUI();
-        if (gameState.status === "playing") renderHUD();
-      }
-      // If sync returned active game from host, sync state
-      if (data.gameState && data.gameState.status === "playing" && gameState.status !== "playing") {
-        gameState = data.gameState;
-        startGameLocally();
-      }
-    } else if (data.type === "ROLE_UPDATE") {
-      if (data.player && data.player.id && data.player.id !== clientId) {
-        roomRoster[data.player.id] = data.player;
-        renderRosterUI();
-        if (gameState.status === "playing") renderHUD();
-      }
-    } else if (data.type === "START_GAME") {
-      if (data.roster) {
-        Object.assign(roomRoster, data.roster);
-      }
-      gameState = data.state;
-      startGameLocally();
-    } else if (data.type === "RETURN_TO_LOBBY") {
-      gameState.status = "lobby";
-      switchScreen("lobby-screen");
-      document.getElementById("victory-modal").classList.remove("active");
-      renderRosterUI();
-      addLog(`<span class="log-badge system">LOBBY</span> Teams returned to waiting room.`, "system");
-    } else if (data.type === "REVEAL_CARD") {
-      executeCardReveal(data.cardId, data.playerName);
-    } else if (data.type === "GIVE_CLUE") {
-      executeGiveClue(data.clue, data.team, data.playerName);
-    } else if (data.type === "END_TURN") {
-      executeEndTurn(data.team, data.playerName);
-    } else if (data.type === "NEW_GAME") {
-      gameState = data.state;
-      renderBoard();
-      renderHUD();
-      document.getElementById("victory-modal").classList.remove("active");
-      addLog(`<span class="log-badge system">RESHUFFLE</span> <strong>${data.playerName}</strong> reshuffled with 25 new cards.`, "system");
+      if (data.hostId && !hostId) { hostId = data.hostId; }
+    } else if (data.type === "PLAYER_LEAVE") {
+      if (data.playerId === data.senderId && removePlayer(data.playerId)) onRosterChanged();
+    } else if (data.type === "ACTION") {
+      if (isHost()) hostHandleAction(data.senderId, data.action);
     }
   }
 
@@ -1609,7 +1866,7 @@
   function claimSlot(team, role) {
     initAudio();
 
-    // Check if spymaster slot is already occupied by someone else
+    // Quick local check; the host makes the final decision on conflicts
     if (role === "spymaster") {
       const currentSpy = Object.values(roomRoster).find(p => p.team === team && p.role === "spymaster" && p.id !== clientId);
       if (currentSpy) {
@@ -1618,22 +1875,36 @@
       }
     }
 
+    if (isHost()) {
+      sendAction({ kind: "CLAIM_SLOT", team, role });
+      return;
+    }
+
+    // Optimistic update; the host's next STATE confirms or corrects it
     myTeam = team;
     myRole = role;
-
-    roomRoster[clientId] = {
-      id: clientId,
-      name: playerName,
-      team: myTeam,
-      role: myRole
-    };
-
-    publishMessage({
-      type: "ROLE_UPDATE",
-      player: roomRoster[clientId]
-    });
-
+    const me = myRosterEntry();
+    me.team = myTeam;
+    me.role = myRole;
+    sendAction({ kind: "CLAIM_SLOT", team, role });
     renderRosterUI();
+    if (isInGame()) { renderHUD(); refreshMyRoleUI(); }
+  }
+
+  function refreshMyRoleUI() {
+    if (!isInGame()) return;
+    updateRoleBadge();
+    renderBoard();
+    renderHUD();
+  }
+
+  function leaveBtnHtml() {
+    return '<button onclick="claimSlot(\'unassigned\', \'spectator\')" style="background:none;border:none;color:#ff453a;cursor:pointer;font-weight:700;">Leave</button>';
+  }
+
+  function pillLabel(p, icon) {
+    const crown = p.id === hostId ? ' 👑' : '';
+    return `<span>${icon} ${escapeHtml(p.name)}${crown} ${p.id === clientId ? '(You)' : ''}</span>`;
   }
 
   function renderRosterUI() {
@@ -1656,8 +1927,8 @@
     if (redSpymaster) {
       redSpyEl.innerHTML = `
         <div class="player-pill ${redSpymaster.id === clientId ? 'is-me' : ''}">
-          <span>👁️ ${redSpymaster.name} ${redSpymaster.id === clientId ? '(You)' : ''}</span>
-          ${redSpymaster.id === clientId ? '<button onclick="claimSlot(\'unassigned\', \'spectator\')" style="background:none;border:none;color:#ff453a;cursor:pointer;font-weight:700;">Leave</button>' : ''}
+          ${pillLabel(redSpymaster, '👁️')}
+          ${redSpymaster.id === clientId ? leaveBtnHtml() : ''}
         </div>
       `;
     } else {
@@ -1671,8 +1942,8 @@
       const div = document.createElement("div");
       div.className = `player-pill ${p.id === clientId ? 'is-me' : ''}`;
       div.innerHTML = `
-        <span>👥 ${p.name} ${p.id === clientId ? '(You)' : ''}</span>
-        ${p.id === clientId ? '<button onclick="claimSlot(\'unassigned\', \'spectator\')" style="background:none;border:none;color:#ff453a;cursor:pointer;font-weight:700;">Leave</button>' : ''}
+        ${pillLabel(p, '👥')}
+        ${p.id === clientId ? leaveBtnHtml() : ''}
       `;
       redOpList.appendChild(div);
     });
@@ -1682,8 +1953,8 @@
     if (blueSpymaster) {
       blueSpyEl.innerHTML = `
         <div class="player-pill ${blueSpymaster.id === clientId ? 'is-me' : ''}">
-          <span>👁️ ${blueSpymaster.name} ${blueSpymaster.id === clientId ? '(You)' : ''}</span>
-          ${blueSpymaster.id === clientId ? '<button onclick="claimSlot(\'unassigned\', \'spectator\')" style="background:none;border:none;color:#ff453a;cursor:pointer;font-weight:700;">Leave</button>' : ''}
+          ${pillLabel(blueSpymaster, '👁️')}
+          ${blueSpymaster.id === clientId ? leaveBtnHtml() : ''}
         </div>
       `;
     } else {
@@ -1697,8 +1968,8 @@
       const div = document.createElement("div");
       div.className = `player-pill ${p.id === clientId ? 'is-me' : ''}`;
       div.innerHTML = `
-        <span>👥 ${p.name} ${p.id === clientId ? '(You)' : ''}</span>
-        ${p.id === clientId ? '<button onclick="claimSlot(\'unassigned\', \'spectator\')" style="background:none;border:none;color:#ff453a;cursor:pointer;font-weight:700;">Leave</button>' : ''}
+        ${pillLabel(p, '👥')}
+        ${p.id === clientId ? leaveBtnHtml() : ''}
       `;
       blueOpList.appendChild(div);
     });
@@ -1716,7 +1987,7 @@
         span.style.background = "rgba(255,255,255,0.08)";
         span.style.fontSize = "0.85rem";
         span.style.fontWeight = "600";
-        span.innerText = `${p.name} ${p.id === clientId ? '(You)' : ''}`;
+        span.innerText = `${p.name}${p.id === hostId ? ' 👑' : ''} ${p.id === clientId ? '(You)' : ''}`;
         specList.appendChild(span);
       });
     }
@@ -1727,25 +1998,21 @@
      ========================================================================== */
   function requestStartGame() {
     initAudio();
-    // Generate new board
-    initNewMission(false);
-    gameState.status = "playing";
-
-    // Broadcast START_GAME to the entire room with current roster
-    publishMessage({
-      type: "START_GAME",
-      state: gameState,
-      roster: roomRoster
-    });
-
-    startGameLocally();
+    if (!isHost()) {
+      alert("Only the room host (👑) can start the mission.");
+      return;
+    }
+    const players = Object.values(roomRoster);
+    const hasRedSpy = players.some(p => p.team === "red" && p.role === "spymaster");
+    const hasBlueSpy = players.some(p => p.team === "blue" && p.role === "spymaster");
+    if (!hasRedSpy || !hasBlueSpy) {
+      alert("Both teams need a Spymaster before the mission can start!");
+      return;
+    }
+    sendAction({ kind: "START_GAME" });
   }
 
-  function startGameLocally() {
-    gameState.status = "playing";
-    switchScreen("game-screen");
-
-    // Update in-game player role badge with player name
+  function updateRoleBadge() {
     const roleBadge = document.getElementById("in-game-role-badge");
     roleBadge.className = `my-role-badge ${myTeam}`;
     if (myRole === "spymaster") {
@@ -1755,6 +2022,15 @@
     } else {
       roleBadge.innerHTML = `<span>👤 <strong>${escapeHTML(playerName)}</strong> • 👀 SPECTATING</span>`;
     }
+  }
+
+  function startGameLocally() {
+    if (gameState.status !== "over") gameState.status = "playing";
+    switchScreen("game-screen");
+    document.getElementById("victory-modal").classList.remove("active");
+
+    // Update in-game player role badge with player name
+    updateRoleBadge();
 
     renderBoard();
     renderHUD();
@@ -1762,12 +2038,20 @@
     addLog(`Mission launched! The 25 cards have been dealt.`);
   }
 
-  function returnToLobby() {
-    publishMessage({ type: "RETURN_TO_LOBBY" });
+  function applyReturnToLobby() {
     gameState.status = "lobby";
     switchScreen("lobby-screen");
     document.getElementById("victory-modal").classList.remove("active");
     renderRosterUI();
+    addLog(`<span class="log-badge system">LOBBY</span> Teams returned to waiting room.`, "system");
+  }
+
+  function returnToLobby() {
+    if (!isHost()) {
+      alert("Only the room host (👑) can return everyone to the lobby.");
+      return;
+    }
+    sendAction({ kind: "RETURN_TO_LOBBY" });
   }
 
   /* ==========================================================================
@@ -1787,6 +2071,7 @@
 
     gameState = {
       room: currentRoom,
+      gameId: makeRandomId("game_"),
       status: "playing",
       startingTeam: startTeam,
       currentTurn: startTeam,
@@ -1808,14 +2093,7 @@
     renderBoard();
     renderHUD();
     document.getElementById("victory-modal").classList.remove("active");
-
-    if (broadcast) {
-      publishMessage({
-        type: "NEW_GAME",
-        state: gameState,
-        playerName: playerName
-      });
-    }
+    // Broadcasting is done by the host via broadcastState(); `broadcast` kept for compatibility.
   }
 
   function autoAdjustCardWords() {
@@ -1856,11 +2134,12 @@
       const word = card.word;
       const isMultiWord = word.includes(" ");
 
-      cardEl.className = `code-card type-${card.type} ${card.revealed ? 'revealed' : ''}`;
+      const showType = canSeeCardType(card);
+      cardEl.className = `code-card ${showType ? 'type-' + card.type : ''} ${card.revealed ? 'revealed' : ''}`;
       cardEl.id = `card-${card.id}`;
 
       // Assassin icon only (No "RED" or "BLUE" text on cards!)
-      const assassinIcon = card.type === 'assassin' ? '<span class="assassin-icon">☠️</span>' : '';
+      const assassinIcon = (showType && card.type === 'assassin') ? '<span class="assassin-icon">☠️</span>' : '';
 
       cardEl.innerHTML = `
         ${assassinIcon}
@@ -1873,6 +2152,10 @@
 
     updateRoleView();
     autoAdjustCardWords();
+  }
+
+  function canSeeCardType(card) {
+    return card.revealed || myRole === "spymaster" || !!gameState.winner;
   }
 
   function escapeHTML(str) {
@@ -1927,7 +2210,7 @@
             </div>
           `;
         } else {
-          turnBadge.innerText = `${teamIcon} ${teamLabel} • ${escapeHTML(spymaster.name)}'s Clue`;
+          turnBadge.innerText = `${teamIcon} ${teamLabel} • ${spymaster.name}'s Clue`;
           clueDisplay.innerHTML = `
             <div class="action-needed-prompt">
               <span class="pulse-icon">⏳</span>
@@ -1963,7 +2246,7 @@
       if (isMeOperative) {
         turnBadge.innerText = `${teamIcon} ${teamLabel} • YOUR TURN TO GUESS!`;
       } else {
-        const opNameShort = operatives.length === 1 ? escapeHTML(operatives[0].name) : `${teamLabel} Operatives`;
+        const opNameShort = operatives.length === 1 ? operatives[0].name : `${teamLabel} Operatives`;
         turnBadge.innerText = `${teamIcon} ${teamLabel} • ${opNameShort} Guessing`;
       }
 
@@ -1976,7 +2259,7 @@
           <span class="hud-team-tag">${teamIcon} ${teamLabel} CLUE:</span>
           <span class="hud-clue-word">"${escapeHTML(gameState.currentClue.word)}"</span>
           <span class="hud-clue-count">(${escapeHTML(gameState.currentClue.number)} Cards)</span>
-          <span class="hud-guesses-left">• ${gameState.guessesLeft} guess${gameState.guessesLeft === 1 ? '' : 'es'} left</span>
+          <span class="hud-guesses-left">• ${gameState.guessesLeft === null ? 'unlimited guesses' : `${gameState.guessesLeft} guess${gameState.guessesLeft === 1 ? '' : 'es'} left`}</span>
         </div>
         <div class="action-needed-prompt" style="${isMeOperative ? 'color: #30d158;' : ''}">
           <span class="pulse-icon">${isMeOperative ? '👉' : '🕵️'}</span>
@@ -2042,13 +2325,8 @@
       return;
     }
 
-    publishMessage({
-      type: "REVEAL_CARD",
-      cardId: cardId,
-      playerName: playerName
-    });
-
-    executeCardReveal(cardId, playerName);
+    if (myRole !== "operative") return;
+    sendAction({ kind: "REVEAL_CARD", cardId: cardId });
   }
 
   function executeCardReveal(cardId, guesserName) {
@@ -2057,7 +2335,12 @@
 
     card.revealed = true;
     const cardEl = document.getElementById(`card-${cardId}`);
-    if (cardEl) cardEl.classList.add("revealed");
+    if (cardEl) {
+      cardEl.classList.add("revealed", `type-${card.type}`);
+      if (card.type === "assassin" && !cardEl.querySelector(".assassin-icon")) {
+        cardEl.insertAdjacentHTML("afterbegin", '<span class="assassin-icon">☠️</span>');
+      }
+    }
 
     const currentTurn = gameState.currentTurn;
 
@@ -2171,14 +2454,7 @@
 
     const clueData = { word, number: num };
 
-    publishMessage({
-      type: "GIVE_CLUE",
-      clue: clueData,
-      team: gameState.currentTurn,
-      playerName: playerName
-    });
-
-    executeGiveClue(clueData, gameState.currentTurn, playerName);
+    sendAction({ kind: "GIVE_CLUE", clue: clueData });
     wordInput.value = "";
   }
 
@@ -2187,7 +2463,9 @@
     playSuccessTone();
     gameState.currentClue = clue;
     gameState.lastClueTeam = team;
-    gameState.guessesLeft = clue.number === "∞" ? 99 : (parseInt(clue.number, 10) + 1);
+    // Official rules: a clue of 0 (or ∞) allows unlimited guesses (null = unlimited)
+    const n = parseInt(clue.number, 10);
+    gameState.guessesLeft = (clue.number === "∞" || clue.number === "unlimited" || n === 0 || isNaN(n)) ? null : n + 1;
 
     const teamBadge = team === 'red' ? '<span class="log-badge red">🔴 RED CLUE</span>' : '<span class="log-badge blue">🔵 BLUE CLUE</span>';
     addLog(`
@@ -2213,15 +2491,12 @@
       addLog("<span class='log-badge system'>WAIT</span> Wait for your Spymaster to give a clue first.", "system");
       return;
     }
-    publishMessage({
-      type: "END_TURN",
-      team: gameState.currentTurn,
-      playerName: playerName
-    });
-    executeEndTurn(gameState.currentTurn, playerName);
+    sendAction({ kind: "END_TURN", team: gameState.currentTurn });
   }
 
   function executeEndTurn(team, pName) {
+    // Idempotent: only pass if it is still that team's turn
+    if (gameState.currentTurn !== team || gameState.winner) return;
     const teamBadge = team === 'red' ? '<span class="log-badge red">🔴 RED PASS</span>' : '<span class="log-badge blue">🔵 BLUE PASS</span>';
     addLog(`
       ${teamBadge}
@@ -2253,7 +2528,13 @@
   function handleGameOver(winnerTeam, reason) {
     gameState.winner = winnerTeam;
     gameState.reason = reason;
+    gameState.status = "over";
+    showVictoryModal(winnerTeam, reason);
+    renderBoard();
+    renderHUD();
+  }
 
+  function showVictoryModal(winnerTeam, reason) {
     playVictoryFanfare();
     fireConfetti();
 
@@ -2262,13 +2543,15 @@
     winnerText.style.color = winnerTeam === "red" ? "var(--red-team)" : "var(--blue-team)";
     document.getElementById("victory-reason-text").innerText = reason;
     document.getElementById("victory-modal").classList.add("active");
-
-    renderHUD();
   }
 
   function promptNewGame() {
+    if (!isHost()) {
+      alert("Only the room host (👑) can reshuffle the cards.");
+      return;
+    }
     if (confirm("Start a new Codenames mission with 25 fresh cards?")) {
-      initNewMission(true);
+      sendAction({ kind: "NEW_GAME" });
     }
   }
 
@@ -2303,7 +2586,12 @@
     const hudDisplay = document.getElementById("hud-room-code-text");
     if (hudDisplay) hudDisplay.innerText = `ROOM: ${currentRoom}`;
 
+    // Creator is the host (game-state authority)
+    hostId = clientId;
+    hasSynced = true;
+
     // Register local player in roster
+    roomRoster = {};
     roomRoster[clientId] = {
       id: clientId,
       name: playerName,
@@ -2332,6 +2620,7 @@
       if (codeInput) codeInput.focus();
       return;
     }
+    const currentRoomBeforeJoin = currentRoom;
     currentRoom = code;
     gameState.room = currentRoom;
 
@@ -2341,6 +2630,11 @@
     const hudDisplay = document.getElementById("hud-room-code-text");
     if (hudDisplay) hudDisplay.innerText = `ROOM: ${currentRoom}`;
 
+    if (code !== currentRoomBeforeJoin) {
+      hostId = null;
+      hasSynced = false;
+      roomRoster = {};
+    }
     roomRoster[clientId] = {
       id: clientId,
       name: playerName,

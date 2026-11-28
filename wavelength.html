@@ -296,8 +296,8 @@
     display: flex;
     gap: 8px;
     overflow-x: auto;
-    padding-bottom: 8px;
-    margin-bottom: 16px;
+    padding: 12px 14px 14px;
+    margin: -12px -14px 4px;
   }
   .avatar-btn {
     width: 48px;
@@ -1375,7 +1375,16 @@
     sessionId = "wv_" + Math.random().toString(36).substring(2, 9);
     try { sessionStorage.setItem("party_wavelength_session_id", sessionId); } catch(e) {}
   }
-  let clientId = sessionId;
+  // Per-load suffix so duplicated tabs (which copy sessionStorage) never share an in-game id
+  let clientId = sessionId + "_" + Math.random().toString(36).substring(2, 6);
+
+  // Presence tracking (heartbeats / last-will LEAVE)
+  const HEARTBEAT_MS = 5000;
+  const STALE_MS = 16000;
+  let lastSeen = {}; // { [id]: timestamp }
+  let presenceTimer = null;
+  let awaitingHostSync = false; // joiner waits for host state before assuming host
+  let hostSyncTimer = null;
 
   let playerName = "";
   try {
@@ -1470,14 +1479,23 @@
         client.onConnectionLost = onConnectionLost;
         client.onMessageArrived = onMessageArrived;
 
-        client.connect({
+        let will = null;
+        try {
+          will = new Paho.MQTT.Message(JSON.stringify({ type: "LEAVE", senderId: clientId, playerId: clientId }));
+          will.destinationName = `games/wavelength/${currentRoom}`;
+          will.qos = 1;
+        } catch(e) { will = null; }
+
+        const connOpts = {
           useSSL: true,
           timeout: 5,
           keepAliveInterval: 30,
           cleanSession: true,
           onSuccess: onConnectSuccess,
           onFailure: onConnectFailure
-        });
+        };
+        if (will) connOpts.willMessage = will;
+        client.connect(connOpts);
       }
     } catch(e) {
       console.warn("MQTT init error:", e);
@@ -1506,6 +1524,66 @@
     publishMessage({
       type: "REQUEST_SYNC"
     });
+
+    // Joiner: if no host answers in time, elect a host deterministically
+    if (awaitingHostSync) {
+      clearTimeout(hostSyncTimer);
+      hostSyncTimer = setTimeout(() => {
+        if (!awaitingHostSync) return;
+        awaitingHostSync = false;
+        gameState.hostId = electHost();
+        syncSettingsPillsToState();
+        renderLobbyRoster();
+      }, 4000);
+    }
+
+    startPresence();
+  }
+
+  // Deterministic host choice: earliest remaining player in playerOrder, else lowest id
+  function electHost() {
+    const order = (gameState.playerOrder || []).filter(id => roomPlayers[id]);
+    if (order.length > 0) return order[0];
+    const ids = Object.keys(roomPlayers).sort();
+    return ids[0] || clientId;
+  }
+
+  function startPresence() {
+    clearInterval(presenceTimer);
+    presenceTimer = setInterval(() => {
+      if (!currentRoom || isSoloPassAndPlay) return;
+      publishMessage({ type: "HEARTBEAT", player: roomPlayers[clientId] });
+      const now = Date.now();
+      Object.keys(roomPlayers).forEach(id => {
+        if (id === clientId) return;
+        if (!lastSeen[id]) { lastSeen[id] = now; return; }
+        if (now - lastSeen[id] > STALE_MS) removePlayer(id);
+      });
+    }, HEARTBEAT_MS);
+  }
+
+  function removePlayer(id) {
+    if (!roomPlayers[id] || id === clientId) return;
+    delete roomPlayers[id];
+    delete lastSeen[id];
+    const wasHost = (gameState.hostId === id);
+    if (wasHost || !roomPlayers[gameState.hostId]) {
+      gameState.hostId = electHost();
+    }
+    showSyncIndicator("👋 A player left the room");
+    syncSettingsPillsToState();
+    renderLobbyRoster();
+    if (gameState.status === "playing" && isCurrentUserHost()) {
+      if (id === gameState.psychicId && gameState.phase !== "reveal") {
+        // Psychic gone: skip to the next round
+        advanceNextRound();
+        return;
+      }
+      if (gameState.phase === "guess") checkAllGuessersLocked();
+      renderGameUI();
+    } else if (gameState.status === "playing") {
+      renderGameUI();
+    }
   }
 
   function onConnectFailure(err) {
@@ -1559,7 +1637,17 @@
       return;
     }
 
-    if (data.type === "REQUEST_SYNC") {
+    if (data.senderId && data.type !== "LEAVE") lastSeen[data.senderId] = Date.now();
+
+    if (data.type === "LEAVE") {
+      removePlayer(data.senderId);
+    } else if (data.type === "HEARTBEAT") {
+      if (data.player && data.player.id === data.senderId && !roomPlayers[data.senderId]) {
+        roomPlayers[data.senderId] = { ...data.player, isOnline: true };
+        if (gameState.scores[data.senderId] === undefined) gameState.scores[data.senderId] = 0;
+        renderLobbyRoster();
+      }
+    } else if (data.type === "REQUEST_SYNC") {
       if (isCurrentUserHost()) {
         publishMessage({
           type: "SYNC_ROOM_STATE",
@@ -1571,11 +1659,13 @@
       const p = data.player;
       if (p) {
         roomPlayers[p.id] = { ...p, isOnline: true };
-        if (!gameState.playerOrder.includes(p.id)) {
+        if (gameState.scores[p.id] === undefined) gameState.scores[p.id] = 0;
+        // Mid-match joiners spectate; participants are fixed until the next match
+        if (gameState.status !== "playing" && !gameState.playerOrder.includes(p.id)) {
           gameState.playerOrder.push(p.id);
         }
-        if (!gameState.hostId) {
-          gameState.hostId = Object.keys(roomPlayers)[0];
+        if (!gameState.hostId && !awaitingHostSync) {
+          gameState.hostId = electHost();
         }
         renderLobbyRoster();
         // If host, send authoritative room state
@@ -1589,8 +1679,15 @@
       }
     } else if (data.type === "SYNC_ROOM_STATE") {
       if (data.gameState) {
+        awaitingHostSync = false;
+        clearTimeout(hostSyncTimer);
         gameState = data.gameState;
         if (data.players) Object.assign(roomPlayers, data.players);
+        if (!roomPlayers[clientId] && currentRoom) {
+          roomPlayers[clientId] = { id: clientId, name: playerName, avatar: selectedAvatar, isHost: false, score: 0, isOnline: true };
+        }
+        if (gameState.scores && gameState.scores[clientId] === undefined) gameState.scores[clientId] = 0;
+        Object.keys(roomPlayers).forEach(id => { if (!lastSeen[id]) lastSeen[id] = Date.now(); });
         syncSettingsPillsToState();
         renderLobbyRoster();
         if (gameState.status === "playing") {
@@ -1618,6 +1715,7 @@
       renderGameUI();
       showSyncIndicator("🔮 Psychic submitted clue!");
     } else if (data.type === "DIAL_MOVE") {
+      if (gameState.phase !== "guess") return;
       gameState.guessAngle = data.angle;
       applyNeedleAngle(data.angle, false);
       const mover = roomPlayers[data.senderId];
@@ -1636,10 +1734,15 @@
       }
     } else if (data.type === "GUESSER_LOCK") {
       const gid = data.guesserId;
+      if (gameState.phase !== "guess") return;
+      if (!isSoloPassAndPlay && gid !== data.senderId) return;
       if (gid && gameState.guesses) {
-        if (!gameState.guesses[gid]) gameState.guesses[gid] = { angle: data.angle, locked: true, points: 0 };
+        const lockAngle = Math.max(0, Math.min(180, Number(data.angle) || 0));
+        if (!gameState.guesses[gid]) gameState.guesses[gid] = { angle: lockAngle, locked: true, points: 0 };
         gameState.guesses[gid].locked = true;
-        gameState.guesses[gid].angle = data.angle;
+        gameState.guesses[gid].angle = lockAngle;
+        // Authoritative: score from the locked angle, never trust/ignore sender points
+        gameState.guesses[gid].points = calculatePoints(lockAngle, gameState.targetAngle);
         updateGuesserLockStatus(gid, true);
         const locker = roomPlayers[gid];
         showSyncIndicator(locker ? `🔒 ${locker.name} locked in!` : "🔒 Guess locked in!");
@@ -1651,8 +1754,19 @@
       if (data.guesses) gameState.guesses = data.guesses;
       if (data.scores) gameState.scores = data.scores;
       if (typeof data.targetAngle === "number") gameState.targetAngle = data.targetAngle;
+      gameState.scoredRound = gameState.round;
+      if (data.historyEntry && !gameState.history.some(h => h.round === data.historyEntry.round)) {
+        gameState.history.push(data.historyEntry);
+      }
       executeMultiGuesserRevealUI();
     } else if (data.type === "LOCK_GUESS") {
+      if (gameState.phase !== "guess") {
+        // Simultaneous lock: host rebroadcasts its authoritative result so everyone converges
+        if (isCurrentUserHost() && !isSoloPassAndPlay) {
+          publishMessage({ type: "SYNC_ROOM_STATE", gameState: gameState, players: roomPlayers });
+        }
+        return;
+      }
       gameState.guessAngle = data.guessAngle;
       if (typeof data.targetAngle === "number") gameState.targetAngle = data.targetAngle;
       gameState.phase = "reveal";
@@ -1666,6 +1780,8 @@
         advanceNextRound();
       }
     } else if (data.type === "SPIN_TARGET") {
+      if (gameState.phase !== "clue") return;
+      if (!isSoloPassAndPlay && data.senderId !== gameState.psychicId && data.senderId !== gameState.hostId) return;
       gameState.targetAngle = data.targetAngle;
       renderTargetWedges(gameState.targetAngle);
       if (gameState.guesserIds && gameState.guesserIds.length >= 2) {
@@ -1695,10 +1811,9 @@
 
   function isCurrentUserHost() {
     if (isSoloPassAndPlay) return true;
+    if (awaitingHostSync) return false;
     if (gameState.hostId && gameState.hostId === clientId) return true;
-    const ids = Object.keys(roomPlayers);
-    if (!gameState.hostId && ids.length > 0 && ids[0] === clientId) return true;
-    if (gameState.hostId && !roomPlayers[gameState.hostId] && ids.length > 0 && ids[0] === clientId) return true;
+    if (!gameState.hostId || !roomPlayers[gameState.hostId]) return electHost() === clientId;
     return false;
   }
 
@@ -1838,6 +1953,7 @@
     const code = "WAVE-" + Math.floor(100 + Math.random() * 900);
     currentRoom = code;
     gameState.room = code;
+    awaitingHostSync = false;
     gameState.hostId = clientId;
     gameState.playerOrder = [clientId];
 
@@ -1874,6 +1990,7 @@
     currentRoom = code;
     gameState.room = currentRoom;
     gameState.hostId = "";
+    awaitingHostSync = true;
     gameState.playerOrder = [clientId];
     roomPlayers = {
       [clientId]: {
@@ -1913,7 +2030,11 @@
   }
 
   function leaveRoom() {
+    clearInterval(presenceTimer);
+    clearTimeout(hostSyncTimer);
+    awaitingHostSync = false;
     if (client && isConnected) {
+      publishMessage({ type: "LEAVE", playerId: clientId });
       try { client.disconnect(); } catch(e) {}
     }
     isConnected = false;
@@ -1943,8 +2064,8 @@
     grid.innerHTML = "";
 
     const playerIds = Object.keys(roomPlayers);
-    if (!gameState.hostId && playerIds.length > 0) {
-      gameState.hostId = playerIds[0];
+    if (!gameState.hostId && playerIds.length > 0 && !awaitingHostSync) {
+      gameState.hostId = electHost();
     }
 
     const players = Object.values(roomPlayers);
@@ -1961,7 +2082,7 @@
 
       item.innerHTML = `
         <div class="roster-player-info">
-          <span class="roster-avatar">${p.avatar || '🧠'}</span>
+          <span class="roster-avatar">${escapeHTML(p.avatar || '🧠')}</span>
           <span class="roster-name">${escapeHTML(p.name)}</span>
         </div>
         <div style="display: flex; gap: 6px; align-items: center;">
@@ -2047,15 +2168,21 @@
       }
     }
 
-    if (!gameState.playerOrder || gameState.playerOrder.length === 0) {
-      gameState.playerOrder = Object.keys(roomPlayers);
-    }
+    // Fixed participant list for the whole match (mid-match joiners spectate until the next match)
+    gameState.playerOrder = Object.keys(roomPlayers);
 
     gameState.status = "playing";
     gameState.round = 1;
+    gameState.scoredRound = 0;
     gameState.totalScore = 0;
     gameState.history = [];
+    gameState.scores = {};
     playerList.forEach(p => { gameState.scores[p.id] = 0; });
+    // Competitive: round count is a multiple of player count so everyone gets equal turns
+    const n = gameState.playerOrder.length || 1;
+    gameState.matchRounds = (gameState.mode === "competitive")
+      ? Math.max(n, Math.ceil(gameState.maxRounds / n) * n)
+      : gameState.maxRounds;
 
     setupRound(1);
 
@@ -2099,7 +2226,7 @@
         gameState.guesserIds = [gameState.guesserId];
       } else {
         gameState.guesserId = null;
-        gameState.guesserIds = order.filter(id => id !== gameState.psychicId);
+        gameState.guesserIds = order.filter(id => id !== gameState.psychicId && (roomPlayers[id] || isSoloPassAndPlay));
       }
       gameState.guesses = {};
       gameState.guesserIds.forEach(gid => {
@@ -2157,6 +2284,8 @@
   }
 
   function spinTargetWheel() {
+    if (gameState.phase !== "clue") return;
+    if (gameState.psychicId !== clientId && !isSoloPassAndPlay && !isCurrentUserHost()) return;
     const newAngle = generateRandomTargetAngle();
     gameState.targetAngle = newAngle;
     renderTargetWedges(newAngle);
@@ -2210,7 +2339,6 @@
 
     gameState.guessAngle = angle;
     currentNeedleAngle = angle;
-    gameState.phase = "reveal";
 
     // Broadcast to peers
     publishMessage({
@@ -2235,14 +2363,17 @@
   }
 
   function executeRevealScore(points) {
+    // Idempotent: score each round at most once
+    if (gameState.scoredRound === gameState.round) return;
+    gameState.scoredRound = gameState.round;
     gameState.lastPoints = points;
     gameState.phase = "reveal";
 
     if (gameState.mode === "coop") {
       gameState.totalScore += points;
     } else {
-      // Competitive Mode Scoring:
-      const pIds = Object.keys(roomPlayers);
+      // Competitive Mode Scoring (fixed match participants):
+      const pIds = (gameState.playerOrder && gameState.playerOrder.length) ? gameState.playerOrder : Object.keys(roomPlayers);
       if (pIds.length === 2) {
         // 1v1 Duel: active guesser earns points
         const guesserId = gameState.guesserId || pIds.find(id => id !== gameState.psychicId);
@@ -2300,7 +2431,7 @@
       return;
     }
 
-    if (gameState.round >= gameState.maxRounds) {
+    if (gameState.round >= (gameState.matchRounds || gameState.maxRounds)) {
       gameState.status = "over";
       publishMessage({
         type: "SYNC_ROOM_STATE",
@@ -2344,22 +2475,22 @@
   function renderGameUI() {
     const isPsychic = (gameState.psychicId === clientId) || isSoloPassAndPlay;
     const psychicPlayer = roomPlayers[gameState.psychicId] || { name: "Psychic", avatar: "🔮" };
-    const pIds = Object.keys(roomPlayers);
+    const pIds = (gameState.playerOrder && gameState.playerOrder.length) ? gameState.playerOrder : Object.keys(roomPlayers);
     const is2PlayerComp = (gameState.mode === "competitive" && pIds.length === 2);
     const isMultiGuesserComp = (gameState.mode === "competitive" && gameState.guesserIds && gameState.guesserIds.length >= 2);
     const guesserId = gameState.guesserId || pIds.find(id => id !== gameState.psychicId) || clientId;
     const guesserPlayer = roomPlayers[guesserId] || { name: "Guesser", avatar: "🎯" };
 
     // 1. HUD Status Bar
-    document.getElementById("hud-round").innerText = `${gameState.round} / ${gameState.maxRounds}`;
+    document.getElementById("hud-round").innerText = `${gameState.round} / ${gameState.matchRounds || gameState.maxRounds}`;
     document.getElementById("hud-room").innerText = currentRoom;
 
     const scoreLabel = document.getElementById("hud-score-label");
     const scoreVal = document.getElementById("hud-score");
     if (gameState.mode === "competitive") {
       if (pIds.length === 2) {
-        const p1 = roomPlayers[pIds[0]];
-        const p2 = roomPlayers[pIds[1]];
+        const p1 = roomPlayers[pIds[0]] || { id: pIds[0], name: "Player" };
+        const p2 = roomPlayers[pIds[1]] || { id: pIds[1], name: "Player" };
         scoreLabel.innerText = "1v1 Duel Score";
         scoreVal.innerHTML = `<span style="color: ${p1.id === clientId ? 'var(--cyan-glow)' : '#fff'};">${escapeHTML(p1.name)}: ${gameState.scores[p1.id] || 0}</span> ⚔️ <span style="color: ${p2.id === clientId ? 'var(--cyan-glow)' : '#fff'};">${escapeHTML(p2.name)}: ${gameState.scores[p2.id] || 0}</span>`;
       } else {
@@ -2386,21 +2517,21 @@
         if (isPsychic) {
           roleBanner.className = "role-banner psychic";
           roleIcon.innerText = "🔮";
-          roleText.innerText = `⚔️ Round ${gameState.round}: You are the Psychic! Enter a clue for both guessers!`;
+          roleText.innerText = `⚔️ Round ${gameState.round}: You are the Psychic! Enter a clue for all ${gameState.guesserIds.length} guessers!`;
         } else {
           roleBanner.className = "role-banner guesser";
           roleIcon.innerText = "⏳";
-          roleText.innerText = `⚔️ Round ${gameState.round}: ${psychicPlayer.name} is formulating a secret clue for you and your rival!`;
+          roleText.innerText = `⚔️ Round ${gameState.round}: ${psychicPlayer.name} is formulating a secret clue for you and your ${gameState.guesserIds.length > 2 ? "rivals" : "rival"}!`;
         }
       } else if (gameState.phase === "guess") {
         if (isPsychic) {
           roleBanner.className = "role-banner psychic";
           roleIcon.innerText = "🤫";
-          roleText.innerText = "Clue sent! Watch both guessers calibrate their separate dials in real time.";
+          roleText.innerText = `Clue sent! Watch ${gameState.guesserIds.length > 2 ? "all" : "both"} guessers calibrate their separate dials in real time.`;
         } else {
           roleBanner.className = "role-banner guesser";
           roleIcon.innerText = "🎯";
-          roleText.innerText = `Tune your private dial to match ${psychicPlayer.name}'s clue! Lock in before your rival!`;
+          roleText.innerText = `Tune your private dial to match ${psychicPlayer.name}'s clue! Lock in before your ${gameState.guesserIds.length > 2 ? "rivals" : "rival"}!`;
         }
       } else {
         roleBanner.className = "role-banner";
@@ -2542,7 +2673,7 @@
         if (lockBtn) lockBtn.style.display = "none";
         if (instr) {
           instr.innerText = isPsychic && !isSoloPassAndPlay
-            ? "Clue sent! Watch both guessers calibrate their separate dials..."
+            ? `Clue sent! Watch ${gameState.guesserIds.length > 2 ? "all" : "both"} guessers calibrate their separate dials...`
             : "Calibrate your separate dial and lock in your private guess!";
         }
         if (forceBtn) {
@@ -3251,7 +3382,7 @@
 
   function checkAllGuessersLocked() {
     if (!gameState.guesserIds || gameState.guesserIds.length === 0) return;
-    const allLocked = gameState.guesserIds.every(gid => gameState.guesses && gameState.guesses[gid] && gameState.guesses[gid].locked);
+    const allLocked = gameState.guesserIds.every(gid => (!roomPlayers[gid] && !isSoloPassAndPlay) || gameState.guesses && gameState.guesses[gid] && gameState.guesses[gid].locked);
     if (allLocked && gameState.phase === "guess") {
       if (isCurrentUserHost() || isSoloPassAndPlay) {
         triggerMultiGuesserReveal();
@@ -3280,15 +3411,16 @@
   }
 
   function triggerMultiGuesserReveal() {
+    if (gameState.scoredRound === gameState.round) return;
+    gameState.scoredRound = gameState.round;
     gameState.phase = "reveal";
 
     let hadBullseye = false;
     gameState.guesserIds.forEach(gid => {
       const g = gameState.guesses[gid];
       if (g) {
-        if (typeof g.points !== "number") {
-          g.points = calculatePoints(g.angle, gameState.targetAngle);
-        }
+        // Host-authoritative: always score from the locked angle
+        g.points = calculatePoints(g.angle, gameState.targetAngle);
         if (gameState.scores[gid] !== undefined) {
           gameState.scores[gid] += g.points;
         }
@@ -3312,17 +3444,19 @@
       };
     });
 
-    gameState.history.push({
+    const historyEntry = {
       round: gameState.round,
       clue: gameState.clue,
       card: { ...gameState.card },
       target: gameState.targetAngle,
       guesses: guessSummary,
       hadBullseye: hadBullseye
-    });
+    };
+    gameState.history.push(historyEntry);
 
     publishMessage({
       type: "ALL_GUESSES_LOCKED",
+      historyEntry: historyEntry,
       guesses: gameState.guesses,
       scores: gameState.scores,
       targetAngle: gameState.targetAngle
@@ -3419,20 +3553,23 @@
       players.sort((a, b) => (gameState.scores[b.id] || 0) - (gameState.scores[a.id] || 0));
       const topScore = gameState.scores[players[0]?.id] || 0;
       const runnerUpScore = players[1] ? (gameState.scores[players[1].id] || 0) : 0;
-      const isTie = (players.length > 1 && topScore === runnerUpScore);
+      const topPlayers = players.filter(p => (gameState.scores[p.id] || 0) === topScore);
+      const isTie = (players.length > 1 && topPlayers.length > 1);
 
       if (isTie) {
         emojiEl.innerText = "🤝";
-        titleEl.innerText = "Telepathy Duel: Tie!";
-        rankEl.innerText = `⚖️ Dead Heat (${topScore} - ${runnerUpScore})`;
-        summaryEl.innerText = `An absolute stalemate! Both players showed identical telepathic precision (${topScore} pts each).`;
+        titleEl.innerText = players.length === 2 ? "Telepathy Duel: Tie!" : `${topPlayers.length}-Way Tie!`;
+        rankEl.innerText = players.length === 2 ? `⚖️ Dead Heat (${topScore} - ${runnerUpScore})` : `⚖️ Dead Heat (${topScore} Pts)`;
+        summaryEl.innerText = (topPlayers.length === 2 && players.length === 2)
+          ? `An absolute stalemate! Both players showed identical telepathic precision (${topScore} pts each).`
+          : `An absolute stalemate! ${topPlayers.map(p => p.name).join(", ")} tied for first with identical telepathic precision (${topScore} pts each).`;
       } else {
         const winner = players[0];
         emojiEl.innerText = "🏆";
-        titleEl.innerText = `${escapeHTML(winner.name)} Wins!`;
+        titleEl.innerText = `${winner.name} Wins!`;
         rankEl.innerText = `👑 Telepathy Champion (${topScore} Pts)`;
         if (players.length === 2) {
-          summaryEl.innerText = `${escapeHTML(winner.name)} defeated ${escapeHTML(players[1].name)} (${topScore} to ${runnerUpScore} pts) in the 1v1 Telepathy Duel!`;
+          summaryEl.innerText = `${winner.name} defeated ${players[1].name} (${topScore} to ${runnerUpScore} pts) in the 1v1 Telepathy Duel!`;
         } else {
           const podium = players.map((p, idx) => {
             const medal = idx === 0 ? "🥇" : (idx === 1 ? "🥈" : (idx === 2 ? "🥉" : "🎖️"));
@@ -3481,7 +3618,7 @@
         const medal = idx === 0 ? "🥇 " : (idx === 1 ? "🥈 " : (idx === 2 ? "🥉 " : ""));
         item.innerHTML = `
           <div class="roster-player-info">
-            <span class="roster-avatar">${p.avatar}</span>
+            <span class="roster-avatar">${escapeHTML(p.avatar)}</span>
             <span class="roster-name">${medal}${escapeHTML(p.name)}</span>
           </div>
           <span class="roster-tag" style="font-size: 0.85rem; color: var(--score-4);">${score} PTS</span>
