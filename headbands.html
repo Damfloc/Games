@@ -1139,7 +1139,14 @@
       <div id="qpop-name" style="font-size:1.4rem; font-weight:800; margin-top:8px; color:#fff;"></div>
       <div style="font-size:0.85rem; color:#bbb; margin-top:4px;">is <span id="qpop-word" style="display:inline-block; font-weight:800; color:#fff; background:rgba(251,191,36,0.2); border:1px solid var(--accent-gold, #fbbf24); border-radius:8px; padding:2px 10px; margin-left:4px;"></span></div>
       <div id="qpop-text" style="font-size:1.2rem; font-weight:700; color:#fff; margin-top:16px; line-height:1.4; word-wrap:break-word;"></div>
-      <div style="font-size:0.7rem; color:#888; margin-top:16px;">Tap anywhere to close</div>
+      <div id="qpop-vote-panel" onclick="event.stopPropagation()" style="margin-top:18px; display:none;">
+        <div class="vote-response-bar">
+          <button class="btn-vote-resp yes" onclick="castQuestionResponse('yes')"><span>🟢 YES</span></button>
+          <button class="btn-vote-resp no" onclick="castQuestionResponse('no')"><span>🔴 NO</span></button>
+          <button class="btn-vote-resp maybe" onclick="castQuestionResponse('maybe')"><span>🟡 SOMETIMES</span></button>
+        </div>
+      </div>
+      <div id="qpop-close-hint" style="font-size:0.7rem; color:#888; margin-top:16px;">Tap anywhere to close</div>
     </div>
   </div>
   <style>@keyframes qpopIn { from { transform: scale(0.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }</style>
@@ -1925,6 +1932,7 @@
       gameState.speakerIndex = data.speakerIndex;
       gameState.turnEndsAt = data.turnEndsAt || null;
       gameState.activeQuestion = null;
+      hideQuestionPopup(true);
       gameState.turnActionTaken = false;
       pendingGuess = false;
       const box = document.getElementById("question-display-box");
@@ -2256,6 +2264,7 @@
     gameState.speakerOrder = shuffledIds;
     gameState.peekedPlayers = {};
     gameState.activeQuestion = null;
+    hideQuestionPopup(true);
     gameState.turnActionTaken = false;
     gameState.turnEndsAt = null;
     gameState.categoryVotes = {}; // clear votes each round
@@ -2401,6 +2410,7 @@
       gameState.speakerIndex = 0;
       gameState.status = "game";
       gameState.activeQuestion = null;
+      hideQuestionPopup(true);
       gameState.turnActionTaken = false;
       gameState.turnEndsAt = gameState.roundTime > 0 ? Date.now() + gameState.roundTime * 1000 : null;
       publishMessage({
@@ -2444,6 +2454,7 @@
     if (!fromSync) {
       gameState.turnActionTaken = false;
       gameState.activeQuestion = null;
+      hideQuestionPopup(true);
     }
     if (nextTurnTimer) {
       clearTimeout(nextTurnTimer);
@@ -2479,6 +2490,15 @@
       return;
     }
     const tick = () => {
+      // Timer only covers asking/guessing — pause while a question is being voted on
+      if (gameState.activeQuestion) {
+        if (el) {
+          el.style.display = "block";
+          el.innerText = "⏸️ Timer paused while players answer";
+          el.style.color = "#a1a1a6";
+        }
+        return;
+      }
       const left = Math.max(0, Math.ceil((gameState.turnEndsAt - Date.now()) / 1000));
       if (el) {
         el.style.display = "block";
@@ -2801,20 +2821,25 @@
     const voterPanel = document.getElementById("voter-buttons-panel");
     if (voterPanel) voterPanel.style.display = (isMeAuthor || !isParticipant(clientId)) ? "none" : "block";
 
-    if (!fromSync) {
-      playTone(659.25, 0.15, 'sine', 0.2);
-      showQuestionPopup(q);
-    }
+    if (!fromSync) playTone(659.25, 0.15, 'sine', 0.2);
+    // Voters always get the popup until they vote (also after a resync); others only on a new question
+    const needsMyVote = !isMeAuthor && isParticipant(clientId) && !myResp;
+    if (needsMyVote || !fromSync) showQuestionPopup(q, needsMyVote);
     updateQuestionVotesUI();
     renderPlayerHistoryUI();
   }
 
   let questionPopupTimer = null;
   let lastPopupQId = null;
-  function showQuestionPopup(q) {
+  let popupRequiresVote = false;
+  function showQuestionPopup(q, requireVote) {
     const popup = document.getElementById("question-popup");
-    if (!popup || !q || q.qId === lastPopupQId) return;
+    if (!popup || !q) return;
+    if (!requireVote && q.qId === lastPopupQId) return;
     lastPopupQId = q.qId;
+    popupRequiresVote = !!requireVote;
+    document.getElementById("qpop-vote-panel").style.display = requireVote ? "block" : "none";
+    document.getElementById("qpop-close-hint").innerText = requireVote ? "Vote to close" : "Tap anywhere to close";
     const assignment = gameState.wordAssignments && gameState.wordAssignments[q.authorId];
     const isMe = q.authorId === clientId;
     // The asker can't see their own headband word
@@ -2824,9 +2849,11 @@
     document.getElementById("qpop-text").innerText = `"${q.text}"`;
     popup.style.display = "flex";
     clearTimeout(questionPopupTimer);
-    questionPopupTimer = setTimeout(hideQuestionPopup, 5000);
+    if (!requireVote) questionPopupTimer = setTimeout(() => hideQuestionPopup(true), 5000);
   }
-  function hideQuestionPopup() {
+  function hideQuestionPopup(force) {
+    if (popupRequiresVote && !force) return; // must vote first
+    popupRequiresVote = false;
     const popup = document.getElementById("question-popup");
     if (popup) popup.style.display = "none";
     clearTimeout(questionPopupTimer);
@@ -2838,6 +2865,7 @@
     if (!gameState.activeQuestion.votes) gameState.activeQuestion.votes = {};
 
     gameState.activeQuestion.votes[clientId] = response;
+    hideQuestionPopup(true);
 
     document.querySelectorAll(".btn-vote-resp").forEach(b => b.classList.remove("selected"));
     const btn = document.getElementById(`btn-resp-${response}`);
@@ -3386,6 +3414,7 @@
     const previousQuestion = gameState.activeQuestion;
     gameState.speakerIndex = nextIndex;
     gameState.activeQuestion = null;
+    hideQuestionPopup(true);
     gameState.turnActionTaken = false;
     gameState.turnEndsAt = gameState.roundTime > 0 ? Date.now() + gameState.roundTime * 1000 : null;
     renderedTurnKey = null;
@@ -3452,6 +3481,7 @@
     }
     gameState.status = "recap";
     gameState.activeQuestion = null;
+    hideQuestionPopup(true);
     publishMessage({
       type: "REVEAL_ALL",
       state: gameState,
@@ -3549,6 +3579,7 @@
     gameState.status = "lobby";
     gameState.playerHistories = {};
     gameState.activeQuestion = null;
+    hideQuestionPopup(true);
     renderedPhaseKey = currentPhaseKey();
     switchScreen("lobby-screen");
     const entryBox = document.getElementById("entry-box");
