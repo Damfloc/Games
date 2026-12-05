@@ -1132,6 +1132,18 @@
     <!-- Rendered dynamically -->
   </div>
 
+  <!-- NEW QUESTION POPUP -->
+  <div id="question-popup" onclick="hideQuestionPopup()" style="display:none; position:fixed; inset:0; z-index:9000; background:rgba(0,0,0,0.6); align-items:center; justify-content:center; padding:16px;">
+    <div style="background:#1b1530; border:2px solid var(--accent-gold, #fbbf24); border-radius:18px; padding:24px 22px; max-width:420px; width:100%; text-align:center; box-shadow:0 10px 40px rgba(0,0,0,0.5); animation: qpopIn 0.25s ease-out;">
+      <div style="font-size:0.75rem; font-weight:800; text-transform:uppercase; letter-spacing:1px; color:var(--accent-gold, #fbbf24);">📢 New Question</div>
+      <div id="qpop-name" style="font-size:1.4rem; font-weight:800; margin-top:8px; color:#fff;"></div>
+      <div style="font-size:0.85rem; color:#bbb; margin-top:4px;">is <span id="qpop-word" style="display:inline-block; font-weight:800; color:#fff; background:rgba(251,191,36,0.2); border:1px solid var(--accent-gold, #fbbf24); border-radius:8px; padding:2px 10px; margin-left:4px;"></span></div>
+      <div id="qpop-text" style="font-size:1.2rem; font-weight:700; color:#fff; margin-top:16px; line-height:1.4; word-wrap:break-word;"></div>
+      <div style="font-size:0.7rem; color:#888; margin-top:16px;">Tap anywhere to close</div>
+    </div>
+  </div>
+  <style>@keyframes qpopIn { from { transform: scale(0.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }</style>
+
   <!-- ACTIVE QUESTION & YES / NO / SOMETIMES VOTING -->
   <div class="question-hero-box" id="question-display-box" style="display: none;">
     <div style="font-size: 0.75rem; font-weight: 800; text-transform: uppercase; color: var(--accent-gold);" id="question-author-tag">🦁 Diego Asks:</div>
@@ -2789,9 +2801,35 @@
     const voterPanel = document.getElementById("voter-buttons-panel");
     if (voterPanel) voterPanel.style.display = (isMeAuthor || !isParticipant(clientId)) ? "none" : "block";
 
-    if (!fromSync) playTone(659.25, 0.15, 'sine', 0.2);
+    if (!fromSync) {
+      playTone(659.25, 0.15, 'sine', 0.2);
+      showQuestionPopup(q);
+    }
     updateQuestionVotesUI();
     renderPlayerHistoryUI();
+  }
+
+  let questionPopupTimer = null;
+  let lastPopupQId = null;
+  function showQuestionPopup(q) {
+    const popup = document.getElementById("question-popup");
+    if (!popup || !q || q.qId === lastPopupQId) return;
+    lastPopupQId = q.qId;
+    const assignment = gameState.wordAssignments && gameState.wordAssignments[q.authorId];
+    const isMe = q.authorId === clientId;
+    // The asker can't see their own headband word
+    const word = isMe ? "??? (your word)" : ((assignment && assignment.word) || "???");
+    document.getElementById("qpop-name").innerText = isMe ? "You" : (q.authorName || "Someone");
+    document.getElementById("qpop-word").innerText = word;
+    document.getElementById("qpop-text").innerText = `"${q.text}"`;
+    popup.style.display = "flex";
+    clearTimeout(questionPopupTimer);
+    questionPopupTimer = setTimeout(hideQuestionPopup, 5000);
+  }
+  function hideQuestionPopup() {
+    const popup = document.getElementById("question-popup");
+    if (popup) popup.style.display = "none";
+    clearTimeout(questionPopupTimer);
   }
 
   function castQuestionResponse(response) {
