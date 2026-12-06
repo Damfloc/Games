@@ -1,0 +1,1902 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Sea Battle - Real-Time Naval Grid Game for 2-6 Players</title>
+<meta name="description" content="Play Sea Battle online with friends! Hide your fleet on a 10x10 grid and hunt down rival ships in free-for-all or Red vs Blue team rooms for 2 to 6 players.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="manifest" href="site.webmanifest">
+<meta name="theme-color" content="#0f1015">
+
+<!-- Open Graph / Social Previews -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Sea Battle - Join Room">
+<meta property="og:description" content="You've been invited to a Sea Battle! Hide your fleet and sink the rival ships.">
+<meta property="og:image" content="favicon.svg">
+
+<!-- Twitter Card -->
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Sea Battle - Join Room">
+<meta name="twitter:description" content="Play Sea Battle with 2 to 6 friends on any phone or desktop!">
+<meta name="twitter:image" content="favicon.svg">
+
+<!-- iOS Mobile Web App -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sea Battle">
+
+<!-- Paho MQTT for Serverless Real-Time WebSockets on GitHub Pages -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
+
+<!-- Shared Design System -->
+<link rel="stylesheet" href="css/common.css">
+
+<!-- Shared Modular Libraries -->
+<script src="js/shared/ui.js"></script>
+<script src="js/shared/audio.js"></script>
+<script src="js/shared/network.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+
+  :root {
+    --bg-dark: #0f1015;
+    --card-bg: #181a22;
+    --card-border: rgba(255, 255, 255, 0.08);
+    --red-team: #FF3B30;
+    --red-team-dim: rgba(255, 59, 48, 0.16);
+    --blue-team: #0A84FF;
+    --blue-team-dim: rgba(10, 132, 255, 0.16);
+    --sea: #10253a;
+    --sea-hi: #17344f;
+    --ship: #9aa7ba;
+    --cyan: #00f2fe;
+    --gold: #FFD60A;
+    --green: #30d158;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg-dark);
+    color: #f5f5f7;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  /* Top Navigation Strip */
+  .top-navbar {
+    width: 100%;
+    max-width: 1100px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(10, 11, 16, 0.85);
+    backdrop-filter: blur(12px);
+    position: sticky;
+    top: 0;
+    z-index: 200;
+  }
+  .nav-brand {
+    display: flex; align-items: center; gap: 8px;
+    font-weight: 800; font-size: 1.1rem; letter-spacing: -0.02em;
+    color: #fff; text-decoration: none;
+  }
+  .nav-controls { display: flex; align-items: center; gap: 8px; }
+  .nav-pill-btn {
+    padding: 6px 12px; font-size: 0.8rem; font-weight: 600; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08); color: #a1a1a6;
+    border: 1px solid rgba(255, 255, 255, 0.12); cursor: pointer; text-decoration: none;
+    display: inline-flex; align-items: center; gap: 5px; transition: all 0.2s;
+  }
+  .nav-pill-btn:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+  .network-status-dot {
+    width: 8px; height: 8px; border-radius: 50%; display: inline-block;
+    background: #32d74b; box-shadow: 0 0 8px #32d74b;
+  }
+  .network-status-dot.disconnected { background: #ff453a; box-shadow: 0 0 8px #ff453a; }
+
+  /* Screens */
+  .screen {
+    display: none; flex-direction: column; align-items: center;
+    width: 100%; max-width: 1080px; padding: 10px 16px 40px;
+    animation: fadeIn 0.2s ease-out;
+  }
+  .screen.active { display: flex; }
+  @media (max-width: 600px) { .screen { padding: 6px 8px 24px; } }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Landing */
+  .lobby-card {
+    background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 24px;
+    padding: 36px 28px; max-width: 480px; width: 100%; text-align: center;
+    box-shadow: 0 20px 48px rgba(0,0,0,0.5); margin-top: 20px;
+  }
+  @media (max-width: 400px) { .lobby-card { padding: 28px 18px; } }
+  .lobby-title { font-size: 2.2rem; font-weight: 800; margin-bottom: 8px; }
+  .lobby-subtitle { color: #8e8e93; font-size: 0.95rem; margin-bottom: 28px; line-height: 1.5; }
+  .input-group { display: flex; flex-direction: column; gap: 8px; text-align: left; margin-bottom: 18px; }
+  .input-label { font-size: 0.85rem; font-weight: 700; color: #a1a1a6; text-transform: uppercase; letter-spacing: 0.05em; }
+  .text-input {
+    background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 12px; padding: 14px 16px; color: #fff; font-size: 1.05rem; font-weight: 600;
+    outline: none; transition: border-color 0.2s; width: 100%; user-select: text; -webkit-user-select: text;
+  }
+  .text-input:focus { border-color: var(--blue-team); }
+  .btn-primary {
+    width: 100%; padding: 15px; font-size: 1.1rem; font-weight: 700;
+    background: var(--blue-team); color: white; border: none; border-radius: 14px; cursor: pointer;
+    box-shadow: 0 8px 24px rgba(10, 132, 255, 0.3); transition: all 0.2s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .btn-primary:hover { background: #0071e3; transform: translateY(-2px); }
+  .btn-primary:active { transform: scale(0.98); }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+  .btn-sec {
+    padding: 11px 16px; font-size: 0.92rem; font-weight: 700; color: #fff;
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 12px; cursor: pointer; transition: all 0.2s;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .btn-sec:hover { background: rgba(255,255,255,0.16); }
+  .btn-sec:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-sec.danger { background: rgba(255,59,48,0.15); border-color: rgba(255,59,48,0.4); }
+  .divider { display: flex; align-items: center; text-align: center; margin: 20px 0; color: #555; font-size: 0.85rem; font-weight: 600; }
+  .divider::before, .divider::after { content: ''; flex: 1; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+  .divider span { padding: 0 12px; }
+
+  /* Cards / panels */
+  .panel {
+    background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 18px;
+    padding: 14px; width: 100%;
+  }
+  .panel-title { font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #8e8e93; margin-bottom: 10px; }
+  .stack { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 860px; }
+
+  /* Lobby */
+  .room-code-display {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: rgba(10, 132, 255, 0.1); border: 1px dashed rgba(10, 132, 255, 0.4);
+    border-radius: 14px; padding: 12px 16px; width: 100%;
+  }
+  .room-code-val { font-size: 1.7rem; font-weight: 800; letter-spacing: 0.1em; color: #fff; font-family: monospace; }
+  .pill-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pill {
+    padding: 9px 14px; border-radius: 999px; font-size: 0.88rem; font-weight: 700; cursor: pointer;
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); color: #c7c7cc;
+  }
+  .pill.on { background: rgba(10,132,255,0.25); border-color: var(--blue-team); color: #fff; }
+  .pill.ro { cursor: default; }
+  .pill.red.on { background: var(--red-team-dim); border-color: var(--red-team); }
+  .pill.blue.on { background: var(--blue-team-dim); border-color: var(--blue-team); }
+  .setting-row { margin-bottom: 12px; }
+  .setting-label { font-size: 0.8rem; font-weight: 700; color: #a1a1a6; margin-bottom: 6px; }
+  .roster-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.06); margin-bottom: 8px;
+  }
+  .roster-row.red { border-left: 4px solid var(--red-team); }
+  .roster-row.blue { border-left: 4px solid var(--blue-team); }
+  .rname { font-weight: 700; overflow-wrap: anywhere; min-width: 0; }
+  .tag { font-size: 0.68rem; font-weight: 800; padding: 2px 7px; border-radius: 999px; margin-left: 6px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .tag.host { background: rgba(255,214,10,0.18); color: var(--gold); }
+  .tag.you { background: rgba(0,242,254,0.15); color: var(--cyan); }
+  .tag.off { background: rgba(255,69,58,0.18); color: #ff6961; }
+  .tag.ok { background: rgba(48,209,88,0.18); color: var(--green); }
+  .tag.spec { background: rgba(255,255,255,0.1); color: #c7c7cc; }
+  .hint { color: #8e8e93; font-size: 0.85rem; line-height: 1.45; }
+  .hint.warn { color: var(--gold); }
+
+  /* Grids */
+  .grid {
+    display: grid; grid-template-columns: repeat(11, 1fr); gap: 2px; width: 100%;
+    background: rgba(0,0,0,0.25); padding: 3px; border-radius: 10px; margin: 0 auto;
+  }
+  .grid.big { max-width: 440px; }
+  .grid.mid { max-width: 330px; }
+  .grid.small { max-width: 250px; }
+  .gl { display: flex; align-items: center; justify-content: center; font-size: 0.62rem; font-weight: 700; color: #6e7686; aspect-ratio: 1; }
+  .grid.small .gl { font-size: 0.5rem; }
+  .cell {
+    aspect-ratio: 1; background: var(--sea); border-radius: 4px; display: flex;
+    align-items: center; justify-content: center; font-size: 0.85rem; font-weight: 900; color: #fff;
+    position: relative; line-height: 1;
+  }
+  .grid.small .cell { font-size: 0.6rem; border-radius: 2px; }
+  .cell.tap { cursor: pointer; background: var(--sea-hi); }
+  .cell.tap:hover { outline: 1px solid rgba(0,242,254,0.6); }
+  .cell.ship { background: var(--ship); }
+  .cell.miss { color: #c9d6e8; font-size: 1.1rem; }
+  .cell.hit { background: var(--red-team); color: #fff; }
+  .cell.sunk { background: #7a1510; color: #ffb4ae; }
+  .cell.ship.hit { background: #c0281f; }
+  .cell.aim { outline: 2px solid var(--gold); background: rgba(255,214,10,0.25); animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { background: rgba(255,214,10,0.45); } }
+
+  /* Ship tray */
+  .tray { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tray-ship {
+    display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; cursor: pointer;
+    background: rgba(255,255,255,0.05); border: 2px solid transparent; font-size: 0.8rem; font-weight: 700;
+  }
+  .tray-ship.sel { border-color: var(--gold); background: rgba(255,214,10,0.1); }
+  .tray-ship.placed { border-color: rgba(48,209,88,0.5); }
+  .tray-ship.locked { cursor: default; opacity: 0.8; }
+  .pips { display: flex; gap: 2px; }
+  .pip { width: 11px; height: 11px; border-radius: 3px; background: var(--ship); }
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn-row > * { flex: 1 1 auto; }
+
+  /* Battle */
+  .banner {
+    width: 100%; text-align: center; padding: 12px 14px; border-radius: 16px; font-weight: 800; font-size: 1.05rem;
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+  }
+  .banner.mine { background: rgba(48,209,88,0.14); border-color: rgba(48,209,88,0.5); }
+  .banner.over { background: rgba(255,214,10,0.12); border-color: rgba(255,214,10,0.5); }
+  .banner .sub { font-size: 0.82rem; font-weight: 600; color: #a1a1a6; margin-top: 4px; }
+  .timer { color: var(--gold); font-variant-numeric: tabular-nums; margin-left: 6px; }
+  .tabs { display: flex; gap: 8px; overflow-x: auto; width: 100%; padding: 2px 0 6px; -webkit-overflow-scrolling: touch; }
+  .tab {
+    flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 92px; max-width: 150px;
+    padding: 8px 10px; border-radius: 12px; cursor: pointer; color: #f5f5f7; text-align: left;
+    background: rgba(255,255,255,0.05); border: 2px solid rgba(255,255,255,0.08); font-size: 0.82rem; font-weight: 700;
+  }
+  .tab.sel { border-color: var(--cyan); background: rgba(0,242,254,0.08); }
+  .tab.red { border-bottom: 3px solid var(--red-team); }
+  .tab.blue { border-bottom: 3px solid var(--blue-team); }
+  .tab.out { opacity: 0.45; }
+  .tab.turn { box-shadow: 0 0 0 2px var(--gold); }
+  .tab .tn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tab .ts { font-size: 0.7rem; color: #a1a1a6; font-weight: 600; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; width: 100%; }
+  @media (max-width: 700px) { .two-col { grid-template-columns: 1fr; } }
+  .fleet-status { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; font-size: 0.78rem; font-weight: 600; }
+  .fleet-status .sunk-name { text-decoration: line-through; color: #ff6961; }
+  .log { max-height: 240px; overflow-y: auto; font-size: 0.82rem; line-height: 1.5; user-select: text; -webkit-user-select: text; }
+  .log div { padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,0.05); color: #c7c7cc; }
+  .log .h { color: #ff6961; }
+  .log .s { color: #ff9f0a; font-weight: 700; }
+  .log .m { color: #8e9bb0; }
+  .log .y { color: var(--gold); }
+  .mini-boards { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+  .center { text-align: center; }
+  .team-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; }
+  .team-dot.red { background: var(--red-team); }
+  .team-dot.blue { background: var(--blue-team); }
+  #confetti-canvas { position: fixed; inset: 0; pointer-events: none; z-index: 999; }
+</style>
+</head>
+<body>
+
+<canvas id="confetti-canvas"></canvas>
+
+<!-- Top Navbar Strip -->
+<nav class="top-navbar">
+  <a href="index.html" class="nav-brand">
+    <span>🚢</span>
+    <span>SEA BATTLE</span>
+  </a>
+  <div class="nav-controls">
+    <div style="display: flex; align-items: center; gap: 6px; font-size: 0.78rem; color: #8e8e93; cursor: pointer;" onclick="shareLink(event)" title="Click to copy invite link">
+      <span class="network-status-dot disconnected" id="hud-status-dot"></span>
+      <span id="hud-room-code-text">No Room</span>
+    </div>
+    <button class="nav-pill-btn" onclick="toggleMute()" id="sound-btn">🔊</button>
+    <a href="index.html" class="nav-pill-btn">← Hub</a>
+  </div>
+</nav>
+
+<!-- SCREEN 1: LANDING -->
+<div id="landing-screen" class="screen active">
+  <div class="lobby-card">
+    <span style="font-size: 3.5rem; margin-bottom: 8px; display: block;">🚢</span>
+    <h1 class="lobby-title">Sea Battle</h1>
+    <p class="lobby-subtitle">
+      Hide your fleet on a secret grid and hunt the other captains. 2 to 6 players, free-for-all or Red vs Blue teams.
+    </p>
+
+    <div class="input-group">
+      <label class="input-label">Your Captain Name</label>
+      <input type="text" class="text-input" id="player-name-input" placeholder="Enter your name" maxlength="16" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false">
+    </div>
+
+    <button class="btn-primary" onclick="createRoom()"><span>Create New Room</span></button>
+
+    <div class="divider"><span>OR JOIN AN EXISTING ROOM</span></div>
+
+    <div class="input-group">
+      <label class="input-label">Room Code</label>
+      <input type="text" class="text-input" id="room-code-input" placeholder="ROOM CODE" maxlength="12" style="text-transform: uppercase;" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+    </div>
+
+    <button class="btn-primary" style="background: rgba(255,255,255,0.12); box-shadow: none;" onclick="joinEnteredRoom()"><span>Enter Room →</span></button>
+  </div>
+</div>
+
+<!-- SCREEN 2: LOBBY -->
+<div id="lobby-screen" class="screen">
+  <div class="stack">
+    <div class="room-code-display">
+      <div>
+        <div style="font-size: 0.72rem; text-transform: uppercase; color: var(--blue-team); font-weight: 800; letter-spacing: 0.06em;">Room Code</div>
+        <div class="room-code-val" id="lobby-room-code-display">----</div>
+      </div>
+      <button class="btn-sec" onclick="shareLink(event)"><span>🔗 Share Link</span></button>
+    </div>
+    <div class="panel" id="lobby-settings"></div>
+    <div class="panel">
+      <div class="panel-title" id="lobby-count-title">Players</div>
+      <div id="lobby-roster"></div>
+    </div>
+    <div id="lobby-actions"></div>
+  </div>
+</div>
+
+<!-- SCREEN 3: PLACEMENT -->
+<div id="place-screen" class="screen">
+  <div class="stack">
+    <div class="banner" id="place-banner"></div>
+    <div class="panel" id="place-panel"></div>
+    <div class="panel">
+      <div class="panel-title">Captains</div>
+      <div id="place-ready-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- SCREEN 4: BATTLE -->
+<div id="battle-screen" class="screen">
+  <div class="stack">
+    <div class="banner" id="turn-banner"></div>
+    <div class="tabs" id="tab-strip"></div>
+    <div class="panel center">
+      <div class="panel-title" id="target-title"></div>
+      <div id="target-grid"></div>
+      <div id="fire-row" style="margin-top: 12px;"></div>
+    </div>
+    <div class="two-col">
+      <div class="panel">
+        <div class="panel-title" id="my-title">Your Fleet</div>
+        <div id="my-board"></div>
+        <div class="mini-boards" id="mate-boards"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">Battle Log</div>
+        <div class="log" id="log-panel"></div>
+      </div>
+    </div>
+    <div class="center"><button class="btn-sec" onclick="leaveRoom()">Leave Room</button></div>
+  </div>
+</div>
+
+<script>
+  /* ==========================================================================
+     1. CONSTANTS & HELPERS
+     ========================================================================== */
+  const GRID = 10;
+  const FLEET = [
+    { n: "Carrier", l: 5 },
+    { n: "Cruiser", l: 4 },
+    { n: "Frigate", l: 3 },
+    { n: "Submarine", l: 3 },
+    { n: "Patrol Boat", l: 2 }
+  ];
+  const HEARTBEAT_MS = 5000;
+  const STALE_MS = 17000;        // presence timeout: a silent player is dropped from the roster
+  const ELIM_MS = 60000;         // absent this long (in a game) => eliminated
+  const RECONNECT_GRACE_MS = 10000; // a briefly absent target (reload) gets this long before the shot is cancelled
+  const PENDING_RESEND_MS = 4000;
+  const PENDING_MAX_MS = 25000;  // an unanswered shot is cancelled and the turn skipped
+
+  function escapeHTML(str) {
+    if (str === null || str === undefined) return "";
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+
+  function toggleMute() {
+    const muted = toggleAudioMuted();
+    document.getElementById("sound-btn").innerText = muted ? "🔇" : "🔊";
+  }
+
+  function cellLabel(i) { return String.fromCharCode(65 + Math.floor(i / GRID)) + (i % GRID + 1); }
+  function makeRandomId(prefix) {
+    return prefix + Math.random().toString(36).substring(2, 9) + Date.now().toString(36).substring(4);
+  }
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  /* ==========================================================================
+     2. IDENTITY, ROOM & GAME STATE
+     ========================================================================== */
+  let client = null;
+  let currentRoom = null;
+  let isConnected = false;
+  let isConnecting = false;
+  let connectionGen = 0;
+  let reconnectTimer = null;
+  let subscribedTopic = null;
+  let connectingRoom = null;
+  let joined = false;
+
+  // Per-tab identity (sessionStorage survives reloads of this tab but is not shared between tabs)
+  let clientId;
+  try {
+    clientId = sessionStorage.getItem("seabattle_tab_client_id");
+    if (!clientId) {
+      clientId = makeRandomId("client_");
+      sessionStorage.setItem("seabattle_tab_client_id", clientId);
+    }
+  } catch (e) {
+    clientId = makeRandomId("client_");
+  }
+  let playerName = "";
+  try { playerName = localStorage.getItem("seabattle_player_name") || ""; } catch (e) {}
+
+  // Roster: { [clientId]: { id, name, team: ''|'red'|'blue', spectator: bool } }
+  let roomRoster = {};
+  const lastSeen = {};
+  let hostId = null;
+  let hasSynced = false;
+  let syncWaitTimer = null;
+  function isHost() { return hostId === clientId; }
+
+  function freshState() {
+    return {
+      room: "", gameId: null,
+      status: "lobby",       // 'lobby' | 'placing' | 'battle' | 'over'
+      mode: "ffa",           // 'ffa' | 'teams'
+      timer: 0,              // 0 (off), 30 or 60 seconds
+      players: {},           // { id: { id, name, team, ready, out, sunk: [shipNames] } }
+      order: [],             // FFA turn order
+      teamOrder: { red: [], blue: [] },
+      teamIdx: { red: -1, blue: -1 },
+      teamTurn: "red",
+      turn: null,
+      turnEnds: 0,           // host-clock timestamp, 0 = no timer running
+      hostNow: 0,
+      pending: null,         // { id, shooter, target, cell, at }
+      shots: {},             // { targetId: { cellIndex: 'm' | 'h' | 's' } }  markers only, never ship positions
+      log: [],
+      logN: 0,
+      seq: 0,
+      winner: null           // { kind: 'player'|'team', id?, team? }
+    };
+  }
+  let gameState = freshState();
+  let turnEndsLocal = 0;       // turn deadline expressed in this device's clock
+  const goneSince = {};        // host-local: when each in-game player first went missing
+
+  /* ==========================================================================
+     3. PRIVATE FLEET (stays on this phone; only teammates get a copy)
+     ========================================================================== */
+  // myFleet.ships: array of FLEET.length entries, each null or { i, n, l, r, c, h }
+  let myFleet = { gameId: null, ships: FLEET.map(() => null) };
+  let teamFleets = {};         // { teammateId: [ship, ...] }
+  let selShip = 0;             // tray selection during placement
+  let placeHoriz = true;
+  let aimCell = -1;
+  let viewTarget = null;
+  const answeredAt = {};       // shot id -> last time we answered it
+
+  function shipCells(s) {
+    const out = [];
+    for (let k = 0; k < s.l; k++) out.push(s.h ? s.r * GRID + s.c + k : (s.r + k) * GRID + s.c);
+    return out;
+  }
+  function placedShips(ships) { return (ships || []).filter(Boolean); }
+  function canPlace(ships, s, ignoreIdx) {
+    if (s.r < 0 || s.c < 0 || s.r >= GRID || s.c >= GRID) return false;
+    if (s.h ? s.c + s.l > GRID : s.r + s.l > GRID) return false;
+    const taken = new Set();
+    ships.forEach((o, idx) => { if (o && idx !== ignoreIdx) shipCells(o).forEach(i => taken.add(i)); });
+    return shipCells(s).every(i => !taken.has(i));
+  }
+  function fleetComplete() { return myFleet.ships.every(Boolean); }
+  function randomizeFleet() {
+    for (let attempt = 0; attempt < 50; attempt++) {
+      const ships = FLEET.map(() => null);
+      let ok = true;
+      for (let i = 0; i < FLEET.length && ok; i++) {
+        let placed = false;
+        for (let t = 0; t < 200 && !placed; t++) {
+          const h = Math.random() < 0.5;
+          const s = { i, n: FLEET[i].n, l: FLEET[i].l, h,
+            r: Math.floor(Math.random() * GRID), c: Math.floor(Math.random() * GRID) };
+          if (canPlace(ships, s, i)) { ships[i] = s; placed = true; }
+        }
+        if (!placed) ok = false;
+      }
+      if (ok) return ships;
+    }
+    return FLEET.map(() => null);
+  }
+
+  function saveFleet() {
+    try {
+      sessionStorage.setItem("seabattle_fleet", JSON.stringify({
+        room: currentRoom, gameId: myFleet.gameId, ships: myFleet.ships
+      }));
+    } catch (e) {}
+  }
+  function loadSavedFleet(gameId) {
+    try {
+      const raw = sessionStorage.getItem("seabattle_fleet");
+      if (!raw) return null;
+      const d = JSON.parse(raw);
+      if (!d || d.room !== currentRoom || d.gameId !== gameId || !Array.isArray(d.ships)) return null;
+      const ships = FLEET.map((f, i) => {
+        const s = d.ships[i];
+        if (!s || typeof s.r !== "number" || typeof s.c !== "number") return null;
+        const ship = { i, n: f.n, l: f.l, r: s.r | 0, c: s.c | 0, h: !!s.h };
+        return canPlace(FLEET.map(() => null), ship, i) ? ship : null;
+      });
+      return ships;
+    } catch (e) { return null; }
+  }
+
+  // Called whenever the authoritative gameId changes
+  function onGameIdChanged(newId) {
+    teamFleets = {};
+    aimCell = -1;
+    viewTarget = null;
+    selShip = 0;
+    placeHoriz = true;
+    myFleet = { gameId: newId, ships: FLEET.map(() => null) };
+    if (newId) {
+      const restored = loadSavedFleet(newId);
+      if (restored) myFleet.ships = restored;
+      if (!restored) saveFleet();
+      const first = myFleet.ships.findIndex(s => !s);
+      selShip = first === -1 ? null : first;
+      if (myGamePlayer() && gameState.mode === "teams") {
+        publishMessage({ type: "REQUEST_TEAM_FLEET", gameId: newId });
+        sendTeamFleet();
+      }
+    }
+  }
+
+  /* ==========================================================================
+     4. NETWORKING (MQTT room, presence, host authority)
+     ========================================================================== */
+  function roomTopic() { return `damfloc/seabattle/${currentRoom}`; }
+
+  function teardownClient() {
+    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+    const old = client;
+    client = null;
+    isConnected = false;
+    if (!old) return;
+    old.onConnectionLost = function() {};
+    old.onMessageArrived = function() {};
+    try {
+      if (old.isConnected()) {
+        if (subscribedTopic) { try { old.unsubscribe(subscribedTopic); } catch (e) {} }
+        old.disconnect();
+      }
+    } catch (e) {}
+    subscribedTopic = null;
+  }
+
+  function scheduleReconnect(delay) {
+    if (reconnectTimer) clearTimeout(reconnectTimer);
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      if (currentRoom && joined && !isConnected && !isConnecting) connectToRoom(currentRoom);
+    }, delay);
+  }
+
+  function setStatusDot(ok) {
+    const d = document.getElementById("hud-status-dot");
+    if (d) d.className = "network-status-dot" + (ok ? "" : " disconnected");
+  }
+
+  function connectToRoom(roomCode) {
+    initAudio();
+    const newRoom = roomCode.toUpperCase().trim();
+    if (isConnecting && connectingRoom === newRoom) return;
+    if (client && isConnected && client.isConnected() && subscribedTopic === `damfloc/seabattle/${newRoom}`) return;
+
+    teardownClient();
+    currentRoom = newRoom;
+    gameState.room = currentRoom;
+    document.getElementById("hud-room-code-text").innerText = `ROOM: ${currentRoom}`;
+    document.getElementById("lobby-room-code-display").innerText = currentRoom;
+    setStatusDot(false);
+
+    try {
+      if (typeof Paho !== "undefined" && Paho.MQTT) {
+        const gen = ++connectionGen;
+        isConnecting = true;
+        connectingRoom = currentRoom;
+        // Unique MQTT connection id per attempt so a stale session never kicks us off
+        const c = new Paho.MQTT.Client("broker.emqx.io", 8084, "/mqtt", clientId + "_" + Math.random().toString(36).substring(2, 8));
+        client = c;
+        c.onConnectionLost = (resp) => { if (gen === connectionGen) onConnectionLost(resp); };
+        c.onMessageArrived = (msg) => { if (gen === connectionGen) onMessageArrived(msg); };
+
+        const will = new Paho.MQTT.Message(JSON.stringify({
+          type: "PLAYER_LEAVE", room: currentRoom, senderId: clientId, playerId: clientId,
+          msgId: `${clientId}_will_${Date.now()}`
+        }));
+        will.destinationName = roomTopic();
+        will.qos = 0;
+
+        c.connect({
+          useSSL: true,
+          timeout: 5,
+          keepAliveInterval: 30,
+          cleanSession: true,
+          willMessage: will,
+          onSuccess: () => {
+            if (gen !== connectionGen) return;
+            isConnecting = false;
+            onConnectSuccess();
+          },
+          onFailure: (err) => {
+            if (gen !== connectionGen) return;
+            isConnecting = false;
+            onConnectFailure(err);
+          }
+        });
+      } else {
+        console.warn("Paho MQTT library not ready yet.");
+        scheduleReconnect(1500);
+      }
+    } catch (e) {
+      isConnecting = false;
+      console.warn("MQTT connection error:", e);
+    }
+  }
+
+  function myRosterEntry() {
+    if (!roomRoster[clientId]) {
+      roomRoster[clientId] = { id: clientId, name: playerName, team: "", spectator: false };
+    }
+    roomRoster[clientId].name = playerName;
+    return roomRoster[clientId];
+  }
+
+  function onConnectSuccess() {
+    isConnected = true;
+    setStatusDot(true);
+    subscribedTopic = roomTopic();
+    client.subscribe(subscribedTopic, { qos: 1 });
+
+    const me = myRosterEntry();
+    lastSeen[clientId] = Date.now();
+
+    publishMessage({ type: "PLAYER_JOIN", player: me });
+    publishMessage({ type: "REQUEST_SYNC" });
+
+    // If no host answers shortly, we are alone in the room: become host.
+    if (!hasSynced && !isHost()) {
+      if (syncWaitTimer) clearTimeout(syncWaitTimer);
+      syncWaitTimer = setTimeout(() => {
+        syncWaitTimer = null;
+        if (!hasSynced && (!hostId || !roomRoster[hostId] || hostId === clientId)) {
+          hostId = clientId;
+          hasSynced = true;
+          renderAll();
+        }
+      }, 2500);
+    } else if (isHost()) {
+      broadcastState(null);
+    }
+    renderAll();
+  }
+
+  function onConnectFailure() {
+    isConnected = false;
+    setStatusDot(false);
+    scheduleReconnect(2000);
+  }
+
+  function onConnectionLost() {
+    isConnected = false;
+    subscribedTopic = null;
+    setStatusDot(false);
+    scheduleReconnect(1200);
+  }
+
+  function checkAndRestoreConnection() {
+    if (!currentRoom || !joined || isConnecting) return;
+    if (!isConnected || !client || (typeof client.isConnected === "function" && !client.isConnected())) {
+      connectToRoom(currentRoom);
+    } else {
+      publishMessage({ type: "PLAYER_JOIN", player: myRosterEntry() });
+      publishMessage({ type: "REQUEST_SYNC" });
+    }
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") checkAndRestoreConnection();
+  });
+  window.addEventListener("focus", checkAndRestoreConnection);
+  window.addEventListener("pageshow", checkAndRestoreConnection);
+  window.addEventListener("pagehide", () => {
+    // A reload keeps the room in sessionStorage, so we rejoin as the same player.
+    if (isConnected && joined) publishMessage({ type: "PLAYER_LEAVE", playerId: clientId });
+  });
+
+  // Heartbeat + stale-player pruning
+  let hbCount = 0;
+  setInterval(() => {
+    if (!currentRoom || !isConnected || !joined) return;
+    lastSeen[clientId] = Date.now();
+    publishMessage({ type: "HEARTBEAT", player: myRosterEntry(), hostId: isHost() ? clientId : undefined });
+    pruneStalePlayers();
+    hbCount++;
+    if (hbCount % 3 === 0) sendTeamFleet();
+  }, HEARTBEAT_MS);
+
+  function removePlayer(id) {
+    if (!id || id === clientId || !roomRoster[id]) return false;
+    delete roomRoster[id];
+    delete lastSeen[id];
+    return true;
+  }
+
+  function pruneStalePlayers() {
+    const now = Date.now();
+    let changed = false;
+    Object.keys(roomRoster).forEach(id => {
+      if (id === clientId) return;
+      if (!lastSeen[id]) lastSeen[id] = now;
+      if (now - lastSeen[id] > STALE_MS) changed = removePlayer(id) || changed;
+    });
+    if (changed) onRosterChanged();
+  }
+
+  function electHostIfNeeded() {
+    if (hostId && roomRoster[hostId]) return;
+    if (!hasSynced) return;
+    const ids = Object.keys(roomRoster).sort();
+    hostId = ids[0] || clientId;
+    if (isHost()) {
+      // Take over: our copy of the game state (turn, markers, pending shot) is already current.
+      broadcastState(null);
+    }
+  }
+
+  function onRosterChanged() {
+    electHostIfNeeded();
+    if (isHost()) broadcastState(null);
+    renderAll();
+  }
+
+  const seenMessageIds = new Set();
+
+  function publishMessage(payload) {
+    if (!client || !isConnected) return;
+    try {
+      payload.senderId = clientId;
+      payload.room = currentRoom;
+      payload.msgId = `${clientId}_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+      const message = new Paho.MQTT.Message(JSON.stringify(payload));
+      message.destinationName = roomTopic();
+      message.qos = 1;
+      client.send(message);
+    } catch (e) {}
+  }
+
+  function onMessageArrived(message) {
+    try {
+      handleNetworkMessage(JSON.parse(message.payloadString));
+    } catch (e) {}
+  }
+
+  // Host: broadcast the authoritative roster + game state
+  function broadcastState(action) {
+    if (!isHost()) return;
+    gameState.hostNow = Date.now();
+    gameState.turnEnds = turnEndsLocal;
+    publishMessage({
+      type: "STATE",
+      hostId: clientId,
+      roster: roomRoster,
+      state: gameState,
+      action: action || null
+    });
+  }
+
+  // Host-side: push local changes to everyone and refresh our own UI
+  function commit(action) {
+    if (gameState.gameId !== myFleet.gameId) onGameIdChanged(gameState.gameId);
+    broadcastState(action);
+    processEffects();
+    renderAll();
+    maybeAnswerPending();
+  }
+
+  // Send an action to the host (or process it directly if we are the host)
+  function sendAction(action) {
+    if (isHost()) {
+      hostHandleAction(clientId, action);
+    } else {
+      publishMessage({ type: "ACTION", action });
+    }
+  }
+
+  /* ==========================================================================
+     5. HOST AUTHORITY: LOBBY, TURNS, SHOT MARKERS (never sees ship positions)
+     ========================================================================== */
+  function addLog(kind, fields) {
+    gameState.logN++;
+    gameState.log.push(Object.assign({ n: gameState.logN, k: kind }, fields || {}));
+    if (gameState.log.length > 40) gameState.log.shift();
+  }
+
+  function activeRosterPlayers() {
+    return Object.values(roomRoster).filter(p => !p.spectator).sort((a, b) => a.id < b.id ? -1 : 1);
+  }
+
+  function autoBalance(onlyUnassigned) {
+    const list = activeRosterPlayers();
+    let red = list.filter(p => p.team === "red").length;
+    let blue = list.filter(p => p.team === "blue").length;
+    const pool = onlyUnassigned ? list.filter(p => p.team !== "red" && p.team !== "blue") : list;
+    if (!onlyUnassigned) { red = 0; blue = 0; }
+    shuffle(pool).forEach(p => {
+      if (red <= blue) { p.team = "red"; red++; } else { p.team = "blue"; blue++; }
+    });
+  }
+
+  // Returns an error string, or null when the lobby can start
+  function startError() {
+    const list = activeRosterPlayers();
+    if (list.length < 2) return "Need at least 2 players.";
+    if (list.length > 6) return "Max 6 players. Ask extra players to spectate.";
+    if (gameState.mode === "teams") {
+      if (list.length !== 4 && list.length !== 6) return "Teams mode needs exactly 4 or 6 players (2v2 or 3v3).";
+      const red = list.filter(p => p.team === "red").length;
+      const blue = list.filter(p => p.team === "blue").length;
+      const unassigned = list.length - red - blue;
+      if (!unassigned && red !== blue) return "Teams must be even. Use Auto-balance.";
+    }
+    return null;
+  }
+
+  function alive(id) { const p = gameState.players[id]; return !!p && !p.out; }
+  function alivePlayers() { return Object.values(gameState.players).filter(p => !p.out); }
+
+  function startGame() {
+    const err = startError();
+    if (err) return err;
+    if (gameState.mode === "teams") {
+      autoBalance(true);
+      const l = activeRosterPlayers();
+      if (l.filter(p => p.team === "red").length !== l.filter(p => p.team === "blue").length) autoBalance(false);
+    }
+    const list = activeRosterPlayers();
+    const st = gameState;
+    st.gameId = makeRandomId("game_");
+    st.status = "placing";
+    st.players = {};
+    list.forEach(p => {
+      st.players[p.id] = { id: p.id, name: p.name, team: st.mode === "teams" ? p.team : "", ready: false, out: false, sunk: [] };
+    });
+    st.shots = {};
+    list.forEach(p => { st.shots[p.id] = {}; });
+    st.log = []; st.logN = 0; st.seq = 0;
+    st.pending = null; st.winner = null; st.turn = null;
+    st.order = shuffle(list.map(p => p.id));
+    st.teamOrder = {
+      red: shuffle(list.filter(p => p.team === "red").map(p => p.id)),
+      blue: shuffle(list.filter(p => p.team === "blue").map(p => p.id))
+    };
+    st.teamIdx = { red: -1, blue: -1 };
+    st.teamTurn = Math.random() < 0.5 ? "red" : "blue";
+    turnEndsLocal = 0;
+    Object.keys(goneSince).forEach(k => delete goneSince[k]);
+    return null;
+  }
+
+  function checkWin() {
+    const st = gameState;
+    if (st.status !== "battle") return false;
+    const alv = alivePlayers();
+    if (st.mode === "teams") {
+      const teams = new Set(alv.map(p => p.team));
+      if (teams.size <= 1) {
+        st.winner = teams.size ? { kind: "team", team: [...teams][0] } : { kind: "none" };
+      }
+    } else if (alv.length <= 1) {
+      st.winner = alv.length ? { kind: "player", id: alv[0].id } : { kind: "none" };
+    }
+    if (st.winner) {
+      st.status = "over";
+      st.pending = null;
+      st.turnEnds = 0; turnEndsLocal = 0;
+      addLog("win", {});
+      return true;
+    }
+    return false;
+  }
+
+  function nextTurn() {
+    const st = gameState;
+    st.pending = null;
+    if (st.status !== "battle") return;
+    if (st.mode === "teams") {
+      const other = st.teamTurn === "red" ? "blue" : "red";
+      const hasAlive = (t) => st.teamOrder[t].some(alive);
+      const team = hasAlive(other) ? other : st.teamTurn;
+      const list = st.teamOrder[team];
+      st.teamTurn = team;
+      for (let k = 1; k <= list.length; k++) {
+        const j = (st.teamIdx[team] + k + list.length * 2) % list.length;
+        if (alive(list[j])) { st.teamIdx[team] = j; st.turn = list[j]; break; }
+      }
+    } else {
+      const n = st.order.length;
+      const i = st.order.indexOf(st.turn);
+      for (let k = 1; k <= n; k++) {
+        const id = st.order[(i + k + n) % n];
+        if (alive(id)) { st.turn = id; break; }
+      }
+    }
+    turnEndsLocal = st.timer ? Date.now() + st.timer * 1000 : 0;
+  }
+
+  function beginBattle() {
+    const st = gameState;
+    st.status = "battle";
+    st.turn = st.mode === "teams" ? null : st.order[st.order.length - 1];
+    addLog("sys", { msg: "The battle begins!" });
+    if (!checkWin()) nextTurn();
+  }
+
+  function checkAllReady() {
+    const alv = alivePlayers();
+    return alv.length > 0 && alv.every(p => p.ready);
+  }
+
+  function markOut(id, reason) {
+    const p = gameState.players[id];
+    if (!p || p.out) return;
+    p.out = true;
+    p.ready = true;
+    addLog("out", { t: id, msg: "{t} " + reason });
+    if (gameState.status === "placing") {
+      if (alivePlayers().length < 2 || (gameState.mode === "teams" && new Set(alivePlayers().map(x => x.team)).size < 2)) {
+        // Not enough players left to play: fall straight into the win check
+        gameState.status = "battle";
+        checkWin();
+      }
+      return;
+    }
+    if (gameState.status !== "battle") return;
+    if (checkWin()) return;
+    const pend = gameState.pending;
+    if (gameState.turn === id || (pend && (pend.target === id || pend.shooter === id))) nextTurn();
+  }
+
+  function hostHandleAction(senderId, action) {
+    if (!isHost() || !action) return;
+    const sender = roomRoster[senderId];
+    if (!sender) return;
+    const st = gameState;
+    const fromHost = senderId === clientId;
+
+    // ---- Lobby actions ----
+    if (action.kind === "SET_PROFILE") {
+      if (st.status !== "lobby") return;
+      if (["red", "blue", ""].includes(action.team)) sender.team = action.team;
+      if (typeof action.spectator === "boolean") sender.spectator = action.spectator;
+      commit(null);
+      return;
+    }
+    if (action.kind === "SETTINGS") {
+      if (!fromHost || st.status !== "lobby") return;
+      if (action.mode === "ffa" || action.mode === "teams") st.mode = action.mode;
+      if ([0, 30, 60].includes(action.timer)) st.timer = action.timer;
+      commit(null);
+      return;
+    }
+    if (action.kind === "AUTO_BALANCE") {
+      if (!fromHost || st.status !== "lobby") return;
+      autoBalance(false);
+      commit(null);
+      return;
+    }
+    if (action.kind === "START_GAME" || action.kind === "NEW_GAME") {
+      if (!fromHost) return;
+      if (action.kind === "START_GAME" && st.status !== "lobby") return;
+      if (action.kind === "NEW_GAME" && st.status !== "over") return;
+      const err = startError();
+      if (err) { showToast(err); return; }
+      startGame();
+      commit({ kind: action.kind });
+      return;
+    }
+    if (action.kind === "RETURN_TO_LOBBY") {
+      if (!fromHost) return;
+      const mode = st.mode, timer = st.timer, room = st.room;
+      gameState = freshState();
+      gameState.mode = mode; gameState.timer = timer; gameState.room = room;
+      turnEndsLocal = 0;
+      commit({ kind: "RETURN_TO_LOBBY" });
+      return;
+    }
+
+    // ---- Placement ----
+    if (action.kind === "READY") {
+      if (st.status !== "placing") return;
+      const p = st.players[senderId];
+      if (!p || p.out) return;
+      p.ready = !!action.ready;
+      if (checkAllReady()) beginBattle();
+      commit(null);
+      return;
+    }
+
+    // ---- Battle ----
+    if (st.status !== "battle" || st.winner) return;
+
+    if (action.kind === "FIRE") {
+      if (st.pending || st.turn !== senderId || !alive(senderId)) return;
+      const target = st.players[action.target];
+      const cell = action.cell;
+      if (!target || target.out || target.id === senderId) return;
+      if (st.mode === "teams" && target.team === st.players[senderId].team) return;
+      if (!Number.isInteger(cell) || cell < 0 || cell >= GRID * GRID) return;
+      if (st.shots[target.id] && st.shots[target.id][cell]) return;
+      st.seq++;
+      st.pending = { id: st.seq, shooter: senderId, target: target.id, cell, at: Date.now(), sentAt: Date.now() };
+      turnEndsLocal = 0; // timer pauses while the target answers
+      const shot = st.pending;
+      commit({ kind: "SHOT_PENDING" });
+      if (gameState.pending === shot) publishMessage({ type: "SHOT_PENDING", shot });
+      return;
+    }
+
+    if (action.kind === "SHOT_RESULT") {
+      const pend = st.pending;
+      if (!pend || action.id !== pend.id || senderId !== pend.target) return;
+      const tgt = st.players[pend.target];
+      if (!tgt) return;
+      if (!st.shots[tgt.id]) st.shots[tgt.id] = {};
+      const marks = st.shots[tgt.id];
+      let kind = "miss";
+      let shipName = "";
+      if (action.hit) {
+        marks[pend.cell] = "h";
+        kind = "hit";
+        const sk = action.sunk;
+        if (sk && typeof sk.name === "string" && Array.isArray(sk.cells)) {
+          sk.cells.forEach(c => { if (Number.isInteger(c) && c >= 0 && c < GRID * GRID) marks[c] = "s"; });
+          shipName = FLEET.some(f => f.n === sk.name) ? sk.name : "ship";
+          if (!tgt.sunk.includes(shipName)) tgt.sunk.push(shipName);
+          kind = "sunk";
+        }
+      } else {
+        marks[pend.cell] = "m";
+      }
+      addLog(kind, { s: pend.shooter, t: pend.target, c: pend.cell, ship: shipName });
+      if (tgt.sunk.length >= FLEET.length) {
+        tgt.out = true;
+        addLog("out", { t: tgt.id, msg: "{t}'s fleet is destroyed!" });
+      }
+      st.pending = null;
+      if (!checkWin()) nextTurn();
+      commit({ kind: "SHOT_RESULT" });
+      return;
+    }
+  }
+
+  // Host heartbeat of the game: timers, offline players, unanswered shots
+  function hostTick() {
+    if (!isHost() || !hasSynced || !joined) return;
+    const st = gameState;
+    if (st.status !== "placing" && st.status !== "battle") return;
+    const now = Date.now();
+    let changed = false;
+
+    Object.values(st.players).forEach(p => {
+      if (p.out) return;
+      if (roomRoster[p.id]) { delete goneSince[p.id]; return; }
+      if (!goneSince[p.id]) goneSince[p.id] = now;
+      else if (now - goneSince[p.id] > ELIM_MS) {
+        markOut(p.id, "left the battle and was eliminated.");
+        changed = true;
+      }
+    });
+
+    if (gameState.status === "placing" && checkAllReady()) { beginBattle(); changed = true; }
+
+    if (gameState.status === "battle") {
+      const pend = st.pending;
+      if (pend) {
+        if (!roomRoster[pend.target] && !pend.goneAt) pend.goneAt = now;
+        if (roomRoster[pend.target]) delete pend.goneAt;
+        if (pend.goneAt && now - pend.goneAt > RECONNECT_GRACE_MS) {
+          addLog("sys", { t: pend.target, msg: "{t} is offline. The shot is cancelled and the turn skipped." });
+          nextTurn();
+          changed = true;
+        } else if (now - pend.at > PENDING_MAX_MS) {
+          addLog("sys", { t: pend.target, msg: "{t} did not answer in time. The turn is skipped." });
+          nextTurn();
+          changed = true;
+        } else if (now - pend.sentAt > PENDING_RESEND_MS) {
+          pend.sentAt = now;
+          publishMessage({ type: "SHOT_PENDING", shot: pend });
+          changed = true;
+        }
+      } else if (turnEndsLocal && now > turnEndsLocal) {
+        addLog("sys", { s: st.turn, msg: "{s} ran out of time. Turn skipped." });
+        nextTurn();
+        changed = true;
+      } else if (st.turn && goneSince[st.turn] && now - goneSince[st.turn] > RECONNECT_GRACE_MS) {
+        addLog("sys", { s: st.turn, msg: "{s} is offline. Turn skipped." });
+        nextTurn();
+        changed = true;
+      }
+    }
+    if (changed) commit(null);
+  }
+  setInterval(hostTick, 1000);
+
+  /* ==========================================================================
+     6. TARGET PHONE: ANSWER INCOMING SHOTS FROM LOCAL FLEET
+     ========================================================================== */
+  function computeAnswer(cell) {
+    const ships = placedShips(myFleet.ships);
+    const marks = (gameState.shots && gameState.shots[clientId]) || {};
+    const hitShip = ships.find(s => shipCells(s).includes(cell));
+    if (!hitShip) return { hit: false, sunk: null, fleetDead: false };
+    const cells = shipCells(hitShip);
+    const isSunk = cells.every(c => c === cell || marks[c]);
+    const sunk = isSunk ? { name: hitShip.n, cells } : null;
+    let fleetDead = false;
+    if (isSunk) {
+      const others = ships.filter(s => s !== hitShip);
+      fleetDead = others.every(s => shipCells(s).every(c => marks[c] && marks[c] !== "m"));
+    }
+    return { hit: true, sunk, fleetDead };
+  }
+
+  function answerShot(shot) {
+    if (!shot || shot.target !== clientId) return;
+    if (!fleetComplete()) return; // fleet missing (e.g. storage cleared): host will time the shot out
+    const now = Date.now();
+    if (answeredAt[shot.id] && now - answeredAt[shot.id] < 2000) return;
+    answeredAt[shot.id] = now;
+    const ans = computeAnswer(shot.cell);
+    sendAction({ kind: "SHOT_RESULT", id: shot.id, hit: ans.hit, sunk: ans.sunk, fleetDead: ans.fleetDead });
+  }
+
+  function maybeAnswerPending() {
+    const p = gameState.pending;
+    if (p && p.target === clientId && gameState.status === "battle") answerShot(p);
+  }
+  setInterval(maybeAnswerPending, 1500);
+
+  /* ==========================================================================
+     7. TEAM FLEET SHARING (teammates only)
+     ========================================================================== */
+  function myGamePlayer() { return gameState.players[clientId] || null; }
+  function myTeamName() { const p = myGamePlayer(); return p ? p.team : ""; }
+
+  function sendTeamFleet() {
+    if (gameState.mode !== "teams" || !myGamePlayer() || !myTeamName()) return;
+    if (!gameState.gameId || !fleetComplete()) return;
+    publishMessage({
+      type: "TEAM_FLEET", gameId: gameState.gameId, team: myTeamName(),
+      ships: myFleet.ships.map(s => s ? { r: s.r, c: s.c, h: s.h } : null)
+    });
+  }
+
+  function acceptTeamFleet(data) {
+    if (gameState.mode !== "teams" || data.gameId !== gameState.gameId) return;
+    const me = myGamePlayer();
+    const sender = gameState.players[data.senderId];
+    if (!me || !sender || sender.team !== me.team || data.team !== me.team) return; // other team: ignore
+    if (!Array.isArray(data.ships) || data.ships.length !== FLEET.length) return;
+    const ships = [];
+    for (let i = 0; i < FLEET.length; i++) {
+      const s = data.ships[i];
+      if (!s) return;
+      const ship = { i, n: FLEET[i].n, l: FLEET[i].l, r: s.r | 0, c: s.c | 0, h: !!s.h };
+      if (!canPlace(ships.map(x => x), ship, -1) ) return;
+      ships.push(ship);
+    }
+    teamFleets[data.senderId] = ships;
+    if (gameState.status === "battle" || gameState.status === "over") renderBattle();
+  }
+
+  /* ==========================================================================
+     8. APPLY HOST STATE (non-host) + SOUND EFFECTS
+     ========================================================================== */
+  let lastLogN = null;
+  let lastTurnSeen = null;
+
+  function processEffects() {
+    const st = gameState;
+    const maxN = st.logN || 0;
+    if (lastLogN === null) lastLogN = maxN;   // first sync: stay silent
+    else if (maxN < lastLogN) lastLogN = 0;  // a new game restarted the log
+    const fresh = (st.log || []).filter(e => e.n > lastLogN);
+    lastLogN = Math.max(lastLogN, maxN);
+    fresh.forEach(e => {
+      if (e.k === "miss") playTone(260, 0.25, "sine", 0.14);
+      else if (e.k === "hit") {
+        if (e.t === clientId) { playTone(140, 0.35, "sawtooth", 0.22); }
+        else { playTone(520, 0.1, "square", 0.12); setTimeout(() => playTone(380, 0.18, "square", 0.12), 90); }
+      } else if (e.k === "sunk") {
+        playTone(180, 0.4, "sawtooth", 0.25);
+        setTimeout(() => playTone(110, 0.6, "sawtooth", 0.3), 220);
+      } else if (e.k === "win") {
+        if (typeof playVictoryFanfare === "function") playVictoryFanfare();
+        const w = st.winner;
+        const mineWin = w && ((w.kind === "player" && w.id === clientId) || (w.kind === "team" && w.team === myTeamName()));
+        if (mineWin && typeof launchConfetti === "function") launchConfetti(3000);
+      }
+    });
+    if (st.status === "battle" && st.turn !== lastTurnSeen) {
+      if (st.turn === clientId && lastTurnSeen !== null) {
+        playTone(660, 0.12, "triangle", 0.2);
+        setTimeout(() => playTone(880, 0.18, "triangle", 0.2), 120);
+      }
+    }
+    lastTurnSeen = st.status === "battle" ? st.turn : null;
+  }
+
+  function applyHostState(data) {
+    hostId = data.hostId;
+    hasSynced = true;
+    if (syncWaitTimer) { clearTimeout(syncWaitTimer); syncWaitTimer = null; }
+
+    // Roster: host's list replaces ours; our own entry keeps our name and takes team/spectator from the host.
+    if (data.roster && typeof data.roster === "object") {
+      const mine = myRosterEntry();
+      const hostMine = data.roster[clientId];
+      const next = {};
+      const now = Date.now();
+      Object.keys(data.roster).forEach(id => {
+        const p = data.roster[id];
+        if (!p || id === clientId) return;
+        next[id] = { id, name: String(p.name || "Captain"), team: p.team || "", spectator: !!p.spectator };
+        if (!lastSeen[id]) lastSeen[id] = now;
+      });
+      if (hostMine) { mine.team = hostMine.team || ""; mine.spectator = !!hostMine.spectator; }
+      next[clientId] = mine;
+      roomRoster = next;
+      if (!hostMine) publishMessage({ type: "PLAYER_JOIN", player: mine });
+    }
+
+    if (data.state && typeof data.state === "object") {
+      gameState = data.state;
+      gameState.room = currentRoom;
+      if (!gameState.players) gameState.players = {};
+      if (!gameState.shots) gameState.shots = {};
+      if (!gameState.log) gameState.log = [];
+      const off = (gameState.hostNow || Date.now()) - Date.now();
+      turnEndsLocal = gameState.turnEnds ? gameState.turnEnds - off : 0;
+    }
+
+    if (gameState.gameId !== myFleet.gameId) onGameIdChanged(gameState.gameId);
+    processEffects();
+    renderAll();
+    maybeAnswerPending();
+  }
+
+  function handleNetworkMessage(data) {
+    if (!data || typeof data !== "object") return;
+    if (data.room !== currentRoom) return;
+
+    if (data.msgId) {
+      if (seenMessageIds.has(data.msgId)) return;
+      seenMessageIds.add(data.msgId);
+      if (seenMessageIds.size > 300) {
+        seenMessageIds.delete(seenMessageIds.values().next().value);
+      }
+    }
+
+    if (data.senderId === clientId) return; // ignore self-echo
+    if (data.senderId) lastSeen[data.senderId] = Date.now();
+
+    const upsertPeer = (p) => {
+      if (!p || !p.id || p.id === clientId || p.id !== data.senderId) return false;
+      const existing = roomRoster[p.id];
+      const name = String(p.name || "Captain").substring(0, 16);
+      if (existing) {
+        const changed = existing.name !== name;
+        existing.name = name;
+        return changed;
+      }
+      roomRoster[p.id] = { id: p.id, name, team: ["red", "blue"].includes(p.team) ? p.team : "", spectator: !!p.spectator };
+      return true;
+    };
+
+    if (data.type === "REQUEST_SYNC") {
+      if (isHost()) broadcastState(null);
+    } else if (data.type === "STATE") {
+      if (data.senderId !== data.hostId) return;
+      if (isHost() && data.hostId !== clientId) {
+        // Two hosts (e.g. after a split): lowest id wins
+        if (data.hostId < clientId) applyHostState(data);
+        else broadcastState(null);
+        return;
+      }
+      applyHostState(data);
+    } else if (data.type === "PLAYER_JOIN") {
+      const changed = upsertPeer(data.player);
+      if (isHost()) broadcastState(null);
+      if (changed) renderAll();
+      sendTeamFleetSoon();
+    } else if (data.type === "HEARTBEAT") {
+      if (!roomRoster[data.senderId]) {
+        upsertPeer(data.player);
+        onRosterChanged();
+      }
+      if (data.hostId && !hostId) hostId = data.hostId;
+    } else if (data.type === "PLAYER_LEAVE") {
+      if (data.playerId === data.senderId && removePlayer(data.playerId)) onRosterChanged();
+    } else if (data.type === "ACTION") {
+      if (isHost()) hostHandleAction(data.senderId, data.action);
+    } else if (data.type === "SHOT_PENDING") {
+      if (data.senderId === hostId && data.shot && data.shot.target === clientId) answerShot(data.shot);
+    } else if (data.type === "TEAM_FLEET") {
+      acceptTeamFleet(data);
+    } else if (data.type === "REQUEST_TEAM_FLEET") {
+      sendTeamFleetSoon();
+    }
+  }
+
+  let teamFleetTimer = null;
+  function sendTeamFleetSoon() {
+    if (teamFleetTimer) return;
+    teamFleetTimer = setTimeout(() => { teamFleetTimer = null; sendTeamFleet(); }, 400);
+  }
+
+  /* ==========================================================================
+     9. RENDERING
+     ========================================================================== */
+  function switchScreen(id) {
+    document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+    const t = document.getElementById(id);
+    if (t && !t.classList.contains("active")) { t.classList.add("active"); window.scrollTo({ top: 0 }); }
+  }
+
+  function pname(id) {
+    const gp = gameState.players[id];
+    if (gp) return gp.name;
+    const r = roomRoster[id];
+    return r ? r.name : "Captain";
+  }
+  function teamLabel(t) { return t === "red" ? "Red" : t === "blue" ? "Blue" : ""; }
+  function teamDot(t) { return t ? `<span class="team-dot ${t}"></span>` : ""; }
+
+  function gridHTML(cfg) {
+    const own = new Set();
+    placedShips(cfg.ships).forEach(s => shipCells(s).forEach(i => own.add(i)));
+    const shots = cfg.shots || {};
+    let h = `<div class="grid ${cfg.cls || ""}"><div class="gl"></div>`;
+    for (let c = 0; c < GRID; c++) h += `<div class="gl">${c + 1}</div>`;
+    for (let r = 0; r < GRID; r++) {
+      h += `<div class="gl">${String.fromCharCode(65 + r)}</div>`;
+      for (let c = 0; c < GRID; c++) {
+        const i = r * GRID + c;
+        const m = shots[i];
+        let cls = "cell";
+        if (own.has(i)) cls += " ship";
+        if (m === "m") cls += " miss";
+        else if (m === "h") cls += " hit";
+        else if (m === "s") cls += " sunk";
+        if (cfg.aim === i) cls += " aim";
+        const tappable = cfg.click && cfg.canTap ? cfg.canTap(i) : !!cfg.click;
+        if (tappable) cls += " tap";
+        const txt = m === "m" ? "•" : m ? "✕" : "";
+        const click = tappable ? ` onclick="onCell('${cfg.click}', ${i})"` : "";
+        h += `<div class="${cls}"${click}>${txt}</div>`;
+      }
+    }
+    return h + "</div>";
+  }
+
+  function renderAll() {
+    if (!joined) { switchScreen("landing-screen"); return; }
+    const st = gameState.status;
+    if (st === "lobby") { renderLobby(); switchScreen("lobby-screen"); }
+    else if (st === "placing") { renderPlacement(); switchScreen("place-screen"); }
+    else { renderBattle(); switchScreen("battle-screen"); }
+  }
+
+  /* ---------- Lobby ---------- */
+  function renderLobby() {
+    const st = gameState;
+    const host = isHost();
+    const list = Object.values(roomRoster);
+    const playing = list.filter(p => !p.spectator);
+
+    let s = `<div class="panel-title">Game Settings</div>`;
+    s += `<div class="setting-row"><div class="setting-label">Mode</div><div class="pill-row">`;
+    [["ffa", "Free-for-all"], ["teams", "Teams (2v2 / 3v3)"]].forEach(([v, label]) => {
+      s += `<div class="pill ${st.mode === v ? "on" : ""} ${host ? "" : "ro"}" ${host ? `onclick="setMode('${v}')"` : ""}>${label}</div>`;
+    });
+    s += `</div></div><div class="setting-row" style="margin-bottom:0"><div class="setting-label">Turn timer</div><div class="pill-row">`;
+    [[0, "Off"], [30, "30s"], [60, "60s"]].forEach(([v, label]) => {
+      s += `<div class="pill ${st.timer === v ? "on" : ""} ${host ? "" : "ro"}" ${host ? `onclick="setTimer(${v})"` : ""}>${label}</div>`;
+    });
+    s += `</div></div>`;
+    if (!host) s += `<p class="hint" style="margin-top:10px">Only the host can change settings.</p>`;
+    document.getElementById("lobby-settings").innerHTML = s;
+
+    document.getElementById("lobby-count-title").innerText = `Players (${playing.length} playing${list.length - playing.length ? ", " + (list.length - playing.length) + " spectating" : ""})`;
+
+    let r = "";
+    list.forEach(p => {
+      const me = p.id === clientId;
+      const teamCls = st.mode === "teams" && p.team ? p.team : "";
+      r += `<div class="roster-row ${teamCls}"><div class="rname">${escapeHTML(p.name)}`;
+      if (p.id === hostId) r += `<span class="tag host">Host</span>`;
+      if (me) r += `<span class="tag you">You</span>`;
+      if (p.spectator) r += `<span class="tag spec">Spectator</span>`;
+      r += `</div><div class="pill-row">`;
+      if (st.mode === "teams" && !p.spectator) {
+        if (me) {
+          r += `<div class="pill red ${p.team === "red" ? "on" : ""}" onclick="pickTeam('red')">Red</div>`;
+          r += `<div class="pill blue ${p.team === "blue" ? "on" : ""}" onclick="pickTeam('blue')">Blue</div>`;
+        } else if (p.team) {
+          r += `<span class="tag spec">${teamLabel(p.team)} team</span>`;
+        } else {
+          r += `<span class="tag spec">No team</span>`;
+        }
+      }
+      if (me) r += `<div class="pill ${p.spectator ? "on" : ""}" onclick="toggleSpectate()">${p.spectator ? "Spectating" : "Spectate"}</div>`;
+      r += `</div></div>`;
+    });
+    document.getElementById("lobby-roster").innerHTML = r;
+
+    const err = startError();
+    let a = "";
+    if (host) {
+      if (st.mode === "teams") a += `<button class="btn-sec" style="width:100%;margin-bottom:10px" onclick="autoBalanceTeams()">Auto-balance teams</button>`;
+      a += `<button class="btn-primary" onclick="requestStart()"><span>Start Game</span></button>`;
+      a += `<p class="hint ${err ? "warn" : ""}" style="margin-top:10px;text-align:center">${err ? escapeHTML(err) : "Everyone will place their fleet in secret, then battle begins."}</p>`;
+    } else {
+      a += `<p class="hint center">Waiting for the host to start the game...</p>`;
+    }
+    a += `<div class="center" style="margin-top:14px"><button class="btn-sec" onclick="leaveRoom()">Leave Room</button></div>`;
+    document.getElementById("lobby-actions").innerHTML = a;
+  }
+
+  function setMode(m) { sendAction({ kind: "SETTINGS", mode: m }); }
+  function setTimer(t) { sendAction({ kind: "SETTINGS", timer: t }); }
+  function pickTeam(t) { sendAction({ kind: "SET_PROFILE", team: t }); }
+  function toggleSpectate() { sendAction({ kind: "SET_PROFILE", spectator: !myRosterEntry().spectator }); }
+  function autoBalanceTeams() { sendAction({ kind: "AUTO_BALANCE" }); }
+  function requestStart() {
+    const err = startError();
+    if (err) { showToast(err); return; }
+    sendAction({ kind: "START_GAME" });
+  }
+
+  /* ---------- Placement ---------- */
+  function renderPlacement() {
+    const st = gameState;
+    const me = myGamePlayer();
+    const banner = document.getElementById("place-banner");
+    const panel = document.getElementById("place-panel");
+
+    if (!me || me.out) {
+      banner.className = "banner";
+      banner.innerHTML = `Captains are placing their fleets...<div class="sub">You are watching this round.</div>`;
+      panel.innerHTML = `<p class="hint center">The battle starts as soon as everyone is ready.</p>`;
+    } else {
+      const locked = me.ready;
+      banner.className = "banner" + (locked ? " mine" : "");
+      banner.innerHTML = locked
+        ? `Fleet ready! Waiting for the other captains...<div class="sub">You can un-ready to adjust until the battle starts.</div>`
+        : `Place your fleet${st.mode === "teams" ? ` (${teamDot(me.team)}${teamLabel(me.team)} team can see it)` : ""}<div class="sub">Pick a ship, then tap the grid. Tap a placed ship to pick it up.</div>`;
+
+      let h = `<div class="panel-title">Your Fleet</div>`;
+      h += `<div class="center">${gridHTML({ ships: myFleet.ships, shots: {}, cls: "big", click: locked ? null : "p" })}</div>`;
+      h += `<div class="tray" style="margin-top:12px">`;
+      myFleet.ships.forEach((s, i) => {
+        const cls = "tray-ship" + (selShip === i && !locked ? " sel" : "") + (s ? " placed" : "") + (locked ? " locked" : "");
+        let pips = "";
+        for (let k = 0; k < FLEET[i].l; k++) pips += `<span class="pip"></span>`;
+        h += `<div class="${cls}" ${locked ? "" : `onclick="selectShip(${i})"`}><span class="pips">${pips}</span><span>${FLEET[i].n}${s ? " ✓" : ""}</span></div>`;
+      });
+      h += `</div><div class="btn-row" style="margin-top:12px">`;
+      if (!locked) {
+        h += `<button class="btn-sec" onclick="rotateShip()">⟳ Rotate (${placeHoriz ? "horizontal" : "vertical"})</button>`;
+        h += `<button class="btn-sec" onclick="randomizePlacement()">🎲 Randomize</button>`;
+        h += `<button class="btn-sec" onclick="clearPlacement()">Clear</button>`;
+      }
+      h += `</div><div style="margin-top:12px">`;
+      if (locked) h += `<button class="btn-sec" style="width:100%" onclick="setReady(false)">Un-ready</button>`;
+      else h += `<button class="btn-primary" ${fleetComplete() ? "" : "disabled"} onclick="setReady(true)"><span>Ready!</span></button>`;
+      h += `</div>`;
+      panel.innerHTML = h;
+    }
+
+    let r = "";
+    Object.values(st.players).forEach(p => {
+      const off = !roomRoster[p.id];
+      r += `<div class="roster-row ${p.team || ""}"><div class="rname">${escapeHTML(p.name)}${p.id === clientId ? `<span class="tag you">You</span>` : ""}${off ? `<span class="tag off">Offline</span>` : ""}</div>`;
+      r += p.out ? `<span class="tag off">Out</span>` : p.ready ? `<span class="tag ok">Ready</span>` : `<span class="tag spec">Placing</span>`;
+      r += `</div>`;
+    });
+    if (isHost()) r += `<div class="center" style="margin-top:8px"><button class="btn-sec danger" onclick="sendAction({kind:'RETURN_TO_LOBBY'})">Back to lobby</button></div>`;
+    document.getElementById("place-ready-list").innerHTML = r;
+  }
+
+  function selectShip(i) { selShip = i; renderPlacement(); }
+  function rotateShip() { placeHoriz = !placeHoriz; renderPlacement(); }
+  function randomizePlacement() {
+    myFleet.ships = randomizeFleet();
+    selShip = null;
+    saveFleet();
+    sendTeamFleet();
+    renderPlacement();
+  }
+  function clearPlacement() {
+    myFleet.ships = FLEET.map(() => null);
+    selShip = 0;
+    saveFleet();
+    renderPlacement();
+  }
+  function setReady(v) {
+    if (v && !fleetComplete()) { showToast("Place all 5 ships first."); return; }
+    if (v) { saveFleet(); sendTeamFleet(); }
+    sendAction({ kind: "READY", ready: v });
+  }
+
+  function onPlaceCell(i) {
+    const me = myGamePlayer();
+    if (!me || me.ready) return;
+    const r = Math.floor(i / GRID), c = i % GRID;
+    const hitIdx = myFleet.ships.findIndex(s => s && shipCells(s).includes(i));
+    if (hitIdx !== -1) {
+      // pick the ship up so it can be moved
+      placeHoriz = myFleet.ships[hitIdx].h;
+      myFleet.ships[hitIdx] = null;
+      selShip = hitIdx;
+      saveFleet();
+      renderPlacement();
+      return;
+    }
+    if (selShip === null || selShip === undefined) { showToast("Pick a ship from the tray first."); return; }
+    const ship = { i: selShip, n: FLEET[selShip].n, l: FLEET[selShip].l, r, c, h: placeHoriz };
+    if (!canPlace(myFleet.ships, ship, selShip)) {
+      showToast("It doesn't fit there. Try rotating or another spot.");
+      return;
+    }
+    myFleet.ships[selShip] = ship;
+    const nextIdx = myFleet.ships.findIndex(s => !s);
+    selShip = nextIdx === -1 ? null : nextIdx;
+    saveFleet();
+    if (fleetComplete()) sendTeamFleet();
+    renderPlacement();
+  }
+
+  /* ---------- Battle ---------- */
+  function isEnemy(p) {
+    const me = myGamePlayer();
+    if (!me) return true;
+    if (p.id === clientId) return false;
+    if (gameState.mode === "teams") return p.team !== me.team;
+    return true;
+  }
+  function canFireNow() {
+    const st = gameState;
+    return st.status === "battle" && !st.winner && !st.pending && st.turn === clientId && alive(clientId);
+  }
+  function legalTarget(id) {
+    const p = gameState.players[id];
+    return !!p && !p.out && isEnemy(p);
+  }
+
+  function ensureViewTarget() {
+    const others = Object.values(gameState.players).filter(p => p.id !== clientId);
+    if (!others.length) { viewTarget = null; return; }
+    if (viewTarget && gameState.players[viewTarget] && viewTarget !== clientId) {
+      // keep, but move off a destroyed enemy while a living one exists if I'm playing
+      const cur = gameState.players[viewTarget];
+      if (!(cur.out && isEnemy(cur) && others.some(legalTargetP))) return;
+    }
+    const pick = others.find(legalTargetP) || others[0];
+    viewTarget = pick.id;
+    aimCell = -1;
+  }
+  function legalTargetP(p) { return legalTarget(p.id); }
+
+  function selectTab(id) {
+    viewTarget = id;
+    aimCell = -1;
+    renderBattle();
+  }
+
+  function renderBattle() {
+    const st = gameState;
+    ensureViewTarget();
+    const me = myGamePlayer();
+    const over = st.status === "over";
+
+    // Banner
+    const banner = document.getElementById("turn-banner");
+    let cls = "banner", html = "";
+    if (over) {
+      cls += " over";
+      const w = st.winner || {};
+      let title = "Game over";
+      if (w.kind === "player") title = w.id === clientId ? "🏆 You win! The seas are yours!" : `🏆 ${escapeHTML(pname(w.id))} wins!`;
+      else if (w.kind === "team") title = `🏆 ${teamLabel(w.team)} Team wins!`;
+      html = `${title}`;
+      if (isHost()) {
+        html += `<div class="btn-row" style="margin-top:10px"><button class="btn-primary" style="font-size:0.95rem;padding:11px" onclick="sendAction({kind:'NEW_GAME'})">Rematch</button><button class="btn-sec" onclick="sendAction({kind:'RETURN_TO_LOBBY'})">Back to lobby</button></div>`;
+      } else {
+        html += `<div class="sub">Waiting for the host to start a rematch...</div>`;
+      }
+    } else if (st.pending) {
+      const p = st.pending;
+      html = `💥 ${escapeHTML(pname(p.shooter))} fired at ${escapeHTML(pname(p.target))} (${cellLabel(p.cell)})<div class="sub">Waiting for the result...</div>`;
+    } else if (st.turn === clientId) {
+      cls += " mine";
+      html = `Your turn! Pick a target and fire<span class="timer" id="turn-timer"></span>`;
+    } else {
+      const tp = st.players[st.turn];
+      html = `${tp ? teamDot(tp.team) : ""}${escapeHTML(pname(st.turn))}'s turn<span class="timer" id="turn-timer"></span>`;
+      if (!me) html += `<div class="sub">You are spectating.</div>`;
+      else if (me.out) html += `<div class="sub">You are out. Keep watching!</div>`;
+    }
+    banner.className = cls;
+    banner.innerHTML = html;
+
+    // Tabs
+    let tabs = "";
+    Object.values(st.players).forEach(p => {
+      if (p.id === clientId) return;
+      const left = FLEET.length - p.sunk.length;
+      const ally = !!me && st.mode === "teams" && p.team === me.team;
+      tabs += `<button class="tab ${p.team || ""} ${viewTarget === p.id ? "sel" : ""} ${p.out ? "out" : ""} ${st.turn === p.id && !over ? "turn" : ""}" onclick="selectTab('${escapeHTML(p.id)}')">`;
+      tabs += `<span class="tn">${escapeHTML(p.name)}</span>`;
+      tabs += `<span class="ts">${p.out ? "OUT" : left + "/" + FLEET.length + " ships"}${ally ? " · ally" : ""}${roomRoster[p.id] ? "" : " · offline"}</span></button>`;
+    });
+    document.getElementById("tab-strip").innerHTML = tabs || `<span class="hint">No other players.</span>`;
+
+    // Target board
+    const tp = viewTarget ? st.players[viewTarget] : null;
+    const marks = tp ? (st.shots[tp.id] || {}) : {};
+    const ally = tp && me && st.mode === "teams" && tp.team === me.team;
+    const fireOK = canFireNow() && tp && legalTarget(tp.id);
+    document.getElementById("target-title").innerHTML = tp
+      ? `${ally ? "Teammate" : fireOK ? "Target" : "Board"}: ${teamDot(tp.team)}${escapeHTML(tp.name)}`
+      : "No board to show";
+    document.getElementById("target-grid").innerHTML = tp
+      ? gridHTML({
+          ships: ally ? teamFleets[tp.id] : null, shots: marks, cls: "big", aim: fireOK ? aimCell : -1,
+          click: fireOK ? "t" : null, canTap: (i) => !marks[i]
+        })
+      : "";
+    let fr = "";
+    if (fireOK) {
+      fr = `<button class="btn-primary" ${aimCell >= 0 ? "" : "disabled"} onclick="fireShot()"><span>${aimCell >= 0 ? "FIRE at " + cellLabel(aimCell) + "!" : "Tap a cell to aim"}</span></button>`;
+    } else if (ally) {
+      fr = `<p class="hint">Teammates cannot be targeted. Their fleet is shown if they have shared it.</p>`;
+    } else if (tp && tp.out) {
+      fr = `<p class="hint">This fleet is out of the game.</p>`;
+    } else if (canFireNow()) {
+      fr = `<p class="hint">Pick a living enemy tab to shoot at.</p>`;
+    }
+    document.getElementById("fire-row").innerHTML = fr;
+
+    // My board
+    const myBoard = document.getElementById("my-board");
+    const mateBoards = document.getElementById("mate-boards");
+    const myTitle = document.getElementById("my-title");
+    if (me) {
+      myTitle.innerHTML = `Your Fleet ${me.out ? "(destroyed)" : ""}`;
+      myBoard.innerHTML = gridHTML({ ships: myFleet.ships, shots: st.shots[clientId] || {}, cls: "mid" }) + fleetStatusHTML(me);
+      let mb = "";
+      if (st.mode === "teams") {
+        Object.values(st.players).filter(p => p.id !== clientId && p.team === me.team).forEach(p => {
+          mb += `<div class="center"><div class="panel-title">${teamDot(p.team)}${escapeHTML(p.name)}${p.out ? " (out)" : ""}</div>${gridHTML({ ships: teamFleets[p.id], shots: st.shots[p.id] || {}, cls: "small" })}</div>`;
+        });
+      }
+      mateBoards.innerHTML = mb;
+    } else {
+      myTitle.innerText = "Spectating";
+      myBoard.innerHTML = `<p class="hint">You joined after the game started. You can watch every board's shot markers using the tabs above.</p>`;
+      mateBoards.innerHTML = "";
+    }
+
+    // Log
+    const logs = st.log.slice().reverse().map(logLine).join("");
+    document.getElementById("log-panel").innerHTML = logs || `<div class="hint">Nothing yet.</div>`;
+
+    tickUI();
+    maybeAnswerPending();
+  }
+
+  function fleetStatusHTML(me) {
+    const sunkNames = me.sunk || [];
+    let h = `<div class="fleet-status">`;
+    FLEET.forEach(f => {
+      const gone = sunkNames.includes(f.n);
+      h += `<div class="${gone ? "sunk-name" : ""}">${f.n} (${f.l})${gone ? " sunk" : ""}</div>`;
+    });
+    return h + `</div>`;
+  }
+
+  function logLine(e) {
+    const fill = (msg) => escapeHTML(msg)
+      .replace("{s}", `<strong>${escapeHTML(pname(e.s))}</strong>`)
+      .replace("{t}", `<strong>${escapeHTML(pname(e.t))}</strong>`);
+    if (e.k === "miss") return `<div class="m"><strong>${escapeHTML(pname(e.s))}</strong> shot ${cellLabel(e.c)} at <strong>${escapeHTML(pname(e.t))}</strong>: Miss</div>`;
+    if (e.k === "hit") return `<div class="h"><strong>${escapeHTML(pname(e.s))}</strong> shot ${cellLabel(e.c)} at <strong>${escapeHTML(pname(e.t))}</strong>: HIT!</div>`;
+    if (e.k === "sunk") return `<div class="s"><strong>${escapeHTML(pname(e.s))}</strong> shot ${cellLabel(e.c)} at <strong>${escapeHTML(pname(e.t))}</strong>: sunk the ${escapeHTML(e.ship)}!</div>`;
+    if (e.k === "win") return `<div class="y">Game over!</div>`;
+    return `<div class="${e.k === "out" ? "s" : ""}">${fill(e.msg || "")}</div>`;
+  }
+
+  function onCell(kind, i) {
+    if (kind === "p") { onPlaceCell(i); return; }
+    if (kind === "t") {
+      if (!canFireNow() || !viewTarget || !legalTarget(viewTarget)) return;
+      const marks = gameState.shots[viewTarget] || {};
+      if (marks[i]) return;
+      aimCell = i;
+      renderBattle();
+    }
+  }
+
+  function fireShot() {
+    if (!canFireNow() || !viewTarget || !legalTarget(viewTarget) || aimCell < 0) return;
+    initAudio();
+    const cell = aimCell;
+    aimCell = -1;
+    sendAction({ kind: "FIRE", target: viewTarget, cell });
+    renderBattle();
+  }
+
+  // Live countdown text (no full re-render)
+  function tickUI() {
+    const el = document.getElementById("turn-timer");
+    if (!el) return;
+    if (gameState.status !== "battle" || gameState.pending || !turnEndsLocal) { el.textContent = ""; return; }
+    const left = Math.max(0, Math.ceil((turnEndsLocal - Date.now()) / 1000));
+    el.textContent = `${left}s`;
+  }
+  setInterval(tickUI, 500);
+
+  /* ==========================================================================
+     10. ENTERING / LEAVING ROOMS
+     ========================================================================== */
+  function readName() {
+    const input = document.getElementById("player-name-input");
+    let v = input ? input.value.trim() : "";
+    if (!v) {
+      v = "Captain " + Math.floor(100 + Math.random() * 900);
+      if (input) input.value = v;
+    }
+    return v;
+  }
+
+  function enterRoom(code, creator) {
+    initAudio();
+    playerName = readName();
+    try { localStorage.setItem("seabattle_player_name", playerName); } catch (e) {}
+    resetForRoom(code);
+    joined = true;
+    try { sessionStorage.setItem("seabattle_session", JSON.stringify({ room: code, name: playerName })); } catch (e) {}
+    if (creator) { hostId = clientId; hasSynced = true; }
+    myRosterEntry();
+    document.getElementById("lobby-room-code-display").innerText = code;
+    document.getElementById("hud-room-code-text").innerText = `ROOM: ${code}`;
+    renderAll();
+    connectToRoom(code);
+  }
+
+  function resetForRoom(code) {
+    teardownClient();
+    currentRoom = code;
+    roomRoster = {};
+    hostId = null;
+    hasSynced = false;
+    gameState = freshState();
+    gameState.room = code;
+    turnEndsLocal = 0;
+    lastLogN = null;
+    lastTurnSeen = null;
+    teamFleets = {};
+    // Keep a saved fleet for this room so a reload mid-game restores it once the gameId is known
+    myFleet = { gameId: null, ships: FLEET.map(() => null) };
+  }
+
+  function createRoom() {
+    enterRoom("SEA-" + Math.floor(100 + Math.random() * 900), true);
+  }
+
+  function joinEnteredRoom() {
+    const codeInput = document.getElementById("room-code-input");
+    const code = codeInput ? codeInput.value.trim().toUpperCase() : "";
+    if (!code) {
+      showToast("Please enter a room code.");
+      if (codeInput) codeInput.focus();
+      return;
+    }
+    enterRoom(code, false);
+  }
+
+  function leaveRoom() {
+    if (isConnected) publishMessage({ type: "PLAYER_LEAVE", playerId: clientId });
+    joined = false;
+    teardownClient();
+    currentRoom = null;
+    roomRoster = {};
+    hostId = null;
+    hasSynced = false;
+    gameState = freshState();
+    try { sessionStorage.removeItem("seabattle_session"); sessionStorage.removeItem("seabattle_fleet"); } catch (e) {}
+    document.getElementById("hud-room-code-text").innerText = "No Room";
+    setStatusDot(false);
+    renderAll();
+  }
+
+  function shareLink(evt) {
+    if (!currentRoom) return;
+    copyRoomLink(currentRoom, "Sea Battle", evt);
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    const nameInput = document.getElementById("player-name-input");
+    const codeInput = document.getElementById("room-code-input");
+    if (nameInput) nameInput.value = "";
+    [nameInput, codeInput].forEach(inp => {
+      if (inp) {
+        inp.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            if (codeInput && codeInput.value.trim()) joinEnteredRoom();
+            else createRoom();
+          }
+        });
+      }
+    });
+
+    // Auto-rejoin after a reload in the same tab
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem("seabattle_session") || "null"); } catch (e) {}
+    const roomParam = new URLSearchParams(window.location.search).get("room");
+    if (saved && saved.room && saved.name && (!roomParam || roomParam.trim().toUpperCase() === saved.room)) {
+      if (nameInput) nameInput.value = saved.name;
+      enterRoom(saved.room, false);
+      return;
+    }
+
+    try { if (nameInput && playerName) nameInput.value = playerName; } catch (e) {}
+    if (roomParam) {
+      const formatted = roomParam.trim().toUpperCase();
+      if (codeInput) codeInput.value = formatted;
+      const subtitle = document.querySelector("#landing-screen .lobby-subtitle");
+      if (subtitle) {
+        subtitle.innerHTML = `You've been invited to join room <strong style="color: #FFD60A; font-size: 1.15rem; letter-spacing: 0.05em;">${escapeHTML(formatted)}</strong>!<br>Enter your captain name below to join.`;
+      }
+      if (nameInput) setTimeout(() => nameInput.focus(), 250);
+    }
+
+  });
+</script>
+</body>
+</html>
