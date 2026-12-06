@@ -169,34 +169,41 @@
   .rules-mini { font-size: 0.8rem; line-height: 1.5; color: #a1a1a6; }
   .rules-mini b { color: #e5e5ea; }
 
-  /* Track */
-  .track-card { padding: 8px; }
-  .legend { display: flex; flex-wrap: wrap; gap: 4px 10px; justify-content: center; font-size: 0.68rem; font-weight: 700; color: #a1a1a6; margin-top: 6px; min-height: 2.7em; align-content: flex-start; }
-  .legend span { white-space: nowrap; }
+  /* Track: sketchbook paper board */
+  .track-card {
+    padding: 10px 8px 8px; border-radius: 22px; border: 3px solid #fff; color: #5a4630;
+    background-color: #fbf3df;
+    background-image:
+      radial-gradient(circle at 12% 8%, rgba(255,214,10,0.22), transparent 28%),
+      radial-gradient(circle at 92% 92%, rgba(10,132,255,0.14), transparent 30%),
+      radial-gradient(circle at 88% 6%, rgba(255,69,58,0.10), transparent 24%),
+      radial-gradient(rgba(150,120,70,0.16) 1px, transparent 1.4px),
+      repeating-linear-gradient(0deg, rgba(120,150,190,0.12) 0 1px, transparent 1px 26px);
+    background-size: auto, auto, auto, 18px 18px, auto;
+    box-shadow: 0 8px 22px rgba(0,0,0,0.45), inset 0 0 0 3px rgba(200,170,110,0.35), inset 0 0 40px rgba(170,130,70,0.18);
+  }
+  .legend { display: flex; flex-wrap: wrap; gap: 5px 6px; justify-content: center; font-size: 0.66rem; font-weight: 800; color: #5a4630; margin-top: 8px; min-height: 52px; align-content: flex-start; }
+  .legend .lg { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; padding: 2px 8px 2px 3px; border-radius: 999px; background: rgba(255,255,255,0.75); border: 1.5px solid rgba(150,120,70,0.35); }
+  .legend .lg i { width: 18px; height: 18px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-style: normal; font-size: 10px; border: 1.5px solid #fff; }
   .track { position: relative; width: 100%; max-width: 600px; margin: 0 auto; }
   .track-layer { position: absolute; inset: 0; }
-  .sq { position: absolute; display: flex; align-items: center; justify-content: center; }
-  .sq .shape {
-    width: 86%; height: 86%; display: flex; align-items: center; justify-content: center;
-    background: var(--c); color: #111; font-size: clamp(11px, 3.4vw, 21px); line-height: 1;
-  }
-  .sq.hl { filter: drop-shadow(0 0 4px #fff) drop-shadow(0 0 2px #fff); z-index: 2; }
-  .sh-circle { border-radius: 50%; }
-  .sh-squircle { border-radius: 30%; }
-  .sh-hex { clip-path: polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0 50%); }
-  .sh-diamond { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
-  .sh-oct { clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
-  .sh-star { clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
-  .sq .shape.dim { opacity: 0.9; }
-  .sq .shape.start { background: linear-gradient(135deg, #30d158, #0a9d3a); color: #fff; font-weight: 900; font-size: clamp(8px, 2.4vw, 13px); }
-  .sq .shape.fin { background: repeating-conic-gradient(#fff 0 25%, #222 0 50%) 0 0 / 50% 50%; font-size: clamp(11px, 3.4vw, 21px); }
+  .ddburst { transform-box: fill-box; transform-origin: center; animation: ddspin 24s linear infinite; }
+  @keyframes ddspin { to { transform: rotate(360deg); } }
   .tok {
-    position: absolute; width: 6%; aspect-ratio: 1; border-radius: 50%; border: 2px solid #fff; background: var(--tc);
-    display: flex; align-items: center; justify-content: center; font-size: clamp(7px, 2vw, 12px); z-index: 4;
-    box-shadow: 0 2px 5px rgba(0,0,0,0.6); transition: left 0.24s ease-out, top 0.24s ease-out; pointer-events: none;
+    position: absolute; aspect-ratio: 40 / 52; transform: translate(-50%, -78%); z-index: 4; pointer-events: none;
+    filter: drop-shadow(0 3px 2px rgba(40,25,10,0.5)); transition: left 0.26s ease-in-out, top 0.26s ease-in-out;
   }
-  .tok.act { animation: tokpulse 1.2s ease-in-out infinite; z-index: 5; }
-  @keyframes tokpulse { 0%,100% { box-shadow: 0 0 0 0 rgba(255,255,255,0.7), 0 2px 5px rgba(0,0,0,0.6); } 50% { box-shadow: 0 0 0 5px rgba(255,255,255,0), 0 2px 5px rgba(0,0,0,0.6); } }
+  .tok svg { overflow: visible; display: block; }
+  .tok .mp { transform-box: fill-box; transform-origin: 50% 100%; }
+  .tok.hop .mp { animation: tokhop 0.26s ease-out; }
+  .tok.act .mp { animation: tokpulse 1.3s ease-in-out infinite; }
+  .tok.act.hop .mp { animation: tokhop 0.26s ease-out; }
+  @keyframes tokhop { 0% { transform: translateY(0) scale(1); } 45% { transform: translateY(-28%) scale(1.08, 0.96); } 100% { transform: translateY(0) scale(1); } }
+  @keyframes tokpulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.14); } }
+  @media (prefers-reduced-motion: reduce) {
+    .tok { transition: none; }
+    .tok .mp, .tok.act .mp, .tok.hop .mp, .tok.act.hop .mp, .ddburst { animation: none; }
+  }
 
   /* Game: fixed-height regions so nothing reflows when state changes */
   .banner {
@@ -219,7 +226,7 @@
   }
   #dd-timer:empty { visibility: hidden; }
   #dd-timer.low { color: var(--red); }
-  .strip { display: flex; gap: 8px; overflow-x: auto; width: 100%; padding: 2px 0 4px; height: 66px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .strip { display: flex; gap: 8px; overflow-x: auto; width: 100%; padding: 5px 3px 6px; height: 74px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
   .strip::-webkit-scrollbar { display: none; }
   .chip {
     flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 3px; min-width: 118px; max-width: 220px;
@@ -229,7 +236,10 @@
   .chip .cs { font-size: 0.72rem; color: #a1a1a6; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .chip .bar { height: 4px; border-radius: 3px; background: rgba(255,255,255,0.1); overflow: hidden; }
   .chip .bar i { display: block; height: 100%; background: var(--tc); border-radius: 3px; transition: width 0.3s; }
-  .chip.act { border-color: var(--tc); background: var(--tcbg); }
+  .chip { border-left: 6px solid var(--tc); border-radius: 14px; box-shadow: 0 2px 6px rgba(0,0,0,0.3); }
+  .chip.act { border-color: var(--tc); background: var(--tcbg); box-shadow: 0 0 0 2px var(--tc), 0 0 14px var(--tc), 0 3px 8px rgba(0,0,0,0.4); }
+  .chip.act .cn::after { content: " \25C0"; font-size: 0.7em; }
+  .chip .cn { font-weight: 900; }
   .tabs { display: flex; gap: 6px; width: 100%; height: 34px; overflow-x: auto; scrollbar-width: none; align-items: center; }
   .tabs::-webkit-scrollbar { display: none; }
   .vt { flex: 0 0 auto; padding: 5px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 800; border: 2px solid var(--tc); background: rgba(255,255,255,0.04); color: #fff; cursor: pointer; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -426,7 +436,7 @@
   const CHAT_MAX = 40;
   const MIN_PLAYERS = 4;
   const MAX_PLAYERS = 12;
-  const COLS = 8;                 // board columns (serpentine track)
+  // board columns are chosen at render time (see syncCols)
 
   // Original team identities
   const TEAM_DEFS = [
@@ -1746,6 +1756,22 @@
   }
 
   /* ---------- Game: track ---------- */
+  // Presentation only: narrow screens use 5 columns so tiles stay legible. Space numbers never change.
+  const BOARD_COL = { t: "#2f8fe0", c: "#2fa866", v: "#f08a24", b: "#8a5ad8", g: "#14a8a8", f: "#e8457f" };
+  const ICON_SYMS =
+    '<symbol id="ic-t" viewBox="0 0 24 24"><path d="M12 3 20 7.5v9L12 21 4 16.5v-9Z M12 12 4 7.5 M12 12l8-4.5 M12 12v9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></symbol>' +
+    '<symbol id="ic-c" viewBox="0 0 24 24" fill="currentColor"><ellipse cx="12" cy="16" rx="5.2" ry="4.4"/><ellipse cx="4.8" cy="11" rx="2.1" ry="2.7"/><ellipse cx="9" cy="6.4" rx="2.1" ry="2.8"/><ellipse cx="15" cy="6.4" rx="2.1" ry="2.8"/><ellipse cx="19.2" cy="11" rx="2.1" ry="2.7"/></symbol>' +
+    '<symbol id="ic-v" viewBox="0 0 24 24"><path d="M3 12h14 M12 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M3 6.5h6 M3 17.5h6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>' +
+    '<symbol id="ic-b" viewBox="0 0 24 24"><path d="M8.5 17.5c0-2.5-3-3.5-3-7.5a6.5 6.5 0 0 1 13 0c0 4-3 5-3 7.5Z M9 21h6 M10 18.5h4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></symbol>' +
+    '<symbol id="ic-g" viewBox="0 0 24 24"><path d="M8 8c0-3 1.6-5 4-5s4 2 4 5 M6.5 8h11l1.8 11.5a1.5 1.5 0 0 1-1.5 1.5H6.2a1.5 1.5 0 0 1-1.5-1.5Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></symbol>' +
+    '<symbol id="ic-f" viewBox="0 0 24 24"><path d="M13.5 2 5 13.5h6L9.5 22 19 9.5h-6.2Z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></symbol>' +
+    '<symbol id="ic-flag" viewBox="0 0 24 24"><path d="M6 21V3 M6 4h12l-3 4.5 3 4.5H6" fill="currentColor" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></symbol>';
+  const NARROW_PX = 560;
+  let COLS = 8;
+  function syncCols() {
+    const n = (window.innerWidth || 1024) <= NARROW_PX ? 5 : 8;
+    COLS = n;
+  }
   function cellXY(idx, rows) {
     const row = Math.floor(idx / COLS);
     const c = idx % COLS;
@@ -1753,33 +1779,91 @@
     return { row, col };
   }
 
+  // Smooth curve (Catmull-Rom as cubic beziers) through the space centres
+  function smoothPath(pts) {
+    let d = `M${pts[0][0]} ${pts[0][1]}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+      const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+      const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+      d += `C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${p2[0]} ${p2[1]}`;
+    }
+    return d;
+  }
+
+  function burstPoints(cx, cy, ro, ri, n) {
+    let s = "";
+    for (let i = 0; i < n * 2; i++) {
+      const a = Math.PI * i / n - Math.PI / 2, r = i % 2 ? ri : ro;
+      s += `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)} `;
+    }
+    return s.trim();
+  }
+
   function renderCells() {
     const st = gameState;
     const total = st.board.length;
     if (!total) { setHTML(document.getElementById("dd-cells"), ""); return; }
+    syncCols();
     const rows = Math.ceil(total / COLS);
     const track = document.getElementById("dd-track");
     const pb = (rows / COLS * 100).toFixed(3) + "%";
     if (track.style.paddingBottom !== pb) track.style.paddingBottom = pb;
     const t = st.turn;
-    const hlPos = (t && st.status !== "over") ? (animating[t.team] || dispPos[t.team] !== undefined ? dispPos[t.team] : st.teams[t.team].pos) : -1;
-    let h = "";
+    const live = !!t && st.status !== "over" && !!st.teams[t.team];
+    const hlPos = live ? (animating[t.team] || dispPos[t.team] !== undefined ? dispPos[t.team] : st.teams[t.team].pos) : -1;
+    const hlCol = live ? TEAM_DEFS[t.team].color : "#fff";
+    const U = 100;
+    const pts = st.board.map((c, i) => { const { row, col } = cellXY(i, rows); return [col * U + U / 2, row * U + U / 2]; });
+
+    let h = `<svg viewBox="0 0 ${COLS * U} ${rows * U}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" style="display:block" role="img" aria-label="Game board"><defs>${ICON_SYMS}` +
+      `<pattern id="ddchk" width="22" height="22" patternUnits="userSpaceOnUse"><rect width="22" height="22" fill="#fff"/><rect width="11" height="11" fill="#2b2b33"/><rect x="11" y="11" width="11" height="11" fill="#2b2b33"/></pattern>` +
+      `<linearGradient id="ddgo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#46d36f"/><stop offset="1" stop-color="#1d9a46"/></linearGradient></defs>`;
+    const d = smoothPath(pts);
+    h += `<path d="${d}" fill="none" stroke="#d8bd84" stroke-width="64" stroke-linecap="round" stroke-linejoin="round"/>`;
+    h += `<path d="${d}" fill="none" stroke="#f7e8c4" stroke-width="54" stroke-linecap="round" stroke-linejoin="round"/>`;
+    h += `<path d="${d}" fill="none" stroke="#c9a867" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 12"/>`;
+
     st.board.forEach((c, idx) => {
-      const { row, col } = cellXY(idx, rows);
-      const style = `left:${(col * 100 / COLS).toFixed(3)}%;top:${(row * 100 / rows).toFixed(3)}%;width:${(100 / COLS).toFixed(3)}%;height:${(100 / rows).toFixed(3)}%`;
-      let inner;
-      if (idx === 0) inner = `<div class="shape sh-squircle start">GO</div>`;
-      else if (c === "x") inner = `<div class="shape sh-squircle fin">🏆</div>`;
-      else { const d = CATS[c]; inner = `<div class="shape sh-${d.shape}" style="--c:${d.color}" title="${escapeHTML(d.name)}">${d.icon}</div>`; }
-      h += `<div class="sq ${idx === hlPos ? "hl" : ""}" style="${style}">${inner}</div>`;
+      const [x, y] = pts[idx];
+      const big = idx === 0 || c === "x";
+      const r = big ? 46 : 38;
+      let g = `<g>`;
+      const ahead = idx - hlPos;
+      if (hlPos >= 0 && ahead >= 1 && ahead <= 6) g += `<circle cx="${x}" cy="${y}" r="${r + 5}" fill="none" stroke="${hlCol}" stroke-width="5" stroke-dasharray="7 7" stroke-linecap="round" opacity="${(0.95 - ahead * 0.11).toFixed(2)}"/>`;
+      if (idx === hlPos) g += `<circle cx="${x}" cy="${y}" r="${r + 5}" fill="none" stroke="${hlCol}" stroke-width="7"/>`;
+      if (c === "f") g += `<polygon class="ddburst" points="${burstPoints(x, y, 49, 41, 12)}" fill="#ffcf3d" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>`;
+      g += `<circle cx="${x}" cy="${y + 4}" r="${r}" fill="rgba(70,45,20,0.25)"/>`;
+      if (idx === 0) {
+        g += `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#ddgo)" stroke="#fff" stroke-width="6"/>` +
+          `<use href="#ic-flag" x="${x - 17}" y="${y - 33}" width="34" height="34" style="color:#fff"/>` +
+          `<text x="${x}" y="${y + 29}" text-anchor="middle" font-size="24" font-weight="900" fill="#fff" font-family="inherit">GO</text>`;
+      } else if (c === "x") {
+        g += `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#ddchk)" stroke="#fff" stroke-width="6"/>` +
+          `<circle cx="${x}" cy="${y}" r="29" fill="#fff" stroke="#e1b72a" stroke-width="3"/>` +
+          `<text x="${x}" y="${y + 12}" text-anchor="middle" font-size="34" font-family="inherit">🏆</text>`;
+      } else {
+        const cd = CATS[c] || CATS.g;
+        g += `<circle cx="${x}" cy="${y}" r="${r}" fill="${BOARD_COL[c] || cd.color}" stroke="#fff" stroke-width="5"><title>${escapeHTML(cd.name)}</title></circle>` +
+          `<circle cx="${x}" cy="${y}" r="31" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="2" stroke-dasharray="4 5"/>` +
+          `<use href="#ic-${c}" x="${x - 18}" y="${y - 25}" width="36" height="36" style="color:#fff"/>` +
+          `<text x="${x}" y="${y + 29}" text-anchor="middle" font-size="15" font-weight="800" fill="rgba(255,255,255,0.92)" font-family="inherit">${idx}</text>`;
+      }
+      g += `</g>`;
+      h += g;
     });
+    h += `</svg>`;
     setHTML(document.getElementById("dd-cells"), h);
 
     let lg = "";
-    Object.keys(CATS).forEach(k => { lg += `<span>${CATS[k].icon} ${escapeHTML(CATS[k].name)}</span>`; });
-    lg += `<span>🏆 Finish</span>`;
+    Object.keys(CATS).forEach(k => {
+      lg += `<span class="lg"><i style="background:${BOARD_COL[k]}"><svg viewBox="0 0 24 24" width="12" height="12" style="color:#fff"><use href="#ic-${k}"/></svg></i>${escapeHTML(CATS[k].name)}</span>`;
+    });
+    lg += `<span class="lg"><i style="background:#2b2b33">🏆</i>Finish</span>`;
     setHTML(document.getElementById("dd-legend"), lg);
   }
+
+  const MEEPLE_SVG = i => `<svg viewBox="0 0 40 52" width="100%" height="100%" aria-hidden="true"><g class="mp"><path d="M20 21c-9 0-11 9-15 19-1.5 5 1 8 6 8h18c5 0 7.5-3 6-8-4-10-6-19-15-19Z" fill="var(--tc)" stroke="#fff" stroke-width="3.2" stroke-linejoin="round"/><circle cx="20" cy="12" r="9" fill="var(--tc)" stroke="#fff" stroke-width="3.2"/><ellipse cx="16.5" cy="9.5" rx="3" ry="2.2" fill="#fff" opacity="0.45"/><text x="20" y="42" text-anchor="middle" font-size="13" font-family="inherit">${ticon(i)}</text></g></svg>`;
 
   // Tokens are persistent elements so CSS transitions can animate their movement
   function updateTokens() {
@@ -1787,6 +1871,7 @@
     const layer = document.getElementById("dd-tokens");
     const total = st.board.length;
     if (!total) { layer.innerHTML = ""; layer._toks = {}; return; }
+    syncCols();
     const rows = Math.ceil(total / COLS);
     const els = layer._toks || (layer._toks = {});
     Object.keys(els).forEach(k => { if (!st.teams[k]) { els[k].remove(); delete els[k]; } });
@@ -1797,30 +1882,51 @@
       (groups[p] = groups[p] || []).push(tm.i);
     });
     const t = st.turn;
+    const cw = 100 / COLS, ch = 100 / rows;
+    const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     st.teams.forEach(tm => {
       let el = els[tm.i];
       if (!el) {
         el = document.createElement("div");
         el.className = "tok";
         el.style.cssText = teamStyle(tm.i);
-        el.textContent = ticon(tm.i);
+        el.innerHTML = MEEPLE_SVG(tm.i);
         el.title = tm.name;
         layer.appendChild(el);
         els[tm.i] = el;
       }
+      el.style.width = (cw * 0.5).toFixed(3) + "%";
       const p = dispPos[tm.i] !== undefined ? dispPos[tm.i] : tm.pos;
       const grp = groups[p];
       const m = grp.length, k = grp.indexOf(tm.i);
-      const offs = m === 1 ? [[0, 0]] : m === 2 ? [[-3, 0], [3, 0]] : m === 3 ? [[-3, -1], [3, -1], [0, 1]] : [[-3, -1], [3, -1], [-3, 1], [3, 1]];
-      const [dx, dy] = offs[k];
+      // fan the stack out sideways along a shallow arc
+      const f = k - (m - 1) / 2;
+      const dx = f * 0.27 * cw;
+      const dy = (Math.abs(f) * 0.06 - (m > 1 ? 0.04 : 0)) * ch;
       const { row, col } = cellXY(p, rows);
-      const x = col * (100 / COLS) + (50 / COLS) - 3 + dx;
-      const y = row * (100 / rows) + (50 / rows) - (24 / rows) + dy * (24 / rows);
-      el.style.left = x.toFixed(2) + "%";
-      el.style.top = y.toFixed(2) + "%";
+      el.style.left = (col * cw + cw / 2 + dx).toFixed(2) + "%";
+      el.style.top = (row * ch + ch * 0.62 + dy).toFixed(2) + "%";
+      el.style.zIndex = (4 + k) + (t && t.team === tm.i ? 10 : 0);
+      if (el._p !== undefined && el._p !== p && !reduce) {
+        el.classList.remove("hop"); void el.offsetWidth; el.classList.add("hop");
+      }
+      el._p = p;
       el.classList.toggle("act", !!t && st.status !== "over" && t.team === tm.i);
     });
   }
+
+  let _rsT = 0, _rsCols = 0;
+  window.addEventListener("resize", () => {
+    clearTimeout(_rsT);
+    _rsT = setTimeout(() => {
+      const n = (window.innerWidth || 1024) <= NARROW_PX ? 5 : 8;
+      if (n === _rsCols) return;
+      _rsCols = n;
+      if (gameState && gameState.board && gameState.board.length) {
+        try { renderCells(); updateTokens(); } catch (e) {}
+      }
+    }, 120);
+  });
 
   /* ---------- Game ---------- */
   function hintHTML(mask) {
