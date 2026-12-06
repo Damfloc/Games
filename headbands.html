@@ -1146,6 +1146,7 @@
           <button class="btn-vote-resp maybe" onclick="castQuestionResponse('maybe')"><span>🟡 SOMETIMES</span></button>
         </div>
       </div>
+      <div id="qpop-votes" style="margin-top:18px; text-align:left; display:none;"></div>
       <div id="qpop-close-hint" style="font-size:0.7rem; color:#888; margin-top:16px;">Tap anywhere to close</div>
     </div>
   </div>
@@ -1890,16 +1891,36 @@
       if (data.roster) Object.assign(roomRoster, data.roster);
       startGameLocally();
     } else if (data.type === "SUBMIT_QUESTION") {
-      const speakerId = (gameState.speakerOrder || [])[gameState.speakerIndex];
-      if (!data.question || data.question.authorId !== data.senderId || data.senderId !== speakerId) return;
+      if (!data.question || data.question.authorId !== data.senderId) return;
+      const order = gameState.speakerOrder || [];
+      const senderIdx = order.indexOf(data.senderId);
+      if (senderIdx === -1) {
+        // Our state is stale (we don't know this player) — resync with the host
+        publishMessage({ type: "REQUEST_SYNC" });
+        return;
+      }
+      // If we missed a NEXT_TURN, catch up to the actual speaker instead of dropping the question
+      if (senderIdx !== gameState.speakerIndex) gameState.speakerIndex = senderIdx;
       gameState.activeQuestion = data.question;
+      if (pendingVotes[data.question.qId]) {
+        gameState.activeQuestion.votes = Object.assign({}, gameState.activeQuestion.votes || {}, pendingVotes[data.question.qId]);
+        delete pendingVotes[data.question.qId];
+      }
       gameState.turnActionTaken = true;
       showActiveQuestionLocally();
+      checkIfAllVotesCast();
       renderPlayerHistoryUI();
     } else if (data.type === "QUESTION_VOTE") {
       if (data.playerId !== data.senderId) return;
-      if (gameState.activeQuestion) {
-        if (data.qId && gameState.activeQuestion.qId !== data.qId) return;
+      if (!gameState.activeQuestion || (data.qId && gameState.activeQuestion.qId !== data.qId)) {
+        // Vote arrived before the question did — hold it until the question shows up
+        if (data.qId) {
+          pendingVotes[data.qId] = pendingVotes[data.qId] || {};
+          pendingVotes[data.qId][data.playerId] = data.response;
+        }
+        return;
+      }
+      {
         if (!gameState.activeQuestion.votes) gameState.activeQuestion.votes = {};
         gameState.activeQuestion.votes[data.playerId] = data.response;
         updateQuestionVotesUI();
@@ -2829,6 +2850,7 @@
     renderPlayerHistoryUI();
   }
 
+  const pendingVotes = {}; // { [qId]: { [playerId]: response } } — votes received before their question
   let questionPopupTimer = null;
   let lastPopupQId = null;
   let popupRequiresVote = false;
@@ -2838,8 +2860,11 @@
     if (!requireVote && q.qId === lastPopupQId) return;
     lastPopupQId = q.qId;
     popupRequiresVote = !!requireVote;
+    // Voters get buttons; everyone else (asker, spectators) gets the live answer list
     document.getElementById("qpop-vote-panel").style.display = requireVote ? "block" : "none";
+    document.getElementById("qpop-votes").style.display = requireVote ? "none" : "block";
     document.getElementById("qpop-close-hint").innerText = requireVote ? "Vote to close" : "Tap anywhere to close";
+    renderPopupVotes();
     const assignment = gameState.wordAssignments && gameState.wordAssignments[q.authorId];
     const isMe = q.authorId === clientId;
     // The asker can't see their own headband word
@@ -2849,7 +2874,8 @@
     document.getElementById("qpop-text").innerText = `"${q.text}"`;
     popup.style.display = "flex";
     clearTimeout(questionPopupTimer);
-    if (!requireVote) questionPopupTimer = setTimeout(() => hideQuestionPopup(true), 5000);
+    // The asker keeps watching answers come in; spectators get a brief notice
+    if (!requireVote && !isMe) questionPopupTimer = setTimeout(() => hideQuestionPopup(true), 5000);
   }
   function hideQuestionPopup(force) {
     if (popupRequiresVote && !force) return; // must vote first
@@ -2901,6 +2927,29 @@
     if (pill) {
       pill.innerHTML = `<span>🟢 ${yes} YES</span> • <span>🔴 ${no} NO</span> • <span>🟡 ${maybe} MAYBE</span>`;
     }
+    renderPopupVotes();
+  }
+
+  // Live per-player answers in the popup (shown to the asker and spectators)
+  function renderPopupVotes() {
+    const box = document.getElementById("qpop-votes");
+    const q = gameState.activeQuestion;
+    if (!box || !q) return;
+    const votes = q.votes || {};
+    const label = { yes: "🟢 Yes", no: "🔴 No", maybe: "🟡 Sometimes" };
+    const voters = getEligibleVoterIds(q.authorId);
+    // Include anyone who already voted even if they've since dropped
+    Object.keys(votes).forEach(id => { if (!voters.includes(id) && id !== q.authorId) voters.push(id); });
+    const answered = voters.filter(id => votes[id]).length;
+    box.innerHTML = `<div style="font-size:0.75rem; font-weight:800; color:#bbb; margin-bottom:6px;">Answers: ${answered} / ${voters.length}</div>` +
+      voters.map(id => {
+        const name = (roomRoster[id] && roomRoster[id].name) || "Player";
+        const v = votes[id];
+        return `<div style="display:flex; justify-content:space-between; gap:8px; padding:6px 10px; margin-top:4px; border-radius:8px; background:rgba(255,255,255,0.06); font-size:0.9rem;">
+          <span style="color:#fff;">${escapeHTML(name)}</span>
+          <span style="font-weight:700; color:${v ? '#fff' : '#888'};">${v ? label[v] : '⏳ Thinking...'}</span>
+        </div>`;
+      }).join("");
   }
 
   function checkIfAllVotesCast() {
