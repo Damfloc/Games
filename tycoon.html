@@ -1,0 +1,2132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Property Tycoon - Online Property Trading Board Game for 2-6 Players</title>
+<meta name="description" content="Play Property Tycoon online with friends! Buy districts of Brightharbor, collect rent, build upgrades, trade and outbid rivals in a fast 15-round game for 2 to 6 players.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="manifest" href="site.webmanifest">
+<meta name="theme-color" content="#0f1015">
+
+<!-- Open Graph / Social Previews -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Property Tycoon - Join Room">
+<meta property="og:description" content="You've been invited to Property Tycoon! Buy districts, collect rent and out-trade your friends.">
+<meta property="og:image" content="favicon.svg">
+
+<!-- Twitter Card -->
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Property Tycoon - Join Room">
+<meta name="twitter:description" content="Play Property Tycoon with 2 to 6 friends on any phone or desktop!">
+<meta name="twitter:image" content="favicon.svg">
+
+<!-- iOS Mobile Web App -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Property Tycoon">
+
+<!-- Paho MQTT for Serverless Real-Time WebSockets on GitHub Pages -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
+
+<!-- Shared Design System -->
+<link rel="stylesheet" href="css/common.css">
+
+<!-- Shared Modular Libraries -->
+<script src="js/shared/ui.js"></script>
+<script src="js/shared/audio.js"></script>
+<script src="js/shared/network.js"></script>
+<script src="js/tycoon-data.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+
+  :root {
+    --bg-dark: #0f1015;
+    --card-bg: #181a22;
+    --card-border: rgba(255, 255, 255, 0.08);
+    --accent: #f2b33d;
+    --accent-dim: rgba(242, 179, 61, 0.16);
+    --blue: #0A84FF;
+    --gold: #FFD60A;
+    --green: #30d158;
+    --red: #ff453a;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg-dark);
+    color: #f5f5f7;
+    min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center;
+    position: relative; overflow-x: hidden;
+  }
+
+  /* Top Navigation Strip */
+  .top-navbar {
+    width: 100%; max-width: 1100px; height: 56px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(10, 11, 16, 0.85); backdrop-filter: blur(12px);
+    position: sticky; top: 0; z-index: 200;
+  }
+  .nav-brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 1.1rem; letter-spacing: -0.02em; color: #fff; text-decoration: none; }
+  .nav-controls { display: flex; align-items: center; gap: 8px; }
+  .nav-pill-btn {
+    padding: 6px 12px; font-size: 0.8rem; font-weight: 600; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08); color: #a1a1a6;
+    border: 1px solid rgba(255, 255, 255, 0.12); cursor: pointer; text-decoration: none;
+    display: inline-flex; align-items: center; gap: 5px; transition: all 0.2s;
+  }
+  .nav-pill-btn:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+  .network-status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: #32d74b; box-shadow: 0 0 8px #32d74b; }
+  .network-status-dot.disconnected { background: #ff453a; box-shadow: 0 0 8px #ff453a; }
+
+  /* Screens */
+  .screen { display: none; flex-direction: column; align-items: center; width: 100%; max-width: 1100px; padding: 10px 16px 40px; animation: fadeIn 0.2s ease-out; }
+  .screen.active { display: flex; }
+  @media (max-width: 600px) { .screen { padding: 6px 8px 24px; } }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Landing */
+  .lobby-card {
+    background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 24px;
+    padding: 36px 28px; max-width: 480px; width: 100%; text-align: center;
+    box-shadow: 0 20px 48px rgba(0,0,0,0.5); margin-top: 20px;
+  }
+  @media (max-width: 400px) { .lobby-card { padding: 28px 18px; } }
+  .lobby-title { font-size: 2.2rem; font-weight: 800; margin-bottom: 8px; }
+  .lobby-subtitle { color: #8e8e93; font-size: 0.95rem; margin-bottom: 28px; line-height: 1.5; }
+  .input-group { display: flex; flex-direction: column; gap: 8px; text-align: left; margin-bottom: 18px; }
+  .input-label { font-size: 0.85rem; font-weight: 700; color: #a1a1a6; text-transform: uppercase; letter-spacing: 0.05em; }
+  .text-input {
+    background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 12px; padding: 14px 16px; color: #fff; font-size: 1.05rem; font-weight: 600;
+    outline: none; transition: border-color 0.2s; width: 100%; user-select: text; -webkit-user-select: text;
+  }
+  .text-input:focus { border-color: var(--accent); }
+  .btn-primary {
+    width: 100%; padding: 15px; font-size: 1.1rem; font-weight: 700;
+    background: var(--accent); color: #1a1405; border: none; border-radius: 14px; cursor: pointer;
+    box-shadow: 0 8px 24px rgba(242, 179, 61, 0.28); transition: all 0.2s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .btn-primary:hover { background: #ffc552; transform: translateY(-2px); }
+  .btn-primary:active { transform: scale(0.98); }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+  .btn-sec {
+    padding: 10px 14px; font-size: 0.9rem; font-weight: 700; color: #fff;
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 12px; cursor: pointer; transition: all 0.2s;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
+  }
+  .btn-sec:hover { background: rgba(255,255,255,0.16); }
+  .btn-sec:disabled { opacity: 0.35; cursor: not-allowed; }
+  .btn-sec.danger { background: rgba(255,69,58,0.16); border-color: rgba(255,69,58,0.45); }
+  .btn-sec.go { background: rgba(48,209,88,0.2); border-color: rgba(48,209,88,0.55); }
+  .btn-sec.gold { background: var(--accent-dim); border-color: var(--accent); }
+  .btn-sec.sm { padding: 5px 8px; font-size: 0.74rem; border-radius: 8px; }
+  .btn-big { padding: 14px 22px; font-size: 1.05rem; border-radius: 14px; }
+  .divider { display: flex; align-items: center; text-align: center; margin: 20px 0; color: #555; font-size: 0.85rem; font-weight: 600; }
+  .divider::before, .divider::after { content: ''; flex: 1; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+  .divider span { padding: 0 12px; }
+
+  .panel { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 18px; padding: 12px; width: 100%; }
+  .panel-title { font-size: 0.74rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #8e8e93; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+  .stack { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 760px; }
+  .center { display: flex; justify-content: center; }
+
+  /* Lobby */
+  .room-code-display {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: var(--accent-dim); border: 1px dashed rgba(242, 179, 61, 0.5);
+    border-radius: 14px; padding: 12px 16px; width: 100%;
+  }
+  .room-code-val { font-size: 1.7rem; font-weight: 800; letter-spacing: 0.1em; color: #fff; font-family: monospace; }
+  .pill-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pill { padding: 9px 14px; border-radius: 999px; font-size: 0.88rem; font-weight: 700; cursor: pointer; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); color: #c7c7cc; }
+  .pill.on { background: var(--accent-dim); border-color: var(--accent); color: #fff; }
+  .pill.ro { cursor: default; }
+  .setting-row { margin-bottom: 12px; }
+  .setting-label { font-size: 0.8rem; font-weight: 700; color: #a1a1a6; margin-bottom: 6px; }
+  .roster-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06); margin-bottom: 8px; }
+  .rname { font-weight: 700; overflow-wrap: anywhere; min-width: 0; display: flex; align-items: center; gap: 8px; }
+  .tag { font-size: 0.66rem; font-weight: 800; padding: 2px 7px; border-radius: 999px; margin-left: 6px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .tag.host { background: rgba(255,214,10,0.18); color: var(--gold); }
+  .tag.you { background: rgba(0,242,254,0.15); color: #00f2fe; }
+  .tag.off { background: rgba(255,69,58,0.18); color: #ff6961; }
+  .tag.spec { background: rgba(255,255,255,0.1); color: #c7c7cc; }
+  .hint { color: #8e8e93; font-size: 0.85rem; line-height: 1.45; }
+  .hint.warn { color: var(--gold); }
+
+  /* Token chip */
+  .tk { display: inline-flex; align-items: center; justify-content: center; width: 1.7em; height: 1.7em; border-radius: 50%; background: var(--pc, #888); color: #fff; font-size: 0.78rem; font-weight: 900; border: 2px solid rgba(255,255,255,0.85); flex: none; text-shadow: 0 1px 2px rgba(0,0,0,0.5); }
+
+  /* ===== Game layout ===== */
+  .game-wrap { display: flex; gap: 14px; width: 100%; align-items: flex-start; }
+  .col-board { flex: 0 0 auto; width: min(640px, 58%); display: flex; flex-direction: column; gap: 8px; }
+  .col-side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+  @media (max-width: 900px) {
+    .game-wrap { flex-direction: column; align-items: stretch; }
+    .col-board { width: 100%; max-width: 640px; margin: 0 auto; }
+  }
+  .zoom-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .zoom-bar .zb { display: flex; gap: 6px; }
+  .zoom-bar .info { font-size: 0.78rem; color: #a1a1a6; font-weight: 700; }
+  #board-vp { width: 100%; aspect-ratio: 1; overflow: auto; border-radius: 14px; border: 1px solid rgba(255,255,255,0.14); background: #0b0d14; -webkit-overflow-scrolling: touch; position: relative; touch-action: pan-x pan-y; }
+  #board { --cell: 40px; position: relative; width: calc(var(--cell) * 8); height: calc(var(--cell) * 8); font-size: calc(var(--cell) * 0.17); display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); margin: 0 auto; }
+  #cells { display: contents; }
+
+  .sp { position: relative; display: flex; flex-direction: column; background: #1b1f2d; border: 1px solid rgba(255,255,255,0.09); overflow: hidden; cursor: pointer; min-width: 0; min-height: 0; }
+  .sp .band { height: 25%; min-height: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 0.3em; color: #fff; font-weight: 800; font-size: 0.9em; text-shadow: 0 1px 1px rgba(0,0,0,0.45); background: #4a5166; flex: none; }
+  .sp .pips { display: flex; gap: 0.18em; }
+  .sp .pips i { width: 0.55em; height: 0.55em; background: #fff; border-radius: 0.1em; box-shadow: 0 0 0 1px rgba(0,0,0,0.4); }
+  .sp .nm { text-align: center; line-height: 1.08; font-weight: 700; padding: 0.2em 0.15em 0; overflow-wrap: anywhere; font-size: 0.9em; color: #e8e8ee; }
+  .sp .nm .ic { display: block; font-size: 1.35em; line-height: 1.1; }
+  .sp.owned { box-shadow: inset 0 -0.38em 0 var(--oc); }
+  .sp.mort { filter: saturate(0.2) brightness(0.65); background-image: repeating-linear-gradient(45deg, transparent 0 4px, rgba(255,255,255,0.07) 4px 8px); }
+  .sp.sel { outline: 2px solid var(--accent); outline-offset: -2px; z-index: 2; }
+  .sp.corner { background: #232844; }
+  .sp.corner .nm { font-size: 0.95em; padding-top: 0.35em; }
+  .sp.corner .nm .ic { font-size: 1.9em; }
+  .sp.here { background: #2a2f46; }
+  #toks { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+  .tok { position: absolute; width: calc(var(--cell) * 0.25); height: calc(var(--cell) * 0.25); border-radius: 50%; background: var(--pc); border: max(1px, calc(var(--cell) * 0.02)) solid #fff; color: #fff; font-size: calc(var(--cell) * 0.15); font-weight: 900; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 5px rgba(0,0,0,0.6); transition: left 0.17s ease-out, top 0.17s ease-out; text-shadow: 0 1px 1px rgba(0,0,0,0.6); line-height: 1; }
+  .tok.turn { box-shadow: 0 0 0 2px var(--accent), 0 0 12px var(--accent); z-index: 2; }
+  .tok.jailed::after { content: "\1F512"; position: absolute; right: -35%; top: -45%; font-size: 0.75em; }
+
+  /* Board centre */
+  .ctr { grid-area: 2 / 2 / 8 / 8; position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--cell) * 0.1); background: linear-gradient(180deg, #131a33 0%, #1d2447 55%, #2a2a4d 100%); border: 1px solid rgba(255,255,255,0.08); font-size: calc(var(--cell) * 0.2); }
+  .ctr svg.sky { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 38%; opacity: 0.9; }
+  .ctr .logo { position: relative; font-weight: 900; letter-spacing: 0.12em; font-size: 1.15em; color: #f2b33d; text-align: center; text-shadow: 0 2px 10px rgba(242,179,61,0.4); line-height: 1.05; }
+  .ctr .logo small { display: block; font-size: 0.5em; letter-spacing: 0.3em; color: #c9cdf0; font-weight: 700; margin-top: 0.3em; }
+  .dice { position: relative; display: flex; gap: calc(var(--cell) * 0.2); }
+  .die { width: calc(var(--cell) * 0.85); height: calc(var(--cell) * 0.85); border-radius: 18%; background: #f6f2e7; box-shadow: 0 3px 0 #b9b19a, 0 6px 10px rgba(0,0,0,0.5); display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 12%; }
+  .die i { border-radius: 50%; margin: 12%; background: transparent; }
+  .die i.on { background: #20232e; }
+  .die.rolling { animation: dieshake 0.14s infinite; }
+  @keyframes dieshake { 0% { transform: rotate(-12deg) translateY(-3px); } 50% { transform: rotate(10deg) translateY(2px); } 100% { transform: rotate(-6deg) translateY(-2px); } }
+  .ctr-info { position: relative; text-align: center; font-weight: 700; color: #dfe1f5; line-height: 1.25; height: calc(var(--cell) * 0.95); display: flex; flex-direction: column; justify-content: center; font-size: 0.95em; }
+  .ctr-info b { color: #fff; }
+  .card-pop { position: absolute; left: 8%; right: 8%; top: 50%; transform: translateY(-50%) scale(0.85) rotate(-2deg); background: #f6efdc; color: #2b2416; border-radius: calc(var(--cell) * 0.18); padding: calc(var(--cell) * 0.2); text-align: center; font-weight: 700; line-height: 1.25; opacity: 0; pointer-events: none; transition: opacity 0.25s, transform 0.35s cubic-bezier(.3,1.5,.5,1); z-index: 8; box-shadow: 0 8px 24px rgba(0,0,0,0.6); border: 3px solid #d9a441; font-size: 0.95em; }
+  .card-pop .cp-h { font-size: 0.8em; letter-spacing: 0.15em; text-transform: uppercase; color: #a46b12; font-weight: 900; margin-bottom: 0.3em; }
+  .card-pop.show { opacity: 1; transform: translateY(-50%) scale(1) rotate(0deg); }
+
+  /* Side panels */
+  .bn { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--card-bg); border: 1px solid var(--card-border); height: 64px; overflow: hidden; }
+  .bn.mine { border-color: var(--accent); background: linear-gradient(90deg, rgba(242,179,61,0.18), rgba(242,179,61,0.04)); animation: pulseB 1.8s ease-in-out infinite; }
+  @keyframes pulseB { 0%,100% { box-shadow: 0 0 0 0 rgba(242,179,61,0); } 50% { box-shadow: 0 0 14px 2px rgba(242,179,61,0.3); } }
+  .bn .t { font-weight: 800; font-size: 0.98rem; line-height: 1.2; min-width: 0; overflow: hidden; }
+  .bn .s { font-size: 0.78rem; color: #a1a1a6; font-weight: 600; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bn .tm { font-family: monospace; font-weight: 800; font-size: 1.1rem; color: var(--accent); min-width: 2.6em; text-align: right; }
+  .act { min-height: 168px; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+  .act .row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .act .msg { text-align: center; font-weight: 700; line-height: 1.35; }
+  .act .sub { text-align: center; color: #8e8e93; font-size: 0.82rem; }
+  .mini { display: flex; align-items: stretch; gap: 10px; background: rgba(255,255,255,0.05); border-radius: 12px; overflow: hidden; border: 1px solid rgba(255,255,255,0.08); }
+  .mini .chipbar { width: 10px; flex: none; background: var(--gc, #555); }
+  .mini .mb { padding: 8px 10px; flex: 1; min-width: 0; }
+  .mini .mn { font-weight: 800; }
+  .mini .ms { font-size: 0.78rem; color: #a1a1a6; }
+  .bidline { text-align: center; font-weight: 800; font-size: 1.25rem; color: var(--accent); }
+  .players { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .pc { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.07); height: 58px; cursor: pointer; min-width: 0; border-left: 4px solid var(--pc); }
+  .pc.turn { background: var(--accent-dim); border-color: var(--accent); border-left-color: var(--pc); }
+  .pc.out { opacity: 0.4; }
+  .pc .pn { font-weight: 800; font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pc .pm { font-weight: 800; color: #7be39a; font-size: 0.95rem; }
+  .pc .ps { font-size: 0.68rem; color: #8e8e93; font-weight: 700; white-space: nowrap; }
+  .pc .pb { min-width: 0; }
+  .insp { height: 190px; overflow: auto; }
+  .insp .ih { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .insp .ichip { width: 14px; height: 30px; border-radius: 4px; background: var(--gc); flex: none; }
+  .insp .itn { font-weight: 800; font-size: 1.05rem; }
+  .insp .its { font-size: 0.78rem; color: #a1a1a6; }
+  .insp table { width: 100%; font-size: 0.82rem; border-collapse: collapse; }
+  .insp td { padding: 2px 0; color: #c7c7cc; }
+  .insp td:last-child { text-align: right; font-weight: 800; color: #fff; }
+  .myp { height: 250px; overflow: auto; }
+  .mp { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+  .mp .chip { width: 8px; height: 24px; border-radius: 3px; background: var(--gc); flex: none; }
+  .mp .mpn { flex: 1; min-width: 0; font-weight: 700; font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+  .mp .mpn small { color: #8e8e93; font-weight: 600; }
+  .mp .mpb { display: flex; gap: 4px; flex: none; }
+  .logbox { height: 150px; overflow-y: auto; font-size: 0.8rem; line-height: 1.4; }
+  .logbox .ll { padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,0.04); color: #c7c7cc; }
+  .logbox .ll b { color: #fff; }
+  .logbox .ll .d { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; background: var(--pc, #666); }
+  .logbox .ll.rent { color: #ffb4ae; }
+  .logbox .ll.buy { color: #9be7b4; }
+  .logbox .ll.card { color: #f2d28b; }
+
+  /* Modals */
+  .modal { position: fixed; inset: 0; background: rgba(5,6,10,0.72); z-index: 400; display: none; align-items: center; justify-content: center; padding: 12px; }
+  .modal.open { display: flex; }
+  .mbox { background: #1a1d29; border: 1px solid rgba(255,255,255,0.14); border-radius: 18px; padding: 16px; width: 100%; max-width: 560px; max-height: 92vh; overflow: auto; box-shadow: 0 24px 60px rgba(0,0,0,0.6); }
+  .mbox .mt { font-weight: 900; font-size: 1.15rem; margin-bottom: 10px; }
+  .tcols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  @media (max-width: 460px) { .tcols { grid-template-columns: 1fr; } }
+  .tcol { background: rgba(255,255,255,0.04); border-radius: 12px; padding: 10px; }
+  .tcol h4 { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: #a1a1a6; margin-bottom: 6px; }
+  .tcol .cashin { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.06); color: #fff; font-size: 1rem; font-weight: 700; margin-bottom: 6px; user-select: text; -webkit-user-select: text; }
+  .tp { display: flex; align-items: center; gap: 8px; padding: 5px 2px; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+  .tp .chip { width: 8px; height: 18px; border-radius: 3px; background: var(--gc); flex: none; }
+  .tp input { width: 18px; height: 18px; }
+  .tcol .plist { max-height: 190px; overflow: auto; }
+  .tsum { font-size: 0.9rem; line-height: 1.5; margin-bottom: 12px; }
+  .tsum b { color: var(--accent); }
+  .res-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,0.05); margin-bottom: 6px; }
+  .res-row.win { background: var(--accent-dim); border: 1px solid var(--accent); }
+  .res-row .rn { flex: 1; min-width: 0; font-weight: 800; overflow-wrap: anywhere; }
+  .res-row .rv { text-align: right; font-weight: 800; }
+  .res-row .rv small { display: block; color: #8e8e93; font-weight: 600; font-size: 0.7rem; }
+  #confetti-canvas { position: fixed; inset: 0; pointer-events: none; z-index: 999; }
+  @media (prefers-reduced-motion: reduce) { .die.rolling, .bn.mine { animation: none !important; } .tok { transition: none; } }
+</style>
+</head>
+<body>
+
+<canvas id="confetti-canvas"></canvas>
+
+<nav class="top-navbar">
+  <a href="index.html" class="nav-brand">
+    <span>🏙️</span>
+    <span>PROPERTY TYCOON</span>
+  </a>
+  <div class="nav-controls">
+    <div style="display: flex; align-items: center; gap: 6px; font-size: 0.78rem; color: #8e8e93; cursor: pointer;" onclick="shareLink(event)" title="Click to copy invite link">
+      <span class="network-status-dot disconnected" id="hud-status-dot"></span>
+      <span id="hud-room-code-text">No Room</span>
+    </div>
+    <button class="nav-pill-btn" onclick="toggleMute()" id="sound-btn">🔊</button>
+    <a href="index.html" class="nav-pill-btn">← Hub</a>
+  </div>
+</nav>
+
+<!-- SCREEN 1: LANDING -->
+<div id="landing-screen" class="screen active">
+  <div class="lobby-card">
+    <span style="font-size: 3.5rem; margin-bottom: 8px; display: block;">🏙️</span>
+    <h1 class="lobby-title">Property Tycoon</h1>
+    <p class="lobby-subtitle">
+      Buy up the districts of Brightharbor, collect rent, build upgrades and outsmart your rivals. 2 to 6 players, one quick game or a full takeover.
+    </p>
+
+    <div class="input-group">
+      <label class="input-label">Your Name</label>
+      <input type="text" class="text-input" id="player-name-input" placeholder="Enter your name" maxlength="16" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false">
+    </div>
+
+    <button class="btn-primary" onclick="createRoom()"><span>Create New Room</span></button>
+
+    <div class="divider"><span>OR JOIN AN EXISTING ROOM</span></div>
+
+    <div class="input-group">
+      <label class="input-label">Room Code</label>
+      <input type="text" class="text-input" id="room-code-input" placeholder="ROOM CODE" maxlength="12" style="text-transform: uppercase;" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+    </div>
+
+    <button class="btn-primary" style="background: rgba(255,255,255,0.12); color: #fff; box-shadow: none;" onclick="joinEnteredRoom()"><span>Enter Room →</span></button>
+  </div>
+</div>
+
+<!-- SCREEN 2: LOBBY -->
+<div id="lobby-screen" class="screen">
+  <div class="stack">
+    <div class="room-code-display">
+      <div>
+        <div style="font-size: 0.72rem; text-transform: uppercase; color: var(--accent); font-weight: 800; letter-spacing: 0.06em;">Room Code</div>
+        <div class="room-code-val" id="lobby-room-code-display">----</div>
+      </div>
+      <button class="btn-sec" onclick="shareLink(event)"><span>🔗 Share Link</span></button>
+    </div>
+    <div class="panel" id="lobby-settings"></div>
+    <div class="panel">
+      <div class="panel-title" id="lobby-count-title">Players</div>
+      <div id="lobby-roster"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">How to play</div>
+      <div class="hint" style="line-height:1.6">
+        Roll two dice and walk the ring of 28 spaces. Buy the property you land on, or it goes to auction.
+        Owning a whole district doubles its rent, and you can then add up to 3 upgrades to each property.
+        Trade with other players, mortgage when you are short, and avoid the Lockup.
+        Doubles give another roll (three in a row sends you to the Lockup).
+        Quick mode ends after a set number of rounds and the richest player wins.
+      </div>
+    </div>
+    <div id="lobby-actions"></div>
+  </div>
+</div>
+
+<!-- SCREEN 3: GAME -->
+<div id="game-screen" class="screen">
+  <div class="game-wrap">
+    <div class="col-board">
+      <div class="zoom-bar">
+        <span class="info" id="zoom-info">Tap a space for details</span>
+        <span class="zb">
+          <button class="btn-sec sm" onclick="zoomBy(-1)" aria-label="Zoom out">−</button>
+          <button class="btn-sec sm" onclick="zoomFit()">Fit</button>
+          <button class="btn-sec sm" onclick="zoomBy(1)" aria-label="Zoom in">+</button>
+          <button class="btn-sec sm" onclick="zoomFollow()" title="Centre on the current token">🎯</button>
+        </span>
+      </div>
+      <div id="board-vp">
+        <div id="board">
+          <div id="cells"></div>
+          <div class="ctr" id="ctr">
+            <svg class="sky" viewBox="0 0 300 100" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M0 100V70h18V50h14v20h10V38h16v32h12V58h14V28h12v42h14V54h16V64h12V44h14v26h14V56h16V34h14v36h12V60h20V100Z" fill="#0e1330"/>
+              <path d="M0 100V84h24V72h16v12h14V66h12v18h18V76h14V62h14v22h16V72h22V80h16V68h12v16h20V74h18V100Z" fill="#090c20"/>
+              <g fill="#f2b33d" opacity="0.7"><rect x="40" y="76" width="2" height="2"/><rect x="62" y="70" width="2" height="2"/><rect x="108" y="68" width="2" height="2"/><rect x="150" y="74" width="2" height="2"/><rect x="214" y="70" width="2" height="2"/><rect x="262" y="76" width="2" height="2"/></g>
+            </svg>
+            <div class="logo">BRIGHTHARBOR<small>PROPERTY TYCOON</small></div>
+            <div class="dice"><div class="die" id="die1"></div><div class="die" id="die2"></div></div>
+            <div class="ctr-info" id="ctr-info"></div>
+            <div class="card-pop" id="card-pop"></div>
+          </div>
+          <div id="toks"></div>
+        </div>
+      </div>
+    </div>
+    <div class="col-side">
+      <div class="bn" id="turn-banner"></div>
+      <div class="panel act" id="act-panel"></div>
+      <div class="panel">
+        <div class="panel-title"><span>Players</span><span style="text-transform:none;letter-spacing:0;font-weight:700">tap a player to trade</span></div>
+        <div class="players" id="players-strip"></div>
+      </div>
+      <div class="panel insp" id="insp-panel"></div>
+      <div class="panel">
+        <div class="panel-title"><span>Your properties</span><button class="btn-sec sm" onclick="openTrade()">🤝 Trade</button></div>
+        <div class="myp" id="myp-list"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">Game log</div>
+        <div class="logbox" id="log-box"></div>
+      </div>
+      <div class="center"><button class="btn-sec" onclick="leaveRoom()">Leave Room</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- Modals -->
+<div class="modal" id="trade-modal"><div class="mbox" id="trade-box"></div></div>
+<div class="modal" id="offer-modal"><div class="mbox" id="offer-box"></div></div>
+<div class="modal" id="result-modal"><div class="mbox" id="result-box"></div></div>
+
+<script>
+  /* ==========================================================================
+     1. CONSTANTS & HELPERS
+     ========================================================================== */
+  const T = TYCOON;
+  const S = T.SPACES, G = T.GROUPS, CF = T.CFG, N = CF.size;
+  const TOKENS = [
+    { c: "#ff5a5f", g: "◆" }, { c: "#14c8b7", g: "▲" }, { c: "#ffb020", g: "●" },
+    { c: "#9b6bff", g: "■" }, { c: "#8bd646", g: "★" }, { c: "#3aa0ff", g: "✚" }
+  ];
+  const HEARTBEAT_MS = 5000;
+  const STALE_MS = 17000;     // presence timeout: a silent player is dropped from the roster
+  const SKIP_MS = 9000;       // an absent player's turn is skipped after this long
+  const ELIM_MS = 90000;      // absent this long (in a game) => eliminated, assets return to the bank
+  const DICE_MS = 1000, STEP_MS = 200, CARD_MS = 2700;
+  const ROLL_MS = 50000, BUY_MS = 35000, POST_MS = 60000, DEBT_MS = 150000;
+  const AUCTION_MS = 14000, BID_EXT = 7000, TRADE_MS = 120000;
+
+  function escapeHTML(str) {
+    if (str === null || str === undefined) return "";
+    return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+  }
+  function toggleMute() {
+    const muted = toggleAudioMuted();
+    document.getElementById("sound-btn").innerText = muted ? "🔇" : "🔊";
+  }
+  function makeRandomId(prefix) {
+    return prefix + Math.random().toString(36).substring(2, 9) + Date.now().toString(36).substring(4);
+  }
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+  const money = n => "$" + n;
+  const okId = id => typeof id === "string" && /^[A-Za-z0-9_]{1,64}$/.test(id);
+
+  /* ==========================================================================
+     2. IDENTITY, ROOM & GAME STATE
+     ========================================================================== */
+  let client = null, currentRoom = null, isConnected = false, isConnecting = false;
+  let connectionGen = 0, reconnectTimer = null, subscribedTopic = null, connectingRoom = null, joined = false;
+
+  let clientId;
+  try {
+    clientId = sessionStorage.getItem("tycoon_tab_client_id");
+    if (!clientId) { clientId = makeRandomId("client_"); sessionStorage.setItem("tycoon_tab_client_id", clientId); }
+  } catch (e) { clientId = makeRandomId("client_"); }
+  let playerName = "";
+  try { playerName = localStorage.getItem("tycoon_player_name") || ""; } catch (e) {}
+  const myJoinedAt = Date.now();
+
+  let roomRoster = {};      // { id: { id, name, joinedAt } }
+  const lastSeen = {};
+  let hostId = null, hasSynced = false, syncWaitTimer = null;
+  function isHost() { return hostId === clientId; }
+
+  function freshState() {
+    return {
+      room: "", gameId: null,
+      status: "lobby",                 // 'lobby' | 'playing' | 'over'
+      settings: { mode: "quick", rounds: 15, even: false },
+      players: {},                     // id -> { id, name, tk, cash, pos, jail, jailCards, out }
+      order: [], turn: null, turnIdx: -1, round: 0,
+      phase: "roll",                   // roll | moving | card | buy | auction | debt | post | over
+      phaseEnds: 0,                    // deadline (host clock on the wire, local clock in memory)
+      doubles: 0, extra: false, dice: [0, 0], rollSeq: 0, moveSeq: 0, move: null,
+      props: {},                       // spaceIdx -> { owner, up, mort }
+      deck: [], card: null, cardSeq: 0, cardPending: null, dblRent: false,
+      buy: null, auction: null, debt: null,
+      trades: [], tradeN: 0,
+      log: [], logN: 0,
+      winner: null, standings: null, endWhy: "",
+      hostNow: 0
+    };
+  }
+  let gameState = freshState();
+  const goneSince = {};      // host-local: when each in-game player first went missing
+
+  /* ==========================================================================
+     3. NETWORKING (MQTT room, presence, host authority)
+     ========================================================================== */
+  function roomTopic() { return `damfloc/tycoon/${currentRoom}`; }
+
+  function teardownClient() {
+    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+    const old = client;
+    client = null; isConnected = false;
+    if (!old) return;
+    old.onConnectionLost = function() {};
+    old.onMessageArrived = function() {};
+    try {
+      if (old.isConnected()) {
+        if (subscribedTopic) { try { old.unsubscribe(subscribedTopic); } catch (e) {} }
+        old.disconnect();
+      }
+    } catch (e) {}
+    subscribedTopic = null;
+  }
+
+  function scheduleReconnect(delay) {
+    if (reconnectTimer) clearTimeout(reconnectTimer);
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      if (currentRoom && joined && !isConnected && !isConnecting) connectToRoom(currentRoom);
+    }, delay);
+  }
+
+  function setStatusDot(ok) {
+    const d = document.getElementById("hud-status-dot");
+    if (d) d.className = "network-status-dot" + (ok ? "" : " disconnected");
+  }
+
+  function connectToRoom(roomCode) {
+    initAudio();
+    const newRoom = roomCode.toUpperCase().trim();
+    if (isConnecting && connectingRoom === newRoom) return;
+    if (client && isConnected && client.isConnected() && subscribedTopic === `damfloc/tycoon/${newRoom}`) return;
+
+    teardownClient();
+    currentRoom = newRoom;
+    gameState.room = currentRoom;
+    document.getElementById("hud-room-code-text").innerText = `ROOM: ${currentRoom}`;
+    document.getElementById("lobby-room-code-display").innerText = currentRoom;
+    setStatusDot(false);
+
+    try {
+      if (typeof Paho !== "undefined" && Paho.MQTT) {
+        const gen = ++connectionGen;
+        isConnecting = true;
+        connectingRoom = currentRoom;
+        const c = new Paho.MQTT.Client("broker.emqx.io", 8084, "/mqtt", clientId + "_" + Math.random().toString(36).substring(2, 8));
+        client = c;
+        c.onConnectionLost = (resp) => { if (gen === connectionGen) onConnectionLost(resp); };
+        c.onMessageArrived = (msg) => { if (gen === connectionGen) onMessageArrived(msg); };
+
+        const will = new Paho.MQTT.Message(JSON.stringify({
+          type: "PLAYER_LEAVE", room: currentRoom, senderId: clientId, playerId: clientId,
+          msgId: `${clientId}_will_${Date.now()}`
+        }));
+        will.destinationName = roomTopic();
+        will.qos = 0;
+
+        c.connect({
+          useSSL: true, timeout: 5, keepAliveInterval: 30, cleanSession: true, willMessage: will,
+          onSuccess: () => { if (gen !== connectionGen) return; isConnecting = false; onConnectSuccess(); },
+          onFailure: (err) => { if (gen !== connectionGen) return; isConnecting = false; onConnectFailure(err); }
+        });
+      } else {
+        scheduleReconnect(1500);
+      }
+    } catch (e) {
+      isConnecting = false;
+      console.warn("MQTT connection error:", e);
+    }
+  }
+
+  function myRosterEntry() {
+    if (!roomRoster[clientId]) roomRoster[clientId] = { id: clientId, name: playerName, joinedAt: myJoinedAt };
+    roomRoster[clientId].name = playerName;
+    return roomRoster[clientId];
+  }
+
+  function onConnectSuccess() {
+    isConnected = true;
+    setStatusDot(true);
+    subscribedTopic = roomTopic();
+    client.subscribe(subscribedTopic, { qos: 1 });
+    const me = myRosterEntry();
+    lastSeen[clientId] = Date.now();
+    publishMessage({ type: "PLAYER_JOIN", player: me });
+    publishMessage({ type: "REQUEST_SYNC" });
+    if (!hasSynced && !isHost()) {
+      if (syncWaitTimer) clearTimeout(syncWaitTimer);
+      syncWaitTimer = setTimeout(() => {
+        syncWaitTimer = null;
+        if (!hasSynced && (!hostId || !roomRoster[hostId] || hostId === clientId)) {
+          hostId = clientId; hasSynced = true; renderAll();
+        }
+      }, 2500);
+    } else if (isHost()) {
+      broadcastState(null);
+    }
+    renderAll();
+  }
+
+  function onConnectFailure() { isConnected = false; setStatusDot(false); scheduleReconnect(2000); }
+  function onConnectionLost() { isConnected = false; subscribedTopic = null; setStatusDot(false); scheduleReconnect(1200); }
+
+  function checkAndRestoreConnection() {
+    if (!currentRoom || !joined || isConnecting) return;
+    if (!isConnected || !client || (typeof client.isConnected === "function" && !client.isConnected())) {
+      connectToRoom(currentRoom);
+    } else {
+      publishMessage({ type: "PLAYER_JOIN", player: myRosterEntry() });
+      publishMessage({ type: "REQUEST_SYNC" });
+    }
+  }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkAndRestoreConnection(); });
+  window.addEventListener("focus", checkAndRestoreConnection);
+  window.addEventListener("pageshow", checkAndRestoreConnection);
+  window.addEventListener("pagehide", () => {
+    if (isConnected && joined) publishMessage({ type: "PLAYER_LEAVE", playerId: clientId });
+  });
+
+  setInterval(() => {
+    if (!currentRoom || !isConnected || !joined) return;
+    lastSeen[clientId] = Date.now();
+    publishMessage({ type: "HEARTBEAT", player: myRosterEntry(), hostId: isHost() ? clientId : undefined });
+    pruneStalePlayers();
+  }, HEARTBEAT_MS);
+
+  function removePlayer(id) {
+    if (!id || id === clientId || !roomRoster[id]) return false;
+    delete roomRoster[id]; delete lastSeen[id];
+    return true;
+  }
+  function pruneStalePlayers() {
+    const now = Date.now();
+    let changed = false;
+    Object.keys(roomRoster).forEach(id => {
+      if (id === clientId) return;
+      if (!lastSeen[id]) lastSeen[id] = now;
+      if (now - lastSeen[id] > STALE_MS) changed = removePlayer(id) || changed;
+    });
+    if (changed) onRosterChanged();
+  }
+  function electHostIfNeeded() {
+    if (hostId && roomRoster[hostId]) return;
+    if (!hasSynced) return;
+    const ids = Object.keys(roomRoster).sort();
+    hostId = ids[0] || clientId;
+    if (isHost()) broadcastState(null);
+  }
+  function onRosterChanged() {
+    electHostIfNeeded();
+    if (isHost()) broadcastState(null);
+    renderAll();
+  }
+
+  const seenMessageIds = new Set();
+  function publishMessage(payload) {
+    if (!client || !isConnected) return;
+    try {
+      payload.senderId = clientId;
+      payload.room = currentRoom;
+      payload.msgId = `${clientId}_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+      const message = new Paho.MQTT.Message(JSON.stringify(payload));
+      message.destinationName = roomTopic();
+      message.qos = 1;
+      client.send(message);
+    } catch (e) {}
+  }
+  function onMessageArrived(message) {
+    try { handleNetworkMessage(JSON.parse(message.payloadString)); } catch (e) {}
+  }
+
+  function broadcastState(action) {
+    if (!isHost()) return;
+    gameState.hostNow = Date.now();
+    publishMessage({ type: "STATE", hostId: clientId, roster: roomRoster, state: gameState, action: action || null });
+  }
+  function commit(action) {
+    broadcastState(action);
+    processEffects();
+    renderAll();
+  }
+  function sendAction(action) {
+    if (isHost()) hostHandleAction(clientId, action);
+    else publishMessage({ type: "ACTION", action });
+  }
+  function notify(senderId, msg) {
+    if (senderId === clientId) showToast(msg);
+    else publishMessage({ type: "NOTICE", to: senderId, msg });
+  }
+
+  /* ==========================================================================
+     4. GAME RULES HELPERS (used by the host; pure reads of gameState)
+     ========================================================================== */
+  const PL = id => gameState.players[id];
+  const cur = () => gameState.players[gameState.turn];
+  function aliveList() { return gameState.order.map(id => gameState.players[id]).filter(p => p && !p.out); }
+  function ownerCount(owner, list) { return list.filter(i => { const pr = gameState.props[i]; return pr && pr.owner === owner; }).length; }
+  function groupComplete(g, owner) { return T.GROUP_IDX[g].every(i => { const pr = gameState.props[i]; return pr && pr.owner === owner; }); }
+  function groupHasUps(idx) {
+    const sp = S[idx];
+    if (sp.t !== "prop") return false;
+    return T.GROUP_IDX[sp.g].some(i => { const pr = gameState.props[i]; return pr && pr.up > 0; });
+  }
+  function groupHasMort(g) { return T.GROUP_IDX[g].some(i => { const pr = gameState.props[i]; return pr && pr.mort; }); }
+  function mortValue(sp) { return Math.floor(sp.p / 2); }
+  function unmortCost(sp) { return Math.ceil(sp.p * 0.55); }
+  function ownedBy(id) { return Object.keys(gameState.props).map(Number).filter(i => gameState.props[i].owner === id).sort((a, b) => a - b); }
+  function netWorth(p) {
+    let w = p.cash;
+    ownedBy(p.id).forEach(i => {
+      const sp = S[i], pr = gameState.props[i];
+      w += pr.mort ? mortValue(sp) : sp.p;
+      w += (pr.up || 0) * (sp.u || 0);
+    });
+    return Math.round(w);
+  }
+  function computeRent(i, diceSum, mult) {
+    const sp = S[i], pr = gameState.props[i], o = pr.owner;
+    let rent = 0;
+    if (sp.t === "prop") {
+      if (pr.up > 0) rent = sp.r[pr.up];
+      else rent = groupComplete(sp.g, o) ? sp.r[0] * 2 : sp.r[0];
+    } else if (sp.t === "transit") {
+      rent = sp.r[Math.max(0, ownerCount(o, T.TRANSIT_IDX) - 1)];
+    } else if (sp.t === "util") {
+      rent = diceSum * sp.r[ownerCount(o, T.UTIL_IDX) >= 2 ? 1 : 0];
+    }
+    return Math.round(rent * (mult || 1) * overtimeFactor());
+  }
+  // Full games speed up late on: from round 25 rents climb and the salary stops
+  function overtimeFactor() {
+    const st = gameState;
+    return st.settings.mode === "full" && st.round > 25 ? 1 + Math.floor((st.round - 25) / 4) * 0.5 : 1;
+  }
+  function lg(pid, m, k) {
+    const st = gameState;
+    st.logN++;
+    st.log.push({ n: st.logN, p: pid || null, m: m, k: k || "sys" });
+    if (st.log.length > 60) st.log.shift();
+  }
+  function setPhase(ph, ms) {
+    gameState.phase = ph;
+    gameState.phaseEnds = ms ? Date.now() + ms : 0;
+  }
+
+  /* ==========================================================================
+     5. HOST AUTHORITY: LOBBY, TURNS, MOVES, MONEY
+     ========================================================================== */
+  function startGame() {
+    const list = Object.values(roomRoster).sort((a, b) => ((a.joinedAt || 0) - (b.joinedAt || 0)) || (a.id < b.id ? -1 : 1)).slice(0, CF.maxPlayers);
+    if (list.length < 2) return "Need at least 2 players.";
+    const ns = freshState();
+    ns.room = currentRoom;
+    ns.settings = gameState.settings;
+    ns.status = "playing";
+    ns.gameId = makeRandomId("g_");
+    list.forEach((r, i) => {
+      ns.players[r.id] = { id: r.id, name: r.name, tk: i, cash: CF.startCash, pos: 0, jail: 0, jailCards: 0, out: false };
+    });
+    ns.order = shuffle(list.map(r => r.id));
+    ns.deck = shuffle(T.CARDS.map(c => c.id));
+    gameState = ns;
+    lg(null, "Welcome to Brightharbor! Everyone starts with " + money(CF.startCash) + ".", "sys");
+    nextTurn();
+    return null;
+  }
+
+  function nextTurn() {
+    const st = gameState;
+    if (checkEnd()) return;
+    const n = st.order.length;
+    let idx = st.turnIdx, wrapped = false;
+    for (let k = 0; k < n; k++) {
+      idx = (idx + 1) % n;
+      if (idx === 0) wrapped = true;
+      if (!st.players[st.order[idx]].out) break;
+    }
+    if (wrapped) {
+      st.round++;
+      if (st.settings.mode === "quick" && st.round > st.settings.rounds) { st.round = st.settings.rounds; endGame("rounds"); return; }
+      lg(null, st.settings.mode === "quick" ? `Round ${st.round} of ${st.settings.rounds} begins.` : `Round ${st.round} begins.`, "sys");
+    }
+    st.turnIdx = idx;
+    st.turn = st.order[idx];
+    st.doubles = 0; st.extra = false; st.debt = null; st.buy = null; st.auction = null; st.dblRent = false;
+    setPhase("roll", ROLL_MS);
+  }
+
+  function checkEnd() {
+    const a = aliveList();
+    if (a.length <= 1) { endGame("last"); return true; }
+    return false;
+  }
+
+  function endGame(why) {
+    const st = gameState;
+    st.status = "over"; st.phase = "over"; st.phaseEnds = 0;
+    st.auction = null; st.debt = null; st.buy = null; st.trades = [];
+    const arr = Object.values(st.players).map(p => ({ id: p.id, nw: p.out ? 0 : netWorth(p), cash: p.cash, out: !!p.out }));
+    arr.sort((a, b) => ((a.out ? 1 : 0) - (b.out ? 1 : 0)) || (b.nw - a.nw) || (b.cash - a.cash));
+    st.standings = arr;
+    st.winner = arr[0] ? arr[0].id : null;
+    st.endWhy = why;
+    lg(st.winner, why === "last" ? "is the last tycoon standing and wins!" : "is the richest tycoon and wins!", "win");
+  }
+
+  function startMove(p, to, dir, opts) {
+    opts = opts || {};
+    const st = gameState;
+    const from = p.pos;
+    let n = 0;
+    if (!opts.tp) n = dir > 0 ? (to - from + N) % N : (from - to + N) % N;
+    const pass = !opts.tp && dir > 0 && n > 0 && from + n >= N;
+    p.pos = to;
+    st.moveSeq++;
+    st.move = { id: p.id, from: from, to: to, dir: opts.tp ? 0 : dir, n: n, pass: pass, tp: !!opts.tp, jail: !!opts.jail, diceMs: opts.dice ? DICE_MS : 0, kind: "move" };
+    setPhase("moving", st.move.diceMs + (opts.tp ? 700 : n * STEP_MS + 350));
+  }
+  function startNone(p) {
+    const st = gameState;
+    st.moveSeq++;
+    st.move = { id: p.id, from: p.pos, to: p.pos, dir: 0, n: 0, pass: false, tp: false, jail: false, diceMs: DICE_MS, kind: "none" };
+    setPhase("moving", DICE_MS + 600);
+  }
+  function sendToJail(p, withDice) {
+    p.jail = 1;
+    gameState.extra = false;
+    startMove(p, 21, 0, { tp: true, jail: true, dice: withDice });
+  }
+
+  function doRoll(p) {
+    const st = gameState;
+    const d1 = 1 + Math.floor(Math.random() * 6), d2 = 1 + Math.floor(Math.random() * 6);
+    const dbl = d1 === d2, sum = d1 + d2;
+    st.dice = [d1, d2]; st.rollSeq++; st.extra = false;
+    if (p.jail > 0) {
+      if (dbl) {
+        p.jail = 0;
+        lg(p.id, `rolled doubles (${d1}+${d2}) and walks out of the Lockup.`, "sys");
+        startMove(p, (p.pos + sum) % N, 1, { dice: true });
+        return;
+      }
+      if (p.jail >= CF.jailMax) {
+        p.jail = 0;
+        lg(p.id, `rolled ${d1}+${d2}, no doubles. The ${money(CF.jailFine)} bail is forced.`, "sys");
+        if (p.cash >= CF.jailFine) {
+          p.cash -= CF.jailFine;
+          startMove(p, (p.pos + sum) % N, 1, { dice: true });
+        } else {
+          st.debt = { id: p.id, amt: CF.jailFine, to: null, why: "bail", cont: { kind: "move", steps: sum } };
+          setPhase("debt", DEBT_MS);
+        }
+        return;
+      }
+      p.jail++;
+      lg(p.id, `rolled ${d1}+${d2}, no doubles (try ${p.jail - 1} of ${CF.jailMax}).`, "sys");
+      startNone(p);
+      return;
+    }
+    if (dbl) {
+      st.doubles++;
+      if (st.doubles >= 3) {
+        lg(p.id, `rolled doubles three times in a row and goes to the Lockup!`, "jail");
+        sendToJail(p, true);
+        return;
+      }
+      st.extra = true;
+    }
+    lg(p.id, `rolled ${d1}+${d2}${dbl ? " (doubles!)" : ""}.`, "sys");
+    startMove(p, (p.pos + sum) % N, 1, { dice: true });
+  }
+
+  function afterLanding() {
+    const st = gameState;
+    const p = cur();
+    if (!p || p.out) { nextTurn(); return; }
+    st.buy = null;
+    if (st.extra && p.jail === 0) {
+      st.extra = false;
+      lg(p.id, "rolled doubles and goes again.", "sys");
+      setPhase("roll", ROLL_MS);
+    } else {
+      setPhase("post", POST_MS);
+    }
+  }
+
+  function charge(p, amt, to, why) {
+    const st = gameState;
+    if (amt <= 0) { afterLanding(); return; }
+    if (p.cash >= amt) {
+      p.cash -= amt;
+      if (to && st.players[to]) st.players[to].cash += amt;
+      afterLanding();
+      return;
+    }
+    st.debt = { id: p.id, amt: amt, to: to || null, why: why || "" };
+    lg(p.id, `owes ${money(amt)}${to ? " to " + PL(to).name : ""} and must raise cash.`, "rent");
+    setPhase("debt", DEBT_MS);
+  }
+
+  function checkDebt() {
+    const st = gameState;
+    const d = st.debt;
+    if (st.phase !== "debt" || !d) return;
+    const p = PL(d.id);
+    if (!p || p.out || p.cash < d.amt) return;
+    p.cash -= d.amt;
+    if (d.to && PL(d.to) && !PL(d.to).out) PL(d.to).cash += d.amt;
+    lg(p.id, `paid ${money(d.amt)}${d.to ? " to " + PL(d.to).name : ""}.`, "rent");
+    st.debt = null;
+    if (d.cont && d.cont.kind === "move") startMove(p, (p.pos + d.cont.steps) % N, 1, { dice: false });
+    else afterLanding();
+  }
+
+  function resolveMove() {
+    const st = gameState;
+    const m = st.move;
+    const p = m && PL(m.id);
+    if (!p || p.out) { nextTurn(); return; }
+    if (m.pass && overtimeFactor() === 1) { p.cash += CF.salary; lg(p.id, `passed Harbor Gate and collects ${money(CF.salary)}.`, "buy"); }
+    if (m.kind === "none" || m.jail) { afterLanding(); return; }
+    landOn(p, p.pos);
+  }
+
+  function landOn(p, i) {
+    const st = gameState;
+    const sp = S[i];
+    const dblRent = st.dblRent;
+    st.dblRent = false;
+    if (sp.t === "golock") { lg(p.id, "was sent to the Lockup by the Inspector!", "jail"); sendToJail(p, false); return; }
+    if (sp.t === "tax") { lg(p.id, `pays the ${money(sp.p)} City Levy.`, "rent"); charge(p, sp.p, null, "levy"); return; }
+    if (sp.t === "event") { drawCard(p); return; }
+    if (sp.t === "prop" || sp.t === "transit" || sp.t === "util") {
+      const pr = st.props[i];
+      if (!pr) {
+        if (p.cash >= sp.p) { st.buy = { space: i }; setPhase("buy", BUY_MS); }
+        else { lg(p.id, `cannot afford ${sp.n} (${money(sp.p)}).`, "sys"); startAuction(i); }
+        return;
+      }
+      if (pr.owner === p.id) { afterLanding(); return; }
+      if (pr.mort) { lg(p.id, `landed on ${sp.n}. It is mortgaged, so no rent.`, "sys"); afterLanding(); return; }
+      const mult = dblRent ? 2 : 1;
+      const rent = computeRent(i, st.dice[0] + st.dice[1], mult);
+      lg(p.id, `pays ${money(rent)} rent to ${PL(pr.owner).name} for ${sp.n}.`, "rent");
+      charge(p, rent, pr.owner, "rent");
+      return;
+    }
+    afterLanding();
+  }
+
+  function startAuction(i) {
+    const st = gameState;
+    st.buy = null;
+    st.auction = { space: i, high: 0, by: null };
+    setPhase("auction", AUCTION_MS);
+    lg(null, `Auction for ${S[i].n}! Bidding is open to everyone.`, "buy");
+  }
+  function endAuction() {
+    const st = gameState;
+    const a = st.auction;
+    st.auction = null;
+    if (a) {
+      const w = a.by && PL(a.by);
+      if (w && !w.out && w.cash >= a.high && a.high > 0) {
+        w.cash -= a.high;
+        st.props[a.space] = { owner: w.id, up: 0, mort: false };
+        lg(w.id, `won ${S[a.space].n} at auction for ${money(a.high)}.`, "buy");
+      } else {
+        lg(null, `No sale. ${S[a.space].n} stays with the bank.`, "sys");
+      }
+    }
+    afterLanding();
+  }
+
+  function drawCard(p) {
+    const st = gameState;
+    const id = st.deck.shift();
+    const card = T.CARDS.find(c => c.id === id);
+    if (card.t !== "jailcard") st.deck.push(id);
+    st.card = { id: id, text: card.text, by: p.id };
+    st.cardPending = id;
+    st.cardSeq++;
+    lg(p.id, "drew a Town Crier card.", "card");
+    setPhase("card", CARD_MS);
+  }
+
+  function applyCard() {
+    const st = gameState;
+    const p = cur();
+    const card = T.CARDS.find(c => c.id === st.cardPending);
+    st.cardPending = null;
+    if (!p || p.out || !card) { afterLanding(); return; }
+    switch (card.t) {
+      case "gain": p.cash += card.amt; lg(p.id, `collects ${money(card.amt)}.`, "buy"); afterLanding(); break;
+      case "pay": lg(p.id, `pays ${money(card.amt)}.`, "rent"); charge(p, card.amt, null, "card"); break;
+      case "moveTo": startMove(p, card.to, 1, {}); break;
+      case "moveBy": {
+        const to = ((p.pos + card.n) % N + N) % N;
+        startMove(p, to, card.n >= 0 ? 1 : -1, {});
+        break;
+      }
+      case "jail": lg(p.id, "goes to the Lockup.", "jail"); sendToJail(p, false); break;
+      case "jailcard": p.jailCards++; lg(p.id, "keeps a Leave-the-Lockup card.", "card"); afterLanding(); break;
+      case "collectEach": {
+        let got = 0;
+        aliveList().forEach(o => {
+          if (o.id === p.id) return;
+          const t = Math.min(o.cash, card.amt);
+          o.cash -= t; got += t;
+        });
+        p.cash += got;
+        lg(p.id, `collects ${money(got)} from the other players.`, "buy");
+        afterLanding();
+        break;
+      }
+      case "repair": {
+        let ups = 0;
+        ownedBy(p.id).forEach(i => { ups += gameState.props[i].up || 0; });
+        const amt = ups * card.per;
+        lg(p.id, ups ? `pays ${money(amt)} for ${ups} upgrade${ups > 1 ? "s" : ""}.` : "owns no upgrades, so pays nothing.", "rent");
+        charge(p, amt, null, "card");
+        break;
+      }
+      case "nearTransit": {
+        let to = T.TRANSIT_IDX.find(i => i > p.pos);
+        if (to === undefined) to = T.TRANSIT_IDX[0];
+        st.dblRent = true;
+        startMove(p, to, 1, {});
+        break;
+      }
+      default: afterLanding();
+    }
+  }
+
+  // Remove a player from the game. creditorId = another player who inherits, or null for the bank.
+  function bankrupt(id, creditorId, reason) {
+    const st = gameState;
+    const p = PL(id);
+    if (!p || p.out) return;
+    const cr = creditorId && PL(creditorId) && !PL(creditorId).out && creditorId !== id ? PL(creditorId) : null;
+    ownedBy(id).forEach(i => {
+      const pr = st.props[i];
+      if (cr) { pr.owner = cr.id; pr.up = 0; }
+      else delete st.props[i];
+    });
+    if (cr) cr.cash += p.cash;
+    for (let k = 0; k < p.jailCards; k++) {
+      if (cr) cr.jailCards++;
+      else st.deck.push("c15");
+    }
+    p.cash = 0; p.jailCards = 0; p.jail = 0; p.out = true;
+    st.trades = st.trades.filter(t => t.from !== id && t.to !== id);
+    lg(id, reason + (cr ? ` Assets go to ${cr.name}.` : " Assets return to the bank."), "rent");
+    if (st.status !== "playing") return;
+    if (checkEnd()) return;
+    if (st.auction && st.auction.by === id) { st.auction.high = 0; st.auction.by = null; }
+    if (st.turn === id) nextTurn();
+  }
+
+  function validateTrade(t) {
+    const st = gameState;
+    const a = PL(t.from), b = PL(t.to);
+    if (!a || !b || a.out || b.out || t.from === t.to) return "That trade is no longer possible.";
+    if (a.cash < t.give.cash) return `${a.name} cannot afford that cash.`;
+    if (b.cash < t.take.cash) return `${b.name} cannot afford that cash.`;
+    if (!t.give.cash && !t.take.cash && !t.give.props.length && !t.take.props.length) return "Pick something to trade.";
+    const chk = (list, owner) => {
+      for (const i of list) {
+        const pr = st.props[i];
+        if (!pr || pr.owner !== owner.id) return `${owner.name} no longer owns ${S[i] ? S[i].n : "that property"}.`;
+        if (groupHasUps(i)) return `Sell the upgrades in ${S[i].n}'s district first.`;
+      }
+      return null;
+    };
+    return chk(t.give.props, a) || chk(t.take.props, b);
+  }
+  function tradeSummary(t) {
+    const side = o => {
+      const parts = o.props.map(i => S[i].n);
+      if (o.cash) parts.push(money(o.cash));
+      return parts.length ? parts.join(", ") : "nothing";
+    };
+    return { give: side(t.give), take: side(t.take) };
+  }
+  function cleanSide(o) {
+    const cash = Math.max(0, Math.min(100000, Math.floor(Number(o && o.cash) || 0)));
+    const seen = {};
+    const props = ((o && o.props) || []).map(Number).filter(i => Number.isInteger(i) && i >= 0 && i < N && S[i] && (S[i].t === "prop" || S[i].t === "transit" || S[i].t === "util") && !seen[i] && (seen[i] = true)).slice(0, 12);
+    return { cash, props };
+  }
+
+  function hostHandleAction(senderId, action) {
+    if (!isHost() || !action) return;
+    const sender = roomRoster[senderId];
+    if (!sender) return;
+    const st = gameState;
+    const k = action.kind;
+
+    // ---- Lobby ----
+    if (k === "SETTINGS") {
+      if (st.status !== "lobby" || senderId !== hostId) return;
+      if (action.mode === "quick" || action.mode === "full") st.settings.mode = action.mode;
+      if ([10, 15, 20].includes(action.rounds)) st.settings.rounds = action.rounds;
+      if (typeof action.even === "boolean") st.settings.even = action.even;
+      commit(null);
+      return;
+    }
+    if (k === "START") {
+      if (st.status !== "lobby" || senderId !== hostId) return;
+      const err = startGame();
+      if (err) { notify(senderId, err); return; }
+      commit({ kind: "STARTED" });
+      return;
+    }
+    if (k === "REMATCH") {
+      if (st.status !== "over" || senderId !== hostId) return;
+      const settings = st.settings;
+      gameState = freshState();
+      gameState.room = currentRoom;
+      gameState.settings = settings;
+      commit({ kind: "REMATCH" });
+      return;
+    }
+
+    if (st.status !== "playing") return;
+    const p = PL(senderId);
+    if (!p || p.out) return;
+    const mine = st.turn === senderId;
+
+    // ---- Turn actions ----
+    if (k === "ROLL") {
+      if (!mine || st.phase !== "roll") return;
+      doRoll(p); commit(null); return;
+    }
+    if (k === "BUY") {
+      if (!mine || st.phase !== "buy" || !st.buy) return;
+      const sp = S[st.buy.space];
+      if (p.cash < sp.p) { notify(senderId, "Not enough cash."); return; }
+      p.cash -= sp.p;
+      st.props[sp.i] = { owner: p.id, up: 0, mort: false };
+      lg(p.id, `bought ${sp.n} for ${money(sp.p)}.`, "buy");
+      afterLanding(); commit({ kind: "BOUGHT" }); return;
+    }
+    if (k === "DECLINE") {
+      if (!mine || st.phase !== "buy" || !st.buy) return;
+      startAuction(st.buy.space); commit(null); return;
+    }
+    if (k === "END_TURN") {
+      if (!mine || st.phase !== "post") return;
+      nextTurn(); commit(null); return;
+    }
+    if (k === "JAIL_PAY") {
+      if (!mine || st.phase !== "roll" || p.jail <= 0) return;
+      if (p.cash < CF.jailFine) { notify(senderId, "Not enough cash for bail."); return; }
+      p.cash -= CF.jailFine; p.jail = 0;
+      lg(p.id, `paid ${money(CF.jailFine)} bail and leaves the Lockup.`, "sys");
+      commit(null); return;
+    }
+    if (k === "JAIL_CARD") {
+      if (!mine || st.phase !== "roll" || p.jail <= 0 || p.jailCards <= 0) return;
+      p.jailCards--; p.jail = 0; st.deck.push("c15");
+      lg(p.id, "used a card to leave the Lockup.", "card");
+      commit(null); return;
+    }
+    if (k === "BID") {
+      if (st.phase !== "auction" || !st.auction) return;
+      const amt = Math.floor(Number(action.amount));
+      if (!Number.isFinite(amt) || amt < 10 || amt <= st.auction.high) return;
+      if (amt > p.cash) { notify(senderId, "You cannot afford that bid."); return; }
+      if (st.auction.by === senderId) return;
+      st.auction.high = amt; st.auction.by = senderId;
+      st.phaseEnds = Math.max(st.phaseEnds, Date.now() + BID_EXT);
+      commit({ kind: "BID" }); return;
+    }
+    if (k === "PAY_DEBT") { checkDebt(); commit(null); return; }
+    if (k === "BANKRUPT") {
+      if (st.phase !== "debt" || !st.debt || st.debt.id !== senderId) return;
+      bankrupt(senderId, st.debt.to, `${p.name} could not pay and is bankrupt.`);
+      commit({ kind: "BANKRUPT" }); return;
+    }
+
+    // ---- Property management (any time, not mid-auction for building) ----
+    if (k === "BUILD" || k === "SELL_UP" || k === "MORTGAGE" || k === "UNMORTGAGE") {
+      const idx = Math.floor(Number(action.space));
+      const sp = S[idx], pr = st.props[idx];
+      if (!sp || !pr || pr.owner !== senderId) return;
+      const members = sp.t === "prop" ? T.GROUP_IDX[sp.g] : [];
+      if (k === "BUILD") {
+        if (st.phase === "auction") { notify(senderId, "Wait for the auction to finish."); return; }
+        if (sp.t !== "prop") return;
+        if (!groupComplete(sp.g, senderId)) { notify(senderId, "Own the whole district first."); return; }
+        if (groupHasMort(sp.g)) { notify(senderId, "Unmortgage the district first."); return; }
+        if (pr.up >= CF.maxUpgrades) { notify(senderId, "Fully upgraded."); return; }
+        if (p.cash < sp.u) { notify(senderId, "Not enough cash."); return; }
+        if (st.settings.even && pr.up > Math.min.apply(null, members.map(i => st.props[i].up))) { notify(senderId, "Even upgrades: upgrade the lowest property first."); return; }
+        p.cash -= sp.u; pr.up++;
+        lg(p.id, `upgraded ${sp.n} (level ${pr.up}) for ${money(sp.u)}.`, "buy");
+      } else if (k === "SELL_UP") {
+        if (sp.t !== "prop" || pr.up <= 0) return;
+        if (st.settings.even && pr.up < Math.max.apply(null, members.map(i => st.props[i].up))) { notify(senderId, "Even upgrades: sell from the highest property first."); return; }
+        pr.up--; p.cash += Math.floor(sp.u / 2);
+        lg(p.id, `sold an upgrade on ${sp.n} for ${money(Math.floor(sp.u / 2))}.`, "sys");
+      } else if (k === "MORTGAGE") {
+        if (pr.mort) return;
+        if (groupHasUps(idx)) { notify(senderId, "Sell the upgrades in this district first."); return; }
+        pr.mort = true; p.cash += mortValue(sp);
+        lg(p.id, `mortgaged ${sp.n} for ${money(mortValue(sp))}.`, "sys");
+      } else {
+        if (!pr.mort) return;
+        if (st.phase === "auction") { notify(senderId, "Wait for the auction to finish."); return; }
+        if (p.cash < unmortCost(sp)) { notify(senderId, "Not enough cash."); return; }
+        p.cash -= unmortCost(sp); pr.mort = false;
+        lg(p.id, `redeemed ${sp.n} for ${money(unmortCost(sp))}.`, "sys");
+      }
+      checkDebt();
+      commit(null);
+      return;
+    }
+
+    // ---- Trades ----
+    if (k === "TRADE_PROPOSE") {
+      if (st.phase === "auction") { notify(senderId, "Wait for the auction to finish."); return; }
+      if (!okId(action.to) || action.to === senderId) return;
+      const t = { id: ++st.tradeN, from: senderId, to: action.to, give: cleanSide(action.give), take: cleanSide(action.take), ends: Date.now() + TRADE_MS };
+      const err = validateTrade(t);
+      if (err) { notify(senderId, err); return; }
+      st.trades = st.trades.filter(x => x.from !== senderId);
+      st.trades.push(t);
+      lg(senderId, `offered a trade to ${PL(t.to).name}.`, "sys");
+      commit({ kind: "TRADE_OFFER", to: t.to });
+      return;
+    }
+    if (k === "TRADE_CANCEL" || k === "TRADE_DECLINE") {
+      const t = st.trades.find(x => x.id === action.id);
+      if (!t) return;
+      if (k === "TRADE_CANCEL" && t.from !== senderId) return;
+      if (k === "TRADE_DECLINE" && t.to !== senderId) return;
+      st.trades = st.trades.filter(x => x !== t);
+      lg(senderId, k === "TRADE_CANCEL" ? `withdrew the offer to ${PL(t.to).name}.` : `declined the offer from ${PL(t.from).name}.`, "sys");
+      commit(null);
+      return;
+    }
+    if (k === "TRADE_ACCEPT") {
+      if (st.phase === "auction") { notify(senderId, "Wait for the auction to finish."); return; }
+      const t = st.trades.find(x => x.id === action.id);
+      if (!t || t.to !== senderId) return;
+      const err = validateTrade(t);
+      if (err) {
+        st.trades = st.trades.filter(x => x !== t);
+        notify(senderId, err); notify(t.from, err);
+        commit(null);
+        return;
+      }
+      const a = PL(t.from), b = PL(t.to);
+      a.cash += t.take.cash - t.give.cash;
+      b.cash += t.give.cash - t.take.cash;
+      t.give.props.forEach(i => { st.props[i].owner = b.id; });
+      t.take.props.forEach(i => { st.props[i].owner = a.id; });
+      st.trades = st.trades.filter(x => x !== t);
+      const sm = tradeSummary(t);
+      lg(a.id, `traded with ${b.name}: gave ${sm.give}, got ${sm.take}.`, "buy");
+      checkDebt();
+      commit({ kind: "TRADE_DONE" });
+      return;
+    }
+  }
+
+  // Host heartbeat of the game: phase timers, absent players, expired offers
+  function hostTick() {
+    if (!isHost() || !hasSynced || !joined) return;
+    const st = gameState;
+    if (st.status !== "playing") return;
+    const now = Date.now();
+    let changed = false;
+
+    aliveList().forEach(p => {
+      if (roomRoster[p.id]) { delete goneSince[p.id]; return; }
+      if (!goneSince[p.id]) goneSince[p.id] = now;
+      else if (now - goneSince[p.id] > ELIM_MS) {
+        bankrupt(p.id, null, `${p.name} left the game and is out. Their assets return to the bank.`);
+        changed = true;
+      }
+    });
+    if (gameState.status !== "playing") { commit(null); return; }
+
+    const before = st.trades.length;
+    st.trades = st.trades.filter(t => t.ends > now && PL(t.from) && !PL(t.from).out && PL(t.to) && !PL(t.to).out);
+    if (st.trades.length !== before) changed = true;
+
+    const p = cur();
+    const absent = p && goneSince[p.id] && now - goneSince[p.id] > SKIP_MS;
+    const phase = st.phase;
+    const expired = st.phaseEnds && now >= st.phaseEnds;
+    if (phase === "moving" && expired) { resolveMove(); changed = true; }
+    else if (phase === "card" && expired) { applyCard(); changed = true; }
+    else if (phase === "auction" && expired) { endAuction(); changed = true; }
+    else if (phase === "roll" && (expired || absent)) {
+      if (absent) { lg(p.id, "is away. Turn skipped.", "sys"); nextTurn(); }
+      else { lg(p.id, "ran out of time and the dice roll automatically.", "sys"); doRoll(p); }
+      changed = true;
+    }
+    else if (phase === "buy" && (expired || absent)) { startAuction(st.buy.space); changed = true; }
+    else if (phase === "post" && (expired || absent)) { nextTurn(); changed = true; }
+    else if (phase === "debt" && expired && st.debt) {
+      bankrupt(st.debt.id, st.debt.to, `${PL(st.debt.id).name} ran out of time and is bankrupt.`);
+      changed = true;
+    }
+    if (changed) commit(null);
+  }
+  setInterval(hostTick, 1000);
+
+  /* ==========================================================================
+     6. CLIENT STATE APPLICATION
+     ========================================================================== */
+  function applyHostState(data) {
+    hostId = data.hostId;
+    hasSynced = true;
+    if (syncWaitTimer) { clearTimeout(syncWaitTimer); syncWaitTimer = null; }
+
+    if (data.roster && typeof data.roster === "object") {
+      const mine = myRosterEntry();
+      const next = {};
+      const now = Date.now();
+      Object.keys(data.roster).forEach(id => {
+        const p = data.roster[id];
+        if (!p || id === clientId || !okId(id)) return;
+        next[id] = { id, name: String(p.name || "Player").substring(0, 16), joinedAt: Number(p.joinedAt) || 0 };
+        if (!lastSeen[id]) lastSeen[id] = now;
+      });
+      next[clientId] = mine;
+      roomRoster = next;
+      if (!data.roster[clientId]) publishMessage({ type: "PLAYER_JOIN", player: mine });
+    }
+
+    if (data.state && typeof data.state === "object") {
+      const s = data.state;
+      s.room = currentRoom;
+      if (!s.players) s.players = {};
+      if (!s.log) s.log = [];
+      if (!s.props) s.props = {};
+      if (!s.trades) s.trades = [];
+      // Convert host-clock deadlines to this device's clock
+      const off = (s.hostNow || Date.now()) - Date.now();
+      if (s.phaseEnds) s.phaseEnds -= off;
+      s.trades.forEach(t => { t.ends -= off; });
+      gameState = s;
+    }
+    processEffects();
+    renderAll();
+    if (data.action && data.action.kind === "TRADE_OFFER" && data.action.to === clientId) playTone(660, 0.12, "triangle", 0.14);
+  }
+
+  function handleNetworkMessage(data) {
+    if (!data || typeof data !== "object") return;
+    if (data.room !== currentRoom) return;
+    if (data.msgId) {
+      if (seenMessageIds.has(data.msgId)) return;
+      seenMessageIds.add(data.msgId);
+      if (seenMessageIds.size > 300) seenMessageIds.delete(seenMessageIds.values().next().value);
+    }
+    if (data.senderId === clientId) return;
+    if (data.senderId) lastSeen[data.senderId] = Date.now();
+
+    const upsertPeer = (p) => {
+      if (!p || !okId(p.id) || p.id === clientId || p.id !== data.senderId) return false;
+      const existing = roomRoster[p.id];
+      const name = String(p.name || "Player").substring(0, 16);
+      if (existing) { const ch = existing.name !== name; existing.name = name; return ch; }
+      roomRoster[p.id] = { id: p.id, name, joinedAt: Number(p.joinedAt) || Date.now() };
+      return true;
+    };
+
+    if (data.type === "REQUEST_SYNC") {
+      if (isHost()) broadcastState(null);
+    } else if (data.type === "STATE") {
+      if (data.senderId !== data.hostId) return;
+      if (isHost() && data.hostId !== clientId) {
+        if (data.hostId < clientId) applyHostState(data);
+        else broadcastState(null);
+        return;
+      }
+      applyHostState(data);
+    } else if (data.type === "PLAYER_JOIN") {
+      const changed = upsertPeer(data.player);
+      if (isHost()) broadcastState(null);
+      if (changed) renderAll();
+    } else if (data.type === "HEARTBEAT") {
+      if (!roomRoster[data.senderId]) { upsertPeer(data.player); onRosterChanged(); }
+      if (data.hostId && !hostId) hostId = data.hostId;
+    } else if (data.type === "PLAYER_LEAVE") {
+      if (data.playerId === data.senderId && removePlayer(data.playerId)) onRosterChanged();
+    } else if (data.type === "ACTION") {
+      if (isHost()) hostHandleAction(data.senderId, data.action);
+    } else if (data.type === "NOTICE") {
+      if (data.to === clientId && data.senderId === hostId && typeof data.msg === "string") showToast(data.msg.substring(0, 120));
+    }
+  }
+
+  /* ==========================================================================
+     7. ANIMATION & EFFECTS (dice, tokens, card pop, sounds)
+     ========================================================================== */
+  let seenGameId = null, lastRollSeq = null, lastMoveSeq = 0, lastCardSeq = 0, lastLogN = 0, lastPhaseKey = "";
+  const tokShown = {}, tokHold = {}, tokTimer = {}, tokEls = {};
+  let diceTimer = null, diceUntil = 0, cardTimer = null;
+  const PIPS = { 0: [], 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+
+  function dieHTML(v) {
+    const on = PIPS[v] || [];
+    let h = "";
+    for (let i = 0; i < 9; i++) h += `<i${on.includes(i) ? ' class="on"' : ""}></i>`;
+    return h;
+  }
+  function setDice(a, b, rolling) {
+    const d1 = document.getElementById("die1"), d2 = document.getElementById("die2");
+    setHTML(d1, dieHTML(a)); setHTML(d2, dieHTML(b));
+    d1.classList.toggle("rolling", !!rolling); d2.classList.toggle("rolling", !!rolling);
+  }
+  function animateDice() {
+    if (diceTimer) clearInterval(diceTimer);
+    diceUntil = Date.now() + DICE_MS - 80;
+    let tick = 0;
+    diceTimer = setInterval(() => {
+      if (Date.now() >= diceUntil) {
+        clearInterval(diceTimer); diceTimer = null;
+        setDice(gameState.dice[0], gameState.dice[1], false);
+        playTone(220, 0.1, "square", 0.1);
+        return;
+      }
+      setDice(1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6), true);
+      if (tick++ % 2 === 0) playTone(300 + Math.random() * 200, 0.03, "square", 0.04);
+    }, 80);
+  }
+
+  function ensureToken(id) {
+    if (tokEls[id]) return tokEls[id];
+    const el = document.createElement("div");
+    el.className = "tok";
+    document.getElementById("toks").appendChild(el);
+    tokEls[id] = el;
+    return el;
+  }
+  function placeTok(id, idx) {
+    const p = PL(id);
+    if (!p) return;
+    const el = ensureToken(id);
+    const co = T.coords(idx);
+    const k = p.tk;
+    const left = (co.c + 0.04 + (k % 3) * 0.31) / 8 * 100;
+    const top = (co.r + (k < 3 ? 0.56 : 0.76)) / 8 * 100;
+    el.style.left = left + "%";
+    el.style.top = top + "%";
+    tokShown[id] = idx;
+  }
+  function startTokenMove(m) {
+    if (!m || !PL(m.id)) return;
+    const id = m.id;
+    if (tokTimer[id]) { clearTimeout(tokTimer[id]); tokTimer[id] = null; }
+    tokHold[id] = true;
+    tokTimer[id] = setTimeout(() => {
+      tokTimer[id] = null;
+      if (m.kind === "none") { tokHold[id] = false; return; }
+      if (m.tp) {
+        placeTok(id, m.to); tokHold[id] = false;
+        playTone(180, 0.35, "sawtooth", 0.16);
+        return;
+      }
+      const step = () => {
+        if (tokShown[id] === m.to || tokShown[id] === undefined) { tokHold[id] = false; tokTimer[id] = null; followToken(id); return; }
+        placeTok(id, (tokShown[id] + (m.dir || 1) + N) % N);
+        playTone(340 + (tokShown[id] % 7) * 25, 0.05, "square", 0.05);
+        tokTimer[id] = setTimeout(step, STEP_MS);
+      };
+      step();
+    }, m.diceMs || 0);
+  }
+  function syncTokens() {
+    const st = gameState;
+    Object.keys(tokEls).forEach(id => { if (!st.players[id]) { tokEls[id].remove(); delete tokEls[id]; } });
+    if (st.status === "lobby") return;
+    Object.values(st.players).forEach(p => {
+      const el = ensureToken(p.id);
+      el.style.setProperty("--pc", TOKENS[p.tk % 6].c);
+      el.textContent = TOKENS[p.tk % 6].g;
+      el.style.display = p.out ? "none" : "flex";
+      el.classList.toggle("turn", st.turn === p.id && st.status === "playing");
+      el.classList.toggle("jailed", p.jail > 0);
+      if (!tokHold[p.id] && tokShown[p.id] !== p.pos) placeTok(p.id, p.pos);
+    });
+  }
+  function resetEffects() {
+    Object.keys(tokTimer).forEach(k => { if (tokTimer[k]) clearTimeout(tokTimer[k]); delete tokTimer[k]; });
+    Object.keys(tokEls).forEach(k => { tokEls[k].remove(); delete tokEls[k]; });
+    Object.keys(tokShown).forEach(k => delete tokShown[k]);
+    Object.keys(tokHold).forEach(k => delete tokHold[k]);
+    lastRollSeq = null;
+  }
+
+  function showCardPop(card) {
+    if (!card) return;
+    const el = document.getElementById("card-pop");
+    el.innerHTML = `<div class="cp-h">📯 Town Crier</div>${escapeHTML(card.text)}`;
+    el.classList.add("show");
+    playTone(520, 0.1, "triangle", 0.14); setTimeout(() => playTone(700, 0.14, "triangle", 0.14), 110);
+    if (cardTimer) clearTimeout(cardTimer);
+    cardTimer = setTimeout(() => el.classList.remove("show"), CARD_MS - 200);
+  }
+
+  function processEffects() {
+    const st = gameState;
+    if (st.gameId !== seenGameId) {
+      seenGameId = st.gameId;
+      resetEffects();
+      resultShownFor = null;
+    }
+    if (st.status === "lobby") { lastRollSeq = null; return; }
+    if (lastRollSeq === null) {
+      // First look at this game (or after a reload): show the settled state, no animations
+      lastRollSeq = st.rollSeq; lastMoveSeq = st.moveSeq; lastCardSeq = st.cardSeq; lastLogN = st.logN;
+      setDice(st.dice[0], st.dice[1], false);
+      syncTokens();
+      return;
+    }
+    if (st.rollSeq !== lastRollSeq) { lastRollSeq = st.rollSeq; animateDice(); }
+    if (st.moveSeq !== lastMoveSeq) { lastMoveSeq = st.moveSeq; startTokenMove(st.move); }
+    if (st.cardSeq !== lastCardSeq) { lastCardSeq = st.cardSeq; showCardPop(st.card); }
+    if (st.logN !== lastLogN) {
+      st.log.filter(e => e.n > lastLogN).forEach(e => {
+        if (e.k === "buy") { playTone(660, 0.1, "triangle", 0.14); setTimeout(() => playTone(880, 0.14, "triangle", 0.14), 90); }
+        else if (e.k === "rent") playTone(e.p === clientId ? 150 : 400, 0.25, e.p === clientId ? "sawtooth" : "triangle", 0.14);
+        else if (e.k === "jail") playTone(120, 0.5, "sawtooth", 0.2);
+      });
+      lastLogN = st.logN;
+    }
+    if (st.status === "over" && resultShownFor !== st.gameId) {
+      resultShownFor = st.gameId;
+      if (st.winner === clientId) { playVictoryFanfare(); launchConfetti(4000); }
+      else playTone(330, 0.4, "triangle", 0.18);
+    }
+    syncTokens();
+  }
+  let resultShownFor = null;
+
+  /* ==========================================================================
+     8. RENDERING
+     ========================================================================== */
+  function setHTML(el, html) {
+    if (!el || el._h === html) return;
+    el._h = html;
+    el.innerHTML = html;
+  }
+  function switchScreen(id) {
+    const t = document.getElementById(id);
+    if (!t || t.classList.contains("active")) return;
+    document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+    t.classList.add("active");
+    window.scrollTo({ top: 0 });
+    if (id === "game-screen") setTimeout(fitBoard, 0);
+  }
+  function pname(id) {
+    const gp = gameState.players[id];
+    if (gp) return gp.name;
+    const r = roomRoster[id];
+    return r ? r.name : "Player";
+  }
+  function tokColor(p) { return TOKENS[(p ? p.tk : 0) % 6].c; }
+  function myGP() { return gameState.players[clientId] || null; }
+
+  function renderAll() {
+    const st = gameState;
+    document.getElementById("hud-room-code-text").innerText = currentRoom ? `ROOM: ${currentRoom}` : "No Room";
+    if (!joined) { switchScreen("landing-screen"); closeAllModals(); return; }
+    if (st.status === "lobby") { switchScreen("lobby-screen"); renderLobby(); closeAllModals(); return; }
+    switchScreen("game-screen");
+    renderGame();
+  }
+
+  function closeAllModals() {
+    ["trade-modal", "offer-modal", "result-modal"].forEach(id => document.getElementById(id).classList.remove("open"));
+  }
+
+  /* ---------- Lobby ---------- */
+  function renderLobby() {
+    const st = gameState;
+    const host = isHost();
+    const s = st.settings;
+    const list = Object.values(roomRoster).sort((a, b) => ((a.joinedAt || 0) - (b.joinedAt || 0)) || (a.id < b.id ? -1 : 1));
+    const pill = (label, on, onclick) => host
+      ? `<button class="pill${on ? " on" : ""}" onclick="${onclick}">${label}</button>`
+      : `<span class="pill ro${on ? " on" : ""}">${label}</span>`;
+    let h = `<div class="panel-title">Game settings ${host ? "" : "(host only)"}</div>`;
+    h += `<div class="setting-row"><div class="setting-label">Game length</div><div class="pill-row">` +
+      pill("Quick game", s.mode === "quick", "setSettings({mode:'quick'})") +
+      pill("Full game (last tycoon standing)", s.mode === "full", "setSettings({mode:'full'})") + `</div></div>`;
+    if (s.mode === "quick") {
+      h += `<div class="setting-row"><div class="setting-label">Rounds (richest player wins at the end)</div><div class="pill-row">` +
+        [10, 15, 20].map(r => pill(`${r} rounds`, s.rounds === r, `setSettings({rounds:${r}})`)).join("") + `</div></div>`;
+    }
+    h += `<div class="setting-row"><div class="setting-label">Upgrade rule</div><div class="pill-row">` +
+      pill("Build any way you like", !s.even, "setSettings({even:false})") +
+      pill("Even upgrades only", s.even, "setSettings({even:true})") + `</div></div>`;
+    h += `<div class="hint">Everyone starts with ${money(CF.startCash)} and earns ${money(CF.salary)} each time they pass Harbor Gate. ${s.mode === "quick" ? `About ${Math.round(s.rounds * 2)} minutes with 4 players.` : "A full game runs until one tycoon is left; late on, rents climb to speed things up."}</div>`;
+    setHTML(document.getElementById("lobby-settings"), h);
+
+    document.getElementById("lobby-count-title").textContent = `Players (${Math.min(list.length, CF.maxPlayers)} of ${CF.maxPlayers} seats)`;
+    let r = "";
+    list.forEach((p, i) => {
+      const seat = i < CF.maxPlayers;
+      r += `<div class="roster-row"><div class="rname">` +
+        (seat ? `<span class="tk" style="--pc:${TOKENS[i].c}">${TOKENS[i].g}</span>` : `<span class="tag spec">watching</span>`) +
+        `<span>${escapeHTML(p.name)}</span>` +
+        (p.id === hostId ? `<span class="tag host">host</span>` : "") +
+        (p.id === clientId ? `<span class="tag you">you</span>` : "") + `</div></div>`;
+    });
+    setHTML(document.getElementById("lobby-roster"), r);
+
+    let a = "";
+    if (host) {
+      const n = Math.min(list.length, CF.maxPlayers);
+      a = `<button class="btn-primary" onclick="requestStart()" ${n < 2 ? "disabled" : ""}><span>🏁 Start Game</span></button>` +
+        (n < 2 ? `<div class="hint warn center" style="margin-top:8px">Waiting for at least one more player. Share the room link!</div>` : "") +
+        (list.length > CF.maxPlayers ? `<div class="hint warn center" style="margin-top:8px">Only the first ${CF.maxPlayers} players get a seat; the rest can watch.</div>` : "");
+    } else {
+      a = `<div class="hint center" style="text-align:center">Waiting for the host to start the game...</div>`;
+    }
+    setHTML(document.getElementById("lobby-actions"), a);
+  }
+  function setSettings(o) { sendAction(Object.assign({ kind: "SETTINGS" }, o)); }
+  function requestStart() { sendAction({ kind: "START" }); }
+
+  /* ---------- Board ---------- */
+  let zoom = 1, inspectIdx = null;
+  const ZOOMS = [1, 1.6, 2.4];
+
+  function fitBoard() {
+    const vp = document.getElementById("board-vp");
+    const board = document.getElementById("board");
+    if (!vp || !board || !vp.clientWidth) return;
+    const cell = Math.floor(vp.clientWidth * zoom / 8);
+    if (board._cell === cell) return;
+    board._cell = cell;
+    board.style.setProperty("--cell", cell + "px");
+  }
+  function zoomBy(d) {
+    let i = ZOOMS.indexOf(zoom) + d;
+    i = Math.max(0, Math.min(ZOOMS.length - 1, i));
+    zoom = ZOOMS[i];
+    fitBoard();
+    zoomFollow();
+  }
+  function zoomFit() { zoom = 1; fitBoard(); const vp = document.getElementById("board-vp"); vp.scrollTo({ left: 0, top: 0 }); }
+  function followToken(id) { if (zoom > 1 && id === gameState.turn) zoomFollow(); }
+  function zoomFollow() {
+    const vp = document.getElementById("board-vp");
+    const st = gameState;
+    const p = st.players[st.turn] || myGP();
+    if (!p || zoom <= 1) return;
+    const idx = tokShown[p.id] !== undefined ? tokShown[p.id] : p.pos;
+    const co = T.coords(idx);
+    const cell = vp.scrollWidth / 8;
+    vp.scrollTo({ left: Math.max(0, (co.c + 0.5) * cell - vp.clientWidth / 2), top: Math.max(0, (co.r + 0.5) * cell - vp.clientHeight / 2), behavior: "smooth" });
+  }
+  window.addEventListener("resize", fitBoard);
+  if (window.ResizeObserver) {
+    window.addEventListener("DOMContentLoaded", () => new ResizeObserver(fitBoard).observe(document.getElementById("board-vp")));
+  }
+
+  function cellHTML(sp) {
+    const st = gameState;
+    const co = T.coords(sp.i);
+    const pr = st.props[sp.i];
+    const corner = sp.i % 7 === 0;
+    let cls = "sp t-" + sp.t + (corner ? " corner" : "");
+    let style = `grid-column:${co.c + 1};grid-row:${co.r + 1};`;
+    let inner = "";
+    if (sp.t === "prop") {
+      let pips = "";
+      for (let i = 0; i < (pr ? pr.up : 0); i++) pips += "<i></i>";
+      inner += `<div class="band" style="background:${G[sp.g].c}"><span>$${sp.p}</span><span class="pips">${pips}</span></div><div class="nm">${escapeHTML(sp.n)}</div>`;
+    } else if (sp.t === "transit" || sp.t === "util") {
+      inner += `<div class="band"><span>$${sp.p}</span></div><div class="nm"><span class="ic">${sp.icon}</span>${escapeHTML(sp.n)}</div>`;
+    } else if (sp.t === "tax") {
+      inner += `<div class="band" style="background:#7a3b3b"><span>-$${sp.p}</span></div><div class="nm"><span class="ic">${sp.icon}</span>${escapeHTML(sp.n)}</div>`;
+    } else {
+      inner += `<div class="nm"><span class="ic">${sp.icon}</span>${escapeHTML(sp.n)}</div>`;
+    }
+    if (pr && pr.owner && st.players[pr.owner]) { cls += " owned"; style += `--oc:${tokColor(st.players[pr.owner])};`; }
+    if (pr && pr.mort) cls += " mort";
+    if (inspectIdx === sp.i) cls += " sel";
+    return `<div class="${cls}" style="${style}" onclick="inspect(${sp.i})">${inner}</div>`;
+  }
+
+  function inspect(i) { inspectIdx = i; renderGame(); }
+
+  function spaceCardHTML(i) {
+    const st = gameState;
+    const sp = S[i];
+    const pr = st.props[i];
+    const gc = sp.t === "prop" ? G[sp.g].c : "#4a5166";
+    let sub = "", rows = "";
+    if (sp.t === "prop") {
+      sub = `${G[sp.g].n} district · $${sp.p}`;
+      rows += `<tr><td>Rent</td><td>${money(sp.r[0])}</td></tr><tr><td>Whole district owned (no upgrades)</td><td>${money(sp.r[0] * 2)}</td></tr>`;
+      for (let u = 1; u <= 3; u++) rows += `<tr><td>${u} upgrade${u > 1 ? "s" : ""}</td><td>${money(sp.r[u])}</td></tr>`;
+      rows += `<tr><td>Upgrade cost / sells for</td><td>${money(sp.u)} / ${money(Math.floor(sp.u / 2))}</td></tr>`;
+      rows += `<tr><td>Mortgage value</td><td>${money(mortValue(sp))}</td></tr>`;
+    } else if (sp.t === "transit") {
+      sub = `Transit line · $${sp.p}`;
+      rows += `<tr><td>Rent with 1 / 2 / 3 lines owned</td><td>${sp.r.map(money).join(" / ")}</td></tr><tr><td>Mortgage value</td><td>${money(mortValue(sp))}</td></tr>`;
+    } else if (sp.t === "util") {
+      sub = `Utility · $${sp.p}`;
+      rows += `<tr><td>Rent with 1 utility</td><td>dice × ${sp.r[0]}</td></tr><tr><td>Rent with both</td><td>dice × ${sp.r[1]}</td></tr><tr><td>Mortgage value</td><td>${money(mortValue(sp))}</td></tr>`;
+    } else {
+      const desc = {
+        start: `Collect ${money(CF.salary)} each time you pass or land here.`,
+        rest: "A quiet rooftop garden. Nothing happens.",
+        jail: `Just visiting if you land here. Prisoners leave with doubles, a card, or ${money(CF.jailFine)} bail.`,
+        golock: "Land here and the Inspector sends you to the Lockup.",
+        tax: `Pay the city ${money(sp.p)}.`,
+        event: "Draw a Town Crier card."
+      }[sp.t];
+      rows += `<tr><td colspan="2" style="text-align:left;font-weight:600;color:#c7c7cc">${desc}</td></tr>`;
+    }
+    let own = "";
+    if (sp.t === "prop" || sp.t === "transit" || sp.t === "util") {
+      if (!pr) own = `<span class="tag spec">for sale</span>`;
+      else {
+        const o = st.players[pr.owner];
+        own = `<span class="tag" style="background:${tokColor(o)};color:#111">${escapeHTML(o ? o.name : "?")}</span>` +
+          (pr.mort ? ` <span class="tag off">mortgaged</span>` : "") + (pr.up ? ` <span class="tag ok" style="background:rgba(48,209,88,0.18);color:#30d158">${pr.up} upgrade${pr.up > 1 ? "s" : ""}</span>` : "");
+      }
+    }
+    return `<div class="ih"><span class="ichip" style="--gc:${gc}"></span><div><div class="itn">${sp.icon || ""} ${escapeHTML(sp.n)}</div><div class="its">${sub} ${own}</div></div></div><table>${rows}</table>`;
+  }
+
+  function myPropsHTML() {
+    const st = gameState;
+    const me = myGP();
+    if (!me) return `<div class="hint">You are watching this game.</div>`;
+    const list = ownedBy(clientId);
+    if (!list.length) return `<div class="hint">You do not own any property yet. Land on a space to buy it, or trade with a rival.</div>`;
+    return list.map(i => {
+      const sp = S[i], pr = st.props[i];
+      const gc = sp.t === "prop" ? G[sp.g].c : "#4a5166";
+      let btns = "";
+      const free = st.phase !== "auction";
+      if (pr.mort) {
+        btns = `<button class="btn-sec sm gold" ${me.cash >= unmortCost(sp) && free ? "" : "disabled"} onclick="sendAction({kind:'UNMORTGAGE',space:${i}})">Redeem ${money(unmortCost(sp))}</button>`;
+      } else {
+        if (sp.t === "prop") {
+          const canB = groupComplete(sp.g, clientId) && !groupHasMort(sp.g) && pr.up < CF.maxUpgrades && me.cash >= sp.u && free;
+          btns += `<button class="btn-sec sm go" ${canB ? "" : "disabled"} title="Add an upgrade" onclick="sendAction({kind:'BUILD',space:${i}})">⬆ ${money(sp.u)}</button>`;
+          if (pr.up > 0) btns += `<button class="btn-sec sm" title="Sell an upgrade" onclick="sendAction({kind:'SELL_UP',space:${i}})">⬇ +${money(Math.floor(sp.u / 2))}</button>`;
+        }
+        if (!groupHasUps(i)) btns += `<button class="btn-sec sm" title="Mortgage" onclick="sendAction({kind:'MORTGAGE',space:${i}})">🏦 +${money(mortValue(sp))}</button>`;
+      }
+      let lvl = "";
+      if (sp.t === "prop") lvl = pr.up ? " " + "▲".repeat(pr.up) : (groupComplete(sp.g, clientId) ? " (set!)" : "");
+      return `<div class="mp"><span class="chip" style="--gc:${gc}"></span><span class="mpn" onclick="inspect(${i})">${escapeHTML(sp.n)}<small>${pr.mort ? " mortgaged" : lvl}</small></span><span class="mpb">${btns}</span></div>`;
+    }).join("");
+  }
+
+  function playersHTML() {
+    const st = gameState;
+    return st.order.map(id => {
+      const p = st.players[id];
+      const t = TOKENS[p.tk % 6];
+      const gone = !p.out && !roomRoster[id];
+      const sub = p.out ? "out" : `NW ${money(netWorth(p))} · ${ownedBy(id).length}🏠${p.jail ? " 🔒" : ""}${p.jailCards ? " 🎫" : ""}${gone ? " · away" : ""}`;
+      return `<div class="pc${st.turn === id && st.status === "playing" ? " turn" : ""}${p.out ? " out" : ""}" style="--pc:${t.c}" onclick="onPlayerClick('${id}')">` +
+        `<span class="tk" style="--pc:${t.c}">${t.g}</span><div class="pb"><div class="pn">${escapeHTML(p.name)}${id === clientId ? " (you)" : ""}</div><div class="pm">${p.out ? "—" : money(p.cash)}</div><div class="ps">${sub}</div></div></div>`;
+    }).join("");
+  }
+  function onPlayerClick(id) {
+    if (id === clientId) return;
+    const me = myGP(), o = PL(id);
+    if (!me || me.out || !o || o.out) { return; }
+    openTrade(id);
+  }
+
+  function bannerHTML() {
+    const st = gameState;
+    const p = st.players[st.turn];
+    if (st.status === "over") return `<div><div class="t">🏆 Game over</div><div class="s">${escapeHTML(pname(st.winner))} wins!</div></div>`;
+    const rtxt = st.settings.mode === "quick" ? `Round ${st.round} of ${st.settings.rounds}` : `Round ${st.round}`;
+    const mine = st.turn === clientId;
+    let state = "";
+    switch (st.phase) {
+      case "roll": state = p && p.jail ? "is in the Lockup" : "to roll the dice"; break;
+      case "moving": state = "is moving..."; break;
+      case "card": state = "drew a card"; break;
+      case "buy": state = "is deciding to buy"; break;
+      case "auction": state = "- auction in progress"; break;
+      case "debt": state = "must raise cash"; break;
+      case "post": state = "can trade, build or end turn"; break;
+    }
+    return `<div style="min-width:0"><div class="t">${mine ? "🎲 Your turn" : escapeHTML(p ? p.name : "")}</div><div class="s">${mine ? escapeHTML(state) : escapeHTML(state)} · ${rtxt}</div></div><div class="tm" id="tm"></div>`;
+  }
+
+  function mini(i, extra) {
+    const sp = S[i];
+    const gc = sp.t === "prop" ? G[sp.g].c : "#4a5166";
+    const sub = sp.t === "prop" ? `${G[sp.g].n} · rent ${money(sp.r[0])}` : sp.t === "transit" ? `Transit · rent ${sp.r.join("/")}` : `Utility · dice × ${sp.r[0]} or ${sp.r[1]}`;
+    return `<div class="mini" style="--gc:${gc}"><div class="chipbar"></div><div class="mb"><div class="mn">${sp.icon || ""} ${escapeHTML(sp.n)} - ${money(sp.p)}</div><div class="ms">${sub}${extra || ""}</div></div></div>`;
+  }
+
+  function actHTML() {
+    const st = gameState;
+    const me = myGP();
+    const cp = st.players[st.turn];
+    const mine = st.turn === clientId;
+    if (st.status === "over") {
+      return `<div class="msg">🏆 ${escapeHTML(pname(st.winner))} wins!</div><div class="row"><button class="btn-sec gold" onclick="document.getElementById('result-modal').classList.add('open')">View results</button></div>`;
+    }
+    if (!me) return `<div class="msg">👀 You are watching</div><div class="sub">A game is in progress. You can join the next one from the lobby.</div>`;
+    if (me.out) return `<div class="msg">You are out of the game</div><div class="sub">You can keep watching.</div>`;
+    // Pending outgoing offer
+    let pend = "";
+    const out = st.trades.find(t => t.from === clientId);
+    if (out) pend = `<div class="sub">Offer sent to ${escapeHTML(pname(out.to))} <button class="btn-sec sm" onclick="sendAction({kind:'TRADE_CANCEL',id:${out.id}})">Cancel</button></div>`;
+
+    if (st.phase === "auction" && st.auction) {
+      const a = st.auction;
+      const hi = a.by ? `${escapeHTML(pname(a.by))}: ${money(a.high)}` : "No bids yet";
+      const inc = v => {
+        const amt = a.high + v;
+        return `<button class="btn-sec gold" ${amt <= me.cash && a.by !== clientId ? "" : "disabled"} onclick="sendAction({kind:'BID',amount:${amt}})">Bid ${money(amt)}</button>`;
+      };
+      return mini(a.space) + `<div class="bidline">${a.by === clientId ? "You lead: " : "Top bid - "}${hi}</div>` +
+        `<div class="row">${inc(10)}${inc(50)}${inc(100)}</div><div class="sub">Everyone can bid. The timer extends with each bid. You have ${money(me.cash)}.</div>`;
+    }
+    if (!mine) {
+      let msg = "";
+      switch (st.phase) {
+        case "roll": msg = cp && cp.jail ? `${escapeHTML(cp.name)} is deciding how to leave the Lockup...` : `Waiting for ${escapeHTML(cp ? cp.name : "")} to roll...`; break;
+        case "buy": msg = `${escapeHTML(cp.name)} is deciding whether to buy ${escapeHTML(S[st.buy ? st.buy.space : 0].n)}.`; break;
+        case "debt": msg = `${escapeHTML(cp.name)} owes ${money(st.debt ? st.debt.amt : 0)} and must raise cash.`; break;
+        case "post": msg = `${escapeHTML(cp.name)} is wrapping up their turn.`; break;
+        default: msg = `${escapeHTML(cp ? cp.name : "")} is moving.`;
+      }
+      return `<div class="msg">${msg}</div><div class="sub">You can still trade, upgrade or mortgage while you wait.</div>${pend}`;
+    }
+    // My turn
+    switch (st.phase) {
+      case "roll": {
+        if (me.jail > 0) {
+          return `<div class="msg">🔒 You are in the Lockup (try ${me.jail} of ${CF.jailMax})</div><div class="row">` +
+            `<button class="btn-sec go btn-big" onclick="sendAction({kind:'ROLL'})">🎲 Roll for doubles</button>` +
+            `<button class="btn-sec gold" ${me.cash >= CF.jailFine ? "" : "disabled"} onclick="sendAction({kind:'JAIL_PAY'})">Pay ${money(CF.jailFine)} bail</button>` +
+            (me.jailCards ? `<button class="btn-sec gold" onclick="sendAction({kind:'JAIL_CARD'})">🎫 Use card</button>` : "") +
+            `</div><div class="sub">Rolling doubles frees you. After ${CF.jailMax} failed tries the bail is forced.</div>${pend}`;
+        }
+        return `<div class="msg">${st.doubles ? "Doubles! Roll again." : "Your turn!"}</div><div class="row"><button class="btn-primary" style="width:auto;padding:14px 34px" onclick="sendAction({kind:'ROLL'})">🎲 Roll Dice</button></div><div class="sub">You have ${money(me.cash)}. Upgrade or trade before you roll if you like.</div>${pend}`;
+      }
+      case "buy": {
+        const sp = S[st.buy.space];
+        return mini(sp.i) + `<div class="row"><button class="btn-sec go btn-big" ${me.cash >= sp.p ? "" : "disabled"} onclick="sendAction({kind:'BUY'})">Buy for ${money(sp.p)}</button><button class="btn-sec btn-big" onclick="sendAction({kind:'DECLINE'})">Auction it</button></div><div class="sub">You have ${money(me.cash)}. If you pass, everyone can bid.</div>`;
+      }
+      case "debt": {
+        const d = st.debt;
+        const can = d && me.cash >= d.amt;
+        return `<div class="msg">💸 You owe ${money(d.amt)}${d.to ? " to " + escapeHTML(pname(d.to)) : ""}</div><div class="sub">You have ${money(me.cash)}. Mortgage properties, sell upgrades or trade to raise the cash. It is paid automatically when you have enough.</div>` +
+          `<div class="row"><button class="btn-sec go" ${can ? "" : "disabled"} onclick="sendAction({kind:'PAY_DEBT'})">Pay ${money(d.amt)}</button><button class="btn-sec danger" onclick="confirmBankrupt()">Declare bankruptcy</button></div>`;
+      }
+      case "post":
+        return `<div class="msg">Turn complete</div><div class="row"><button class="btn-primary" style="width:auto;padding:14px 34px" onclick="sendAction({kind:'END_TURN'})">End Turn ➜</button></div><div class="sub">Build upgrades or trade before you end your turn.</div>${pend}`;
+      default:
+        return `<div class="msg">${st.phase === "card" ? "📯 Reading the card..." : "Moving..."}</div>`;
+    }
+  }
+  function confirmBankrupt() {
+    if (confirm("Declare bankruptcy? You will be out of the game and your assets go to the creditor.")) sendAction({ kind: "BANKRUPT" });
+  }
+
+  function logHTML() {
+    const st = gameState;
+    return st.log.slice().reverse().map(e => {
+      const p = e.p && st.players[e.p];
+      const who = p ? `<span class="d" style="--pc:${tokColor(p)}"></span><b>${escapeHTML(p.name)}</b> ` : "";
+      return `<div class="ll ${escapeHTML(e.k)}">${who}${escapeHTML(e.m)}</div>`;
+    }).join("");
+  }
+
+  function ctrInfoHTML() {
+    const st = gameState;
+    const p = st.players[st.turn];
+    if (st.status === "over") return `<div>🏆 <b>${escapeHTML(pname(st.winner))}</b> wins!</div>`;
+    const rtxt = st.settings.mode === "quick" ? `Round ${st.round} / ${st.settings.rounds}` : `Round ${st.round}`;
+    return `<div>${rtxt}</div><div><b>${p ? escapeHTML(p.name) : ""}</b>${p && st.turn === clientId ? " (you)" : ""}</div>`;
+  }
+
+  let lastTurnKey = "";
+  function renderGame() {
+    const st = gameState;
+    fitBoard();
+    if (inspectIdx === null) inspectIdx = 0;
+    const cp = st.players[st.turn];
+    // keep the inspector on the current token's space during play unless the user picked one
+    setHTML(document.getElementById("cells"), S.map(cellHTML).join(""));
+    setHTML(document.getElementById("ctr-info"), ctrInfoHTML());
+    setHTML(document.getElementById("turn-banner"), bannerHTML());
+    document.getElementById("turn-banner").className = "bn" + (st.turn === clientId && st.status === "playing" ? " mine" : "");
+    setHTML(document.getElementById("act-panel"), actHTML());
+    setHTML(document.getElementById("players-strip"), playersHTML());
+    setHTML(document.getElementById("insp-panel"), spaceCardHTML(inspectIdx));
+    setHTML(document.getElementById("myp-list"), myPropsHTML());
+    setHTML(document.getElementById("log-box"), logHTML());
+    document.getElementById("zoom-info").textContent = cp && st.status === "playing" ? `${cp.name} is on ${S[cp.pos].n}` : "Tap a space for details";
+    renderOffers();
+    renderResults();
+    updateTitle();
+    tickUI();
+    const key = st.turn + "|" + st.round;
+    if (key !== lastTurnKey) {
+      lastTurnKey = key;
+      if (st.turn === clientId && st.status === "playing") { playTone(740, 0.12, "triangle", 0.16); setTimeout(() => playTone(988, 0.18, "triangle", 0.16), 120); }
+      if (cp && st.status === "playing") { inspectIdx = cp.pos; }
+    }
+  }
+
+  function updateTitle() {
+    const st = gameState;
+    const mine = st.status === "playing" && st.turn === clientId;
+    document.title = mine ? "🎲 Your turn! - Property Tycoon" : "Property Tycoon - Online Property Trading Board Game for 2-6 Players";
+  }
+
+  function tickUI() {
+    const el = document.getElementById("tm");
+    const st = gameState;
+    if (!el) return;
+    if (st.status !== "playing" || !st.phaseEnds || st.phase === "moving" || st.phase === "card") { el.textContent = ""; return; }
+    el.textContent = Math.max(0, Math.ceil((st.phaseEnds - Date.now()) / 1000)) + "s";
+  }
+  setInterval(tickUI, 500);
+
+  /* ---------- Trades ---------- */
+  let tradeDraft = null;
+  function tradable(i, owner) {
+    const pr = gameState.props[i];
+    return pr && pr.owner === owner && !groupHasUps(i);
+  }
+  function openTrade(to) {
+    const me = myGP();
+    if (!me || me.out || gameState.status !== "playing") { showToast("Only active players can trade."); return; }
+    const others = aliveList().filter(p => p.id !== clientId);
+    if (!others.length) return;
+    tradeDraft = { to: to || (others.length === 1 ? others[0].id : null), gc: 0, tc: 0, give: [], take: [] };
+    renderTradeModal();
+    document.getElementById("trade-modal").classList.add("open");
+  }
+  function closeTrade() { tradeDraft = null; document.getElementById("trade-modal").classList.remove("open"); }
+  function tdTo(id) { tradeDraft.to = id; tradeDraft.take = []; tradeDraft.tc = 0; renderTradeModal(); }
+  function tdCash(side, v) { tradeDraft[side] = Math.max(0, Math.floor(Number(v) || 0)); }
+  function tdTog(side, i) {
+    const a = tradeDraft[side], k = a.indexOf(i);
+    if (k >= 0) a.splice(k, 1); else a.push(i);
+  }
+  function tdSend() {
+    const d = tradeDraft;
+    if (!d || !d.to) return;
+    sendAction({ kind: "TRADE_PROPOSE", to: d.to, give: { cash: d.gc, props: d.give }, take: { cash: d.tc, props: d.take } });
+    closeTrade();
+    showToast("Offer sent.");
+  }
+  function renderTradeModal() {
+    const d = tradeDraft;
+    if (!d) return;
+    const others = aliveList().filter(p => p.id !== clientId);
+    let h = `<div class="mt">🤝 Propose a trade</div><div class="pill-row">` +
+      others.map(o => `<button class="pill${d.to === o.id ? " on" : ""}" onclick="tdTo('${o.id}')">${escapeHTML(o.name)}</button>`).join("") + `</div>`;
+    if (d.to && PL(d.to)) {
+      const list = (owner, side) => {
+        const idxs = ownedBy(owner);
+        if (!idxs.length) return `<div class="hint">No properties.</div>`;
+        return idxs.map(i => {
+          const sp = S[i], pr = gameState.props[i];
+          const ok = tradable(i, owner);
+          const gc = sp.t === "prop" ? G[sp.g].c : "#4a5166";
+          return `<label class="tp" style="${ok ? "" : "opacity:.4"}"><input type="checkbox" ${d[side].includes(i) ? "checked" : ""} ${ok ? "" : "disabled"} onchange="tdTog('${side}',${i})"><span class="chip" style="--gc:${gc}"></span>${escapeHTML(sp.n)}${pr.mort ? " (mortg.)" : ""}${ok ? "" : " (upgraded)"}</label>`;
+        }).join("");
+      };
+      h += `<div class="tcols"><div class="tcol"><h4>You give</h4><input class="cashin" type="number" inputmode="numeric" min="0" placeholder="Cash" value="${d.gc || ""}" oninput="tdCash('gc',this.value)"><div class="plist">${list(clientId, "give")}</div></div>` +
+        `<div class="tcol"><h4>You get from ${escapeHTML(pname(d.to))}</h4><input class="cashin" type="number" inputmode="numeric" min="0" placeholder="Cash" value="${d.tc || ""}" oninput="tdCash('tc',this.value)"><div class="plist">${list(d.to, "take")}</div></div></div>` +
+        `<div class="hint" style="margin-top:8px">Mortgaged properties stay mortgaged. Properties in a district with upgrades cannot be traded.</div>`;
+    } else {
+      h += `<div class="hint" style="margin-top:10px">Choose who to trade with.</div>`;
+    }
+    h += `<div class="row" style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn-sec" onclick="closeTrade()">Close</button><button class="btn-sec go" ${d.to ? "" : "disabled"} onclick="tdSend()">Send offer</button></div>`;
+    document.getElementById("trade-box").innerHTML = h;
+  }
+
+  function renderOffers() {
+    const st = gameState;
+    const t = st.status === "playing" ? st.trades.find(x => x.to === clientId) : null;
+    const modal = document.getElementById("offer-modal");
+    if (!t) { modal.classList.remove("open"); setHTML(document.getElementById("offer-box"), ""); return; }
+    const sm = tradeSummary(t);
+    const err = validateTrade(t);
+    setHTML(document.getElementById("offer-box"),
+      `<div class="mt">🤝 Trade offer from ${escapeHTML(pname(t.from))}</div>` +
+      `<div class="tsum"><b>${escapeHTML(pname(t.from))} gives you:</b> ${escapeHTML(sm.give)}<br><b>You give:</b> ${escapeHTML(sm.take)}</div>` +
+      (err ? `<div class="hint warn" style="margin-bottom:10px">${escapeHTML(err)}</div>` : "") +
+      `<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn-sec danger" onclick="sendAction({kind:'TRADE_DECLINE',id:${t.id}})">Decline</button><button class="btn-sec go" ${err ? "disabled" : ""} onclick="sendAction({kind:'TRADE_ACCEPT',id:${t.id}})">Accept</button></div>`);
+    modal.classList.add("open");
+  }
+
+  /* ---------- Results ---------- */
+  let resultDismissedFor = null;
+  function renderResults() {
+    const st = gameState;
+    const modal = document.getElementById("result-modal");
+    if (st.status !== "over") { modal.classList.remove("open"); return; }
+    let h = `<div class="mt">🏆 ${escapeHTML(pname(st.winner))} wins${st.winner === clientId ? " - that's you!" : "!"}</div>` +
+      `<div class="hint" style="margin-bottom:10px">${st.endWhy === "last" ? "Everyone else went bankrupt or left." : `After ${st.settings.rounds} rounds, ranked by net worth (cash + properties + upgrades).`}</div>`;
+    (st.standings || []).forEach((s, i) => {
+      const p = st.players[s.id];
+      h += `<div class="res-row${i === 0 ? " win" : ""}"><span class="tk" style="--pc:${tokColor(p)}">${i + 1}</span><span class="rn">${escapeHTML(p ? p.name : "")}${s.out ? ' <span class="tag off">out</span>' : ""}</span><span class="rv">${s.out ? "-" : money(s.nw)}<small>${s.out ? "eliminated" : "cash " + money(s.cash)}</small></span></div>`;
+    });
+    h += `<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap">` +
+      `<button class="btn-sec" onclick="document.getElementById('result-modal').classList.remove('open')">View board</button>` +
+      `<button class="btn-sec danger" onclick="leaveRoom()">Leave</button>` +
+      (isHost() ? `<button class="btn-sec go" onclick="sendAction({kind:'REMATCH'})">Play again</button>` : `<span class="hint" style="align-self:center">Waiting for the host to start a rematch</span>`) + `</div>`;
+    setHTML(document.getElementById("result-box"), h);
+    if (resultDismissedFor !== st.gameId) { resultDismissedFor = st.gameId; modal.classList.add("open"); }
+  }
+
+  /* ==========================================================================
+     9. ENTERING / LEAVING ROOMS
+     ========================================================================== */
+  function readName() {
+    const input = document.getElementById("player-name-input");
+    let v = input ? input.value.trim() : "";
+    if (!v) { v = "Tycoon " + Math.floor(100 + Math.random() * 900); if (input) input.value = v; }
+    return v;
+  }
+
+  function enterRoom(code, creator) {
+    initAudio();
+    playerName = readName();
+    try { localStorage.setItem("tycoon_player_name", playerName); } catch (e) {}
+    resetForRoom(code);
+    joined = true;
+    try { sessionStorage.setItem("tycoon_session", JSON.stringify({ room: code, name: playerName })); } catch (e) {}
+    if (creator) { hostId = clientId; hasSynced = true; }
+    myRosterEntry();
+    document.getElementById("lobby-room-code-display").innerText = code;
+    document.getElementById("hud-room-code-text").innerText = `ROOM: ${code}`;
+    renderAll();
+    connectToRoom(code);
+  }
+
+  function resetForRoom(code) {
+    teardownClient();
+    currentRoom = code;
+    roomRoster = {};
+    hostId = null; hasSynced = false;
+    gameState = freshState();
+    gameState.room = code;
+    seenGameId = null;
+    resetEffects();
+    resultDismissedFor = null; resultShownFor = null;
+    inspectIdx = null; lastTurnKey = "";
+  }
+
+  function createRoom() { enterRoom("TYC-" + Math.floor(100 + Math.random() * 900), true); }
+
+  function joinEnteredRoom() {
+    const codeInput = document.getElementById("room-code-input");
+    const code = codeInput ? codeInput.value.trim().toUpperCase() : "";
+    if (!code) { showToast("Please enter a room code."); if (codeInput) codeInput.focus(); return; }
+    enterRoom(code, false);
+  }
+
+  function leaveRoom() {
+    if (isConnected) publishMessage({ type: "PLAYER_LEAVE", playerId: clientId });
+    joined = false;
+    teardownClient();
+    currentRoom = null;
+    roomRoster = {};
+    hostId = null; hasSynced = false;
+    gameState = freshState();
+    resetEffects();
+    closeTrade();
+    try { sessionStorage.removeItem("tycoon_session"); } catch (e) {}
+    document.getElementById("hud-room-code-text").innerText = "No Room";
+    setStatusDot(false);
+    renderAll();
+  }
+
+  function shareLink(evt) {
+    if (!currentRoom) return;
+    copyRoomLink(currentRoom, "Property Tycoon", evt);
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    const nameInput = document.getElementById("player-name-input");
+    const codeInput = document.getElementById("room-code-input");
+    if (nameInput) nameInput.value = "";
+    [nameInput, codeInput].forEach(inp => {
+      if (inp) inp.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") { if (codeInput && codeInput.value.trim()) joinEnteredRoom(); else createRoom(); }
+      });
+    });
+
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem("tycoon_session") || "null"); } catch (e) {}
+    const roomParam = new URLSearchParams(window.location.search).get("room");
+    if (saved && saved.room && saved.name && (!roomParam || roomParam.trim().toUpperCase() === saved.room)) {
+      if (nameInput) nameInput.value = saved.name;
+      enterRoom(saved.room, false);
+      return;
+    }
+
+    try { if (nameInput && playerName) nameInput.value = playerName; } catch (e) {}
+    if (roomParam) {
+      const formatted = roomParam.trim().toUpperCase();
+      if (codeInput) codeInput.value = formatted;
+      const subtitle = document.querySelector("#landing-screen .lobby-subtitle");
+      if (subtitle) {
+        subtitle.innerHTML = `You've been invited to join room <strong style="color: #FFD60A; font-size: 1.15rem; letter-spacing: 0.05em;">${escapeHTML(formatted)}</strong>!<br>Enter your name below to join.`;
+      }
+      if (nameInput) setTimeout(() => nameInput.focus(), 250);
+    }
+  });
+</script>
+</body>
+</html>

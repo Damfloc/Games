@@ -1,0 +1,1700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Draw &amp; Guess - Live Drawing and Guessing Game for 3-10 Players</title>
+<meta name="description" content="Play Draw & Guess online with friends! Take turns sketching a secret word while everyone else races to guess it. Free live drawing game for 3 to 10 players on any phone.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="manifest" href="site.webmanifest">
+<meta name="theme-color" content="#0f1015">
+
+<!-- Open Graph / Social Previews -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Draw & Guess - Join Room">
+<meta property="og:description" content="You've been invited to a Draw & Guess game! Sketch the secret word and guess what your friends draw.">
+<meta property="og:image" content="favicon.svg">
+
+<!-- Twitter Card -->
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Draw & Guess - Join Room">
+<meta name="twitter:description" content="Play Draw & Guess with 3 to 10 friends on any phone or desktop!">
+<meta name="twitter:image" content="favicon.svg">
+
+<!-- iOS Mobile Web App -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Draw & Guess">
+
+<!-- Paho MQTT for Serverless Real-Time WebSockets on GitHub Pages -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
+
+<!-- Shared Design System -->
+<link rel="stylesheet" href="css/common.css">
+
+<!-- Shared Modular Libraries -->
+<script src="js/shared/ui.js"></script>
+<script src="js/shared/audio.js"></script>
+<script src="js/shared/network.js"></script>
+<script src="js/shared/canvas.js"></script>
+<script src="js/words-data.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+
+  :root {
+    --bg-dark: #0f1015;
+    --card-bg: #181a22;
+    --card-border: rgba(255, 255, 255, 0.08);
+    --blue: #0A84FF;
+    --cyan: #00f2fe;
+    --gold: #FFD60A;
+    --green: #30d158;
+    --red: #FF453A;
+    --pink: #ff6fa8;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg-dark);
+    color: #f5f5f7;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+    overflow-x: hidden;
+    overflow-anchor: none;
+  }
+
+  /* Top Navigation Strip */
+  .top-navbar {
+    width: 100%; max-width: 1100px; height: 56px; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(10, 11, 16, 0.85); backdrop-filter: blur(12px); position: sticky; top: 0; z-index: 200;
+  }
+  .nav-brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 1.1rem; letter-spacing: -0.02em; color: #fff; text-decoration: none; }
+  .nav-controls { display: flex; align-items: center; gap: 8px; }
+  .nav-pill-btn {
+    padding: 6px 12px; font-size: 0.8rem; font-weight: 600; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08); color: #a1a1a6; border: 1px solid rgba(255, 255, 255, 0.12);
+    cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; transition: all 0.2s;
+  }
+  .nav-pill-btn:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+  .network-status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: #32d74b; box-shadow: 0 0 8px #32d74b; }
+  .network-status-dot.disconnected { background: #ff453a; box-shadow: 0 0 8px #ff453a; }
+
+  /* Screens */
+  .screen { display: none; flex-direction: column; align-items: center; width: 100%; max-width: 1080px; padding: 10px 16px 40px; animation: fadeIn 0.2s ease-out; }
+  .screen.active { display: flex; }
+  @media (max-width: 600px) { .screen { padding: 6px 8px 24px; } }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Landing */
+  .lobby-card {
+    background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 24px; padding: 36px 28px;
+    max-width: 480px; width: 100%; text-align: center; box-shadow: 0 20px 48px rgba(0,0,0,0.5); margin-top: 20px;
+  }
+  @media (max-width: 400px) { .lobby-card { padding: 28px 18px; } }
+  .lobby-title { font-size: 2.2rem; font-weight: 800; margin-bottom: 8px; }
+  .lobby-subtitle { color: #8e8e93; font-size: 0.95rem; margin-bottom: 28px; line-height: 1.5; }
+  .input-group { display: flex; flex-direction: column; gap: 8px; text-align: left; margin-bottom: 18px; }
+  .input-label { font-size: 0.85rem; font-weight: 700; color: #a1a1a6; text-transform: uppercase; letter-spacing: 0.05em; }
+  .text-input {
+    background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 12px;
+    padding: 14px 16px; color: #fff; font-size: 1.05rem; font-weight: 600; outline: none; transition: border-color 0.2s;
+    width: 100%; user-select: text; -webkit-user-select: text;
+  }
+  .text-input:focus { border-color: var(--blue); }
+  .text-input:disabled { opacity: 0.5; }
+  .btn-primary {
+    width: 100%; padding: 15px; font-size: 1.1rem; font-weight: 700; background: var(--blue); color: white; border: none;
+    border-radius: 14px; cursor: pointer; box-shadow: 0 8px 24px rgba(10, 132, 255, 0.3); transition: all 0.2s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .btn-primary:hover { background: #0071e3; transform: translateY(-2px); }
+  .btn-primary:active { transform: scale(0.98); }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+  .btn-sec {
+    padding: 11px 16px; font-size: 0.92rem; font-weight: 700; color: #fff; background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.14); border-radius: 12px; cursor: pointer; transition: all 0.2s;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .btn-sec:hover { background: rgba(255,255,255,0.16); }
+  .btn-sec:disabled { opacity: 0.4; cursor: not-allowed; }
+  .divider { display: flex; align-items: center; text-align: center; margin: 20px 0; color: #555; font-size: 0.85rem; font-weight: 600; }
+  .divider::before, .divider::after { content: ''; flex: 1; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+  .divider span { padding: 0 12px; }
+
+  /* Panels */
+  .panel { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 18px; padding: 14px; width: 100%; }
+  .panel-title { font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #8e8e93; margin-bottom: 10px; }
+  .stack { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 860px; }
+  .stack.wide { max-width: 1040px; }
+  .center { text-align: center; }
+
+  /* Lobby */
+  .room-code-display {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: rgba(10, 132, 255, 0.1); border: 1px dashed rgba(10, 132, 255, 0.4); border-radius: 14px; padding: 12px 16px; width: 100%;
+  }
+  .room-code-val { font-size: 1.7rem; font-weight: 800; letter-spacing: 0.1em; color: #fff; font-family: monospace; }
+  .pill-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pill { padding: 9px 14px; border-radius: 999px; font-size: 0.88rem; font-weight: 700; cursor: pointer; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); color: #c7c7cc; }
+  .pill.on { background: rgba(10,132,255,0.25); border-color: var(--blue); color: #fff; }
+  .pill.ro { cursor: default; }
+  .setting-row { margin-bottom: 12px; }
+  .setting-label { font-size: 0.8rem; font-weight: 700; color: #a1a1a6; margin-bottom: 6px; }
+  .roster-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 10px 12px;
+    border-radius: 12px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06); margin-bottom: 8px;
+  }
+  .rname { font-weight: 700; overflow-wrap: anywhere; min-width: 0; }
+  .tag { font-size: 0.68rem; font-weight: 800; padding: 2px 7px; border-radius: 999px; margin-left: 6px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .tag.host { background: rgba(255,214,10,0.18); color: var(--gold); }
+  .tag.you { background: rgba(0,242,254,0.15); color: var(--cyan); }
+  .tag.spec { background: rgba(255,255,255,0.1); color: #c7c7cc; }
+  .hint { color: #8e8e93; font-size: 0.85rem; line-height: 1.45; }
+  .hint.warn { color: var(--gold); }
+
+  /* Game: fixed-height regions so nothing reflows when state changes */
+  .banner {
+    position: relative; width: 100%; text-align: center; padding: 8px 56px; border-radius: 16px; font-weight: 800;
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+    height: 92px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; overflow: hidden;
+  }
+  .banner.mine { background: rgba(48,209,88,0.12); border-color: rgba(48,209,88,0.5); }
+  .banner .b-title { font-size: 0.95rem; line-height: 1.2; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .banner .b-hint { min-height: 32px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 3px 3px; max-width: 100%; overflow: hidden; max-height: 40px; }
+  .banner .b-sub { font-size: 0.74rem; font-weight: 600; color: #a1a1a6; min-height: 1em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .hchar { display: inline-flex; align-items: flex-end; justify-content: center; width: 17px; height: 28px; border-bottom: 3px solid #8e8e93; font-size: 1.15rem; font-weight: 800; color: #fff; text-transform: uppercase; line-height: 1.1; padding-bottom: 1px; }
+  .hchar.r { border-bottom-color: var(--cyan); color: var(--cyan); }
+  .hchar.p { border-bottom: none; width: 10px; }
+  .hgap { display: inline-block; width: 12px; }
+  .bigword { font-size: 1.5rem; font-weight: 900; letter-spacing: 0.04em; color: var(--green); text-shadow: 0 0 12px rgba(48,209,88,0.45); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #dg-timer {
+    position: absolute; right: 10px; top: 8px; min-width: 2.4em; text-align: center; font-size: 1.15rem; font-weight: 900;
+    color: var(--gold); font-variant-numeric: tabular-nums; padding: 4px 8px; border-radius: 10px; background: rgba(0,0,0,0.25);
+  }
+  #dg-timer:empty { visibility: hidden; }
+  #dg-timer.low { color: var(--red); }
+  .strip { display: flex; gap: 8px; overflow-x: auto; width: 100%; padding: 2px 0 6px; height: 64px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .strip::-webkit-scrollbar { display: none; }
+  .chip {
+    flex: 0 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 88px; max-width: 150px;
+    padding: 6px 10px; border-radius: 12px; background: rgba(255,255,255,0.05); border: 2px solid rgba(255,255,255,0.08); font-size: 0.8rem; font-weight: 700;
+  }
+  .chip .cn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip .cs { font-size: 0.74rem; color: #a1a1a6; font-weight: 700; white-space: nowrap; }
+  .chip.drawer { border-color: var(--gold); background: rgba(255,214,10,0.08); }
+  .chip.got { border-color: rgba(48,209,88,0.7); background: rgba(48,209,88,0.1); }
+  .chip.off { opacity: 0.4; }
+  .dg-main { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 12px; width: 100%; align-items: start; }
+  @media (max-width: 760px) { .dg-main { grid-template-columns: minmax(0, 1fr); } }
+  #dg-canvas-host { width: 100%; max-width: 620px; margin: 0 auto; }
+  .dg-ov { position: absolute; inset: 0; display: none; z-index: 5; pointer-events: none; }
+  .dg-ov.on { display: flex; }
+  .dg-ov.pick { background: rgba(15,16,21,0.94); flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px; pointer-events: auto; color: #fff; }
+  .dg-ov.pick .ph { font-weight: 800; font-size: 0.95rem; text-align: center; }
+  .dg-ov.pick button { width: 100%; max-width: 280px; padding: 11px 12px; font-size: 1rem; font-weight: 800; color: #fff; background: rgba(10,132,255,0.28); border: 2px solid var(--blue); border-radius: 12px; cursor: pointer; }
+  .dg-ov.pick button:hover { background: rgba(10,132,255,0.5); }
+  .dg-ov.rev { align-items: flex-end; justify-content: stretch; }
+  .dg-ov.rev .rv { width: 100%; background: rgba(15,16,21,0.9); padding: 8px 12px; text-align: center; font-weight: 800; font-size: 0.9rem; line-height: 1.35; color: #fff; }
+  .dg-ov.rev .rv b { color: var(--green); }
+  .chat { height: 190px; overflow-y: auto; font-size: 0.86rem; line-height: 1.4; user-select: text; -webkit-user-select: text; overflow-anchor: none; background: rgba(0,0,0,0.18); border-radius: 12px; padding: 6px 10px; }
+  @media (min-width: 761px) { .chat { height: 300px; } }
+  .chat div { padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,0.05); color: #d1d1d6; overflow-wrap: anywhere; }
+  .chat .n { font-weight: 800; color: #fff; }
+  .chat .ok { color: var(--green); font-weight: 800; }
+  .chat .cl { color: var(--gold); font-weight: 700; }
+  .chat .sy { color: #8e9bb0; font-style: italic; }
+  .chat-row { display: flex; gap: 8px; margin-top: 8px; }
+  .chat-row .text-input { padding: 11px 14px; font-size: 1rem; }
+  .chat-row .btn-sec { flex: 0 0 auto; }
+
+  /* Results */
+  .rank-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,0.04); margin-bottom: 8px; border: 1px solid rgba(255,255,255,0.06); }
+  .rank-row.first { background: linear-gradient(135deg, rgba(255,214,10,0.18), rgba(255,149,0,0.08)); border-color: rgba(255,214,10,0.55); }
+  .rank-n { font-weight: 900; font-size: 1.1rem; width: 1.8em; text-align: center; }
+  .rank-name { flex: 1; font-weight: 800; min-width: 0; overflow-wrap: anywhere; }
+  .rank-score { font-weight: 900; font-variant-numeric: tabular-nums; color: var(--gold); }
+
+  #confetti-canvas { position: fixed; inset: 0; pointer-events: none; z-index: 999; }
+</style>
+</head>
+<body>
+
+<canvas id="confetti-canvas"></canvas>
+
+<!-- Top Navbar Strip -->
+<nav class="top-navbar">
+  <a href="index.html" class="nav-brand">
+    <span>🎨</span>
+    <span>DRAW &amp; GUESS</span>
+  </a>
+  <div class="nav-controls">
+    <div style="display: flex; align-items: center; gap: 6px; font-size: 0.78rem; color: #8e8e93; cursor: pointer;" onclick="shareLink(event)" title="Click to copy invite link">
+      <span class="network-status-dot disconnected" id="hud-status-dot"></span>
+      <span id="hud-room-code-text">No Room</span>
+    </div>
+    <button class="nav-pill-btn" onclick="toggleMute()" id="sound-btn">🔊</button>
+    <a href="index.html" class="nav-pill-btn">← Hub</a>
+  </div>
+</nav>
+
+<!-- SCREEN 1: LANDING -->
+<div id="landing-screen" class="screen active">
+  <div class="lobby-card">
+    <span style="font-size: 3.5rem; margin-bottom: 8px; display: block;">🎨</span>
+    <h1 class="lobby-title">Draw &amp; Guess</h1>
+    <p class="lobby-subtitle">
+      Take turns sketching a secret word while everyone else races to guess it. 3 to 10 players, live on every screen.
+    </p>
+
+    <div class="input-group">
+      <label class="input-label">Your Name</label>
+      <input type="text" class="text-input" id="player-name-input" placeholder="Enter your name" maxlength="16" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false">
+    </div>
+
+    <button class="btn-primary" onclick="createRoom()"><span>Create New Room</span></button>
+
+    <div class="divider"><span>OR JOIN AN EXISTING ROOM</span></div>
+
+    <div class="input-group">
+      <label class="input-label">Room Code</label>
+      <input type="text" class="text-input" id="room-code-input" placeholder="ROOM CODE" maxlength="12" style="text-transform: uppercase;" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+    </div>
+
+    <button class="btn-primary" style="background: rgba(255,255,255,0.12); box-shadow: none;" onclick="joinEnteredRoom()"><span>Enter Room →</span></button>
+  </div>
+</div>
+
+<!-- SCREEN 2: LOBBY -->
+<div id="lobby-screen" class="screen">
+  <div class="stack">
+    <div class="room-code-display">
+      <div>
+        <div style="font-size: 0.72rem; text-transform: uppercase; color: var(--blue); font-weight: 800; letter-spacing: 0.06em;">Room Code</div>
+        <div class="room-code-val" id="lobby-room-code-display">----</div>
+      </div>
+      <button class="btn-sec" onclick="shareLink(event)"><span>🔗 Share Link</span></button>
+    </div>
+    <div class="panel" id="lobby-settings"></div>
+    <div class="panel">
+      <div class="panel-title" id="lobby-count-title">Players</div>
+      <div id="lobby-roster"></div>
+    </div>
+    <div id="lobby-actions"></div>
+  </div>
+</div>
+
+<!-- SCREEN 3: GAME -->
+<div id="game-screen" class="screen">
+  <div class="stack wide">
+    <div class="banner" id="dg-banner">
+      <div class="b-title" id="dg-b-title"></div>
+      <div class="b-hint" id="dg-b-hint"></div>
+      <div class="b-sub" id="dg-b-sub"></div>
+      <div id="dg-timer"></div>
+    </div>
+    <div class="strip" id="dg-players"></div>
+    <div class="dg-main">
+      <div>
+        <div id="dg-canvas-host"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">Guesses</div>
+        <div class="chat" id="dg-chat"></div>
+        <div class="chat-row">
+          <input type="text" class="text-input" id="dg-guess-input" placeholder="Type your guess..." maxlength="40" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="send">
+          <button class="btn-sec" id="dg-guess-btn" onclick="submitGuess()">Send</button>
+        </div>
+      </div>
+    </div>
+    <div class="center"><button class="btn-sec" onclick="leaveRoom()">Leave Room</button></div>
+  </div>
+</div>
+
+<!-- SCREEN 4: RESULTS -->
+<div id="results-screen" class="screen">
+  <div class="stack">
+    <div class="panel center">
+      <div style="font-size: 3rem;">🏆</div>
+      <h2 style="margin: 6px 0 4px;" id="res-title">Final Scores</h2>
+      <div class="hint" id="res-sub"></div>
+    </div>
+    <div class="panel"><div id="res-list"></div></div>
+    <div id="res-actions"></div>
+  </div>
+</div>
+
+<script>
+  /* ==========================================================================
+     1. CONSTANTS & HELPERS
+     ========================================================================== */
+  const HEARTBEAT_MS = 5000;
+  const STALE_MS = 17000;         // presence timeout: a silent player is dropped from the roster
+  const GONE_MS = 6000;           // the drawer being absent this long skips their turn
+  const PICK_MS = 15000;          // time the drawer gets to choose a word
+  const REVEAL_MS = 6000;         // how long the word + points stay on screen between turns
+  const CHAT_MAX = 50;
+  const MIN_PLAYERS = 3;
+  const MAX_PLAYERS = 10;
+  const DRAW_CATEGORIES = ["animals", "food", "actions", "objects"];  // easiest to sketch
+
+  function escapeHTML(str) {
+    if (str === null || str === undefined) return "";
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+
+  function toggleMute() {
+    const muted = toggleAudioMuted();
+    document.getElementById("sound-btn").innerText = muted ? "🔇" : "🔊";
+  }
+
+  function makeRandomId(prefix) {
+    return prefix + Math.random().toString(36).substring(2, 10) + Date.now().toString(36).slice(-4);
+  }
+
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  // Normalized exact match (same approach as Headbands): lowercase, strip accents/punctuation/leading articles
+  function normalizeGuessText(str) {
+    let t = String(str || "").toLowerCase();
+    try { t = t.normalize("NFD").replace(/[̀-ͯ]/g, ""); } catch (e) {}
+    t = t.replace(/&/g, " and ").replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+    t = t.replace(/^(a|an|the)\s+/, "");
+    return t;
+  }
+
+  function isGuessCorrect(guess, actual) {
+    const g = normalizeGuessText(guess);
+    const a = normalizeGuessText(actual);
+    if (!g || !a) return false;
+    if (g === a) return true;
+    if (g.replace(/\s/g, "") === a.replace(/\s/g, "")) return true;
+    // Simple plural tolerance on the whole phrase ("cat" == "cats", "box" == "boxes")
+    return g === a + "s" || a === g + "s" || g === a + "es" || a === g + "es";
+  }
+
+  function editDistance(a, b) {
+    if (a === b) return 0;
+    if (Math.abs(a.length - b.length) > 3) return 99;
+    let prev = [];
+    for (let j = 0; j <= b.length; j++) prev[j] = j;
+    for (let i = 1; i <= a.length; i++) {
+      const cur = [i];
+      for (let j = 1; j <= b.length; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      }
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+
+  // "So close!": one or two typos away, or the answer buried inside a longer sentence
+  function isClose(guess, actual) {
+    const g = normalizeGuessText(guess);
+    const a = normalizeGuessText(actual);
+    if (!g || !a) return false;
+    if (a.length >= 4 && editDistance(g, a) <= (a.length >= 9 ? 2 : 1)) return true;
+    if (g.length >= 3 && (" " + g + " ").indexOf(" " + a + " ") >= 0) return true;
+    return false;
+  }
+
+  /* ==========================================================================
+     2. IDENTITY, ROOM & GAME STATE
+     ========================================================================== */
+  let client = null;
+  let currentRoom = null;
+  let isConnected = false;
+  let isConnecting = false;
+  let connectionGen = 0;
+  let reconnectTimer = null;
+  let subscribedTopic = null;
+  let connectingRoom = null;
+  let joined = false;
+
+  // Per-tab identity (sessionStorage survives reloads of this tab but is not shared between tabs)
+  let clientId;
+  try {
+    clientId = sessionStorage.getItem("drawguess_tab_client_id");
+    if (!clientId) {
+      clientId = makeRandomId("client_");
+      sessionStorage.setItem("drawguess_tab_client_id", clientId);
+    }
+  } catch (e) {
+    clientId = makeRandomId("client_");
+  }
+  let playerName = "";
+  try { playerName = localStorage.getItem("drawguess_player_name") || ""; } catch (e) {}
+
+  // Roster: { [clientId]: { id, name, spectator: bool } }
+  let roomRoster = {};
+  const lastSeen = {};
+  let hostId = null;
+  let hasSynced = false;
+  let syncWaitTimer = null;
+  function isHost() { return hostId === clientId; }
+
+  function freshState() {
+    return {
+      room: "", gameId: null,
+      status: "lobby",       // 'lobby' | 'picking' | 'drawing' | 'reveal' | 'over'
+      laps: 2,               // 2 or 3 laps of the table
+      time: 80,              // 60, 80 or 100 seconds of drawing
+      players: {},           // { id: { id, name, score, late } }
+      order: [],             // display order of players
+      queue: [],             // drawer id for every turn of the game
+      ti: -1,                // index into queue
+      tseq: 0,               // unique, increasing turn number (also tags the canvas)
+      turn: null,            // { n, drawer, hint, wordKnown, guessed:{id:gain}, dgain, word (reveal only), why }
+      turnEnds: 0,           // host-clock timestamp of the current phase deadline
+      hostNow: 0,
+      chat: [],              // [{ i, k: 'm'|'ok'|'close'|'sys', id, t }]
+      chatN: 0
+    };
+  }
+  let gameState = freshState();
+  let turnEndsLocal = 0;       // phase deadline expressed in this device's clock
+  const goneSince = {};        // host-local: when each player first went missing
+
+  // Host-local secrets (never in broadcast state)
+  let secret = { n: 0, choices: [], word: "", revealOrder: [], revealed: [], since: 0 };
+  const usedWords = new Set();
+
+  // Private info for me as drawer
+  let myChoices = { n: 0, choices: [] };
+  let myWord = { n: 0, word: "" };
+
+  /* ==========================================================================
+     3. DRAWING SYNC (strokes stream as batched ops, not through state)
+     ========================================================================== */
+  let dc = null;               // DrawCanvas instance
+  let canvasTurn = 0;          // turn number the canvas currently shows
+  let canvasSeq = 0;           // last op-batch sequence applied for that turn
+  let lastStrokeReq = 0;
+
+  function iAmDrawer() {
+    const t = gameState.turn;
+    return !!t && t.drawer === clientId;
+  }
+
+  function isMyDrawingNow() {
+    return gameState.status === "drawing" && iAmDrawer() && canvasTurn === gameState.turn.n;
+  }
+
+  function sendOps(ops) {
+    if (!isMyDrawingNow()) return;
+    canvasSeq++;
+    publishMessage({ type: "DRAW", n: canvasTurn, seq: canvasSeq, ops });
+  }
+
+  function initCanvas() {
+    if (dc) return;
+    dc = DrawCanvas.create(document.getElementById("dg-canvas-host"), {
+      aspect: 0.75, toolbar: true, editable: false, onOps: sendOps, batchMs: 50
+    });
+    const ov = document.createElement("div");
+    ov.id = "dg-ov";
+    ov.className = "dg-ov";
+    dc.wrap.appendChild(ov);
+  }
+
+  function requestStrokes() {
+    const now = Date.now();
+    if (now - lastStrokeReq < 1500) return;
+    lastStrokeReq = now;
+    publishMessage({ type: "REQUEST_STROKES" });
+  }
+
+  function resetCanvasFor(n) {
+    canvasTurn = n;
+    canvasSeq = 0;
+    if (dc) dc.setStrokes([]);
+  }
+
+  // Make sure the canvas belongs to the current turn; returns true if we just switched
+  function syncCanvasToTurn(firstState) {
+    const t = gameState.turn;
+    if (!t) { if (canvasTurn !== 0) resetCanvasFor(0); return false; }
+    if (t.n > canvasTurn) {
+      resetCanvasFor(t.n);
+      if (firstState && (gameState.status === "drawing" || gameState.status === "reveal")) requestStrokes();
+      return true;
+    }
+    if (firstState && (gameState.status === "drawing" || gameState.status === "reveal") && canvasSeq === 0) requestStrokes();
+    return false;
+  }
+
+  function handleDraw(data) {
+    const t = gameState.turn;
+    if (!t || data.senderId !== t.drawer || typeof data.n !== "number") return;
+    if (data.n < canvasTurn || data.n !== t.n) return;
+    if (data.n > canvasTurn) resetCanvasFor(data.n);
+    if (typeof data.seq !== "number" || data.seq <= canvasSeq) return;
+    if (data.seq !== canvasSeq + 1) { requestStrokes(); return; }
+    if (Array.isArray(data.ops)) data.ops.forEach(op => dc.applyOp(op));
+    canvasSeq = data.seq;
+  }
+
+  function handleStrokes(data) {
+    if (data.to !== clientId || typeof data.n !== "number") return;
+    const t = gameState.turn;
+    if (!t || data.n !== t.n) return;
+    if (data.n > canvasTurn) resetCanvasFor(data.n);
+    if (data.n < canvasTurn || data.seq < canvasSeq) return;
+    dc.setStrokes(data.strokes);
+    canvasSeq = data.seq;
+  }
+
+  function replyStrokes(toId) {
+    const t = gameState.turn;
+    if (!t || canvasTurn !== t.n) return;
+    publishMessage({ type: "STROKES", to: toId, n: canvasTurn, seq: canvasSeq, strokes: dc.serialize() });
+  }
+
+  /* ==========================================================================
+     4. NETWORKING (MQTT room, presence, host authority)
+     ========================================================================== */
+  function roomTopic() { return `damfloc/drawguess/${currentRoom}`; }
+
+  function teardownClient() {
+    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+    const old = client;
+    client = null;
+    isConnected = false;
+    if (!old) return;
+    old.onConnectionLost = function() {};
+    old.onMessageArrived = function() {};
+    try {
+      if (old.isConnected()) {
+        if (subscribedTopic) { try { old.unsubscribe(subscribedTopic); } catch (e) {} }
+        old.disconnect();
+      }
+    } catch (e) {}
+    subscribedTopic = null;
+  }
+
+  function scheduleReconnect(delay) {
+    if (reconnectTimer) clearTimeout(reconnectTimer);
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      if (currentRoom && joined && !isConnected && !isConnecting) connectToRoom(currentRoom);
+    }, delay);
+  }
+
+  function setStatusDot(ok) {
+    const d = document.getElementById("hud-status-dot");
+    if (d) d.className = "network-status-dot" + (ok ? "" : " disconnected");
+  }
+
+  function connectToRoom(roomCode) {
+    initAudio();
+    const newRoom = roomCode.toUpperCase().trim();
+    if (isConnecting && connectingRoom === newRoom) return;
+    if (client && isConnected && client.isConnected() && subscribedTopic === `damfloc/drawguess/${newRoom}`) return;
+
+    teardownClient();
+    currentRoom = newRoom;
+    gameState.room = currentRoom;
+    document.getElementById("hud-room-code-text").innerText = `ROOM: ${currentRoom}`;
+    document.getElementById("lobby-room-code-display").innerText = currentRoom;
+    setStatusDot(false);
+
+    try {
+      if (typeof Paho !== "undefined" && Paho.MQTT) {
+        const gen = ++connectionGen;
+        isConnecting = true;
+        connectingRoom = currentRoom;
+        // Unique MQTT connection id per attempt so a stale session never kicks us off
+        const c = new Paho.MQTT.Client("broker.emqx.io", 8084, "/mqtt", clientId + "_" + Math.random().toString(36).substring(2, 8));
+        client = c;
+        c.onConnectionLost = (resp) => { if (gen === connectionGen) onConnectionLost(resp); };
+        c.onMessageArrived = (msg) => { if (gen === connectionGen) onMessageArrived(msg); };
+
+        const will = new Paho.MQTT.Message(JSON.stringify({
+          type: "PLAYER_LEAVE", room: currentRoom, senderId: clientId, playerId: clientId,
+          msgId: `${clientId}_will_${Date.now()}`
+        }));
+        will.destinationName = roomTopic();
+        will.qos = 0;
+
+        c.connect({
+          useSSL: true,
+          timeout: 5,
+          keepAliveInterval: 30,
+          cleanSession: true,
+          willMessage: will,
+          onSuccess: () => {
+            if (gen !== connectionGen) return;
+            isConnecting = false;
+            onConnectSuccess();
+          },
+          onFailure: (err) => {
+            if (gen !== connectionGen) return;
+            isConnecting = false;
+            onConnectFailure(err);
+          }
+        });
+      } else {
+        console.warn("Paho MQTT library not ready yet.");
+        scheduleReconnect(1500);
+      }
+    } catch (e) {
+      isConnecting = false;
+      console.warn("MQTT connection error:", e);
+    }
+  }
+
+  function myRosterEntry() {
+    if (!roomRoster[clientId]) {
+      roomRoster[clientId] = { id: clientId, name: playerName, spectator: false };
+    }
+    roomRoster[clientId].name = playerName;
+    return roomRoster[clientId];
+  }
+
+  function onConnectSuccess() {
+    isConnected = true;
+    setStatusDot(true);
+    subscribedTopic = roomTopic();
+    client.subscribe(subscribedTopic, { qos: 1 });
+
+    const me = myRosterEntry();
+    lastSeen[clientId] = Date.now();
+
+    publishMessage({ type: "PLAYER_JOIN", player: me });
+    publishMessage({ type: "REQUEST_SYNC" });
+
+    // If no host answers shortly, we are alone in the room: become host.
+    if (!hasSynced && !isHost()) {
+      if (syncWaitTimer) clearTimeout(syncWaitTimer);
+      syncWaitTimer = setTimeout(() => {
+        syncWaitTimer = null;
+        if (!hasSynced && (!hostId || !roomRoster[hostId] || hostId === clientId)) {
+          hostId = clientId;
+          hasSynced = true;
+          renderAll();
+        }
+      }, 2500);
+    } else if (isHost()) {
+      broadcastState(null);
+    }
+    renderAll();
+  }
+
+  function onConnectFailure() {
+    isConnected = false;
+    setStatusDot(false);
+    scheduleReconnect(2000);
+  }
+
+  function onConnectionLost() {
+    isConnected = false;
+    subscribedTopic = null;
+    setStatusDot(false);
+    scheduleReconnect(1200);
+  }
+
+  function checkAndRestoreConnection() {
+    if (!currentRoom || !joined || isConnecting) return;
+    if (!isConnected || !client || (typeof client.isConnected === "function" && !client.isConnected())) {
+      connectToRoom(currentRoom);
+    } else {
+      publishMessage({ type: "PLAYER_JOIN", player: myRosterEntry() });
+      publishMessage({ type: "REQUEST_SYNC" });
+      requestStrokes();
+    }
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") checkAndRestoreConnection();
+  });
+  window.addEventListener("focus", checkAndRestoreConnection);
+  window.addEventListener("pageshow", checkAndRestoreConnection);
+  window.addEventListener("pagehide", () => {
+    // A reload keeps the room in sessionStorage, so we rejoin as the same player.
+    if (isConnected && joined) publishMessage({ type: "PLAYER_LEAVE", playerId: clientId });
+  });
+
+  // Heartbeat + stale-player pruning. The host also reports its stroke sequence so anyone who missed a batch notices.
+  setInterval(() => {
+    if (!currentRoom || !isConnected || !joined) return;
+    lastSeen[clientId] = Date.now();
+    const hb = { type: "HEARTBEAT", player: myRosterEntry(), hostId: isHost() ? clientId : undefined };
+    if (isHost()) { hb.dn = canvasTurn; hb.dseq = canvasSeq; }
+    publishMessage(hb);
+    pruneStalePlayers();
+  }, HEARTBEAT_MS);
+
+  function removePlayer(id) {
+    if (!id || id === clientId || !roomRoster[id]) return false;
+    delete roomRoster[id];
+    delete lastSeen[id];
+    return true;
+  }
+
+  function pruneStalePlayers() {
+    const now = Date.now();
+    let changed = false;
+    Object.keys(roomRoster).forEach(id => {
+      if (id === clientId) return;
+      if (!lastSeen[id]) lastSeen[id] = now;
+      if (now - lastSeen[id] > STALE_MS) changed = removePlayer(id) || changed;
+    });
+    if (changed) onRosterChanged();
+  }
+
+  function electHostIfNeeded() {
+    if (hostId && roomRoster[hostId]) return;
+    if (!hasSynced) return;
+    const ids = Object.keys(roomRoster).sort();
+    hostId = ids[0] || clientId;
+    if (isHost()) {
+      // Take over: our copy of the game state and canvas are already current.
+      broadcastState(null);
+    }
+  }
+
+  function onRosterChanged() {
+    electHostIfNeeded();
+    if (isHost()) broadcastState(null);
+    renderAll();
+  }
+
+  const seenMessageIds = new Set();
+
+  function publishMessage(payload) {
+    if (!client || !isConnected) return;
+    try {
+      payload.senderId = clientId;
+      payload.room = currentRoom;
+      payload.msgId = `${clientId}_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+      const message = new Paho.MQTT.Message(JSON.stringify(payload));
+      message.destinationName = roomTopic();
+      message.qos = 1;
+      client.send(message);
+    } catch (e) {}
+  }
+
+  function onMessageArrived(message) {
+    try {
+      handleNetworkMessage(JSON.parse(message.payloadString));
+    } catch (e) {}
+  }
+
+  // Host: broadcast the authoritative roster + game state
+  function broadcastState(action) {
+    if (!isHost()) return;
+    gameState.hostNow = Date.now();
+    gameState.turnEnds = turnEndsLocal;
+    if (gameState.turn) gameState.turn.wordKnown = !!secret.word && secret.n === gameState.turn.n;
+    publishMessage({
+      type: "STATE",
+      hostId: clientId,
+      roster: roomRoster,
+      state: gameState,
+      action: action || null
+    });
+  }
+
+  // Host-side: push local changes to everyone and refresh our own UI
+  function commit(action) {
+    syncCanvasToTurn(false);
+    broadcastState(action);
+    processEffects();
+    renderAll();
+  }
+
+  // Send an action to the host (or process it directly if we are the host)
+  function sendAction(action) {
+    if (isHost()) {
+      hostHandleAction(clientId, action);
+    } else {
+      publishMessage({ type: "ACTION", action });
+    }
+  }
+
+  // Targeted message (everyone sees the topic; only `to` acts on it). To ourselves, handle directly.
+  function sendPrivate(toId, payload) {
+    payload.to = toId;
+    if (toId === clientId) handlePrivate(payload);
+    else publishMessage(payload);
+  }
+
+  function handlePrivate(data) {
+    if (data.type === "WORD") {
+      const t = gameState.turn;
+      if (typeof data.n !== "number") return;
+      if (Array.isArray(data.choices)) myChoices = { n: data.n, choices: data.choices.slice(0, 3).map(w => String(w).slice(0, 40)) };
+      if (typeof data.word === "string") myWord = { n: data.n, word: data.word.slice(0, 40) };
+      if (t && t.drawer === clientId) renderAll();
+    }
+  }
+
+  /* ==========================================================================
+     5. HOST AUTHORITY: LOBBY, TURNS, GUESSING, SCORING
+     ========================================================================== */
+  function addChat(kind, fields) {
+    const st = gameState;
+    st.chatN++;
+    st.chat.push(Object.assign({ i: st.chatN, k: kind }, fields));
+    while (st.chat.length > CHAT_MAX) st.chat.shift();
+  }
+
+  function activePlayers() {
+    return Object.values(roomRoster).filter(p => !p.spectator);
+  }
+
+  function startError() {
+    const n = activePlayers().length;
+    if (n < MIN_PLAYERS) return `Need at least ${MIN_PLAYERS} players (${n} so far).`;
+    if (n > MAX_PLAYERS) return `At most ${MAX_PLAYERS} players: ${n - MAX_PLAYERS} must switch to spectating.`;
+    return "";
+  }
+
+  function wordPool() {
+    const pool = [];
+    DRAW_CATEGORIES.forEach(k => {
+      const c = typeof WORD_CATEGORIES !== "undefined" ? WORD_CATEGORIES[k] : null;
+      if (c && c.words) c.words.forEach(w => pool.push(w));
+    });
+    return pool.length ? pool : ["Cat", "Tree", "House"];
+  }
+
+  function pickChoices() {
+    const pool = wordPool().filter(w => !usedWords.has(w.toLowerCase()));
+    const src = pool.length >= 3 ? pool : wordPool();
+    if (pool.length < 3) usedWords.clear();
+    return shuffle(src).slice(0, 3);
+  }
+
+  function startGame() {
+    const list = activePlayers();
+    const order = shuffle(list.map(p => p.id));
+    const keep = { laps: gameState.laps, time: gameState.time, room: gameState.room, tseq: gameState.tseq };
+    gameState = freshState();
+    Object.assign(gameState, keep);
+    gameState.gameId = Date.now().toString(36);
+    gameState.order = order;
+    order.forEach(id => { gameState.players[id] = { id, name: roomRoster[id].name, score: 0 }; });
+    for (let l = 0; l < gameState.laps; l++) order.forEach(id => gameState.queue.push(id));
+    usedWords.clear();
+    secret = { n: 0, choices: [], word: "", revealOrder: [], revealed: [], since: 0 };
+    Object.keys(goneSince).forEach(k => delete goneSince[k]);
+    nextTurn();
+  }
+
+  function nextTurn() {
+    const st = gameState;
+    let id = null;
+    for (;;) {
+      st.ti++;
+      if (st.ti >= st.queue.length) break;
+      const cand = st.queue[st.ti];
+      if (roomRoster[cand]) { id = cand; break; }   // skip people who left
+    }
+    if (id === null) { finishGame(); return; }
+    st.tseq++;
+    st.status = "picking";
+    st.turn = { n: st.tseq, drawer: id, hint: "", wordKnown: false, guessed: {}, dgain: 0, word: "", why: "" };
+    secret = { n: st.tseq, choices: pickChoices(), word: "", revealOrder: [], revealed: [], since: Date.now() };
+    turnEndsLocal = Date.now() + PICK_MS;
+    sendPrivate(id, { type: "WORD", n: st.tseq, choices: secret.choices });
+  }
+
+  function finishGame() {
+    gameState.status = "over";
+    gameState.turn = null;
+    turnEndsLocal = 0;
+    secret = { n: 0, choices: [], word: "", revealOrder: [], revealed: [], since: 0 };
+  }
+
+  function beginDrawing(word) {
+    const st = gameState;
+    secret.word = word;
+    secret.since = Date.now();
+    usedWords.add(word.toLowerCase());
+    const idx = [];
+    for (let i = 0; i < word.length; i++) if (/[A-Za-z0-9]/.test(word[i])) idx.push(i);
+    secret.revealOrder = shuffle(idx);
+    secret.revealed = [];
+    st.status = "drawing";
+    st.turn.hint = maskWord();
+    turnEndsLocal = Date.now() + st.time * 1000;
+  }
+
+  function maskWord() {
+    const w = secret.word;
+    let s = "";
+    for (let i = 0; i < w.length; i++) {
+      const ch = w[i];
+      if (/[A-Za-z0-9]/.test(ch)) s += secret.revealed.indexOf(i) >= 0 ? ch : "_";
+      else s += ch;
+    }
+    return s;
+  }
+
+  function maybeRevealHints() {
+    const st = gameState;
+    if (!secret.word || st.status !== "drawing") return false;
+    const total = st.time * 1000;
+    const frac = 1 - Math.max(0, turnEndsLocal - Date.now()) / total;
+    const passed = (frac >= 0.35 ? 1 : 0) + (frac >= 0.6 ? 1 : 0) + (frac >= 0.8 ? 1 : 0);
+    const want = Math.min(passed, Math.floor(secret.revealOrder.length / 2));
+    if (secret.revealed.length >= want) return false;
+    while (secret.revealed.length < want) secret.revealed.push(secret.revealOrder[secret.revealed.length]);
+    st.turn.hint = maskWord();
+    return true;
+  }
+
+  function endTurn(why) {
+    const st = gameState;
+    if (st.status !== "picking" && st.status !== "drawing") return;
+    st.status = "reveal";
+    st.turn.word = secret.word || "";
+    st.turn.why = why || "";
+    turnEndsLocal = Date.now() + REVEAL_MS;
+    if (secret.word) addChat("sys", { t: `The word was "${secret.word}"` });
+    else addChat("sys", { t: "Turn skipped" });
+  }
+
+  function eligibleGuessers() {
+    const t = gameState.turn;
+    return Object.values(gameState.players).filter(p => p.id !== t.drawer && roomRoster[p.id] && !roomRoster[p.id].spectator);
+  }
+
+  function handleGuess(senderId, text) {
+    const st = gameState;
+    if (st.status !== "drawing" || !st.turn || !secret.word) return;
+    const t = st.turn;
+    if (senderId === t.drawer || t.guessed[senderId]) return;
+    const r = roomRoster[senderId];
+    if (!r || r.spectator) return;
+    if (!st.players[senderId]) {
+      st.players[senderId] = { id: senderId, name: r.name, score: 0, late: true };
+      st.order.push(senderId);
+    }
+    text = String(text || "").replace(/\s+/g, " ").trim().slice(0, 40);
+    if (!text) return;
+
+    if (isGuessCorrect(text, secret.word)) {
+      const left = Math.max(0, turnEndsLocal - Date.now());
+      const gain = 100 + Math.round(400 * left / (st.time * 1000));
+      t.guessed[senderId] = gain;
+      st.players[senderId].score += gain;
+      const dg = Math.round(gain * 0.6);
+      t.dgain += dg;
+      if (st.players[t.drawer]) st.players[t.drawer].score += dg;
+      addChat("ok", { id: senderId });
+      const rest = eligibleGuessers().filter(p => !t.guessed[p.id]);
+      if (!rest.length) endTurn("all");
+    } else if (isClose(text, secret.word)) {
+      addChat("close", { id: senderId });
+    } else {
+      addChat("m", { id: senderId, t: text });
+    }
+  }
+
+  function hostHandleAction(senderId, action) {
+    if (!isHost() || !action) return;
+    const sender = roomRoster[senderId];
+    if (!sender) return;
+    const st = gameState;
+    const fromHost = senderId === clientId;
+
+    if (action.kind === "SET_PROFILE") {
+      if (typeof action.spectator === "boolean" && st.status === "lobby") sender.spectator = action.spectator;
+      else if (typeof action.spectator === "boolean" && !st.players[senderId]) sender.spectator = action.spectator;
+      commit(null);
+      return;
+    }
+    if (action.kind === "SETTINGS") {
+      if (!fromHost || st.status !== "lobby") return;
+      if ([2, 3].includes(action.laps)) st.laps = action.laps;
+      if ([60, 80, 100].includes(action.time)) st.time = action.time;
+      commit(null);
+      return;
+    }
+    if (action.kind === "START_GAME" || action.kind === "NEW_GAME") {
+      if (!fromHost) return;
+      if (action.kind === "START_GAME" && st.status !== "lobby") return;
+      if (action.kind === "NEW_GAME" && st.status !== "over") return;
+      const err = startError();
+      if (err) { showToast(err); return; }
+      startGame();
+      commit({ kind: action.kind });
+      return;
+    }
+    if (action.kind === "RETURN_TO_LOBBY") {
+      if (!fromHost) return;
+      const keep = { laps: st.laps, time: st.time, room: st.room, tseq: st.tseq };
+      gameState = freshState();
+      Object.assign(gameState, keep);
+      turnEndsLocal = 0;
+      secret = { n: 0, choices: [], word: "", revealOrder: [], revealed: [], since: 0 };
+      commit({ kind: "RETURN_TO_LOBBY" });
+      return;
+    }
+
+    const t = st.turn;
+    if (action.kind === "PICK") {
+      if (st.status !== "picking" || !t || t.drawer !== senderId) return;
+      const word = String(action.word || "").slice(0, 40);
+      if (!word) return;
+      if (secret.choices.length && secret.choices.indexOf(word) < 0) return;
+      beginDrawing(word);
+      commit(null);
+      return;
+    }
+    if (action.kind === "NEED_WORD") {
+      if (!t || t.drawer !== senderId) return;
+      if (st.status === "picking") {
+        if (!secret.choices.length) secret.choices = pickChoices();
+        sendPrivate(senderId, { type: "WORD", n: t.n, choices: secret.choices });
+      } else if (st.status === "drawing" && secret.word) {
+        sendPrivate(senderId, { type: "WORD", n: t.n, word: secret.word });
+      }
+      return;
+    }
+    if (action.kind === "DRAWER_WORD") {
+      // A new host has no secret; the drawer knows the word and restores it
+      if (st.status !== "drawing" || !t || t.drawer !== senderId || secret.word || action.n !== t.n) return;
+      const word = String(action.word || "").slice(0, 40);
+      if (!word) return;
+      secret.word = word; secret.n = t.n; secret.since = Date.now();
+      const idx = [];
+      for (let i = 0; i < word.length; i++) if (/[A-Za-z0-9]/.test(word[i])) idx.push(i);
+      secret.revealOrder = shuffle(idx);
+      // Re-reveal as many letters as the current hint already shows
+      secret.revealed = [];
+      for (let i = 0; i < (t.hint || "").length && i < word.length; i++) {
+        if (t.hint[i] !== "_" && /[A-Za-z0-9]/.test(word[i])) secret.revealed.push(i);
+      }
+      t.hint = maskWord();
+      commit(null);
+      return;
+    }
+    if (action.kind === "GUESS") {
+      handleGuess(senderId, action.t);
+      commit(null);
+      return;
+    }
+  }
+
+  function hostTick() {
+    if (!isHost() || !hasSynced || !joined) return;
+    const st = gameState;
+    if (st.status === "lobby" || st.status === "over") return;
+    const now = Date.now();
+    let changed = false;
+
+    Object.values(st.players).forEach(p => {
+      if (roomRoster[p.id]) { delete goneSince[p.id]; return; }
+      if (!goneSince[p.id]) goneSince[p.id] = now;
+    });
+    const t = st.turn;
+    const drawerGone = t && goneSince[t.drawer] && now - goneSince[t.drawer] > GONE_MS;
+
+    if (st.status === "picking") {
+      if (drawerGone) { endTurn("left"); changed = true; }
+      else if (now > turnEndsLocal) {
+        if (!secret.choices.length) secret.choices = pickChoices();
+        const w = secret.choices[Math.floor(Math.random() * secret.choices.length)];
+        beginDrawing(w);
+        sendPrivate(t.drawer, { type: "WORD", n: t.n, word: w });
+        changed = true;
+      }
+    } else if (st.status === "drawing") {
+      if (drawerGone) { endTurn("left"); changed = true; }
+      else if (!secret.word) {
+        // Word lost (host change) and the drawer has not restored it
+        if (now - secret.since > 12000) { endTurn("lost"); changed = true; }
+      } else if (now > turnEndsLocal) { endTurn("time"); changed = true; }
+      else if (maybeRevealHints()) changed = true;
+    } else if (st.status === "reveal") {
+      if (now > turnEndsLocal) { nextTurn(); changed = true; }
+    }
+    if (changed) commit(null);
+  }
+  setInterval(hostTick, 1000);
+
+  /* ==========================================================================
+     6. INBOUND MESSAGES & STATE APPLICATION
+     ========================================================================== */
+  let lastChatSeen = null;
+  let lastTurnSeen = null;
+  let hadState = false;
+  let lastNeedAt = 0;
+
+  function processEffects() {
+    const st = gameState;
+    // Chat sounds
+    if (lastChatSeen === null || st.chatN < lastChatSeen) lastChatSeen = st.chatN;
+    if (st.chatN > lastChatSeen) {
+      st.chat.forEach(e => {
+        if (e.i > lastChatSeen && e.k === "ok") {
+          if (e.id === clientId) playSuccess();
+          else playTone(660, 0.08, "sine", 0.08);
+        }
+      });
+      lastChatSeen = st.chatN;
+    }
+    // My turn to draw
+    const t = st.turn;
+    const key = t ? t.n + ":" + st.status : "";
+    if (key !== lastTurnSeen) {
+      lastTurnSeen = key;
+      if (t && t.drawer === clientId && st.status === "picking") {
+        showToast("Your turn to draw!");
+        playChime();
+      }
+    }
+  }
+
+  function applyHostState(data) {
+    hostId = data.hostId;
+    hasSynced = true;
+    if (syncWaitTimer) { clearTimeout(syncWaitTimer); syncWaitTimer = null; }
+
+    if (data.roster && typeof data.roster === "object") {
+      const mine = myRosterEntry();
+      const hostMine = data.roster[clientId];
+      const next = {};
+      const now = Date.now();
+      Object.keys(data.roster).forEach(id => {
+        const p = data.roster[id];
+        if (!p || id === clientId) return;
+        next[id] = { id, name: String(p.name || "Player"), spectator: !!p.spectator };
+        if (!lastSeen[id]) lastSeen[id] = now;
+      });
+      if (hostMine) { mine.spectator = !!hostMine.spectator; }
+      next[clientId] = mine;
+      roomRoster = next;
+      if (!hostMine) publishMessage({ type: "PLAYER_JOIN", player: mine });
+    }
+
+    if (data.state && typeof data.state === "object") {
+      gameState = data.state;
+      gameState.room = currentRoom;
+      if (!gameState.players) gameState.players = {};
+      if (!gameState.chat) gameState.chat = [];
+      if (!gameState.order) gameState.order = [];
+      const off = (gameState.hostNow || Date.now()) - Date.now();
+      turnEndsLocal = gameState.turnEnds ? gameState.turnEnds - off : 0;
+    }
+
+    const first = !hadState;
+    hadState = true;
+    syncCanvasToTurn(first);
+    processEffects();
+    renderAll();
+    maybeRequestSecrets();
+  }
+
+  // As drawer: ask the host for my choices/word if I lack them (reload), or restore the word to a new host
+  function maybeRequestSecrets() {
+    const st = gameState;
+    const t = st.turn;
+    if (!t || t.drawer !== clientId) return;
+    const now = Date.now();
+    if (st.status === "picking" && myChoices.n !== t.n) {
+      if (now - lastNeedAt > 1500) { lastNeedAt = now; sendAction({ kind: "NEED_WORD" }); }
+    } else if (st.status === "drawing") {
+      if (myWord.n !== t.n) {
+        if (now - lastNeedAt > 1500) { lastNeedAt = now; sendAction({ kind: "NEED_WORD" }); }
+      } else if (!t.wordKnown) {
+        if (now - lastNeedAt > 1500) { lastNeedAt = now; sendAction({ kind: "DRAWER_WORD", n: t.n, word: myWord.word }); }
+      }
+    }
+  }
+
+  function handleNetworkMessage(data) {
+    if (!data || typeof data !== "object") return;
+    if (data.room !== currentRoom) return;
+
+    if (data.msgId) {
+      if (seenMessageIds.has(data.msgId)) return;
+      seenMessageIds.add(data.msgId);
+      if (seenMessageIds.size > 400) {
+        seenMessageIds.delete(seenMessageIds.values().next().value);
+      }
+    }
+
+    if (data.senderId === clientId) return; // ignore self-echo
+    if (data.senderId) lastSeen[data.senderId] = Date.now();
+
+    const upsertPeer = (p) => {
+      if (!p || !p.id || p.id === clientId || p.id !== data.senderId) return false;
+      const existing = roomRoster[p.id];
+      const name = String(p.name || "Player").substring(0, 16);
+      if (existing) {
+        const changed = existing.name !== name;
+        existing.name = name;
+        return changed;
+      }
+      roomRoster[p.id] = { id: p.id, name, spectator: !!p.spectator };
+      return true;
+    };
+
+    if (data.type === "REQUEST_SYNC") {
+      if (isHost()) { broadcastState(null); replyStrokes(data.senderId); }
+    } else if (data.type === "REQUEST_STROKES") {
+      if (isHost()) replyStrokes(data.senderId);
+    } else if (data.type === "STATE") {
+      if (data.senderId !== data.hostId) return;
+      if (isHost() && data.hostId !== clientId) {
+        // Two hosts (e.g. after a split): lowest id wins
+        if (data.hostId < clientId) applyHostState(data);
+        else broadcastState(null);
+        return;
+      }
+      applyHostState(data);
+    } else if (data.type === "PLAYER_JOIN") {
+      const changed = upsertPeer(data.player);
+      if (isHost()) broadcastState(null);
+      if (changed) renderAll();
+    } else if (data.type === "HEARTBEAT") {
+      if (!roomRoster[data.senderId]) {
+        upsertPeer(data.player);
+        onRosterChanged();
+      }
+      if (data.hostId && !hostId) hostId = data.hostId;
+      // Host reports its stroke sequence: if we are behind on the same turn, resync
+      if (data.hostId && data.hostId === data.senderId && typeof data.dn === "number" && data.dn === canvasTurn && data.dseq > canvasSeq) {
+        requestStrokes();
+      }
+    } else if (data.type === "PLAYER_LEAVE") {
+      if (data.playerId === data.senderId && removePlayer(data.playerId)) onRosterChanged();
+    } else if (data.type === "ACTION") {
+      if (isHost()) hostHandleAction(data.senderId, data.action);
+    } else if (data.type === "DRAW") {
+      handleDraw(data);
+    } else if (data.type === "STROKES") {
+      handleStrokes(data);
+    } else if (data.type === "WORD") {
+      if (data.to === clientId && data.senderId === hostId) handlePrivate(data);
+    }
+  }
+
+  /* ==========================================================================
+     7. RENDERING
+     ========================================================================== */
+  function switchScreen(id) {
+    const t = document.getElementById(id);
+    if (!t || t.classList.contains("active")) return;   // already showing: never re-trigger fade/scroll
+    document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+    t.classList.add("active");
+    window.scrollTo({ top: 0 });
+  }
+
+  function pname(id) {
+    const gp = gameState.players[id];
+    if (gp) return gp.name;
+    const r = roomRoster[id];
+    return r ? r.name : "Player";
+  }
+
+  // Stable: only touch the DOM when the markup actually changed (keeps scroll, focus and hover steady)
+  function setHTML(el, html) {
+    if (!el || el._h === html) return;
+    el._h = html;
+    el.innerHTML = html;
+  }
+
+  function setText(el, txt) {
+    if (!el || el._t === txt) return;
+    el._t = txt;
+    el.textContent = txt;
+  }
+
+  function renderAll() {
+    if (!joined) { switchScreen("landing-screen"); return; }
+    const st = gameState.status;
+    if (st === "lobby") { renderLobby(); switchScreen("lobby-screen"); }
+    else if (st === "over") { renderResults(); switchScreen("results-screen"); }
+    else { renderGame(); switchScreen("game-screen"); }
+  }
+
+  /* ---------- Lobby ---------- */
+  function renderLobby() {
+    const st = gameState;
+    const host = isHost();
+    const list = Object.values(roomRoster);
+    const playing = list.filter(p => !p.spectator);
+
+    let s = `<div class="panel-title">Game Settings</div>`;
+    s += `<div class="setting-row"><div class="setting-label">Laps around the table</div><div class="pill-row">`;
+    [2, 3].forEach(v => {
+      s += `<div class="pill ${st.laps === v ? "on" : ""} ${host ? "" : "ro"}" ${host ? `onclick="setLaps(${v})"` : ""}>${v} laps</div>`;
+    });
+    s += `</div></div><div class="setting-row" style="margin-bottom:0"><div class="setting-label">Drawing time</div><div class="pill-row">`;
+    [60, 80, 100].forEach(v => {
+      s += `<div class="pill ${st.time === v ? "on" : ""} ${host ? "" : "ro"}" ${host ? `onclick="setTime(${v})"` : ""}>${v}s</div>`;
+    });
+    s += `</div></div>`;
+    if (!host) s += `<p class="hint" style="margin-top:10px">Only the host can change settings.</p>`;
+    setHTML(document.getElementById("lobby-settings"), s);
+
+    setText(document.getElementById("lobby-count-title"),
+      `Players (${playing.length} playing${list.length - playing.length ? ", " + (list.length - playing.length) + " spectating" : ""})`);
+
+    let r = "";
+    list.forEach(p => {
+      const me = p.id === clientId;
+      r += `<div class="roster-row"><div class="rname">${escapeHTML(p.name)}`;
+      if (p.id === hostId) r += `<span class="tag host">Host</span>`;
+      if (me) r += `<span class="tag you">You</span>`;
+      if (p.spectator) r += `<span class="tag spec">Spectator</span>`;
+      r += `</div><div class="pill-row">`;
+      if (me) r += `<div class="pill ${p.spectator ? "on" : ""}" onclick="toggleSpectate()">${p.spectator ? "Spectating" : "Spectate"}</div>`;
+      r += `</div></div>`;
+    });
+    setHTML(document.getElementById("lobby-roster"), r);
+
+    const err = startError();
+    let a = "";
+    if (host) {
+      a += `<button class="btn-primary" onclick="requestStart()"><span>Start Game</span></button>`;
+      a += `<p class="hint ${err ? "warn" : ""}" style="margin-top:10px;text-align:center">${err ? escapeHTML(err) : "Everyone takes turns drawing a secret word. Fast guesses score more."}</p>`;
+    } else {
+      a += `<p class="hint center">Waiting for the host to start the game...</p>`;
+    }
+    a += `<div class="center" style="margin-top:14px"><button class="btn-sec" onclick="leaveRoom()">Leave Room</button></div>`;
+    setHTML(document.getElementById("lobby-actions"), a);
+  }
+
+  function setLaps(v) { sendAction({ kind: "SETTINGS", laps: v }); }
+  function setTime(v) { sendAction({ kind: "SETTINGS", time: v }); }
+  function toggleSpectate() { sendAction({ kind: "SET_PROFILE", spectator: !myRosterEntry().spectator }); }
+  function requestStart() {
+    const err = startError();
+    if (err) { showToast(err); return; }
+    sendAction({ kind: "START_GAME" });
+  }
+
+  /* ---------- Game ---------- */
+  function hintHTML(hint) {
+    let s = "";
+    for (let i = 0; i < hint.length; i++) {
+      const ch = hint[i];
+      if (ch === " ") s += `<span class="hgap"></span>`;
+      else if (ch === "_") s += `<span class="hchar"></span>`;
+      else if (/[A-Za-z0-9]/.test(ch)) s += `<span class="hchar r">${escapeHTML(ch)}</span>`;
+      else s += `<span class="hchar p">${escapeHTML(ch)}</span>`;
+    }
+    return s;
+  }
+
+  function renderGame() {
+    initCanvas();
+    const st = gameState;
+    const t = st.turn;
+    const me = clientId;
+    const amDrawer = !!t && t.drawer === me;
+    const turnNo = Math.min(st.ti + 1, st.queue.length);
+    const lap = st.order.length ? Math.min(st.laps, Math.floor(st.ti / Math.max(1, st.order.length)) + 1) : 1;
+
+    // Banner
+    const banner = document.getElementById("dg-banner");
+    banner.classList.toggle("mine", amDrawer && st.status !== "reveal");
+    let title = "", hint = "", sub = "";
+    if (t) {
+      const dn = pname(t.drawer);
+      if (st.status === "picking") {
+        title = amDrawer ? "Your turn! Pick a word to draw" : `${dn} is choosing a word...`;
+        hint = "";
+      } else if (st.status === "drawing") {
+        if (amDrawer) {
+          title = "Draw this word:";
+          hint = myWord.n === t.n && myWord.word ? `<span class="bigword">${escapeHTML(myWord.word)}</span>` : `<span class="hint">Loading your word...</span>`;
+        } else if (t.guessed[me]) {
+          title = "You got it! Waiting for the others...";
+          hint = hintHTML(t.hint || "");
+        } else {
+          title = `${dn} is drawing. Guess the word!`;
+          hint = hintHTML(t.hint || "");
+        }
+      } else if (st.status === "reveal") {
+        title = t.word ? "The word was:" : (t.why === "left" ? "The drawer left. Skipping..." : "Turn skipped");
+        hint = t.word ? `<span class="bigword">${escapeHTML(t.word)}</span>` : "";
+      }
+      sub = `Turn ${turnNo} of ${st.queue.length} · Lap ${lap} of ${st.laps}`;
+    }
+    setText(document.getElementById("dg-b-title"), title);
+    setHTML(document.getElementById("dg-b-hint"), hint);
+    setText(document.getElementById("dg-b-sub"), sub);
+
+    // Players strip
+    let chips = "";
+    st.order.forEach(id => {
+      const p = st.players[id];
+      if (!p) return;
+      const online = !!roomRoster[id];
+      const isD = !!t && t.drawer === id && st.status !== "reveal";
+      const got = !!t && !!t.guessed[id];
+      const cls = ["chip", isD ? "drawer" : "", got ? "got" : "", online ? "" : "off"].join(" ");
+      const mark = isD ? "✏️ " : got ? "✅ " : "";
+      chips += `<div class="${cls}"><div class="cn">${mark}${escapeHTML(p.name)}${id === me ? " (you)" : ""}</div><div class="cs">${p.score} pts${got && t.guessed[id] ? " · +" + t.guessed[id] : ""}</div></div>`;
+    });
+    setHTML(document.getElementById("dg-players"), chips);
+
+    // Canvas editing + overlay
+    const drawingNow = st.status === "drawing" && amDrawer && canvasTurn === t.n;
+    dc.setEditable(drawingNow);
+    const ov = document.getElementById("dg-ov");
+    let ovHTML = "", ovCls = "dg-ov";
+    if (st.status === "picking" && amDrawer) {
+      ovCls = "dg-ov on pick";
+      const choices = myChoices.n === t.n ? myChoices.choices : [];
+      ovHTML = `<div class="ph">Choose a word to draw</div>`;
+      if (choices.length) choices.forEach((w, i) => { ovHTML += `<button onclick="pickWord(${i})">${escapeHTML(w)}</button>`; });
+      else ovHTML += `<div class="hint">Loading words...</div>`;
+    } else if (st.status === "reveal" && t) {
+      ovCls = "dg-ov on rev";
+      const got = Object.keys(t.guessed || {});
+      let line;
+      if (!got.length) line = "Nobody guessed it this time.";
+      else line = got.map(id => `<b>${escapeHTML(pname(id))}</b> +${t.guessed[id]}`).join(" · ") + (t.dgain ? ` · Artist <b>${escapeHTML(pname(t.drawer))}</b> +${t.dgain}` : "");
+      ovHTML = `<div class="rv">${line}</div>`;
+    }
+    ov.className = ovCls;
+    setHTML(ov, ovHTML);
+
+    // Chat
+    const chat = document.getElementById("dg-chat");
+    let c = "";
+    st.chat.forEach(e => {
+      if (e.k === "m") c += `<div><span class="n">${escapeHTML(pname(e.id))}:</span> ${escapeHTML(e.t)}</div>`;
+      else if (e.k === "ok") c += `<div class="ok">✅ ${escapeHTML(pname(e.id))} guessed the word!</div>`;
+      else if (e.k === "close") c += `<div class="cl">🔥 ${e.id === me ? "So close! Keep going." : escapeHTML(pname(e.id)) + " is so close!"}</div>`;
+      else c += `<div class="sy">${escapeHTML(e.t)}</div>`;
+    });
+    if (chat._h !== c) {
+      const near = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 40;
+      setHTML(chat, c);
+      if (near || !chat._init) { chat.scrollTop = chat.scrollHeight; chat._init = true; }
+    }
+
+    // Guess box
+    const input = document.getElementById("dg-guess-input");
+    const btn = document.getElementById("dg-guess-btn");
+    const r = roomRoster[me];
+    let can = st.status === "drawing" && !amDrawer && !(t && t.guessed[me]) && !(r && r.spectator);
+    let ph = "Type your guess...";
+    if (amDrawer) ph = "You are drawing";
+    else if (t && t.guessed[me]) ph = "You got it!";
+    else if (r && r.spectator) ph = "Spectating";
+    else if (st.status !== "drawing") ph = "Waiting for the next drawing...";
+    if (input.placeholder !== ph) input.placeholder = ph;
+    if (input.disabled === can) { input.disabled = !can; btn.disabled = !can; }
+    tickUI();
+  }
+
+  function pickWord(i) {
+    const t = gameState.turn;
+    if (!t || myChoices.n !== t.n) return;
+    const w = myChoices.choices[i];
+    if (!w) return;
+    myWord = { n: t.n, word: w };
+    sendAction({ kind: "PICK", word: w });
+    renderAll();
+  }
+
+  function submitGuess() {
+    const input = document.getElementById("dg-guess-input");
+    if (!input || input.disabled) return;
+    const v = input.value.trim();
+    if (!v) return;
+    input.value = "";
+    sendAction({ kind: "GUESS", t: v });
+    input.focus();
+  }
+
+  function tickUI() {
+    const el = document.getElementById("dg-timer");
+    if (!el) return;
+    const st = gameState;
+    if ((st.status !== "drawing" && st.status !== "picking") || !turnEndsLocal) { setText(el, ""); return; }
+    const left = Math.max(0, Math.ceil((turnEndsLocal - Date.now()) / 1000));
+    setText(el, left + "s");
+    el.classList.toggle("low", left <= 10 && st.status === "drawing");
+    if (st.status === "drawing" && left <= 5 && left > 0 && el._lastTick !== left) { el._lastTick = left; playTimerTick(); }
+  }
+  setInterval(tickUI, 500);
+
+  /* ---------- Results ---------- */
+  let confettiFor = null;
+  function renderResults() {
+    const st = gameState;
+    const list = Object.values(st.players).sort((a, b) => b.score - a.score);
+    const top = list.length ? list[0].score : 0;
+    const winners = list.filter(p => p.score === top && top > 0);
+    setText(document.getElementById("res-title"), winners.length ? (winners.length > 1 ? "It's a tie!" : `${winners[0].name} wins!`) : "Game over");
+    setText(document.getElementById("res-sub"), `${st.laps} laps · ${list.length} players`);
+    let h = "";
+    let place = 0, prev = null;
+    list.forEach((p, i) => {
+      if (p.score !== prev) { place = i + 1; prev = p.score; }
+      const medal = place === 1 ? "🥇" : place === 2 ? "🥈" : place === 3 ? "🥉" : place + ".";
+      h += `<div class="rank-row ${place === 1 && top > 0 ? "first" : ""}"><div class="rank-n">${medal}</div><div class="rank-name">${escapeHTML(p.name)}${p.id === clientId ? ' <span class="tag you">You</span>' : ""}</div><div class="rank-score">${p.score}</div></div>`;
+    });
+    setHTML(document.getElementById("res-list"), h);
+
+    let a = "";
+    if (isHost()) {
+      a += `<button class="btn-primary" onclick="sendAction({kind:'NEW_GAME'})"><span>Play Again ↺</span></button>`;
+      a += `<div class="center" style="margin-top:10px"><button class="btn-sec" onclick="sendAction({kind:'RETURN_TO_LOBBY'})">Back to Lobby</button></div>`;
+    } else {
+      a += `<p class="hint center">Waiting for the host to start a rematch...</p>`;
+    }
+    a += `<div class="center" style="margin-top:14px"><button class="btn-sec" onclick="leaveRoom()">Leave Room</button></div>`;
+    setHTML(document.getElementById("res-actions"), a);
+
+    if (st.gameId && confettiFor !== st.gameId) {
+      confettiFor = st.gameId;
+      if (winners.some(w => w.id === clientId)) { try { launchConfetti(); playVictoryFanfare(); } catch (e) {} }
+    }
+  }
+
+  /* ==========================================================================
+     8. ENTERING / LEAVING ROOMS
+     ========================================================================== */
+  function readName() {
+    const input = document.getElementById("player-name-input");
+    let v = input ? input.value.trim() : "";
+    if (!v) {
+      v = "Player " + Math.floor(100 + Math.random() * 900);
+      if (input) input.value = v;
+    }
+    return v;
+  }
+
+  function enterRoom(code, creator) {
+    initAudio();
+    playerName = readName();
+    try { localStorage.setItem("drawguess_player_name", playerName); } catch (e) {}
+    resetForRoom(code);
+    joined = true;
+    try { sessionStorage.setItem("drawguess_session", JSON.stringify({ room: code, name: playerName })); } catch (e) {}
+    if (creator) { hostId = clientId; hasSynced = true; }
+    myRosterEntry();
+    document.getElementById("lobby-room-code-display").innerText = code;
+    document.getElementById("hud-room-code-text").innerText = `ROOM: ${code}`;
+    renderAll();
+    connectToRoom(code);
+  }
+
+  function resetForRoom(code) {
+    teardownClient();
+    currentRoom = code;
+    roomRoster = {};
+    hostId = null;
+    hasSynced = false;
+    hadState = false;
+    gameState = freshState();
+    gameState.room = code;
+    turnEndsLocal = 0;
+    lastChatSeen = null;
+    lastTurnSeen = null;
+    secret = { n: 0, choices: [], word: "", revealOrder: [], revealed: [], since: 0 };
+    myChoices = { n: 0, choices: [] };
+    myWord = { n: 0, word: "" };
+    resetCanvasFor(0);
+  }
+
+  function createRoom() {
+    enterRoom("ART-" + Math.floor(100 + Math.random() * 900), true);
+  }
+
+  function joinEnteredRoom() {
+    const codeInput = document.getElementById("room-code-input");
+    const code = codeInput ? codeInput.value.trim().toUpperCase() : "";
+    if (!code) {
+      showToast("Please enter a room code.");
+      if (codeInput) codeInput.focus();
+      return;
+    }
+    enterRoom(code, false);
+  }
+
+  function leaveRoom() {
+    if (isConnected) publishMessage({ type: "PLAYER_LEAVE", playerId: clientId });
+    joined = false;
+    teardownClient();
+    currentRoom = null;
+    roomRoster = {};
+    hostId = null;
+    hasSynced = false;
+    hadState = false;
+    gameState = freshState();
+    resetCanvasFor(0);
+    try { sessionStorage.removeItem("drawguess_session"); } catch (e) {}
+    document.getElementById("hud-room-code-text").innerText = "No Room";
+    setStatusDot(false);
+    renderAll();
+  }
+
+  function shareLink(evt) {
+    if (!currentRoom) return;
+    copyRoomLink(currentRoom, "Draw & Guess", evt);
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    initCanvas();
+    const nameInput = document.getElementById("player-name-input");
+    const codeInput = document.getElementById("room-code-input");
+    const guessInput = document.getElementById("dg-guess-input");
+    if (nameInput) nameInput.value = "";
+    if (guessInput) {
+      guessInput.disabled = true;
+      document.getElementById("dg-guess-btn").disabled = true;
+      guessInput.addEventListener("keydown", (e) => { if (e.key === "Enter") submitGuess(); });
+    }
+    [nameInput, codeInput].forEach(inp => {
+      if (inp) {
+        inp.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            if (codeInput && codeInput.value.trim()) joinEnteredRoom();
+            else createRoom();
+          }
+        });
+      }
+    });
+
+    // Auto-rejoin after a reload in the same tab
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem("drawguess_session") || "null"); } catch (e) {}
+    const roomParam = new URLSearchParams(window.location.search).get("room");
+    if (saved && saved.room && saved.name && (!roomParam || roomParam.trim().toUpperCase() === saved.room)) {
+      if (nameInput) nameInput.value = saved.name;
+      enterRoom(saved.room, false);
+      return;
+    }
+
+    try { if (nameInput && playerName) nameInput.value = playerName; } catch (e) {}
+    if (roomParam) {
+      const formatted = roomParam.trim().toUpperCase();
+      if (codeInput) codeInput.value = formatted;
+      const subtitle = document.querySelector("#landing-screen .lobby-subtitle");
+      if (subtitle) {
+        subtitle.innerHTML = `You've been invited to join room <strong style="color: #FFD60A; font-size: 1.15rem; letter-spacing: 0.05em;">${escapeHTML(formatted)}</strong>!<br>Enter your name below to join.`;
+      }
+      if (nameInput) setTimeout(() => nameInput.focus(), 250);
+    }
+  });
+</script>
+</body>
+</html>

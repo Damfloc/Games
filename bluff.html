@@ -1,0 +1,1635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Bluff Trivia - Online Bluffing Trivia Game for 3-8 Players</title>
+<meta name="description" content="Play Bluff Trivia online with friends! Write fake answers to obscure trivia, fool your friends, and spot the real answer. Free bluffing party game for 3 to 8 players.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="manifest" href="site.webmanifest">
+<meta name="theme-color" content="#0f1015">
+
+<!-- Open Graph / Social Previews -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Bluff Trivia - Join Room">
+<meta property="og:description" content="You've been invited to Bluff Trivia! Write fake answers and fool your friends.">
+<meta property="og:image" content="favicon.svg">
+
+<!-- Twitter Card -->
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Bluff Trivia - Join Room">
+<meta name="twitter:description" content="Play Bluff Trivia with 3 to 8 friends on any phone or desktop!">
+<meta name="twitter:image" content="favicon.svg">
+
+<!-- iOS Mobile Web App -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bluff Trivia">
+
+<!-- Paho MQTT for Serverless Real-Time WebSockets on GitHub Pages -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
+
+<!-- Shared Design System -->
+<link rel="stylesheet" href="css/common.css">
+
+<!-- Shared Modular Libraries -->
+<script src="js/shared/ui.js"></script>
+<script src="js/shared/audio.js"></script>
+<script src="js/shared/network.js"></script>
+<script src="js/bluff-data.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+
+  :root {
+    --bg-dark: #0f1015;
+    --card-bg: #181a22;
+    --card-border: rgba(255, 255, 255, 0.08);
+    --accent: #bf5af2;
+    --accent-dim: rgba(191, 90, 242, 0.18);
+    --cyan: #00f2fe;
+    --gold: #FFD60A;
+    --green: #30d158;
+    --red: #ff453a;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg-dark);
+    color: #f5f5f7;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+    overflow-x: hidden;
+  }
+  html, body { overflow-anchor: none; }
+
+  /* Top Navigation Strip */
+  .top-navbar {
+    width: 100%; max-width: 1100px; height: 56px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(10, 11, 16, 0.85); backdrop-filter: blur(12px);
+    position: sticky; top: 0; z-index: 200;
+  }
+  .nav-brand {
+    display: flex; align-items: center; gap: 8px;
+    font-weight: 800; font-size: 1.1rem; letter-spacing: -0.02em;
+    color: #fff; text-decoration: none;
+  }
+  .nav-controls { display: flex; align-items: center; gap: 8px; }
+  .nav-pill-btn {
+    padding: 6px 12px; font-size: 0.8rem; font-weight: 600; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08); color: #a1a1a6;
+    border: 1px solid rgba(255, 255, 255, 0.12); cursor: pointer; text-decoration: none;
+    display: inline-flex; align-items: center; gap: 5px; transition: all 0.2s;
+  }
+  .nav-pill-btn:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+  .network-status-dot {
+    width: 8px; height: 8px; border-radius: 50%; display: inline-block;
+    background: #32d74b; box-shadow: 0 0 8px #32d74b;
+  }
+  .network-status-dot.disconnected { background: #ff453a; box-shadow: 0 0 8px #ff453a; }
+
+  /* Screens */
+  .screen {
+    display: none; flex-direction: column; align-items: center;
+    width: 100%; max-width: 1080px; padding: 10px 16px 40px;
+    animation: fadeIn 0.2s ease-out;
+  }
+  .screen.active { display: flex; }
+  @media (max-width: 600px) { .screen { padding: 6px 8px 24px; } }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Landing */
+  .lobby-card {
+    background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 24px;
+    padding: 36px 28px; max-width: 480px; width: 100%; text-align: center;
+    box-shadow: 0 20px 48px rgba(0,0,0,0.5); margin-top: 20px;
+  }
+  @media (max-width: 400px) { .lobby-card { padding: 28px 18px; } }
+  .lobby-title { font-size: 2.2rem; font-weight: 800; margin-bottom: 8px; }
+  .lobby-subtitle { color: #8e8e93; font-size: 0.95rem; margin-bottom: 28px; line-height: 1.5; }
+  .input-group { display: flex; flex-direction: column; gap: 8px; text-align: left; margin-bottom: 18px; }
+  .input-label { font-size: 0.85rem; font-weight: 700; color: #a1a1a6; text-transform: uppercase; letter-spacing: 0.05em; }
+  .text-input {
+    background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 12px; padding: 14px 16px; color: #fff; font-size: 1.05rem; font-weight: 600;
+    outline: none; transition: border-color 0.2s; width: 100%; user-select: text; -webkit-user-select: text;
+  }
+  .text-input:focus { border-color: var(--accent); }
+  .btn-primary {
+    width: 100%; padding: 15px; font-size: 1.1rem; font-weight: 700;
+    background: var(--accent); color: white; border: none; border-radius: 14px; cursor: pointer;
+    box-shadow: 0 8px 24px rgba(191, 90, 242, 0.3); transition: all 0.2s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .btn-primary:hover { background: #a843dd; transform: translateY(-2px); }
+  .btn-primary:active { transform: scale(0.98); }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+  .btn-sec {
+    padding: 11px 16px; font-size: 0.92rem; font-weight: 700; color: #fff;
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 12px; cursor: pointer; transition: all 0.2s;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .btn-sec:hover { background: rgba(255,255,255,0.16); }
+  .btn-sec:disabled { opacity: 0.4; cursor: not-allowed; }
+  .divider { display: flex; align-items: center; text-align: center; margin: 20px 0; color: #555; font-size: 0.85rem; font-weight: 600; }
+  .divider::before, .divider::after { content: ''; flex: 1; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+  .divider span { padding: 0 12px; }
+
+  /* Cards / panels */
+  .panel {
+    background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 18px;
+    padding: 14px; width: 100%;
+  }
+  .panel-title { font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #8e8e93; margin-bottom: 10px; }
+  .stack { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 640px; }
+  .center { text-align: center; }
+
+  /* Lobby */
+  .room-code-display {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: var(--accent-dim); border: 1px dashed rgba(191, 90, 242, 0.5);
+    border-radius: 14px; padding: 12px 16px; width: 100%;
+  }
+  .room-code-val { font-size: 1.7rem; font-weight: 800; letter-spacing: 0.1em; color: #fff; font-family: monospace; }
+  .pill-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pill {
+    padding: 9px 14px; border-radius: 999px; font-size: 0.88rem; font-weight: 700; cursor: pointer;
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); color: #c7c7cc;
+  }
+  .pill.on { background: var(--accent-dim); border-color: var(--accent); color: #fff; }
+  .pill.ro { cursor: default; }
+  .setting-row { margin-bottom: 12px; }
+  .setting-label { font-size: 0.8rem; font-weight: 700; color: #a1a1a6; margin-bottom: 6px; }
+  .roster-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.06); margin-bottom: 8px;
+  }
+  .rname { font-weight: 700; overflow-wrap: anywhere; min-width: 0; }
+  .tag { font-size: 0.68rem; font-weight: 800; padding: 2px 7px; border-radius: 999px; margin-left: 6px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .tag.host { background: rgba(255,214,10,0.18); color: var(--gold); }
+  .tag.you { background: rgba(0,242,254,0.15); color: var(--cyan); }
+  .tag.off { background: rgba(255,69,58,0.18); color: #ff6961; }
+  .tag.spec { background: rgba(255,255,255,0.1); color: #c7c7cc; }
+  .hint { color: #8e8e93; font-size: 0.85rem; line-height: 1.45; }
+  .hint.warn { color: var(--gold); }
+
+  /* Game: fixed-height regions so nothing jumps */
+  .banner {
+    width: 100%; text-align: center; padding: 10px 14px; border-radius: 16px; font-weight: 800; font-size: 1.05rem;
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+    min-height: 76px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .banner.todo { background: rgba(48,209,88,0.12); border-color: rgba(48,209,88,0.5); animation: glow 1.8s ease-in-out infinite; }
+  @keyframes glow { 50% { box-shadow: 0 0 18px rgba(48,209,88,0.35); } }
+  .banner.dbl { background: linear-gradient(135deg, rgba(255,214,10,0.14), rgba(255,149,0,0.08)); border-color: rgba(255,214,10,0.55); }
+  .banner .sub { font-size: 0.82rem; font-weight: 600; color: #a1a1a6; margin-top: 4px; min-height: 1.2em; }
+  .timer { color: var(--gold); font-variant-numeric: tabular-nums; margin-left: 8px; display: inline-block; min-width: 2.4em; text-align: left; }
+  .dbl-tag { color: var(--gold); font-weight: 900; }
+
+  .qpanel { min-height: 118px; display: flex; flex-direction: column; justify-content: center; text-align: center; }
+  .q-round { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-bottom: 8px; }
+  .q-text { font-size: 1.2rem; font-weight: 800; line-height: 1.35; overflow-wrap: anywhere; }
+  @media (max-width: 400px) { .q-text { font-size: 1.05rem; } }
+
+  .mainpanel { min-height: 350px; }
+  .actions { min-height: 56px; width: 100%; display: flex; align-items: center; justify-content: center; }
+  .actions .btn-primary { max-width: 340px; }
+
+  .write { display: flex; flex-direction: column; gap: 12px; }
+  .write .hint { min-height: 2.6em; }
+  .write .hint.err { color: #ff6961; font-weight: 700; }
+  .write .hint.ok { color: var(--green); font-weight: 700; }
+  .watch { display: flex; align-items: center; justify-content: center; min-height: 200px; text-align: center; }
+
+  .opt {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%;
+    padding: 13px 14px; margin-bottom: 9px; border-radius: 14px; text-align: left; cursor: pointer;
+    background: rgba(255,255,255,0.05); border: 2px solid rgba(255,255,255,0.1);
+    color: #f5f5f7; font-size: 1rem; font-weight: 700; min-height: 50px; overflow-wrap: anywhere;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .opt:hover:not(:disabled) { background: rgba(255,255,255,0.1); }
+  .opt.sel { border-color: var(--accent); background: var(--accent-dim); }
+  .opt.mine { opacity: 0.5; cursor: not-allowed; border-style: dashed; }
+  .opt:disabled { cursor: default; }
+  .opt .otag { font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent); white-space: nowrap; }
+  .opt.mine .otag { color: #a1a1a6; }
+
+  /* Reveal cards */
+  .rcard {
+    padding: 11px 14px; margin-bottom: 9px; border-radius: 14px; min-height: 92px;
+    background: rgba(255,255,255,0.04); border: 2px solid rgba(255,255,255,0.08);
+    transition: background 0.3s, border-color 0.3s, opacity 0.3s;
+  }
+  .rcard .rtext { font-size: 1.02rem; font-weight: 800; overflow-wrap: anywhere; }
+  .rcard .rdet { margin-top: 6px; font-size: 0.82rem; line-height: 1.4; color: #c7c7cc; min-height: 2.8em; }
+  .rcard .rdet b { color: #fff; }
+  .rcard.hid { opacity: 0.55; }
+  .rcard.fake { background: rgba(255,69,58,0.1); border-color: rgba(255,69,58,0.4); opacity: 1; }
+  .rcard.truth { background: rgba(48,209,88,0.14); border-color: rgba(48,209,88,0.8); opacity: 1; }
+  .rcard.cur { animation: popin 0.5s cubic-bezier(.3,1.6,.5,1); }
+  .rcard.truth.cur { box-shadow: 0 0 26px rgba(48,209,88,0.45); }
+  @keyframes popin { 0% { transform: scale(0.94); } 100% { transform: scale(1); } }
+
+  /* Player chips */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; min-height: 96px; align-content: flex-start; }
+  .chip {
+    display: flex; flex-direction: column; gap: 2px; padding: 7px 11px; border-radius: 12px; min-width: 96px; max-width: 48%; flex: 1 1 96px;
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); height: 56px; justify-content: center;
+  }
+  .chip.me { border-color: var(--cyan); }
+  .chip.done { background: rgba(48,209,88,0.1); border-color: rgba(48,209,88,0.45); }
+  .chip.away { opacity: 0.4; }
+  .chip .cn { font-size: 0.84rem; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip .cs { font-size: 0.74rem; font-weight: 700; color: #a1a1a6; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .chip .cs .gain { color: var(--green); }
+
+  /* Results */
+  .podium-row {
+    display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; margin-bottom: 8px;
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08);
+  }
+  .podium-row.first { background: linear-gradient(135deg, rgba(255,214,10,0.18), rgba(255,149,0,0.1)); border-color: rgba(255,214,10,0.6); }
+  .podium-row .pr { font-size: 1.4rem; width: 2em; text-align: center; }
+  .podium-row .pn { flex: 1; font-weight: 800; overflow-wrap: anywhere; min-width: 0; }
+  .podium-row .ps { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--gold); }
+  .winner-banner { font-size: 1.4rem; padding: 18px 14px; }
+
+  #confetti-canvas { position: fixed; inset: 0; pointer-events: none; z-index: 999; }
+  .toast-pop {
+    position: fixed; top: 40%; left: 50%; transform: translate(-50%, -50%) scale(0.6); z-index: 410; pointer-events: none;
+    padding: 14px 26px; border-radius: 20px; text-align: center; font-weight: 900; font-size: 1.5rem; letter-spacing: 0.06em;
+    background: rgba(30, 14, 40, 0.94); border: 2px solid var(--accent); box-shadow: 0 0 40px rgba(191,90,242,0.5); color: #e5b8fb;
+    opacity: 0; transition: opacity 0.25s, transform 0.35s cubic-bezier(.3,1.6,.5,1);
+  }
+  .toast-pop.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .banner.todo, .rcard.cur { animation: none !important; }
+    .toast-pop { transition: opacity 0.2s; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="confetti-canvas"></canvas>
+<div id="toast-pop" class="toast-pop" aria-live="polite"></div>
+
+<!-- Top Navbar Strip -->
+<nav class="top-navbar">
+  <a href="index.html" class="nav-brand">
+    <span>🎭</span>
+    <span>BLUFF TRIVIA</span>
+  </a>
+  <div class="nav-controls">
+    <div style="display: flex; align-items: center; gap: 6px; font-size: 0.78rem; color: #8e8e93; cursor: pointer;" onclick="shareLink(event)" title="Click to copy invite link">
+      <span class="network-status-dot disconnected" id="hud-status-dot"></span>
+      <span id="hud-room-code-text">No Room</span>
+    </div>
+    <button class="nav-pill-btn" onclick="toggleMute()" id="sound-btn">🔊</button>
+    <a href="index.html" class="nav-pill-btn">← Hub</a>
+  </div>
+</nav>
+
+<!-- SCREEN 1: LANDING -->
+<div id="landing-screen" class="screen active">
+  <div class="lobby-card">
+    <span style="font-size: 3.5rem; margin-bottom: 8px; display: block;">🎭</span>
+    <h1 class="lobby-title">Bluff Trivia</h1>
+    <p class="lobby-subtitle">
+      Everyone writes a believable fake answer to an obscure question. Then everyone hunts for the truth. Fool your friends to score! 3 to 8 players.
+    </p>
+
+    <div class="input-group">
+      <label class="input-label">Your Name</label>
+      <input type="text" class="text-input" id="player-name-input" placeholder="Enter your name" maxlength="16" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false">
+    </div>
+
+    <button class="btn-primary" onclick="createRoom()"><span>Create New Room</span></button>
+
+    <div class="divider"><span>OR JOIN AN EXISTING ROOM</span></div>
+
+    <div class="input-group">
+      <label class="input-label">Room Code</label>
+      <input type="text" class="text-input" id="room-code-input" placeholder="ROOM CODE" maxlength="12" style="text-transform: uppercase;" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+    </div>
+
+    <button class="btn-primary" style="background: rgba(255,255,255,0.12); box-shadow: none;" onclick="joinEnteredRoom()"><span>Enter Room →</span></button>
+  </div>
+</div>
+
+<!-- SCREEN 2: LOBBY -->
+<div id="lobby-screen" class="screen">
+  <div class="stack">
+    <div class="room-code-display">
+      <div>
+        <div style="font-size: 0.72rem; text-transform: uppercase; color: var(--accent); font-weight: 800; letter-spacing: 0.06em;">Room Code</div>
+        <div class="room-code-val" id="lobby-room-code-display">----</div>
+      </div>
+      <button class="btn-sec" onclick="shareLink(event)"><span>🔗 Share Link</span></button>
+    </div>
+    <div class="panel" id="lobby-settings"></div>
+    <div class="panel">
+      <div class="panel-title" id="lobby-count-title">Players</div>
+      <div id="lobby-roster"></div>
+    </div>
+    <div id="lobby-actions"></div>
+    <div class="center"><button class="btn-sec" onclick="leaveRoom()">Leave Room</button></div>
+  </div>
+</div>
+
+<!-- SCREEN 3: GAME -->
+<div id="game-screen" class="screen">
+  <div class="stack">
+    <div class="banner" id="g-banner"></div>
+    <div class="panel qpanel" id="g-question"></div>
+    <div class="panel mainpanel" id="g-main"></div>
+    <div class="actions" id="g-actions"></div>
+    <div class="panel">
+      <div class="panel-title">Scores</div>
+      <div class="chips" id="g-players"></div>
+    </div>
+    <div class="center"><button class="btn-sec" onclick="leaveRoom()">Leave Room</button></div>
+  </div>
+</div>
+
+<!-- SCREEN 4: RESULTS -->
+<div id="results-screen" class="screen">
+  <div class="stack">
+    <div class="banner over winner-banner" id="r-banner"></div>
+    <div class="panel">
+      <div class="panel-title">Final Standings</div>
+      <div id="r-board"></div>
+    </div>
+    <div id="r-actions"></div>
+    <div class="center"><button class="btn-sec" onclick="leaveRoom()">Leave Room</button></div>
+  </div>
+</div>
+
+<script>
+  /* ==========================================================================
+     1. CONSTANTS & HELPERS
+     ========================================================================== */
+  const HEARTBEAT_MS = 5000;
+  const STALE_MS = 17000;        // presence timeout: a silent player is dropped from the roster
+  const MIN_PLAYERS = 3;
+  const MAX_PLAYERS = 8;
+  const MAX_FAKE_LEN = 40;
+  const LEAD_MS = 1500;          // drumroll before the first reveal
+  const STEP_MS = 3200;          // time per revealed answer
+  const REVEAL_HOLD_MS = 9000;   // pause after the last reveal before the next round starts
+  const PTS_TRUTH = 1000;
+  const PTS_FOOL = 500;
+  const ROUND_CHOICES = [5, 7, 10];
+  const WRITE_CHOICES = [45, 60, 90];
+  const VOTE_CHOICES = [20, 30, 45];
+
+  function escapeHTML(str) {
+    if (str === null || str === undefined) return "";
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+
+  function toggleMute() {
+    const muted = toggleAudioMuted();
+    document.getElementById("sound-btn").innerText = muted ? "🔇" : "🔊";
+  }
+
+  function makeRandomId(prefix) {
+    return prefix + Math.random().toString(36).substring(2, 9) + Date.now().toString(36).substring(4);
+  }
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+  function hashStr(s) {
+    let h = 5381;
+    for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+    return h;
+  }
+
+  // Answer comparison helpers (used by the host to reject fakes that are too close to the truth, and to merge duplicates)
+  function normAnswer(s) {
+    let n = String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+      .replace(/&/g, " and ").replace(/[^\p{L}\p{N} ]/gu, " ").replace(/\s+/g, " ").trim();
+    n = n.replace(/^(the|a|an) /, "");
+    n = n.replace(/ /g, "");
+    return n || String(s || "").trim().toLowerCase();
+  }
+  function editDistance(a, b) {
+    if (a === b) return 0;
+    const m = a.length, n = b.length;
+    if (Math.abs(m - n) > 3) return 99;
+    let prev = []; for (let j = 0; j <= n; j++) prev[j] = j;
+    for (let i = 1; i <= m; i++) {
+      const cur = [i];
+      for (let j = 1; j <= n; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      }
+      prev = cur;
+    }
+    return prev[n];
+  }
+  function isCloseNorm(a, b) {
+    if (a === b) return true;
+    const len = Math.max(a.length, b.length);
+    const thr = len >= 9 ? 2 : len >= 5 ? 1 : 0;
+    return thr > 0 && editDistance(a, b) <= thr;
+  }
+  // Every option is shown in the same capitalisation so the real answer can't be spotted by its styling
+  function displayAnswer(s) {
+    return String(s || "").toLowerCase().replace(/(^|[\s\-("])([^\s\-("])/g, (m, a, b) => a + b.toUpperCase());
+  }
+  function cleanText(t) {
+    return String(t || "").replace(/\s+/g, " ").trim().replace(/[.!?]+$/, "").slice(0, MAX_FAKE_LEN).trim();
+  }
+
+  /* ==========================================================================
+     2. IDENTITY, ROOM & GAME STATE
+     ========================================================================== */
+  let client = null;
+  let currentRoom = null;
+  let isConnected = false;
+  let isConnecting = false;
+  let connectionGen = 0;
+  let reconnectTimer = null;
+  let subscribedTopic = null;
+  let connectingRoom = null;
+  let joined = false;
+
+  // Per-tab identity (sessionStorage survives reloads of this tab but is not shared between tabs)
+  let clientId;
+  try {
+    clientId = sessionStorage.getItem("bluff_tab_client_id");
+    if (!clientId) {
+      clientId = makeRandomId("client_");
+      sessionStorage.setItem("bluff_tab_client_id", clientId);
+    }
+  } catch (e) {
+    clientId = makeRandomId("client_");
+  }
+  let playerName = "";
+  try { playerName = localStorage.getItem("bluff_player_name") || ""; } catch (e) {}
+
+  // Roster: { [clientId]: { id, name } }
+  let roomRoster = {};
+  const lastSeen = {};
+  let hostId = null;
+  let hasSynced = false;
+  let syncWaitTimer = null;
+  function isHost() { return hostId === clientId; }
+
+  function freshState() {
+    return {
+      room: "", gameId: null,
+      status: "lobby",       // 'lobby' | 'write' | 'vote' | 'reveal' | 'over'
+      rounds: 7,
+      writeSecs: 60,
+      voteSecs: 30,
+      players: {},           // { id: { id, name, score } }
+      order: [],             // ids of the people playing this game
+      round: 0,
+      mult: 1,               // 2 on the last round
+      q: "",
+      qKey: "",              // changes every time a question starts
+      phaseEnds: 0,          // host-clock timestamp
+      hostNow: 0,
+      submitted: {},         // { id: true } who has locked in a fake (never the text)
+      voted: {},             // { id: true } who has voted (never the choice)
+      options: [],           // [{ id, text }] shuffled; NO flag saying which is true
+      rev: null,             // reveal data, only present after voting has closed
+      revealAt: 0,
+      nextAt: 0,
+      usedH: [],             // hashes of questions already asked
+      notice: "",
+      winners: []
+    };
+  }
+  let gameState = freshState();
+  let clockOff = 0;            // host clock minus our clock
+  function loc(ts) { return ts ? ts - clockOff : 0; }   // host timestamp -> this device's clock
+
+  // Host-only secrets: never broadcast until the reveal
+  let priv = null;             // { key, truth, truthN, alts, fakes:{id:text}, votes:{id:optId}, opts:[{id,text,authors,truth,voters}] }
+
+  // Local (per-device) round state
+  let myFake = "";
+  let fakeMsg = "";
+  let fakeMsgKind = "";
+  let myVote = "";
+  let myOptIds = [];
+  let myOptsKey = "";
+  let lastMineReq = 0;
+  let localKey = "";
+  let lastRevStep = -9;
+  let lastStatus = "";
+  let confettiFor = null;
+  let lastTickSec = -1;
+
+  /* ==========================================================================
+     3. NETWORKING (MQTT room, presence, host authority)
+     ========================================================================== */
+  function roomTopic() { return `damfloc/bluff/${currentRoom}`; }
+
+  function teardownClient() {
+    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+    const old = client;
+    client = null;
+    isConnected = false;
+    if (!old) return;
+    old.onConnectionLost = function() {};
+    old.onMessageArrived = function() {};
+    try {
+      if (old.isConnected()) {
+        if (subscribedTopic) { try { old.unsubscribe(subscribedTopic); } catch (e) {} }
+        old.disconnect();
+      }
+    } catch (e) {}
+    subscribedTopic = null;
+  }
+
+  function scheduleReconnect(delay) {
+    if (reconnectTimer) clearTimeout(reconnectTimer);
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      if (currentRoom && joined && !isConnected && !isConnecting) connectToRoom(currentRoom);
+    }, delay);
+  }
+
+  function setStatusDot(ok) {
+    const d = document.getElementById("hud-status-dot");
+    if (d) d.className = "network-status-dot" + (ok ? "" : " disconnected");
+  }
+
+  function connectToRoom(roomCode) {
+    initAudio();
+    const newRoom = roomCode.toUpperCase().trim();
+    if (isConnecting && connectingRoom === newRoom) return;
+    if (client && isConnected && client.isConnected() && subscribedTopic === `damfloc/bluff/${newRoom}`) return;
+
+    teardownClient();
+    currentRoom = newRoom;
+    gameState.room = currentRoom;
+    document.getElementById("hud-room-code-text").innerText = `ROOM: ${currentRoom}`;
+    document.getElementById("lobby-room-code-display").innerText = currentRoom;
+    setStatusDot(false);
+
+    try {
+      if (typeof Paho !== "undefined" && Paho.MQTT) {
+        const gen = ++connectionGen;
+        isConnecting = true;
+        connectingRoom = currentRoom;
+        // Unique MQTT connection id per attempt so a stale session never kicks us off
+        const c = new Paho.MQTT.Client("broker.emqx.io", 8084, "/mqtt", clientId + "_" + Math.random().toString(36).substring(2, 8));
+        client = c;
+        c.onConnectionLost = (resp) => { if (gen === connectionGen) onConnectionLost(resp); };
+        c.onMessageArrived = (msg) => { if (gen === connectionGen) onMessageArrived(msg); };
+
+        const will = new Paho.MQTT.Message(JSON.stringify({
+          type: "PLAYER_LEAVE", room: currentRoom, senderId: clientId, playerId: clientId,
+          msgId: `${clientId}_will_${Date.now()}`
+        }));
+        will.destinationName = roomTopic();
+        will.qos = 0;
+
+        c.connect({
+          useSSL: true,
+          timeout: 5,
+          keepAliveInterval: 30,
+          cleanSession: true,
+          willMessage: will,
+          onSuccess: () => {
+            if (gen !== connectionGen) return;
+            isConnecting = false;
+            onConnectSuccess();
+          },
+          onFailure: (err) => {
+            if (gen !== connectionGen) return;
+            isConnecting = false;
+            onConnectFailure(err);
+          }
+        });
+      } else {
+        console.warn("Paho MQTT library not ready yet.");
+        scheduleReconnect(1500);
+      }
+    } catch (e) {
+      isConnecting = false;
+      console.warn("MQTT connection error:", e);
+    }
+  }
+
+  function myRosterEntry() {
+    if (!roomRoster[clientId]) {
+      roomRoster[clientId] = { id: clientId, name: playerName };
+    }
+    roomRoster[clientId].name = playerName;
+    return roomRoster[clientId];
+  }
+
+  function onConnectSuccess() {
+    isConnected = true;
+    setStatusDot(true);
+    subscribedTopic = roomTopic();
+    client.subscribe(subscribedTopic, { qos: 1 });
+
+    const me = myRosterEntry();
+    lastSeen[clientId] = Date.now();
+
+    publishMessage({ type: "PLAYER_JOIN", player: me });
+    publishMessage({ type: "REQUEST_SYNC" });
+
+    // If no host answers shortly, we are alone in the room: become host.
+    if (!hasSynced && !isHost()) {
+      if (syncWaitTimer) clearTimeout(syncWaitTimer);
+      syncWaitTimer = setTimeout(() => {
+        syncWaitTimer = null;
+        if (!hasSynced && (!hostId || !roomRoster[hostId] || hostId === clientId)) {
+          hostId = clientId;
+          hasSynced = true;
+          renderAll();
+        }
+      }, 2500);
+    } else if (isHost()) {
+      broadcastState(null);
+    }
+    renderAll();
+  }
+
+  function onConnectFailure() {
+    isConnected = false;
+    setStatusDot(false);
+    scheduleReconnect(2000);
+  }
+
+  function onConnectionLost() {
+    isConnected = false;
+    subscribedTopic = null;
+    setStatusDot(false);
+    scheduleReconnect(1200);
+  }
+
+  function checkAndRestoreConnection() {
+    if (!currentRoom || !joined || isConnecting) return;
+    if (!isConnected || !client || (typeof client.isConnected === "function" && !client.isConnected())) {
+      connectToRoom(currentRoom);
+    } else {
+      publishMessage({ type: "PLAYER_JOIN", player: myRosterEntry() });
+      publishMessage({ type: "REQUEST_SYNC" });
+    }
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") checkAndRestoreConnection();
+  });
+  window.addEventListener("focus", checkAndRestoreConnection);
+  window.addEventListener("pageshow", checkAndRestoreConnection);
+  window.addEventListener("pagehide", () => {
+    // A reload keeps the room in sessionStorage, so we rejoin as the same player.
+    if (isConnected && joined) publishMessage({ type: "PLAYER_LEAVE", playerId: clientId });
+  });
+
+  // Heartbeat + stale-player pruning
+  setInterval(() => {
+    if (!currentRoom || !isConnected || !joined) return;
+    lastSeen[clientId] = Date.now();
+    publishMessage({ type: "HEARTBEAT", player: myRosterEntry(), hostId: isHost() ? clientId : undefined });
+    pruneStalePlayers();
+  }, HEARTBEAT_MS);
+
+  function removePlayer(id) {
+    if (!id || id === clientId || !roomRoster[id]) return false;
+    delete roomRoster[id];
+    delete lastSeen[id];
+    return true;
+  }
+
+  function pruneStalePlayers() {
+    const now = Date.now();
+    let changed = false;
+    Object.keys(roomRoster).forEach(id => {
+      if (id === clientId) return;
+      if (!lastSeen[id]) lastSeen[id] = now;
+      if (now - lastSeen[id] > STALE_MS) changed = removePlayer(id) || changed;
+    });
+    if (changed) onRosterChanged();
+  }
+
+  // If we become host, our copy of the host-clock timestamps must be re-expressed on our own clock
+  function rebaseTimes() {
+    const st = gameState;
+    st.phaseEnds = loc(st.phaseEnds);
+    st.revealAt = loc(st.revealAt);
+    st.nextAt = loc(st.nextAt);
+    clockOff = 0;
+  }
+
+  function electHostIfNeeded() {
+    if (hostId && roomRoster[hostId]) return;
+    if (!hasSynced) return;
+    const ids = Object.keys(roomRoster).sort();
+    hostId = ids[0] || clientId;
+    if (isHost()) {
+      rebaseTimes();
+      broadcastState(null);
+    }
+  }
+
+  function onRosterChanged() {
+    electHostIfNeeded();
+    if (isHost()) broadcastState(null);
+    renderAll();
+  }
+
+  const seenMessageIds = new Set();
+
+  function publishMessage(payload) {
+    if (!client || !isConnected) return;
+    try {
+      payload.senderId = clientId;
+      payload.room = currentRoom;
+      payload.msgId = `${clientId}_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+      const message = new Paho.MQTT.Message(JSON.stringify(payload));
+      message.destinationName = roomTopic();
+      message.qos = 1;
+      client.send(message);
+    } catch (e) {}
+  }
+
+  function onMessageArrived(message) {
+    try {
+      handleNetworkMessage(JSON.parse(message.payloadString));
+    } catch (e) {}
+  }
+
+  // Host: broadcast the authoritative roster + game state (no secrets in here)
+  function broadcastState(action) {
+    if (!isHost()) return;
+    gameState.hostNow = Date.now();
+    clockOff = 0;
+    publishMessage({
+      type: "STATE",
+      hostId: clientId,
+      roster: roomRoster,
+      state: gameState,
+      action: action || null
+    });
+  }
+
+  // Host-side: push local changes to everyone and refresh our own UI
+  function commit(action) {
+    broadcastState(action);
+    if (gameState.qKey !== localKey) { localKey = gameState.qKey; resetLocalRound(); }
+    onStatusChanged();
+    renderAll();
+  }
+
+  // Send an action to the host (or process it directly if we are the host)
+  function sendAction(action) {
+    if (isHost()) {
+      hostHandleAction(clientId, action);
+    } else {
+      publishMessage({ type: "ACTION", action });
+    }
+  }
+
+  /* ==========================================================================
+     4. HOST AUTHORITY: ROUNDS, FAKES, VOTES, SCORING
+     ========================================================================== */
+  function presentIds() {
+    return gameState.order.filter(id => !!roomRoster[id]);
+  }
+
+  // The host plays first, then everyone else in join order; only the first MAX_PLAYERS take part
+  function orderedRosterIds() {
+    const ids = Object.keys(roomRoster);
+    return ids.filter(id => id === hostId).concat(ids.filter(id => id !== hostId));
+  }
+
+  function startGame() {
+    const st = gameState;
+    const chosen = orderedRosterIds().slice(0, MAX_PLAYERS);
+    st.players = {};
+    st.order = chosen;
+    chosen.forEach(id => { st.players[id] = { id, name: roomRoster[id].name, score: 0 }; });
+    st.gameId = makeRandomId("g_");
+    st.round = 0;
+    st.winners = [];
+    st.notice = "";
+    beginRound(true);
+  }
+
+  function pickQuestion() {
+    const bank = (typeof BLUFF_QUESTIONS !== "undefined" && BLUFF_QUESTIONS.length) ? BLUFF_QUESTIONS : [];
+    if (!bank.length) return { q: "Question bank failed to load.", a: "Reload the page", alts: [] };
+    let pool = bank.filter(x => !gameState.usedH.includes(hashStr(x.q)));
+    if (!pool.length) { gameState.usedH = []; pool = bank; }
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  function beginRound(newRound) {
+    const st = gameState;
+    const Q = pickQuestion();
+    if (newRound) { st.round++; st.notice = ""; }
+    st.mult = st.round === st.rounds ? 2 : 1;
+    st.q = Q.q;
+    st.usedH.push(hashStr(Q.q));
+    st.qKey = `${st.gameId}:${st.round}:${Date.now()}`;
+    priv = {
+      key: st.qKey,
+      truth: Q.a,
+      truthN: normAnswer(Q.a),
+      alts: (Q.alts || []).map(normAnswer),
+      fakes: {},
+      votes: {},
+      opts: []
+    };
+    st.status = "write";
+    st.submitted = {};
+    st.voted = {};
+    st.options = [];
+    st.rev = null;
+    st.revealAt = 0;
+    st.nextAt = 0;
+    st.phaseEnds = Date.now() + st.writeSecs * 1000;
+  }
+
+  function isTooCloseToTruth(n) {
+    if (!priv) return false;
+    return isCloseNorm(priv.truthN, n) || priv.alts.some(a => isCloseNorm(a, n));
+  }
+
+  function rejectFake(to, reason) {
+    if (to === clientId) { onFakeRejected(reason); return; }
+    publishMessage({ type: "REJECT", to, reason, key: gameState.qKey });
+  }
+
+  function sendMine(pid) {
+    if (!priv) return;
+    const ids = priv.opts.filter(o => o.authors.includes(pid)).map(o => o.id);
+    if (pid === clientId) setMine(gameState.qKey, ids);
+    else publishMessage({ type: "MINE", to: pid, key: gameState.qKey, ids });
+  }
+
+  function endWrite() {
+    const st = gameState;
+    const merged = [];
+    Object.keys(priv.fakes).forEach(pid => {
+      const text = priv.fakes[pid];
+      const n = normAnswer(text);
+      const m = merged.find(x => isCloseNorm(x.n, n));
+      if (m) m.authors.push(pid);
+      else merged.push({ text: displayAnswer(text), n, authors: [pid] });
+    });
+    let opts = merged.map(m => ({ text: m.text, authors: m.authors, truth: false, voters: [] }));
+    opts.push({ text: displayAnswer(priv.truth), authors: [], truth: true, voters: [] });
+    opts = shuffle(opts);
+    opts.forEach((o, i) => { o.id = "o" + i; });
+    priv.opts = opts;
+    st.options = opts.map(o => ({ id: o.id, text: o.text }));
+    st.voted = {};
+    if (merged.length === 0) {
+      // Nobody bluffed: nothing to vote on
+      st.notice = "Nobody wrote a fake answer, so no points this round.";
+      endVote();
+      return;
+    }
+    st.status = "vote";
+    st.phaseEnds = Date.now() + st.voteSecs * 1000;
+    st.order.forEach(id => sendMine(id));
+  }
+
+  function endVote() {
+    const st = gameState;
+    const gains = {};
+    st.order.forEach(id => { gains[id] = 0; });
+    Object.keys(priv.votes).forEach(pid => {
+      const o = priv.opts.find(x => x.id === priv.votes[pid]);
+      if (!o || o.authors.includes(pid) || !st.players[pid]) return;
+      o.voters.push(pid);
+    });
+    priv.opts.forEach(o => {
+      if (o.truth) o.voters.forEach(v => { gains[v] += PTS_TRUTH * st.mult; });
+      else o.authors.forEach(a => { gains[a] += PTS_FOOL * st.mult * o.voters.length; });
+    });
+    Object.keys(gains).forEach(id => { if (st.players[id]) st.players[id].score += gains[id]; });
+
+    // Reveal the least popular fakes first, the truth last
+    const fakes = shuffle(priv.opts.filter(o => !o.truth)).sort((a, b) => a.voters.length - b.voters.length);
+    const truthO = priv.opts.find(o => o.truth);
+    const order = fakes.map(o => o.id).concat([truthO.id]);
+    st.rev = {
+      truthId: truthO.id,
+      answer: truthO.text,
+      opts: priv.opts.map(o => ({ id: o.id, text: o.text, authors: o.authors, voters: o.voters, truth: o.truth })),
+      order,
+      gains
+    };
+    st.status = "reveal";
+    st.revealAt = Date.now() + LEAD_MS;
+    st.nextAt = st.revealAt + STEP_MS * order.length + REVEAL_HOLD_MS;
+    st.phaseEnds = 0;
+    priv = null;
+  }
+
+  function finishGame(note) {
+    const st = gameState;
+    const best = Math.max.apply(null, st.order.map(id => st.players[id].score));
+    st.winners = st.order.filter(id => st.players[id].score === best);
+    st.status = "over";
+    st.phaseEnds = 0; st.revealAt = 0; st.nextAt = 0;
+    if (note) st.notice = note;
+    priv = null;
+  }
+
+  function advanceRound() {
+    const st = gameState;
+    if (st.round >= st.rounds) finishGame("");
+    else beginRound(true);
+    commit(null);
+  }
+
+  function hostTick() {
+    if (!isHost() || !hasSynced || !joined) return;
+    const st = gameState;
+    if (!["write", "vote", "reveal"].includes(st.status)) return;
+    const now = Date.now();
+    const present = presentIds();
+
+    if (present.length < 2) {
+      finishGame("Not enough players are left to continue.");
+      commit(null);
+      return;
+    }
+
+    if (st.status === "write" || st.status === "vote") {
+      // A new host after a failover has no secrets: restart this round with a fresh question
+      if (!priv || priv.key !== st.qKey) {
+        beginRound(false);
+        st.notice = "Host changed, so here is a new question!";
+        commit(null);
+        return;
+      }
+    }
+
+    if (st.status === "write") {
+      const allIn = present.every(id => priv.fakes[id] !== undefined);
+      if (allIn || now >= st.phaseEnds) { endWrite(); commit(null); }
+    } else if (st.status === "vote") {
+      const allIn = present.every(id => st.voted[id]);
+      if (allIn || now >= st.phaseEnds) { endVote(); commit(null); }
+    } else if (st.status === "reveal") {
+      if (now >= st.nextAt) advanceRound();
+    }
+  }
+  setInterval(hostTick, 500);
+
+  function hostHandleAction(senderId, action) {
+    if (!isHost() || !action) return;
+    const sender = roomRoster[senderId];
+    if (!sender) return;
+    const st = gameState;
+    const fromHost = senderId === clientId;
+
+    if (action.kind === "SETTINGS") {
+      if (!fromHost || st.status !== "lobby") return;
+      if (ROUND_CHOICES.includes(action.rounds)) st.rounds = action.rounds;
+      if (WRITE_CHOICES.includes(action.writeSecs)) st.writeSecs = action.writeSecs;
+      if (VOTE_CHOICES.includes(action.voteSecs)) st.voteSecs = action.voteSecs;
+      commit(null);
+      return;
+    }
+    if (action.kind === "START_GAME" || action.kind === "NEW_GAME") {
+      if (!fromHost) return;
+      if (action.kind === "START_GAME" && st.status !== "lobby") return;
+      if (action.kind === "NEW_GAME" && st.status !== "over") return;
+      if (Object.keys(roomRoster).length < MIN_PLAYERS) { showToast(`Need at least ${MIN_PLAYERS} players.`); return; }
+      startGame();
+      commit({ kind: action.kind });
+      return;
+    }
+    if (action.kind === "RETURN_TO_LOBBY") {
+      if (!fromHost) return;
+      const keep = { rounds: st.rounds, writeSecs: st.writeSecs, voteSecs: st.voteSecs, room: st.room, usedH: st.usedH };
+      gameState = freshState();
+      Object.assign(gameState, keep);
+      priv = null;
+      commit(null);
+      return;
+    }
+    if (action.kind === "SUBMIT_FAKE") {
+      if (st.status !== "write" || !st.players[senderId] || !priv) return;
+      if (action.key && action.key !== st.qKey) return;
+      const text = cleanText(action.text);
+      const n = normAnswer(text);
+      if (!text || !n) { rejectFake(senderId, "Type an answer first."); return; }
+      if (isTooCloseToTruth(n)) { rejectFake(senderId, "Too close to the truth. Try again!"); return; }
+      priv.fakes[senderId] = text;
+      st.submitted[senderId] = true;
+      commit(null);
+      return;
+    }
+    if (action.kind === "VOTE") {
+      if (st.status !== "vote" || !st.players[senderId] || !priv) return;
+      if (action.key && action.key !== st.qKey) return;
+      const o = priv.opts.find(x => x.id === action.opt);
+      if (!o || o.authors.includes(senderId)) return;   // no self-votes
+      priv.votes[senderId] = o.id;
+      st.voted[senderId] = true;
+      commit(null);
+      return;
+    }
+    if (action.kind === "REQUEST_MINE") {
+      if (st.status === "vote" && priv && st.players[senderId]) sendMine(senderId);
+      return;
+    }
+    if (action.kind === "NEXT") {
+      if (!fromHost || st.status !== "reveal") return;
+      advanceRound();
+      return;
+    }
+  }
+
+  /* ==========================================================================
+     5. CLIENT: APPLY HOST STATE & MESSAGES
+     ========================================================================== */
+  function setMine(key, ids) {
+    myOptsKey = key;
+    myOptIds = ids || [];
+    renderAll();
+  }
+
+  function onFakeRejected(reason) {
+    fakeMsg = reason || "Try a different answer.";
+    fakeMsgKind = "err";
+    myFake = "";
+    renderAll();
+    const inp = document.getElementById("fake-input");
+    if (inp) inp.focus();
+    playTone(160, 0.3, "sawtooth", 0.2);
+  }
+
+  function resetLocalRound() {
+    myFake = ""; fakeMsg = ""; fakeMsgKind = ""; myVote = "";
+    myOptIds = []; myOptsKey = "";
+    lastRevStep = -9;
+  }
+
+  function applyHostState(data) {
+    hostId = data.hostId;
+    hasSynced = true;
+    if (syncWaitTimer) { clearTimeout(syncWaitTimer); syncWaitTimer = null; }
+
+    if (data.roster && typeof data.roster === "object") {
+      const mine = myRosterEntry();
+      const next = {};
+      const now = Date.now();
+      Object.keys(data.roster).forEach(id => {
+        const p = data.roster[id];
+        if (!p || id === clientId) return;
+        next[id] = { id, name: String(p.name || "Player").substring(0, 16) };
+        if (!lastSeen[id]) lastSeen[id] = now;
+      });
+      next[clientId] = mine;
+      roomRoster = next;
+      if (!data.roster[clientId]) publishMessage({ type: "PLAYER_JOIN", player: mine });
+    }
+
+    if (data.state && typeof data.state === "object") {
+      gameState = data.state;
+      gameState.room = currentRoom;
+      if (!gameState.players) gameState.players = {};
+      if (!gameState.order) gameState.order = [];
+      if (!gameState.submitted) gameState.submitted = {};
+      if (!gameState.voted) gameState.voted = {};
+      if (!gameState.options) gameState.options = [];
+      if (!gameState.usedH) gameState.usedH = [];
+      clockOff = (gameState.hostNow || Date.now()) - Date.now();
+    }
+
+    if (gameState.qKey !== localKey) { localKey = gameState.qKey; resetLocalRound(); }
+    onStatusChanged();
+    renderAll();
+  }
+
+  function onStatusChanged() {
+    const s = gameState.status;
+    if (s === lastStatus) return;
+    const prev = lastStatus;
+    lastStatus = s;
+    if (s === "write" && prev !== "write") { playTone(520, 0.12, "triangle", 0.15); setTimeout(() => playTone(660, 0.18, "triangle", 0.15), 110); popText("✍️ WRITE A FAKE", "lobby"); }
+    else if (s === "vote") { playTone(440, 0.12, "triangle", 0.15); setTimeout(() => playTone(550, 0.12, "triangle", 0.15), 100); setTimeout(() => playTone(660, 0.18, "triangle", 0.15), 200); popText("🗳️ FIND THE TRUTH", "vote"); }
+    else if (s === "over" && prev !== "over") {
+      const me = gameState.players[clientId];
+      if (me && gameState.winners.includes(clientId)) { playVictoryFanfare(); }
+    }
+  }
+
+  let popTimer = null;
+  function popText(txt) {
+    const el = document.getElementById("toast-pop");
+    if (!el || !joined) return;
+    el.textContent = txt;
+    el.classList.add("show");
+    if (popTimer) clearTimeout(popTimer);
+    popTimer = setTimeout(() => el.classList.remove("show"), 1200);
+  }
+
+  function handleNetworkMessage(data) {
+    if (!data || typeof data !== "object") return;
+    if (data.room !== currentRoom) return;
+
+    if (data.msgId) {
+      if (seenMessageIds.has(data.msgId)) return;
+      seenMessageIds.add(data.msgId);
+      if (seenMessageIds.size > 300) {
+        seenMessageIds.delete(seenMessageIds.values().next().value);
+      }
+    }
+
+    if (data.senderId === clientId) return; // ignore self-echo
+    if (data.senderId) lastSeen[data.senderId] = Date.now();
+
+    const upsertPeer = (p) => {
+      if (!p || !p.id || p.id === clientId || p.id !== data.senderId) return false;
+      const existing = roomRoster[p.id];
+      const name = String(p.name || "Player").substring(0, 16);
+      if (existing) {
+        const changed = existing.name !== name;
+        existing.name = name;
+        return changed;
+      }
+      roomRoster[p.id] = { id: p.id, name };
+      return true;
+    };
+
+    if (data.type === "REQUEST_SYNC") {
+      if (isHost()) {
+        broadcastState(null);
+        if (gameState.status === "vote" && priv && gameState.players[data.senderId]) sendMine(data.senderId);
+      }
+    } else if (data.type === "STATE") {
+      if (data.senderId !== data.hostId) return;
+      if (isHost() && data.hostId !== clientId) {
+        // Two hosts (e.g. after a split): lowest id wins
+        if (data.hostId < clientId) applyHostState(data);
+        else broadcastState(null);
+        return;
+      }
+      applyHostState(data);
+    } else if (data.type === "PLAYER_JOIN") {
+      const changed = upsertPeer(data.player);
+      if (isHost()) broadcastState(null);
+      if (changed) renderAll();
+    } else if (data.type === "HEARTBEAT") {
+      if (!roomRoster[data.senderId]) {
+        upsertPeer(data.player);
+        onRosterChanged();
+      }
+      if (data.hostId && !hostId) hostId = data.hostId;
+    } else if (data.type === "PLAYER_LEAVE") {
+      if (data.playerId === data.senderId && removePlayer(data.playerId)) onRosterChanged();
+    } else if (data.type === "ACTION") {
+      if (isHost()) hostHandleAction(data.senderId, data.action);
+    } else if (data.type === "REJECT") {
+      if (data.to === clientId && data.senderId === hostId && data.key === gameState.qKey) onFakeRejected(data.reason);
+    } else if (data.type === "MINE") {
+      if (data.to === clientId && data.senderId === hostId && Array.isArray(data.ids)) setMine(data.key, data.ids);
+    }
+  }
+
+  /* ==========================================================================
+     6. RENDERING
+     ========================================================================== */
+  function switchScreen(id) {
+    const t = document.getElementById(id);
+    if (!t || t.classList.contains("active")) return;   // already showing: never re-trigger fade/scroll
+    document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+    t.classList.add("active");
+    window.scrollTo({ top: 0 });
+  }
+
+  function pname(id) {
+    const gp = gameState.players[id];
+    if (gp) return gp.name;
+    const r = roomRoster[id];
+    return r ? r.name : "Player";
+  }
+  function nameList(ids) {
+    return ids.map(id => `<b>${escapeHTML(pname(id))}</b>`).join(", ");
+  }
+
+  // Stable: only touch the DOM when the markup actually changed (keeps scroll, hover and animations steady)
+  function setHTML(el, html) {
+    if (!el || el._h === html) return;
+    el._h = html;
+    el.innerHTML = html;
+  }
+
+  function renderAll() {
+    if (!joined) { switchScreen("landing-screen"); return; }
+    const st = gameState.status;
+    if (st === "lobby") { renderLobby(); switchScreen("lobby-screen"); }
+    else if (st === "over") { renderResults(); switchScreen("results-screen"); }
+    else { renderGame(); switchScreen("game-screen"); }
+  }
+
+  /* ---------- Lobby ---------- */
+  function pillRow(vals, cur, fnName, suffix, host) {
+    return `<div class="pill-row">` + vals.map(v =>
+      `<div class="pill${v === cur ? " on" : ""}${host ? "" : " ro"}" ${host ? `onclick="${fnName}(${v})"` : ""}>${v}${suffix}</div>`).join("") + `</div>`;
+  }
+
+  function renderLobby() {
+    const st = gameState;
+    const host = isHost();
+    const list = orderedRosterIds().map(id => roomRoster[id]);
+
+    let s = `<div class="panel-title">Game Settings</div>`;
+    s += `<div class="setting-row"><div class="setting-label">Rounds (the last one is worth double)</div>${pillRow(ROUND_CHOICES, st.rounds, "setRounds", "", host)}</div>`;
+    s += `<div class="setting-row"><div class="setting-label">Time to write a fake</div>${pillRow(WRITE_CHOICES, st.writeSecs, "setWrite", "s", host)}</div>`;
+    s += `<div class="setting-row" style="margin-bottom:0"><div class="setting-label">Time to vote</div>${pillRow(VOTE_CHOICES, st.voteSecs, "setVote", "s", host)}</div>`;
+    setHTML(document.getElementById("lobby-settings"), s);
+
+    document.getElementById("lobby-count-title").textContent = `Players (${list.length}/${MAX_PLAYERS})`;
+    setHTML(document.getElementById("lobby-roster"), list.map((p, i) =>
+      `<div class="roster-row"><div class="rname">${escapeHTML(p.name)}` +
+      (p.id === hostId ? `<span class="tag host">Host</span>` : "") +
+      (p.id === clientId ? `<span class="tag you">You</span>` : "") +
+      (i >= MAX_PLAYERS ? `<span class="tag spec">Watching</span>` : "") +
+      `</div></div>`).join(""));
+
+    let a = "";
+    if (host) {
+      const ok = list.length >= MIN_PLAYERS;
+      a = `<button class="btn-primary" onclick="requestStart()" ${ok ? "" : "disabled"}><span>Start Game</span></button>` +
+          `<div class="hint center" style="margin-top:10px;min-height:2.6em">${ok ? "Everyone ready? Share the room code until all friends have joined." : `Waiting for players. You need at least ${MIN_PLAYERS} (${list.length} here).`}</div>`;
+    } else {
+      a = `<div class="hint center" style="min-height:3.4em">Waiting for the host to start the game...</div>`;
+    }
+    setHTML(document.getElementById("lobby-actions"), a);
+  }
+
+  function setRounds(v) { sendAction({ kind: "SETTINGS", rounds: v }); }
+  function setWrite(v) { sendAction({ kind: "SETTINGS", writeSecs: v }); }
+  function setVote(v) { sendAction({ kind: "SETTINGS", voteSecs: v }); }
+  function requestStart() {
+    if (Object.keys(roomRoster).length < MIN_PLAYERS) { showToast(`Need at least ${MIN_PLAYERS} players.`); return; }
+    sendAction({ kind: "START_GAME" });
+  }
+
+  /* ---------- Game ---------- */
+  // Number of answers revealed so far (0 during the drumroll)
+  function revealStep() {
+    const st = gameState;
+    if (st.status !== "reveal" || !st.rev) return 0;
+    const t = Date.now() - loc(st.revealAt);
+    if (t < 0) return 0;
+    return Math.min(st.rev.order.length, Math.floor(t / STEP_MS) + 1);
+  }
+  // True once the last answer has been on screen for a full step
+  function revealDone() {
+    const st = gameState;
+    if (st.status !== "reveal" || !st.rev) return false;
+    return Date.now() - loc(st.revealAt) >= STEP_MS * st.rev.order.length;
+  }
+  function updateTimer() {
+    const st = gameState;
+    const el = document.getElementById("g-timer");
+    if (!el) return;
+    if (st.status === "write" || st.status === "vote") el.textContent = `${Math.max(0, Math.ceil((loc(st.phaseEnds) - Date.now()) / 1000))}s`;
+    else if (st.status === "reveal") el.textContent = `${Math.max(0, Math.ceil((loc(st.nextAt) - Date.now()) / 1000))}s`;
+  }
+
+  function renderGame() {
+    const st = gameState;
+    const me = st.players[clientId] || null;
+    const dbl = st.mult > 1;
+    const step = revealStep();
+    const done = revealDone();
+
+    // Banner
+    let title = "", sub = "", cls = "banner";
+    const roundTxt = `Round ${st.round} of ${st.rounds}` + (dbl ? ` · <span class="dbl-tag">DOUBLE POINTS</span>` : "");
+    if (st.status === "write") {
+      title = `✍️ Write a believable fake<span class="timer" id="g-timer"></span>`;
+      sub = st.notice ? escapeHTML(st.notice) : "Fool the others with a convincing wrong answer";
+      if (me && !st.submitted[clientId]) cls += " todo";
+    } else if (st.status === "vote") {
+      title = `🗳️ Which one is the truth?<span class="timer" id="g-timer"></span>`;
+      sub = "You can't vote for your own answer";
+      if (me && !st.voted[clientId]) cls += " todo";
+    } else {
+      title = step < 1 ? `🥁 Drumroll...` : done ? `📊 Round complete` : `🎭 The reveal`;
+      sub = done ? (st.round >= st.rounds ? "Final results coming up" : "Next question in") + `<span class="timer" id="g-timer" style="font-size:0.82rem;min-width:2.2em"></span>` : (st.notice ? escapeHTML(st.notice) : "Who wrote what, and who fell for it?");
+    }
+    if (dbl) cls += " dbl";
+    setHTML(document.getElementById("g-banner"), `<div>${title}</div><div class="sub">${sub}</div>`);
+    document.getElementById("g-banner").className = cls;
+
+    // Question
+    setHTML(document.getElementById("g-question"),
+      `<div class="q-round">${roundTxt}</div><div class="q-text">${escapeHTML(st.q)}</div>`);
+
+    // Main panel + actions
+    let main = "", act = "";
+    if (st.status === "write") {
+      if (!me) main = `<div class="watch hint">You joined after the game began, so you're watching this one.</div>`;
+      else {
+        const sub2 = st.submitted[clientId];
+        main = `<div class="write">` +
+          `<div class="panel-title" style="margin-bottom:0">Your fake answer</div>` +
+          `<input type="text" class="text-input" id="fake-input" maxlength="${MAX_FAKE_LEN}" placeholder="Type something believable..." value="${escapeHTML(myFake)}" autocomplete="off" autocorrect="off" spellcheck="false">` +
+          `<button class="btn-primary" onclick="submitFake()"><span>${sub2 ? "Update my answer" : "Lock it in"}</span></button>` +
+          `<div class="hint${fakeMsgKind ? " " + fakeMsgKind : ""}">${fakeMsg ? escapeHTML(fakeMsg) : sub2 ? "✅ Locked in! You can still change it until time is up." : "Short and plausible works best. Matching the real answer is rejected."}</div>` +
+          `</div>`;
+      }
+    } else if (st.status === "vote") {
+      main = `<div class="panel-title">Tap the answer you think is true</div>` +
+        st.options.map(o => {
+          const mine = myOptIds.includes(o.id);
+          const sel = myVote === o.id;
+          const dis = !me || mine;
+          return `<button class="opt${sel ? " sel" : ""}${mine ? " mine" : ""}" ${dis ? "disabled" : ""} onclick="castVote('${o.id}')">` +
+            `<span>${escapeHTML(o.text)}</span>` +
+            (mine ? `<span class="otag">Yours</span>` : sel ? `<span class="otag">Your vote</span>` : "") +
+            `</button>`;
+        }).join("") +
+        `<div class="hint center" style="min-height:2.6em">${!me ? "Spectating." : st.voted[clientId] ? (myVote ? "✅ Vote locked in. You can change it until time is up." : "✅ You've voted.") : "Choose carefully."}</div>`;
+    } else if (st.status === "reveal" && st.rev) {
+      const rev = st.rev;
+      main = st.options.map(op => {
+        const o = rev.opts.find(x => x.id === op.id) || { authors: [], voters: [], truth: false };
+        const k = rev.order.indexOf(op.id);
+        const shown = k < step;
+        const cur = k === step - 1 && !done;
+        let l1 = "&nbsp;", l2 = "&nbsp;";
+        if (shown) {
+          if (o.truth) {
+            l1 = `✅ <b>THE TRUTH!</b>`;
+            l2 = o.voters.length ? `Found by ${nameList(o.voters)} (+${PTS_TRUTH * st.mult} each)` : `Nobody found it!`;
+          } else {
+            l1 = `🎭 Written by ${nameList(o.authors)}`;
+            l2 = o.voters.length ? `Fooled ${nameList(o.voters)} (+${PTS_FOOL * st.mult * o.voters.length} each for the author${o.authors.length > 1 ? "s" : ""})` : `Nobody fell for it.`;
+          }
+        }
+        return `<div class="rcard ${shown ? (o.truth ? "truth" : "fake") : "hid"}${cur ? " cur" : ""}">` +
+          `<div class="rtext">${escapeHTML(op.text)}</div>` +
+          `<div class="rdet"><div>${l1}</div><div>${l2}</div></div></div>`;
+      }).join("");
+    }
+    setHTML(document.getElementById("g-main"), main);
+
+    if (st.status === "reveal") {
+      if (isHost()) act = `<button class="btn-primary" onclick="nextRound()" ${done ? "" : "disabled"}><span>${st.round >= st.rounds ? "See final results →" : "Next question →"}</span></button>`;
+      else act = `<div class="hint">${done ? "Waiting for the next question..." : "&nbsp;"}</div>`;
+    } else act = `<div class="hint">&nbsp;</div>`;
+    setHTML(document.getElementById("g-actions"), act);
+
+    // Scores / status chips
+    const ids = st.order.slice();
+    const gains = (st.status === "reveal" && st.rev) ? st.rev.gains : {};
+    const shownScore = id => {
+      const p = st.players[id];
+      const g = gains[id] || 0;
+      return done || st.status !== "reveal" ? p.score : p.score - g;
+    };
+    ids.sort((a, b) => shownScore(b) - shownScore(a));
+    setHTML(document.getElementById("g-players"), ids.map(id => {
+      const p = st.players[id];
+      const away = !roomRoster[id];
+      let flag = "";
+      let doneCls = "";
+      if (st.status === "write") { if (st.submitted[id]) { flag = "✓ ready"; doneCls = " done"; } else flag = away ? "away" : "writing..."; }
+      else if (st.status === "vote") { if (st.voted[id]) { flag = "✓ voted"; doneCls = " done"; } else flag = away ? "away" : "thinking..."; }
+      const g = gains[id] || 0;
+      const sc = `${shownScore(id)}` + (done && g ? ` <span class="gain">+${g}</span>` : "");
+      return `<div class="chip${id === clientId ? " me" : ""}${doneCls}${away ? " away" : ""}">` +
+        `<div class="cn">${escapeHTML(p.name)}</div>` +
+        `<div class="cs">${flag ? flag : sc}</div></div>`;
+    }).join(""));
+    updateTimer();
+  }
+
+  function submitFake() {
+    const inp = document.getElementById("fake-input");
+    const text = cleanText(inp ? inp.value : "");
+    if (!text) { fakeMsg = "Type an answer first."; fakeMsgKind = "err"; renderAll(); return; }
+    myFake = text;
+    fakeMsg = ""; fakeMsgKind = "";
+    sendAction({ kind: "SUBMIT_FAKE", text, key: gameState.qKey });
+    renderAll();
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && e.target && e.target.id === "fake-input") submitFake();
+  });
+
+  function castVote(optId) {
+    if (gameState.status !== "vote" || myOptIds.includes(optId)) return;
+    if (myOptsKey !== gameState.qKey) { showToast("One moment..."); sendAction({ kind: "REQUEST_MINE" }); return; }
+    myVote = optId;
+    sendAction({ kind: "VOTE", opt: optId, key: gameState.qKey });
+    playTone(600, 0.1, "triangle", 0.14);
+    renderAll();
+  }
+
+  function nextRound() { sendAction({ kind: "NEXT" }); }
+
+  /* ---------- Results ---------- */
+  function renderResults() {
+    const st = gameState;
+    const ids = st.order.slice().sort((a, b) => st.players[b].score - st.players[a].score);
+    const winners = st.winners || [];
+    const iWon = winners.includes(clientId);
+    const wn = winners.map(id => escapeHTML(pname(id))).join(" & ");
+    setHTML(document.getElementById("r-banner"),
+      `<div>🏆 ${wn || "Nobody"} ${winners.length > 1 ? "tie" : "wins"}!</div>` +
+      `<div class="sub">${st.notice ? escapeHTML(st.notice) : iWon ? "Master bluffer, nicely done." : "Great bluffing, everyone."}</div>`);
+    const medals = ["🥇", "🥈", "🥉"];
+    let rank = 0, lastScore = null;
+    setHTML(document.getElementById("r-board"), ids.map((id, i) => {
+      const sc = st.players[id].score;
+      if (sc !== lastScore) { rank = i; lastScore = sc; }
+      return `<div class="podium-row${rank === 0 ? " first" : ""}"><div class="pr">${medals[rank] || (rank + 1)}</div>` +
+        `<div class="pn">${escapeHTML(st.players[id].name)}${id === clientId ? `<span class="tag you">You</span>` : ""}${!roomRoster[id] ? `<span class="tag off">Left</span>` : ""}</div>` +
+        `<div class="ps">${sc}</div></div>`;
+    }).join(""));
+    let a;
+    if (isHost()) {
+      a = `<div style="display:flex;flex-direction:column;gap:10px">` +
+        `<button class="btn-primary" onclick="sendAction({kind:'NEW_GAME'})"><span>Play Again</span></button>` +
+        `<button class="btn-sec" onclick="sendAction({kind:'RETURN_TO_LOBBY'})">Back to Lobby</button></div>`;
+    } else {
+      a = `<div class="hint center">Waiting for the host to start another game...</div>`;
+    }
+    setHTML(document.getElementById("r-actions"), a);
+    if (confettiFor !== st.gameId) {
+      confettiFor = st.gameId;
+      if (iWon) launchConfetti(4000);
+    }
+  }
+
+  /* ---------- Ticking (timers, reveal steps; no full re-render unless something changed) ---------- */
+  function tickUI() {
+    const st = gameState;
+    if (!joined) return;
+    updateTimer();
+    if (st.status === "write" || st.status === "vote") {
+      const left = Math.max(0, Math.ceil((loc(st.phaseEnds) - Date.now()) / 1000));
+      if (left <= 5 && left > 0 && left !== lastTickSec) { lastTickSec = left; playTone(880, 0.06, "square", 0.08); }
+      // A late MINE message (or a reload mid-vote): ask the host again who wrote which option
+      if (st.status === "vote" && st.players[clientId] && myOptsKey !== st.qKey && Date.now() - lastMineReq > 2500) {
+        lastMineReq = Date.now();
+        sendAction({ kind: "REQUEST_MINE" });
+      }
+    } else if (st.status === "reveal") {
+      const step = revealStep();
+      if (step !== lastRevStep) {
+        lastRevStep = step;
+        if (step >= 1 && st.rev) {
+          const id = st.rev.order[step - 1];
+          const o = st.rev.opts.find(x => x.id === id);
+          if (o && o.truth) { playSuccess(); }
+          else if (o && o.voters.includes(clientId)) { playBuzzer(); }
+          else playTone(420, 0.12, "triangle", 0.12);
+        }
+        renderAll();
+      }
+      if (revealDone() && tickUI.doneRendered !== st.qKey) { tickUI.doneRendered = st.qKey; renderAll(); }
+    }
+  }
+  setInterval(tickUI, 250);
+
+  /* ==========================================================================
+     7. ENTERING / LEAVING ROOMS
+     ========================================================================== */
+  function readName() {
+    const input = document.getElementById("player-name-input");
+    let v = input ? input.value.trim() : "";
+    if (!v) {
+      v = "Player " + Math.floor(100 + Math.random() * 900);
+      if (input) input.value = v;
+    }
+    return v;
+  }
+
+  function enterRoom(code, creator) {
+    initAudio();
+    playerName = readName();
+    try { localStorage.setItem("bluff_player_name", playerName); } catch (e) {}
+    resetForRoom(code);
+    joined = true;
+    try { sessionStorage.setItem("bluff_session", JSON.stringify({ room: code, name: playerName })); } catch (e) {}
+    if (creator) { hostId = clientId; hasSynced = true; }
+    myRosterEntry();
+    document.getElementById("lobby-room-code-display").innerText = code;
+    document.getElementById("hud-room-code-text").innerText = `ROOM: ${code}`;
+    renderAll();
+    connectToRoom(code);
+  }
+
+  function resetForRoom(code) {
+    teardownClient();
+    currentRoom = code;
+    roomRoster = {};
+    hostId = null;
+    hasSynced = false;
+    gameState = freshState();
+    gameState.room = code;
+    clockOff = 0;
+    priv = null;
+    localKey = ""; lastStatus = ""; confettiFor = null;
+    resetLocalRound();
+  }
+
+  function createRoom() {
+    enterRoom("BLF-" + Math.floor(100 + Math.random() * 900), true);
+  }
+
+  function joinEnteredRoom() {
+    const codeInput = document.getElementById("room-code-input");
+    const code = codeInput ? codeInput.value.trim().toUpperCase() : "";
+    if (!code) {
+      showToast("Please enter a room code.");
+      if (codeInput) codeInput.focus();
+      return;
+    }
+    enterRoom(code, false);
+  }
+
+  function leaveRoom() {
+    if (isConnected) publishMessage({ type: "PLAYER_LEAVE", playerId: clientId });
+    joined = false;
+    teardownClient();
+    currentRoom = null;
+    roomRoster = {};
+    hostId = null;
+    hasSynced = false;
+    gameState = freshState();
+    priv = null;
+    resetLocalRound();
+    try { sessionStorage.removeItem("bluff_session"); } catch (e) {}
+    document.getElementById("hud-room-code-text").innerText = "No Room";
+    setStatusDot(false);
+    renderAll();
+  }
+
+  function shareLink(evt) {
+    if (!currentRoom) return;
+    copyRoomLink(currentRoom, "Bluff Trivia", evt);
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    const nameInput = document.getElementById("player-name-input");
+    const codeInput = document.getElementById("room-code-input");
+    if (nameInput) nameInput.value = "";
+    [nameInput, codeInput].forEach(inp => {
+      if (inp) {
+        inp.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            if (codeInput && codeInput.value.trim()) joinEnteredRoom();
+            else createRoom();
+          }
+        });
+      }
+    });
+
+    // Auto-rejoin after a reload in the same tab
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem("bluff_session") || "null"); } catch (e) {}
+    const roomParam = new URLSearchParams(window.location.search).get("room");
+    if (saved && saved.room && saved.name && (!roomParam || roomParam.trim().toUpperCase() === saved.room)) {
+      if (nameInput) nameInput.value = saved.name;
+      enterRoom(saved.room, false);
+      return;
+    }
+
+    try { if (nameInput && playerName) nameInput.value = playerName; } catch (e) {}
+    if (roomParam) {
+      const formatted = roomParam.trim().toUpperCase();
+      if (codeInput) codeInput.value = formatted;
+      const subtitle = document.querySelector("#landing-screen .lobby-subtitle");
+      if (subtitle) {
+        subtitle.innerHTML = `You've been invited to join room <strong style="color: #FFD60A; font-size: 1.15rem; letter-spacing: 0.05em;">${escapeHTML(formatted)}</strong>!<br>Enter your name below to join.`;
+      }
+      if (nameInput) setTimeout(() => nameInput.focus(), 250);
+    }
+  });
+</script>
+</body>
+</html>
