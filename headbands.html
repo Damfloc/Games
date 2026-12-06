@@ -2840,7 +2840,8 @@
     // If I asked the question (or I'm spectating), hide my voting buttons
     const isMeAuthor = q.authorId === clientId;
     const voterPanel = document.getElementById("voter-buttons-panel");
-    if (voterPanel) voterPanel.style.display = (isMeAuthor || !isParticipant(clientId)) ? "none" : "block";
+    // Voting happens in the popup now, so the inline bar stays hidden
+    if (voterPanel) voterPanel.style.display = "none";
 
     if (!fromSync) playTone(659.25, 0.15, 'sine', 0.2);
     // Voters always get the popup until they vote (also after a resync); others only on a new question
