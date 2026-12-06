@@ -25,6 +25,8 @@
  *   dc.getStrokes() / dc.setStrokes(list)      raw stroke objects
  *   dc.serialize() / dc.load(wireArray)        compact wire format
  *   dc.undo() / dc.clear()     local undo / clear (emits ops)
+ *   dc.flush() / dc.isActive()  send queued ops now / is a stroke in progress or unsent
+ *   (onOps may return false to say "not sent": the ops are kept and retried)
  *   dc.isEmpty()
  *   dc.replay({ms, onDone})    animate the current strokes being drawn; returns a cancel function
  *   dc.destroy()
@@ -134,6 +136,9 @@
     let replayCancel = null;
     let destroyed = false;
     let replayDraw = null;   // while a replay runs: repaints only the strokes replayed so far
+    let sized = false;       // has the canvas ever been measured? (until then nothing is painted)
+    let dirty = false;       // strokes changed while we could not paint: repaint on next resize
+    let retryTimer = null;
 
     // ----- rendering -----
     function strokeColor(s) { return s.c < 0 ? BG : PALETTE[s.c]; }
@@ -145,7 +150,8 @@
     // Draw points [fromPt .. end] of a stroke (fromPt is a point index; segment starts at fromPt-1 when possible)
     function paint(s, fromPt) {
       const n = s.p.length / 2;
-      if (!n || !cv.width) return;
+      if (!n) return;
+      if (!cv.width || !sized) { dirty = true; return; }
       const sx = cv.width / 1000, sy = cv.height / 1000;
       const col = strokeColor(s), lw = strokeWidth(s);
       ctx.lineCap = "round"; ctx.lineJoin = "round";
@@ -162,7 +168,7 @@
     }
 
     function redraw(list) {
-      if (!cv.width) return;
+      if (!cv.width || !sized) { dirty = true; return; }
       if (!list && replayDraw) { replayDraw(); return; }
       ctx.fillStyle = BG;
       ctx.fillRect(0, 0, cv.width, cv.height);
@@ -176,8 +182,11 @@
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const w = Math.max(1, Math.round(r.width * dpr));
       const h = Math.max(1, Math.round(r.width * aspect * dpr));
-      if (cv.width === w && cv.height === h) return;
+      const first = !sized;
+      sized = true;
+      if (cv.width === w && cv.height === h) { if (dirty || first) { dirty = false; redraw(); } return; }
       cv.width = w; cv.height = h;
+      dirty = false;
       redraw();
     }
     let ro = null;
@@ -218,12 +227,21 @@
       const merged = [];
       queue.forEach(op => {
         const last = merged[merged.length - 1];
-        if (op.t === "a" && last && (last.t === "a" || last.t === "b")) last.p = last.p.concat(op.p);
+        // merge consecutive point appends, but never beyond the per-stroke point cap
+        if (op.t === "a" && last && (last.t === "a" || last.t === "b") && last.p.length + op.p.length <= MAX_PTS_PER_STROKE) last.p = last.p.concat(op.p);
         else merged.push({ t: op.t, c: op.c, w: op.w, p: op.p ? op.p.slice() : undefined });
       });
+      const keep = queue;
       queue = [];
       merged.forEach(o => { if (o.c === undefined) { delete o.c; delete o.w; } if (o.p === undefined) delete o.p; });
-      try { onOps(merged); } catch (e) {}
+      let ok = true;
+      try { ok = onOps(merged) !== false; } catch (e) { ok = false; }
+      if (!ok && !destroyed) {
+        // sending failed: keep the ops (in order, ahead of anything queued meanwhile) and retry shortly
+        queue = keep.concat(queue);
+        if (queue.length > 5000) queue = queue.slice(queue.length - 5000);
+        if (!retryTimer) retryTimer = setTimeout(() => { retryTimer = null; flush(); }, 500);
+      }
     }
 
     function localOp(op, immediate) {
@@ -383,6 +401,8 @@
       if (!editable) { drawing = false; activePointer = null; flush(); }
     };
     api.isEditable = () => editable;
+    api.flush = flush;
+    api.isActive = () => drawing || queue.length > 0;
     api.applyOp = applyOp;
     api.getStrokes = () => strokes;
     api.setStrokes = function(list) {
@@ -435,6 +455,7 @@
       destroyed = true;
       if (replayCancel) replayCancel();
       if (flushTimer) clearTimeout(flushTimer);
+      if (retryTimer) clearTimeout(retryTimer);
       if (ro) ro.disconnect();
       window.removeEventListener("resize", resize);
       if (root.parentNode) root.parentNode.removeChild(root);

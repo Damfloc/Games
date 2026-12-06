@@ -637,6 +637,12 @@
   let viewTeam = -1;           // team canvas the user chose to watch during a scramble
   let lastViewKey = "";
 
+  function newCv(el) {
+    // n: turn number; ses: drawing session id (a new artist session or a reload bumps it); seq: last batch applied in that session
+    // ahead/maxSes: newest batch/session we know exists (from beacons, heartbeats, batches we could not apply yet)
+    return { dc: null, el, n: 0, seq: 0, ses: 0, mine: false, maxSes: 0, ahead: 0, pending: {}, boot: false, tries: 0, gapAt: 0, repairAt: 0, bt: null };
+  }
+
   function getCv(tid) {
     if (cvs[tid]) return cvs[tid];
     const host = document.getElementById("dd-cv-host");
@@ -644,7 +650,7 @@
     el.className = "dd-teamcv";
     el.style.display = "none";
     host.insertBefore(el, document.getElementById("dd-ov"));
-    const o = { dc: null, el, n: 0, seq: 0 };
+    const o = newCv(el);
     o.dc = DrawCanvas.create(el, {
       aspect: 0.75, toolbar: true, editable: false, onOps: (ops) => sendOps(tid, ops), batchMs: 50
     });
@@ -652,36 +658,67 @@
     return o;
   }
 
-  function isMyDrawingNow(tid) {
+  // May I still publish strokes for this canvas? Also true during the reveal so the last batch of a turn gets out.
+  function canSend(tid) {
     const t = gameState.turn;
-    if (gameState.status !== "drawing" || !t || !t.arts) return false;
+    if ((gameState.status !== "drawing" && gameState.status !== "reveal") || !t || !t.arts) return false;
     const cv = cvs[tid];
     return t.arts[tid] === clientId && !!cv && cv.n === t.n;
   }
 
+  // Returns false only when a publish failed (the canvas then keeps the ops and retries); true otherwise.
+  // The first message of every session carries the whole drawing, so viewers (and a reloaded artist's viewers) resync from it.
   function sendOps(tid, ops) {
-    if (!isMyDrawingNow(tid)) return;
+    if (!canSend(tid)) return true;
     const cv = cvs[tid];
-    cv.seq++;
-    publishMessage({ type: "DRAW", tm: tid, n: cv.n, seq: cv.seq, ops });
+    const first = !cv.mine;
+    const ses = first ? Math.max(Date.now(), cv.ses + 1) : cv.ses;
+    const seq = first ? 1 : cv.seq + 1;
+    const msg = { type: "DRAW", tm: tid, n: cv.n, ses, seq };
+    if (first) msg.snap = cv.dc.serialize(); else msg.ops = ops;
+    if (!publishMessage(msg)) return false;
+    cv.mine = true; cv.ses = ses; cv.seq = seq; cv.ahead = seq; cv.maxSes = ses;
+    if (!cv.bt) cv.bt = setTimeout(() => { cv.bt = null; sendBeacon(tid); }, 600);
+    return true;
   }
 
-  function requestStrokes() {
-    const now = Date.now();
-    if (now - lastStrokeReq < 1500) return;
-    lastStrokeReq = now;
-    publishMessage({ type: "REQUEST_STROKES" });
+  // Tiny "I am at batch N" message so viewers notice a lost batch even after the artist stops drawing
+  function sendBeacon(tid) {
+    const cv = cvs[tid];
+    if (!cv || !cv.mine || !canSend(tid)) return;
+    publishMessage({ type: "DRAW_SEQ", tm: tid, n: cv.n, ses: cv.ses, seq: cv.seq });
+  }
+  setInterval(() => {
+    if (!joined || !isConnected) return;
+    Object.keys(cvs).forEach(k => sendBeacon(+k));
+  }, 2000);
+
+  function requestStrokes(tm) {
+    const t = gameState.turn;
+    publishMessage({ type: "REQUEST_STROKES", tm: typeof tm === "number" ? tm : undefined, n: t ? t.n : undefined });
+  }
+
+  // Ask again for the drawings of this turn (reconnect, tab back in view)
+  function kickRepair() {
+    const t = gameState.turn;
+    if (!t || !t.arts) return;
+    Object.keys(t.arts).forEach(k => {
+      const cv = cvs[k];
+      if (cv && cv.n === t.n && !cv.mine) { cv.boot = true; cv.tries = 0; cv.repairAt = 0; }
+    });
   }
 
   function resetCv(tid, n) {
     const cv = getCv(tid);
     cv.n = n;
-    cv.seq = 0;
+    cv.seq = 0; cv.ses = 0; cv.mine = false; cv.maxSes = 0; cv.ahead = 0;
+    cv.pending = {}; cv.boot = false; cv.tries = 0; cv.gapAt = 0; cv.repairAt = 0;
+    if (cv.bt) { clearTimeout(cv.bt); cv.bt = null; }
     cv.dc.setStrokes([]);
   }
 
   function resetAllCanvases() {
-    Object.keys(cvs).forEach(k => { cvs[k].n = 0; cvs[k].seq = 0; cvs[k].dc.setStrokes([]); });
+    Object.keys(cvs).forEach(k => { resetCv(+k, 0); });
   }
 
   // Make sure every canvas that takes part in this turn belongs to it
@@ -693,24 +730,93 @@
       const cv = getCv(+k);
       if (t.n > cv.n) { resetCv(+k, t.n); switched = true; }
     });
-    if ((firstState || switched) && (gameState.status === "drawing" || gameState.status === "reveal")) {
-      if (firstState || Object.keys(t.arts).some(k => cvs[k].seq === 0)) requestStrokes();
+    if (firstState && (gameState.status === "drawing" || gameState.status === "reveal")) {
+      Object.keys(t.arts).forEach(k => { const cv = cvs[k]; cv.boot = true; cv.tries = 0; cv.repairAt = 0; });
     }
     return switched;
   }
 
-  function handleDraw(data) {
+  // Newest known position of the artist's drawing
+  function noteSeq(cv, ses, seq) {
+    if (ses > cv.maxSes) { cv.maxSes = ses; cv.ahead = seq; }
+    else if (ses === cv.maxSes && seq > cv.ahead) cv.ahead = seq;
+  }
+  function hasGap(cv) { return cv.maxSes > cv.ses || cv.ahead > cv.seq; }
+
+  function drainPending(cv) {
+    Object.keys(cv.pending).forEach(k => { if (+k <= cv.seq || cv.pending[k].ses !== cv.ses) delete cv.pending[k]; });
+    while (cv.pending[cv.seq + 1]) {
+      const d = cv.pending[cv.seq + 1];
+      delete cv.pending[cv.seq + 1];
+      if (Array.isArray(d.ops)) d.ops.forEach(op => cv.dc.applyOp(op));
+      cv.seq++;
+    }
+  }
+
+  function applyDraw(cv, data) {
+    const ses = Number(data.ses) || 0;
+    const seq = data.seq;
+    if (typeof seq !== "number" || ses < cv.ses || cv.mine) return;
+    noteSeq(cv, ses, seq);
+    if (Array.isArray(data.snap)) {
+      if (ses === cv.ses && seq <= cv.seq) return;
+      cv.dc.setStrokes(data.snap);
+      cv.ses = ses; cv.seq = seq; cv.boot = false;
+      if (cv.maxSes < ses) cv.maxSes = ses;
+      drainPending(cv);   // keeps batches of this session that overtook the snapshot
+      return;
+    }
+    if (ses > cv.ses) {
+      // new session whose snapshot has not arrived yet: hold the batch, and ask for the snapshot if it stays missing
+      if (Object.keys(cv.pending).length < 200) cv.pending[seq] = data;
+      return;
+    }
+    if (seq <= cv.seq) return;
+    if (seq === cv.seq + 1) {
+      if (Array.isArray(data.ops)) data.ops.forEach(op => cv.dc.applyOp(op));
+      cv.seq = seq; cv.boot = false;
+      drainPending(cv);
+    } else {
+      // out of order: keep it for a moment, the missing batch usually follows
+      if (Object.keys(cv.pending).length < 200) cv.pending[seq] = data;
+    }
+  }
+
+  // Batches that arrive before the STATE that starts their turn
+  const earlyDraws = [];
+  function bufferEarly(data) {
+    const now = Date.now();
+    while (earlyDraws.length && (now - earlyDraws[0].at > 20000 || earlyDraws.length > 150)) earlyDraws.shift();
+    earlyDraws.push({ at: now, data });
+  }
+  function replayEarly() {
     const t = gameState.turn;
-    if (!t || !t.arts || typeof data.n !== "number" || typeof data.tm !== "number") return;
+    if (!t || !t.arts || !earlyDraws.length) return;
+    const list = earlyDraws.splice(0);
+    list.forEach(e => {
+      if (e.data.n > t.n) earlyDraws.push(e);
+      else if (e.data.n === t.n) handleDraw(e.data);
+    });
+  }
+
+  function handleDraw(data) {
+    if (typeof data.n !== "number" || typeof data.tm !== "number") return;
+    const t = gameState.turn;
+    if (!t || !t.arts || data.n > t.n) { bufferEarly(data); return; }
+    if (data.n < t.n) return;
     if (t.arts[data.tm] !== data.senderId) return;
-    if (data.n !== t.n) return;
     const cv = getCv(data.tm);
     if (data.n < cv.n) return;
     if (data.n > cv.n) resetCv(data.tm, data.n);
-    if (typeof data.seq !== "number" || data.seq <= cv.seq) return;
-    if (data.seq !== cv.seq + 1) { requestStrokes(); return; }
-    if (Array.isArray(data.ops)) data.ops.forEach(op => cv.dc.applyOp(op));
-    cv.seq = data.seq;
+    applyDraw(cv, data);
+  }
+
+  function handleBeacon(data) {
+    const t = gameState.turn;
+    if (!t || !t.arts || data.n !== t.n || typeof data.tm !== "number" || t.arts[data.tm] !== data.senderId) return;
+    const cv = cvs[data.tm];
+    if (!cv || cv.n !== t.n || cv.mine) return;
+    noteSeq(cv, Number(data.ses) || 0, Number(data.seq) || 0);
   }
 
   function handleStrokes(data) {
@@ -719,20 +825,67 @@
     if (!t || data.n !== t.n || !t.arts || t.arts[data.tm] === undefined) return;
     const cv = getCv(data.tm);
     if (data.n > cv.n) resetCv(data.tm, data.n);
-    if (data.n < cv.n || data.seq < cv.seq) return;
+    if (data.n < cv.n) return;
+    const ses = Number(data.ses) || 0, seq = Number(data.seq) || 0;
+    if (t.arts[data.tm] === clientId) {
+      // I am the artist: never let a snapshot overwrite what I am drawing
+      if (cv.mine || cv.dc.isActive()) return;
+      if (!cv.dc.isEmpty() && !(data.strokes && data.strokes.length)) return;
+    }
+    const ok = data.auth ? ses >= cv.ses : (ses > cv.ses || (ses === cv.ses && seq >= cv.seq));
+    if (!ok) return;
     cv.dc.setStrokes(data.strokes);
-    cv.seq = data.seq;
+    cv.ses = ses; cv.seq = seq; cv.boot = false;
+    noteSeq(cv, ses, seq);
+    if (cv.maxSes < ses) cv.maxSes = ses;
+    drainPending(cv);
   }
 
-  function replyStrokes(toId) {
+  // The artist answers with its authoritative drawing; the host only covers for an absent artist (or answers the artist itself after a reload)
+  function replyStrokes(toId, only) {
     const t = gameState.turn;
     if (!t || !t.arts) return;
+    const now = Date.now();
     Object.keys(t.arts).forEach(k => {
+      if (typeof only === "number" && only !== +k) return;
       const cv = cvs[k];
       if (!cv || cv.n !== t.n) return;
-      publishMessage({ type: "STROKES", to: toId, tm: +k, n: cv.n, seq: cv.seq, strokes: cv.dc.serialize() });
+      const a = t.arts[k];
+      let auth = false;
+      if (a === toId) { if (!isHost()) return; }
+      else if (a === clientId) { if (cv.mine) auth = true; else if (!isHost()) return; }
+      else {
+        if (!isHost()) return;
+        if (roomRoster[a] && now - (lastSeen[a] || 0) < 8000) return;
+      }
+      publishMessage({ type: "STROKES", to: toId, tm: +k, n: cv.n, ses: cv.ses, seq: cv.seq, auth, strokes: cv.dc.serialize() });
     });
   }
+
+  // Per-canvas repair: ask again every ~1.5 s (slower the longer it takes) until the canvas has caught up
+  setInterval(() => {
+    if (!joined || !isConnected) return;
+    const t = gameState.turn;
+    if (!t || !t.arts) return;
+    const now = Date.now();
+    Object.keys(cvs).forEach(k => {
+      const cv = cvs[k];
+      if (cv.n !== t.n || t.arts[k] === undefined || cv.mine) return;
+      const gap = hasGap(cv);
+      if (!gap) {
+        cv.gapAt = 0;
+        if (cv.boot && cv.tries >= 4) cv.boot = false;
+        if (!cv.boot) { cv.tries = 0; return; }
+      } else {
+        if (!cv.gapAt) cv.gapAt = now;
+        if (now - cv.gapAt < 1000) return;      // grace period: out-of-order batches usually fill the gap by themselves
+      }
+      if (now - cv.repairAt < 1500 + Math.min(cv.tries, 8) * 500) return;
+      cv.repairAt = now;
+      cv.tries++;
+      requestStrokes(+k);
+    });
+  }, 500);
 
   /* ==========================================================================
      4. NETWORKING (MQTT room, presence, host authority)
@@ -884,7 +1037,8 @@
     } else {
       publishMessage({ type: "PLAYER_JOIN", player: myRosterEntry() });
       publishMessage({ type: "REQUEST_SYNC" });
-      requestStrokes();
+      kickRepair();
+      Object.keys(cvs).forEach(k => sendBeacon(+k));
     }
   }
 
@@ -906,7 +1060,8 @@
     if (isHost() && gameState.turn && gameState.turn.arts) {
       hb.dn = gameState.turn.n;
       hb.ds = {};
-      Object.keys(gameState.turn.arts).forEach(k => { if (cvs[k] && cvs[k].n === gameState.turn.n) hb.ds[k] = cvs[k].seq; });
+      hb.ss = {};
+      Object.keys(gameState.turn.arts).forEach(k => { if (cvs[k] && cvs[k].n === gameState.turn.n) { hb.ds[k] = Math.max(cvs[k].seq, cvs[k].ahead); hb.ss[k] = Math.max(cvs[k].ses, cvs[k].maxSes); } });
     }
     publishMessage(hb);
     pruneStalePlayers();
@@ -956,7 +1111,7 @@
   const seenMessageIds = new Set();
 
   function publishMessage(payload) {
-    if (!client || !isConnected) return;
+    if (!client || !isConnected) return false;
     try {
       payload.senderId = clientId;
       payload.room = currentRoom;
@@ -965,7 +1120,8 @@
       message.destinationName = roomTopic();
       message.qos = 1;
       client.send(message);
-    } catch (e) {}
+      return true;
+    } catch (e) { return false; }
   }
 
   function onMessageArrived(message) {
@@ -1242,10 +1398,11 @@
     turnEndsLocal = Date.now() + REVEAL_ROLL_MS;
   }
 
-  function handleGuess(senderId, text) {
+  function handleGuess(senderId, text, n) {
     const st = gameState;
     const t = st.turn;
     if (st.status !== "drawing" || !t || !secret.word) return;
+    if (typeof n === "number" && n !== t.n) return;   // a guess typed for an earlier drawing
     const tm = st.assign[senderId];
     if (typeof tm !== "number") return;
     if (t.arts[tm] === undefined || t.out[tm] || t.arts[tm] === senderId) return;
@@ -1366,7 +1523,7 @@
       return;
     }
     if (action.kind === "GUESS") {
-      handleGuess(senderId, action.t);
+      handleGuess(senderId, action.t, action.n);
       commit(null);
       return;
     }
@@ -1397,8 +1554,10 @@
       const allOut = keys.every(k => t.out[k]);
       if (t.kind !== "ffa" ? t.out[t.team] : allOut) { endTurn("left"); changed = true; }
       else if (!secret.word) {
-        // Word lost (host change) and no artist has restored it
-        if (now - secret.since > 12000) { endTurn("lost"); changed = true; }
+        // Word lost (host change): an artist who is still here keeps re-sending it, so only give up when none is online
+        const artistOnline = keys.some(k => !t.out[k] && roomRoster[t.arts[k]]);
+        if (!artistOnline && now - secret.since > 20000) { endTurn("lost"); changed = true; }
+        else if (now > turnEndsLocal + 3000) { endTurn("time"); changed = true; }
       } else if (now > turnEndsLocal) { endTurn("time"); changed = true; }
     } else if (st.status === "reveal") {
       if (now > turnEndsLocal) { nextTurn(); changed = true; }
@@ -1521,6 +1680,8 @@
     }
 
     if (data.state && typeof data.state === "object") {
+      // Artists: get the last queued strokes out while the old turn is still current
+      Object.keys(cvs).forEach(k => { try { cvs[k].dc.flush(); } catch (e) {} });
       gameState = data.state;
       gameState.room = currentRoom;
       if (!gameState.teams || !gameState.teams.length) gameState.teams = mkTeams(gameState.teamCount || 2);
@@ -1535,12 +1696,14 @@
     const first = !hadState;
     hadState = true;
     syncCanvasToTurn(first);
+    replayEarly();
     processEffects();
     renderAll();
     maybeRequestSecrets();
   }
 
   // As artist: ask the host for my word if I lack it (reload), or restore the word to a new host
+  setInterval(() => { if (joined && isConnected && hadState) maybeRequestSecrets(); }, 1000);
   function maybeRequestSecrets() {
     const st = gameState;
     const t = st.turn;
@@ -1583,9 +1746,12 @@
     };
 
     if (data.type === "REQUEST_SYNC") {
-      if (isHost()) { broadcastState(null); replyStrokes(data.senderId); }
+      if (isHost()) broadcastState(null);
+      replyStrokes(data.senderId);
     } else if (data.type === "REQUEST_STROKES") {
-      if (isHost()) replyStrokes(data.senderId);
+      replyStrokes(data.senderId, typeof data.tm === "number" ? data.tm : undefined);
+    } else if (data.type === "DRAW_SEQ") {
+      handleBeacon(data);
     } else if (data.type === "STATE") {
       if (data.senderId !== data.hostId) return;
       if (isHost() && data.hostId !== clientId) {
@@ -1609,7 +1775,7 @@
       if (data.hostId && data.hostId === data.senderId && data.ds && typeof data.dn === "number") {
         Object.keys(data.ds).forEach(k => {
           const cv = cvs[k];
-          if (cv && cv.n === data.dn && data.ds[k] > cv.seq) requestStrokes();
+          if (cv && cv.n === data.dn && !cv.mine) noteSeq(cv, Number(data.ss && data.ss[k]) || 0, Number(data.ds[k]) || 0);
         });
       }
     } else if (data.type === "PLAYER_LEAVE") {
@@ -2148,7 +2314,7 @@
     const v = input.value.trim();
     if (!v) return;
     input.value = "";
-    sendAction({ kind: "GUESS", t: v });
+    sendAction({ kind: "GUESS", t: v, n: gameState.turn ? gameState.turn.n : undefined });
     input.focus();
   }
 

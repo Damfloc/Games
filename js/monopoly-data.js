@@ -30,18 +30,45 @@
     sky:  { n: "Skyline",     c: "#59b946" }
   };
 
-  // Rent ladder [base, 1 house, 2, 3, 4, hotel] derived from the list price.
-  // Owning the whole district doubles the base rent while it is unimproved.
-  var RENT_MULT = [1, 5, 15, 45, 60, 72];
+  // Rent ladder [base, 1 house, 2, 3, 4, hotel]. Base rent follows the list price; the building
+  // levels interpolate between classic-proportioned anchor points [price, rent] so cheap
+  // properties pay relatively more and expensive ones relatively less.
+  var LADDER = [
+    null,
+    [[60, 10], [100, 30], [140, 50], [200, 80], [300, 130], [350, 175], [400, 200]],     // 1 house
+    [[60, 30], [100, 90], [140, 150], [200, 200], [300, 300], [350, 500], [400, 1000]],   // 2 houses
+    [[60, 90], [100, 270], [140, 450], [200, 600], [300, 900], [350, 1100], [400, 1400]], // 3 houses
+    [[60, 160], [100, 400], [140, 625], [200, 800], [300, 1000], [350, 1300], [400, 1700]], // 4 houses
+    [[60, 250], [100, 550], [140, 750], [200, 1000], [300, 1275], [350, 1500], [400, 2000]] // hotel
+  ];
+  function interp(tbl, p) {
+    if (p <= tbl[0][0]) return tbl[0][1];
+    for (var k = 1; k < tbl.length; k++) {
+      if (p <= tbl[k][0]) {
+        var a = tbl[k - 1], b = tbl[k];
+        return a[1] + (b[1] - a[1]) * (p - a[0]) / (b[0] - a[0]);
+      }
+    }
+    return tbl[tbl.length - 1][1];
+  }
   function baseRent(p) {
     if (p >= 350) return Math.round(p * 0.3 - 70);
     return Math.max(2, Math.round(p / 10) - 4);
   }
+  function rentLadder(p) {
+    var r = [baseRent(p)];
+    for (var lv = 1; lv <= 5; lv++) {
+      var v = interp(LADDER[lv], p);
+      v = v >= 100 ? Math.round(v / 5) * 5 : Math.round(v);
+      if (v <= r[lv - 1]) v = r[lv - 1] + 1;
+      r.push(v);
+    }
+    return r;
+  }
   // House price by side of the board: 50 / 100 / 150 / 200
   function houseCost(i) { return 50 * (Math.floor((i - 1) / 10) + 1); }
   function prop(i, n, g, p) {
-    var b = baseRent(p);
-    return { i: i, t: "prop", n: n, g: g, p: p, r: RENT_MULT.map(function (m) { return b * m; }), u: houseCost(i) };
+    return { i: i, t: "prop", n: n, g: g, p: p, r: rentLadder(p), u: houseCost(i) };
   }
   function transit(i, n, icon) { return { i: i, t: "transit", n: n, p: 200, r: [25, 50, 100, 200], icon: icon }; }
   function util(i, n, icon) { return { i: i, t: "util", n: n, p: 150, r: [4, 10], icon: icon }; }

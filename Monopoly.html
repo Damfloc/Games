@@ -194,14 +194,14 @@
     .col-board { width: 100%; max-width: 640px; margin: 0 auto; }
     /* side column dissolves so the action panel can stay pinned to the bottom of the screen */
     .col-side { display: contents; }
-    .game-wrap > .act { position: sticky; bottom: 0; z-index: 150; min-height: 0; max-height: 44vh; overflow: auto; gap: 6px; padding: 8px 10px; background: var(--paper); border-color: var(--line); box-shadow: 0 -4px 14px rgba(0,0,0,0.35); }
+    .game-wrap > .act { position: sticky; bottom: 0; z-index: 150; min-height: 0; max-height: 34vh; overflow: auto; gap: 6px; padding: 8px 10px; background: var(--paper); border-color: var(--line); box-shadow: 0 -4px 14px rgba(0,0,0,0.35); }
     .game-wrap > .panel, .game-wrap > .bn { width: 100%; max-width: 640px; margin: 0 auto; }
   }
   .zoom-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
   .zoom-bar .zb { display: flex; gap: 6px; }
   .zoom-bar .info { font-size: 0.78rem; color: #dbe3d3; font-weight: 600; }
   #board-vp { width: 100%; aspect-ratio: 1; overflow: auto; border-radius: 8px; border: 1px solid #07170f; background: #0d2a20; box-shadow: 0 0 0 4px #5a3d22, 0 0 0 5px rgba(0,0,0,0.5), 0 10px 24px rgba(0,0,0,0.4); -webkit-overflow-scrolling: touch; position: relative; touch-action: pan-x pan-y pinch-zoom; }
-  #board { --cell: 40px; position: relative; width: calc(var(--cell) * 11); height: calc(var(--cell) * 11); font-size: calc(var(--cell) * 0.17); display: grid; grid-template-columns: repeat(11, 1fr); grid-template-rows: repeat(11, 1fr); margin: 0 auto; background: var(--paper-2); }
+  #board { --cell: 40px; position: relative; width: calc(var(--cell) * 11); height: calc(var(--cell) * 11); font-size: max(7px, calc(var(--cell) * 0.17)); display: grid; grid-template-columns: repeat(11, 1fr); grid-template-rows: repeat(11, 1fr); margin: 0 auto; background: var(--paper-2); }
   #cells { display: contents; }
 
   .sp { position: relative; display: flex; flex-direction: column; color: var(--ink); background-color: #f4edd9; background-image: radial-gradient(rgba(120, 95, 40, 0.07) 1px, transparent 1.2px); background-size: 4px 4px; border: 1px solid #3a3226; margin: 0 -0.5px -0.5px 0; overflow: hidden; cursor: pointer; min-width: 0; min-height: 0; transition: background-color 0.2s; }
@@ -212,7 +212,7 @@
   .sp .pips b.ht { width: 1.5em; height: 0.7em; background: #c0392b; border-radius: 0.1em; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.7); }
   .sp .nm { text-align: center; line-height: 1.08; font-family: var(--serif); font-weight: 400; padding: 0.25em 0.15em 0; overflow-wrap: anywhere; font-size: 0.98em; color: var(--ink); }
   .sp .nm .ic { display: block; font-size: 1.35em; line-height: 1.1; }
-  .sp .pr { margin-top: auto; text-align: center; font-weight: 600; font-size: 0.8em; color: var(--ink-2); padding: 0 0 0.3em; }
+  .sp .pr { margin-top: auto; text-align: center; font-weight: 600; font-size: max(6.5px, 0.8em); color: var(--ink-2); padding: 0 0 0.3em; }
   .sp.owned { box-shadow: inset 0 -0.4em 0 var(--oc); }
   .sp.owned .pr { padding-bottom: 0.55em; }
   .sp.mort { filter: saturate(0.25) brightness(0.88); background-image: repeating-linear-gradient(45deg, transparent 0 4px, rgba(0,0,0,0.08) 4px 8px); }
@@ -221,7 +221,7 @@
   .sp.corner .nm { font-size: 1.05em; padding-top: 0.35em; }
   .sp.corner .nm .ic { font-size: 1.9em; }
   #toks { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
-  .tok { position: absolute; width: calc(var(--cell) * 0.26); height: calc(var(--cell) * 0.26); border-radius: 50%; background: var(--pc); border: max(1px, calc(var(--cell) * 0.025)) solid #fff; color: #fff; font-size: calc(var(--cell) * 0.15); font-weight: 800; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 3px rgba(0,0,0,0.45); transition: left 0.17s ease-out, top 0.17s ease-out; text-shadow: 0 1px 1px rgba(0,0,0,0.5); line-height: 1; }
+  .tok { position: absolute; width: max(11px, calc(var(--cell) * 0.26)); height: max(11px, calc(var(--cell) * 0.26)); border-radius: 50%; background: var(--pc); border: max(1px, calc(var(--cell) * 0.025)) solid #fff; color: #fff; font-size: max(6px, calc(var(--cell) * 0.15)); font-weight: 800; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 3px rgba(0,0,0,0.45); transition: left 0.17s ease-out, top 0.17s ease-out; text-shadow: 0 1px 1px rgba(0,0,0,0.5); line-height: 1; }
   .tok.turn { box-shadow: 0 0 0 max(1.5px, calc(var(--cell) * 0.025)) #1c1a14, 0 3px 4px rgba(0,0,0,0.45); z-index: 2; }
   .tok.jailed::after { content: "\1F512"; position: absolute; right: -35%; top: -45%; font-size: 0.75em; }
 
@@ -256,6 +256,12 @@
   .act .row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
   .act .msg { text-align: center; font-weight: 700; line-height: 1.35; }
   .act .sub { text-align: center; color: var(--ink-2); font-size: 0.82rem; }
+  .cardnote { background: #fffdf5; border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; padding: 8px 10px; font-size: 0.85rem; font-weight: 600; line-height: 1.3; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+  .cardnote .cn-h { font-family: var(--serif); font-weight: 400; font-size: 1rem; color: var(--green-deep); }
+  @media (max-width: 900px) {
+    .game-wrap > .act .sub:not(.keep) { display: none; }   /* compact bar so it does not hide the board */
+    #toast.toast-notification { bottom: auto; top: 64px; }  /* toast stays clear of the action bar buttons */
+  }
   .mini { display: flex; align-items: stretch; gap: 10px; background: #fffdf5; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); }
   .mini .chipbar { width: 10px; flex: none; background: var(--gc, #555); }
   .mini .mb { padding: 8px 10px; flex: 1; min-width: 0; }
@@ -531,6 +537,7 @@
   let roomRoster = {};      // { id: { id, name, joinedAt } }
   const lastSeen = {};
   let hostId = null, hasSynced = false, syncWaitTimer = null;
+  let creatorWait = false;   // a room creator listens briefly for an existing host before claiming the room
   let stateSeq = 0, lastNudge = 0;   // stateVersion counter (monotonic across hosts); last NUDGE we sent
   function isHost() { return hostId === clientId; }
 
@@ -546,7 +553,7 @@
       doubles: 0, extra: false, dice: [0, 0], rollSeq: 0, moveSeq: 0, move: null,
       props: {},                       // spaceIdx -> { owner, up (0-4 houses, 5 = hotel), mort }
       decks: { A: [], B: [] }, card: null, cardSeq: 0, cardPending: null, dblRent: false, util10: false,
-      buy: null, auction: null, debt: null, aq: [], auctionRet: null,
+      buy: null, auction: null, debt: null, aq: [], aqMort: {}, collectQ: null, auctionRet: null,
       trades: [], tradeN: 0, mortAsk: [], mortN: 0,
       log: [], logN: 0,
       winner: null, standings: null, endWhy: "",
@@ -560,11 +567,13 @@
   /* ==========================================================================
      3. NETWORKING (MQTT room, presence, host authority)
      ========================================================================== */
+  function cleanRoom(c) { return String(c || "").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 12); }
   function roomTopic() { return `damfloc/monopoly/${currentRoom}`; }
 
   function teardownClient() {
     if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
     const old = client;
+    connectionGen++; isConnecting = false; connectingRoom = null;   // callbacks of a pending connect become stale
     client = null; isConnected = false;
     if (!old) return;
     old.onConnectionLost = function() {};
@@ -593,7 +602,7 @@
 
   function connectToRoom(roomCode) {
     initAudio();
-    const newRoom = roomCode.toUpperCase().trim();
+    const newRoom = cleanRoom(roomCode);
     if (isConnecting && connectingRoom === newRoom) return;
     if (client && isConnected && client.isConnected() && subscribedTopic === `damfloc/monopoly/${newRoom}`) return;
 
@@ -623,7 +632,7 @@
 
         c.connect({
           useSSL: true, timeout: 5, keepAliveInterval: 30, cleanSession: true, willMessage: will,
-          onSuccess: () => { if (gen !== connectionGen) return; isConnecting = false; onConnectSuccess(); },
+          onSuccess: () => { if (gen !== connectionGen) { try { c.disconnect(); } catch (e) {} return; } isConnecting = false; onConnectSuccess(); },
           onFailure: (err) => { if (gen !== connectionGen) return; isConnecting = false; onConnectFailure(err); }
         });
       } else {
@@ -642,6 +651,7 @@
   }
 
   function onConnectSuccess() {
+    if (!client || !joined) return;
     isConnected = true;
     setStatusDot(true);
     subscribedTopic = roomTopic();
@@ -676,10 +686,10 @@
       }
       if (!hostId || !roomRoster[hostId] || hostId === clientId || attempt >= 4) selfElect();
       else scheduleSyncWait(attempt + 1);
-    }, attempt ? 4000 : 2500);
+    }, attempt ? 4000 : (creatorWait ? 1500 : 2500));
   }
   function selfElect() {
-    hostId = clientId; hasSynced = true;
+    hostId = clientId; hasSynced = true; creatorWait = false;
     resumeAsHost();
     broadcastState(null);
     renderAll();
@@ -790,6 +800,11 @@
     renderAll();
   }
 
+  // Game progress comparison (same game only): more log entries = further along. 0 = unknown/equal.
+  function progressCmp(a, b) {
+    if (!a || !b || !a.gameId || a.gameId !== b.gameId) return 0;
+    return Math.sign((a.logN || 0) - (b.logN || 0)) || Math.sign((a.moveSeq || 0) - (b.moveSeq || 0));
+  }
   const seenMessageIds = new Set();
   function publishMessage(payload) {
     if (!client || !isConnected) return;
@@ -815,6 +830,7 @@
     publishMessage({ type: "STATE", hostId: clientId, roster: roomRoster, state: gameState, action: action || null });
   }
   function commit(action) {
+    pumpAuctions();
     broadcastState(action);
     processEffects();
     renderAll();
@@ -889,13 +905,12 @@
     return Math.round(w);
   }
   // Cash a player could still raise: sell buildings at half, mortgage everything
+  // Dry run of the legal liquidation steps (same as autoLiquidate): respects even selling and the bank's house supply
   function liquidValue(p) {
-    let w = p.cash;
-    ownedBy(p.id).forEach(i => {
-      const sp = S[i], pr = gameState.props[i];
-      if (!pr.mort) w += mortValue(sp);
-      w += (pr.up || 0) * Math.floor((sp.u || 0) / 2);
-    });
+    const st = gameState, saved = JSON.stringify(st.props), cash0 = p.cash;
+    autoLiquidate(p, Infinity, true);
+    const w = p.cash;
+    st.props = JSON.parse(saved); p.cash = cash0;
     return w;
   }
   function computeRent(i, diceSum, mult, util10) {
@@ -966,10 +981,22 @@
     }
     st.turnIdx = idx;
     st.turn = st.order[idx];
-    st.doubles = 0; st.extra = false; st.debt = null; st.buy = null; st.auction = null; st.dblRent = false; st.util10 = false;
+    st.doubles = 0; st.extra = false; st.debt = null; st.buy = null; st.auction = null; st.dblRent = false; st.util10 = false; st.collectQ = null;
     setPhase("roll", ROLL_MS);
     // Properties of a bankrupt player are auctioned before the next turn starts
-    if (st.aq.length) { st.auctionRet = "roll"; startAuction(st.aq.shift()); }
+    if (hasQueued()) { st.auctionRet = "roll"; startAuction(takeQueued()); }
+  }
+
+  // Bank auction queue: properties of bankrupt players. Entries that gained an owner meanwhile are dropped.
+  function hasQueued() { gameState.aq = gameState.aq.filter(i => !gameState.props[i]); return gameState.aq.length > 0; }
+  function takeQueued() { return hasQueued() ? gameState.aq.shift() : undefined; }
+  // Start queued bank auctions as soon as the game is idle (roll/post), without waiting for the turn to end
+  function pumpAuctions() {
+    const st = gameState;
+    if (st.status !== "playing" || st.auction || (st.phase !== "roll" && st.phase !== "post")) return;
+    if (!hasQueued()) return;
+    st.auctionRet = st.phase;
+    startAuction(takeQueued());
   }
 
   function checkEnd() {
@@ -1064,7 +1091,7 @@
     const p = cur();
     if (!p || p.out) { nextTurn(); return; }
     st.buy = null;
-    if (st.aq.length && st.status === "playing") { st.auctionRet = null; startAuction(st.aq.shift()); return; }
+    if (st.status === "playing" && hasQueued()) { st.auctionRet = null; startAuction(takeQueued()); return; }
     if (st.extra && p.jail === 0) {
       st.extra = false;
       lg(p.id, "rolled doubles and goes again.", "sys");
@@ -1125,7 +1152,24 @@
     }
     st.debt = null;
     if (d.cont && d.cont.kind === "move") startMove(p, (p.pos + d.cont.steps) % N, 1, { dice: false });
+    else if (d.cont && d.cont.kind === "collect") collectNext();
     else afterLanding();
+  }
+  // Cards that collect from every other player: each payer pays at once or, if short, owes the collector (one debt at a time)
+  function collectNext() {
+    const st = gameState, q = st.collectQ, c = q && PL(q.to);
+    if (!q || !c || c.out) { st.collectQ = null; afterLanding(); return; }
+    while (q.ids.length) {
+      const o = PL(q.ids.shift());
+      if (!o || o.out) continue;
+      if (o.cash >= q.amt) { o.cash -= q.amt; c.cash += q.amt; continue; }
+      st.debt = { id: o.id, amt: q.amt, to: c.id, why: "card", cont: { kind: "collect" } };
+      lg(o.id, `owes ${money(q.amt)} to ${c.name} and must raise cash.`, "rent");
+      setPhase("debt", DEBT_MS);
+      return;
+    }
+    st.collectQ = null;
+    afterLanding();
   }
 
   function resolveMove() {
@@ -1150,6 +1194,7 @@
     if (sp.t === "event") { drawCard(p, sp.deck); return; }
     if (sp.t === "prop" || sp.t === "transit" || sp.t === "util") {
       const pr = st.props[i];
+      if (!pr && st.aq.includes(i)) { lg(p.id, `landed on ${sp.n}. It is about to be auctioned by the bank.`, "sys"); afterLanding(); return; }
       if (!pr) {
         if (p.cash >= sp.p) { st.buy = { space: i }; setPhase("buy", BUY_MS); }
         else { lg(p.id, `cannot afford ${sp.n} (${money(sp.p)}).`, "sys"); startAuction(i); }
@@ -1179,7 +1224,7 @@
     st.buy = null;
     st.auction = { space: i, high: 0, by: null };
     setPhase("auction", AUCTION_MS);
-    lg(null, `Auction for ${S[i].n}! Everyone may bid, starting at any amount.`, "buy");
+    lg(null, `Auction for ${S[i].n}${st.aqMort && st.aqMort[i] ? " (mortgaged)" : ""}! Everyone may bid, starting at any amount.`, "buy");
   }
   function endAuction() {
     const st = gameState;
@@ -1189,14 +1234,19 @@
       const w = a.by && PL(a.by);
       if (w && !w.out && w.cash >= a.high && a.high > 0) {
         w.cash -= a.high;
-        st.props[a.space] = { owner: w.id, up: 0, mort: false };
+        const wasMort = !!(st.aqMort && st.aqMort[a.space]);
+        st.props[a.space] = { owner: w.id, up: 0, mort: wasMort };
         lg(w.id, `won ${S[a.space].n} at auction for ${money(a.high)}.`, "buy");
+        if (wasMort) st.mortAsk.push({ id: ++st.mortN, space: a.space, to: w.id, ends: Date.now() + MORT_MS });
+        if (st.aqMort) delete st.aqMort[a.space];
       } else {
+        if (st.aqMort) delete st.aqMort[a.space];
         lg(null, `No sale. ${S[a.space].n} stays with the bank.`, "sys");
       }
     }
-    if (st.aq.length && st.status === "playing") { startAuction(st.aq.shift()); return; }
+    if (st.status === "playing" && hasQueued()) { startAuction(takeQueued()); return; }
     if (st.auctionRet === "roll") { st.auctionRet = null; setPhase("roll", ROLL_MS); return; }
+    if (st.auctionRet === "post") { st.auctionRet = null; setPhase("post", POST_MS); return; }
     afterLanding();
   }
 
@@ -1206,10 +1256,10 @@
     const id = st.decks[deck].shift();
     const card = T.CARDS.find(c => c.id === id);
     if (card.t !== "jailcard") st.decks[deck].push(id);   // the drawn card goes to the bottom; a keep-card is held until used
-    st.card = { id: id, text: card.text, by: p.id, deck: deck };
+    st.card = { id: id, text: card.text, by: p.id, deck: deck, tk: st.turnIdx + "|" + st.round };
     st.cardPending = id;
     st.cardSeq++;
-    lg(p.id, `drew a ${T.DECKS[deck].n} card.`, "card");
+    lg(p.id, `drew a ${T.DECKS[deck].n} card: ${card.text}`, "card");
     setPhase("card", CARD_MS);
   }
 
@@ -1232,15 +1282,9 @@
       case "jail": lg(p.id, "goes to the Lockup.", "jail"); sendToJail(p, false); break;
       case "jailcard": p.jailCards.push(card.id); lg(p.id, "keeps a Leave-the-Lockup card.", "card"); afterLanding(); break;
       case "collectEach": {
-        let got = 0;
-        aliveList().forEach(o => {
-          if (o.id === p.id) return;
-          const t = Math.min(o.cash, card.amt);
-          o.cash -= t; got += t;
-        });
-        p.cash += got;
-        lg(p.id, `collects ${money(got)} from the other players.`, "buy");
-        afterLanding();
+        lg(p.id, `collects ${money(card.amt)} from every other player.`, "buy");
+        st.collectQ = { to: p.id, amt: card.amt, ids: aliveList().filter(o => o.id !== p.id).map(o => o.id) };
+        collectNext();
         break;
       }
       case "repair": {
@@ -1306,7 +1350,7 @@
       bN += n;
       pr.up = 0;     // buildings go back to the bank supply
       if (cr) { refund += n * Math.floor((S[i].u || 0) / 2); giveProp(i, cr.id); }
-      else { delete st.props[i]; st.aq.push(i); }   // the bank auctions them off, unmortgaged
+      else { if (pr.mort) st.aqMort[i] = true; delete st.props[i]; st.aq.push(i); }   // the bank auctions them off (still mortgaged if they were)
     });
     if (cr && refund) cr.cash += refund;   // buildings are sold back at half value, proceeds to the creditor
     if (cr) cr.cash += p.cash;
@@ -1319,6 +1363,15 @@
     if (st.status !== "playing") return;
     if (checkEnd()) return;
     if (st.auction && st.auction.by === id) { st.auction.high = 0; st.auction.by = null; }
+    if (st.turn === id && st.cardPending) {   // a drawn keep-card must not vanish with the player
+      const pc = T.CARDS.find(c => c.id === st.cardPending);
+      if (pc && pc.t === "jailcard") returnCard(pc.id);
+      st.cardPending = null;
+    }
+    // A debt owed to a card collector ends with the debtor: carry on with the next payer
+    if (st.debt && st.debt.id === id && st.debt.cont && st.debt.cont.kind === "collect" && st.turn !== id) {
+      st.debt = null; collectNext(); return;
+    }
     if (st.turn === id) nextTurn();
   }
 
@@ -1359,7 +1412,7 @@
   }
 
   // Raise cash for an absent or timed-out debtor: sell buildings evenly (highest first), then mortgage free properties
-  function autoLiquidate(p, need) {
+  function autoLiquidate(p, need, dry) {
     const st = gameState;
     let sold = 0, mort = 0, guard = 400;
     while (p.cash < need && guard-- > 0) {
@@ -1369,7 +1422,7 @@
       if (free.length) { p.cash += mortValue(S[free[0]]); st.props[free[0]].mort = true; mort++; continue; }
       break;
     }
-    if (sold || mort) lg(p.id, `has to raise cash: ${sold ? sold + " building" + (sold > 1 ? "s were sold" : " was sold") : ""}${sold && mort ? " and " : ""}${mort ? mort + " propert" + (mort > 1 ? "ies were" : "y was") + " mortgaged" : ""} to cover the debt.`, "rent");
+    if (!dry && (sold || mort)) lg(p.id, `has to raise cash: ${sold ? sold + " building" + (sold > 1 ? "s were sold" : " was sold") : ""}${sold && mort ? " and " : ""}${mort ? mort + " propert" + (mort > 1 ? "ies were" : "y was") + " mortgaged" : ""} to cover the debt.`, "rent");
   }
 
   function hostHandleAction(senderId, action) {
@@ -1474,7 +1527,9 @@
     // ---- Property management (not while a move, card or auction is resolving; debt allows raising cash) ----
     const busy = st.phase === "moving" || st.phase === "card" || st.phase === "auction";
     if (k === "BUILD" || k === "SELL_UP" || k === "MORTGAGE" || k === "UNMORTGAGE") {
-      if (busy) { notify(senderId, "Wait for the move or auction to finish."); return; }
+      // raising cash (sell a building, mortgage) is allowed during auctions; building and unmortgaging wait
+      const blocked = (k === "SELL_UP" || k === "MORTGAGE") ? (st.phase === "moving" || st.phase === "card") : busy;
+      if (blocked) { notify(senderId, "Wait for the move or auction to finish."); return; }
       const idx = Math.floor(Number(action.space));
       const sp = S[idx], pr = st.props[idx];
       if (!sp || !pr || pr.owner !== senderId) return;
@@ -1602,7 +1657,7 @@
         autoLiquidate(dp, d.amt);
         checkDebt();
       }
-      if (st.phase === "debt" && st.debt) bankrupt(d.id, d.split ? null : d.to, `${dp ? dp.name : "The player"} ${expired ? "ran out of time" : "is away"} and cannot pay. They are bankrupt.`);
+      if (st.phase === "debt" && st.debt === d) bankrupt(d.id, d.split ? null : d.to, `${dp ? dp.name : "The player"} ${expired ? "ran out of time" : "is away"} and cannot pay. They are bankrupt.`);
       changed = true;
     }
     if (changed) commit(null);
@@ -1644,6 +1699,7 @@
       if (!s.mortAsk) s.mortAsk = [];
       if (!s.decks) s.decks = { A: [], B: [] };
       if (!s.aq) s.aq = [];
+      if (!s.aqMort) s.aqMort = {};
       // Convert host-clock deadlines to this device's clock
       const off = (s.hostNow || Date.now()) - Date.now();
       if (s.phaseEnds) s.phaseEnds -= off;
@@ -1685,7 +1741,8 @@
       const myV = gameState.stateVersion || 0;
       if (isHost() && data.hostId !== clientId) {
         // two hosts: the newer state wins, ties go to the lower id
-        if (inV > myV || (inV === myV && data.hostId < clientId)) applyHostState(data);
+        const pc = progressCmp(data.state, gameState);
+        if (pc > 0 || (pc === 0 && (inV > myV || (inV === myV && data.hostId < clientId)))) applyHostState(data);
         else broadcastState(null);
         return;
       }
@@ -1693,6 +1750,7 @@
         const fromHost = data.hostId === hostId;
         // never regress: older versions are ignored, and a different game mid-play only from the established host and newer
         if (inV < myV) return;
+        if (!fromHost && progressCmp(data.state, gameState) < 0) return;   // an older game position never overrides a newer one
         if (gameState.status === "playing" && data.state && data.state.gameId !== gameState.gameId && !(fromHost && inV > myV)) return;
         if (!fromHost && inV === myV) return;
       }
@@ -1709,7 +1767,14 @@
     } else if (data.type === "NUDGE") {
       if (isHost()) hostTick();
     } else if (data.type === "ACTION") {
-      if (isHost()) hostHandleAction(data.senderId, data.action);
+      if (isHost()) {
+        if (!roomRoster[data.senderId]) {
+          const gp = gameState.players[data.senderId];
+          if (gp && okId(data.senderId)) { roomRoster[data.senderId] = { id: data.senderId, name: String(gp.name || "Player").substring(0, 16), joinedAt: 0 }; lastSeen[data.senderId] = Date.now(); }
+          else { publishMessage({ type: "NOTICE", to: data.senderId, msg: "You are not in this room yet. Rejoin to play." }); return; }
+        }
+        hostHandleAction(data.senderId, data.action);
+      }
     } else if (data.type === "NOTICE") {
       if (data.to === clientId && data.senderId === hostId && typeof data.msg === "string") showToast(data.msg.substring(0, 120));
     }
@@ -1946,7 +2011,7 @@
   function requestStart() { sendAction({ kind: "START" }); }
 
   /* ---------- Board ---------- */
-  let zoom = 1, inspectIdx = null;
+  let zoom = 1, inspectIdx = null, zoomAuto = false;
   const ZOOMS = [1, 1.6, 2.4];
 
   function fitBoard() {
@@ -2073,15 +2138,16 @@
       const gc = sp.t === "prop" ? G[sp.g].c : "#7a705a";
       let btns = "";
       const free = !(st.phase === "moving" || st.phase === "card" || st.phase === "auction");
+      const raise = !(st.phase === "moving" || st.phase === "card");
       if (pr.mort) {
         btns = `<button class="btn-sec sm gold" ${me.cash >= unmortCost(sp) && free ? "" : "disabled"} onclick="sendAction({kind:'UNMORTGAGE',space:${i}})">Unmortgage ${money(unmortCost(sp))}</button>`;
       } else {
         if (sp.t === "prop" && groupComplete(sp.g, clientId)) {
           const be = buildErr(i, clientId), se = sellErr(i, clientId);
           btns += `<button class="btn-sec sm go" ${!be && free ? "" : "disabled"} title="${escapeHTML(be || (pr.up === CF.maxHouses ? "Build a hotel" : "Build a house"))}" onclick="sendAction({kind:'BUILD',space:${i}})">${pr.up === CF.maxHouses ? "🏨" : "🏠"} ${money(sp.u)}</button>`;
-          if (pr.up > 0) btns += `<button class="btn-sec sm" ${!se && free ? "" : "disabled"} title="${escapeHTML(se || "Sell a building")}" onclick="sendAction({kind:'SELL_UP',space:${i}})">⬇ +${money(Math.floor(sp.u / 2))}</button>`;
+          if (pr.up > 0) btns += `<button class="btn-sec sm" ${!se && raise ? "" : "disabled"} title="${escapeHTML(se || "Sell a building")}" onclick="sendAction({kind:'SELL_UP',space:${i}})">⬇ +${money(Math.floor(sp.u / 2))}</button>`;
         }
-        if (!groupHasUps(i)) btns += `<button class="btn-sec sm" ${free ? "" : "disabled"} title="Mortgage" onclick="sendAction({kind:'MORTGAGE',space:${i}})">🏦 +${money(mortValue(sp))}</button>`;
+        if (!groupHasUps(i)) btns += `<button class="btn-sec sm" ${raise ? "" : "disabled"} title="Mortgage" onclick="sendAction({kind:'MORTGAGE',space:${i}})">🏦 +${money(mortValue(sp))}</button>`;
       }
       let lvl = "";
       if (sp.t === "prop") lvl = pr.up >= CF.hotelLevel ? " 🏨 hotel" : pr.up ? " " + "🏠".repeat(pr.up) : (groupComplete(sp.g, clientId) ? " (full set)" : "");
@@ -2133,7 +2199,22 @@
     return `<div class="mini" style="--gc:${gc}"><div class="chipbar"></div><div class="mb"><div class="mn">${sp.icon || ""} ${escapeHTML(sp.n)} - ${money(sp.p)}</div><div class="ms">${sub}${extra || ""}</div></div></div>`;
   }
 
-  function actHTML() {
+  // The most recent card stays in the action panel until dismissed or the turn passes (the board pop-up is brief and tiny on phones)
+  let cardDismissed = 0;
+  function dismissCard() { cardDismissed = gameState.cardSeq; renderGame(); }
+  function cardNoteHTML() {
+    const st = gameState, c = st.card;
+    if (!c || st.status !== "playing" || cardDismissed === st.cardSeq || c.tk !== st.turnIdx + "|" + st.round) return "";
+    const dk = T.DECKS[c.deck] || T.DECKS.A;
+    return `<div class="cardnote"><div class="cn-h">${dk.icon} ${escapeHTML(dk.n)} · ${escapeHTML(pname(c.by))}</div><div>${escapeHTML(c.text)}</div><button class="btn-sec sm" onclick="dismissCard()">Got it</button></div>`;
+  }
+  function actHTML() { return cardNoteHTML() + actBodyHTML(); }
+  function debtPanelHTML(d, me) {
+    const can = d && me.cash >= d.amt;
+    return `<div class="msg">💸 You owe ${money(d.amt)}${d.to ? " to " + escapeHTML(pname(d.to)) : ""}</div><div class="sub keep">You have ${money(me.cash)}. Mortgage properties, sell buildings or trade to raise the cash. It is paid automatically when you have enough.</div>` +
+      `<div class="row"><button class="btn-sec go" ${can ? "" : "disabled"} onclick="sendAction({kind:'PAY_DEBT'})">Pay ${money(d.amt)}</button><button class="btn-sec danger" onclick="confirmBankrupt()">Declare bankruptcy</button></div>`;
+  }
+  function actBodyHTML() {
     const st = gameState;
     const me = myGP();
     const cp = st.players[st.turn];
@@ -2161,12 +2242,13 @@
         `<button class="btn-sec go" ${a.by !== clientId ? "" : "disabled"} onclick="placeBid()">Place bid</button></div>` +
         `<div class="row">${inc(1)}${inc(10)}${inc(50)}${inc(100)}</div><div class="sub">Everyone can bid, any amount. The timer extends with each bid; with no bids the bank keeps it. You have ${money(me.cash)}.</div>`;
     }
+    if (!mine && st.phase === "debt" && st.debt && st.debt.id === clientId) return debtPanelHTML(st.debt, me);
     if (!mine) {
       let msg = "";
       switch (st.phase) {
         case "roll": msg = cp && cp.jail ? `${escapeHTML(cp.name)} is deciding how to leave the Lockup...` : `Waiting for ${escapeHTML(cp ? cp.name : "")} to roll...`; break;
         case "buy": msg = `${escapeHTML(cp.name)} is deciding whether to buy ${escapeHTML(S[st.buy ? st.buy.space : 0].n)}.`; break;
-        case "debt": msg = `${escapeHTML(cp.name)} owes ${money(st.debt ? st.debt.amt : 0)} and must raise cash.`; break;
+        case "debt": msg = `${escapeHTML(st.debt ? pname(st.debt.id) : cp.name)} owes ${money(st.debt ? st.debt.amt : 0)} and must raise cash.`; break;
         case "post": msg = `${escapeHTML(cp.name)} is wrapping up their turn.`; break;
         default: msg = `${escapeHTML(cp ? cp.name : "")} is moving.`;
       }
@@ -2190,9 +2272,8 @@
       }
       case "debt": {
         const d = st.debt;
-        const can = d && me.cash >= d.amt;
-        return `<div class="msg">💸 You owe ${money(d.amt)}${d.to ? " to " + escapeHTML(pname(d.to)) : ""}</div><div class="sub">You have ${money(me.cash)}. Mortgage properties, sell buildings or trade to raise the cash. It is paid automatically when you have enough.</div>` +
-          `<div class="row"><button class="btn-sec go" ${can ? "" : "disabled"} onclick="sendAction({kind:'PAY_DEBT'})">Pay ${money(d.amt)}</button><button class="btn-sec danger" onclick="confirmBankrupt()">Declare bankruptcy</button></div>`;
+        if (d.id !== clientId) return `<div class="msg">${escapeHTML(pname(d.id))} owes ${money(d.amt)} and must raise cash.</div><div class="sub">You can still trade, build or mortgage while you wait.</div>`;
+        return debtPanelHTML(d, me);
       }
       case "post":
         return `<div class="msg">Turn complete</div><div class="row"><button class="btn-primary" style="width:auto;padding:14px 34px" onclick="sendAction({kind:'END_TURN'})">End Turn ➜</button></div><div class="sub">Build houses or trade before you end your turn.</div>${pend}`;
@@ -2230,6 +2311,8 @@
   let lastTurnKey = "";
   function renderGame() {
     const st = gameState;
+    // phones: start zoomed in so names and prices are legible; the view follows the active token
+    if (!zoomAuto) { zoomAuto = true; if (window.innerWidth <= 600) zoom = ZOOMS[1]; }
     fitBoard();
     if (inspectIdx === null) inspectIdx = 0;
     const cp = st.players[st.turn];
@@ -2239,6 +2322,7 @@
     if (newTurn) {
       lastTurnKey = key;
       if (cp && st.status === "playing") inspectIdx = cp.pos;
+      setTimeout(zoomFollow, 60);
     }
     setHTML(document.getElementById("cells"), S.map(cellHTML).join(""));
     setHTML(document.getElementById("ctr-info"), ctrInfoHTML());
@@ -2417,12 +2501,14 @@
 
   function enterRoom(code, creator) {
     initAudio();
+    code = cleanRoom(code);
+    if (!code) { showToast("Please enter a valid room code."); return; }
     playerName = readName();
     try { localStorage.setItem("monopoly_player_name", playerName); } catch (e) {}
     resetForRoom(code);
     joined = true;
     try { sessionStorage.setItem("monopoly_session", JSON.stringify({ room: code, name: playerName })); } catch (e) {}
-    if (creator) { hostId = clientId; hasSynced = true; try { sessionStorage.removeItem("monopoly_state"); } catch (e) {} }
+    if (creator) { creatorWait = true; try { sessionStorage.removeItem("monopoly_state"); } catch (e) {} }
     else restoreState(code);
     myRosterEntry();
     document.getElementById("lobby-room-code-display").innerText = code;
@@ -2435,7 +2521,7 @@
     teardownClient();
     currentRoom = code;
     roomRoster = {};
-    hostId = null; hasSynced = false;
+    hostId = null; hasSynced = false; creatorWait = false; zoomAuto = false;
     gameState = freshState();
     gameState.room = code;
     seenGameId = null;
@@ -2444,7 +2530,12 @@
     inspectIdx = null; lastTurnKey = "";
   }
 
-  function createRoom() { enterRoom("MON-" + Math.floor(100 + Math.random() * 900), true); }
+  function createRoom() {
+    const al = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";   // no look-alike characters
+    let c = "";
+    for (let i = 0; i < 5; i++) c += al[Math.floor(Math.random() * al.length)];
+    enterRoom("MON-" + c, true);
+  }
 
   function joinEnteredRoom() {
     const codeInput = document.getElementById("room-code-input");
