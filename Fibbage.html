@@ -3,28 +3,28 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Bluff Trivia - Online Bluffing Trivia Game for 3-8 Players</title>
-<meta name="description" content="Play Bluff Trivia online with friends! Write fake answers to obscure trivia, fool your friends, and spot the real answer. Free bluffing party game for 3 to 8 players.">
+<title>Fibbage - Online Bluffing Trivia Game for 3-8 Players</title>
+<meta name="description" content="Play Fibbage online with friends! Write fake answers to obscure trivia, fool your friends, and spot the real answer. Free bluffing party game for 3 to 8 players.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="manifest" href="site.webmanifest">
 <meta name="theme-color" content="#0f1015">
 
 <!-- Open Graph / Social Previews -->
 <meta property="og:type" content="website">
-<meta property="og:title" content="Bluff Trivia - Join Room">
-<meta property="og:description" content="You've been invited to Bluff Trivia! Write fake answers and fool your friends.">
+<meta property="og:title" content="Fibbage - Join Room">
+<meta property="og:description" content="You've been invited to Fibbage! Write fake answers and fool your friends.">
 <meta property="og:image" content="favicon.svg">
 
 <!-- Twitter Card -->
 <meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="Bluff Trivia - Join Room">
-<meta name="twitter:description" content="Play Bluff Trivia with 3 to 8 friends on any phone or desktop!">
+<meta name="twitter:title" content="Fibbage - Join Room">
+<meta name="twitter:description" content="Play Fibbage with 3 to 8 friends on any phone or desktop!">
 <meta name="twitter:image" content="favicon.svg">
 
 <!-- iOS Mobile Web App -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Bluff Trivia">
+<meta name="apple-mobile-web-app-title" content="Fibbage">
 
 <!-- Paho MQTT for Serverless Real-Time WebSockets on GitHub Pages -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
@@ -36,7 +36,7 @@
 <script src="js/shared/ui.js"></script>
 <script src="js/shared/audio.js"></script>
 <script src="js/shared/network.js"></script>
-<script src="js/bluff-data.js"></script>
+<script src="js/fibbage-data.js"></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
 
@@ -285,7 +285,7 @@
 <nav class="top-navbar">
   <a href="index.html" class="nav-brand">
     <span>🎭</span>
-    <span>BLUFF TRIVIA</span>
+    <span>FIBBAGE</span>
   </a>
   <div class="nav-controls">
     <div style="display: flex; align-items: center; gap: 6px; font-size: 0.78rem; color: #8e8e93; cursor: pointer;" onclick="shareLink(event)" title="Click to copy invite link">
@@ -301,7 +301,7 @@
 <div id="landing-screen" class="screen active">
   <div class="lobby-card">
     <span style="font-size: 3.5rem; margin-bottom: 8px; display: block;">🎭</span>
-    <h1 class="lobby-title">Bluff Trivia</h1>
+    <h1 class="lobby-title">Fibbage</h1>
     <p class="lobby-subtitle">
       Everyone writes a believable fake answer to an obscure question. Then everyone hunts for the truth. Fool your friends to score! 3 to 8 players.
     </p>
@@ -483,16 +483,16 @@
   // Per-tab identity (sessionStorage survives reloads of this tab but is not shared between tabs)
   let clientId;
   try {
-    clientId = sessionStorage.getItem("bluff_tab_client_id");
+    clientId = sessionStorage.getItem("fibbage_tab_client_id");
     if (!clientId) {
       clientId = makeRandomId("client_");
-      sessionStorage.setItem("bluff_tab_client_id", clientId);
+      sessionStorage.setItem("fibbage_tab_client_id", clientId);
     }
   } catch (e) {
     clientId = makeRandomId("client_");
   }
   let playerName = "";
-  try { playerName = localStorage.getItem("bluff_player_name") || ""; } catch (e) {}
+  try { playerName = localStorage.getItem("fibbage_player_name") || ""; } catch (e) {}
 
   // Roster: { [clientId]: { id, name } }
   let roomRoster = {};
@@ -559,7 +559,7 @@
   /* ==========================================================================
      3. NETWORKING (MQTT room, presence, host authority)
      ========================================================================== */
-  function roomTopic() { return `damfloc/bluff/${currentRoom}`; }
+  function roomTopic() { return `damfloc/fibbage/${currentRoom}`; }
 
   function teardownClient() {
     if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
@@ -595,7 +595,7 @@
     initAudio();
     const newRoom = roomCode.toUpperCase().trim();
     if (isConnecting && connectingRoom === newRoom) return;
-    if (client && isConnected && client.isConnected() && subscribedTopic === `damfloc/bluff/${newRoom}`) return;
+    if (client && isConnected && client.isConnected() && subscribedTopic === `damfloc/fibbage/${newRoom}`) return;
 
     teardownClient();
     currentRoom = newRoom;
@@ -875,7 +875,7 @@
   }
 
   function pickQuestion() {
-    const bank = (typeof BLUFF_QUESTIONS !== "undefined" && BLUFF_QUESTIONS.length) ? BLUFF_QUESTIONS : [];
+    const bank = (typeof FIBBAGE_QUESTIONS !== "undefined" && FIBBAGE_QUESTIONS.length) ? FIBBAGE_QUESTIONS : [];
     if (!bank.length) return { q: "Question bank failed to load.", a: "Reload the page", alts: [] };
     let pool = bank.filter(x => !gameState.usedH.includes(hashStr(x.q)));
     if (!pool.length) { gameState.usedH = []; pool = bank; }
@@ -1654,10 +1654,10 @@
   function enterRoom(code, creator) {
     initAudio();
     playerName = readName();
-    try { localStorage.setItem("bluff_player_name", playerName); } catch (e) {}
+    try { localStorage.setItem("fibbage_player_name", playerName); } catch (e) {}
     resetForRoom(code);
     joined = true;
-    try { sessionStorage.setItem("bluff_session", JSON.stringify({ room: code, name: playerName })); } catch (e) {}
+    try { sessionStorage.setItem("fibbage_session", JSON.stringify({ room: code, name: playerName })); } catch (e) {}
     syncWaitMs = creator ? 1500 : 4000;   // a creator listens briefly for an existing host (code clash) before hosting
     myRosterEntry();
     document.getElementById("lobby-room-code-display").innerText = code;
@@ -1685,7 +1685,7 @@
 
   function createRoom() {
     const abc = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-    let code = "BLF-";
+    let code = "FIB-";
     for (let i = 0; i < 5; i++) code += abc[Math.floor(Math.random() * abc.length)];
     enterRoom(code, true);
   }
@@ -1712,7 +1712,7 @@
     gameState = freshState();
     priv = null;
     resetLocalRound();
-    try { sessionStorage.removeItem("bluff_session"); } catch (e) {}
+    try { sessionStorage.removeItem("fibbage_session"); } catch (e) {}
     document.getElementById("hud-room-code-text").innerText = "No Room";
     setStatusDot(false);
     renderAll();
@@ -1720,7 +1720,7 @@
 
   function shareLink(evt) {
     if (!currentRoom) return;
-    copyRoomLink(currentRoom, "Bluff Trivia", evt);
+    copyRoomLink(currentRoom, "Fibbage", evt);
   }
 
   window.addEventListener("DOMContentLoaded", () => {
@@ -1740,7 +1740,7 @@
 
     // Auto-rejoin after a reload in the same tab
     let saved = null;
-    try { saved = JSON.parse(sessionStorage.getItem("bluff_session") || "null"); } catch (e) {}
+    try { saved = JSON.parse(sessionStorage.getItem("fibbage_session") || "null"); } catch (e) {}
     const roomParam = new URLSearchParams(window.location.search).get("room");
     if (saved && saved.room && saved.name && (!roomParam || roomParam.trim().toUpperCase() === saved.room)) {
       if (nameInput) nameInput.value = saved.name;

@@ -3,28 +3,28 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Property Tycoon - Online Property Trading Board Game for 2-6 Players</title>
-<meta name="description" content="Play Property Tycoon online with friends! Buy districts of Brightharbor, collect rent, build upgrades, trade and outbid rivals in a fast 15-round game for 2 to 6 players.">
+<title>Monopoly - Online Property Trading Board Game for 2-6 Players</title>
+<meta name="description" content="Play Monopoly online with friends! Buy districts of Brightharbor, collect rent, build upgrades, trade and outbid rivals in a fast 15-round game for 2 to 6 players.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="manifest" href="site.webmanifest">
 <meta name="theme-color" content="#0f1015">
 
 <!-- Open Graph / Social Previews -->
 <meta property="og:type" content="website">
-<meta property="og:title" content="Property Tycoon - Join Room">
-<meta property="og:description" content="You've been invited to Property Tycoon! Buy districts, collect rent and out-trade your friends.">
+<meta property="og:title" content="Monopoly - Join Room">
+<meta property="og:description" content="You've been invited to Monopoly! Buy districts, collect rent and out-trade your friends.">
 <meta property="og:image" content="favicon.svg">
 
 <!-- Twitter Card -->
 <meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="Property Tycoon - Join Room">
-<meta name="twitter:description" content="Play Property Tycoon with 2 to 6 friends on any phone or desktop!">
+<meta name="twitter:title" content="Monopoly - Join Room">
+<meta name="twitter:description" content="Play Monopoly with 2 to 6 friends on any phone or desktop!">
 <meta name="twitter:image" content="favicon.svg">
 
 <!-- iOS Mobile Web App -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Property Tycoon">
+<meta name="apple-mobile-web-app-title" content="Monopoly">
 
 <!-- Paho MQTT for Serverless Real-Time WebSockets on GitHub Pages -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
@@ -36,7 +36,7 @@
 <script src="js/shared/ui.js"></script>
 <script src="js/shared/audio.js"></script>
 <script src="js/shared/network.js"></script>
-<script src="js/tycoon-data.js"></script>
+<script src="js/monopoly-data.js"></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
 
@@ -294,7 +294,7 @@
 <nav class="top-navbar">
   <a href="index.html" class="nav-brand">
     <span>🏙️</span>
-    <span>PROPERTY TYCOON</span>
+    <span>MONOPOLY</span>
   </a>
   <div class="nav-controls">
     <div style="display: flex; align-items: center; gap: 6px; font-size: 0.78rem; color: #8e8e93; cursor: pointer;" onclick="shareLink(event)" title="Click to copy invite link">
@@ -310,7 +310,7 @@
 <div id="landing-screen" class="screen active">
   <div class="lobby-card">
     <span style="font-size: 3.5rem; margin-bottom: 8px; display: block;">🏙️</span>
-    <h1 class="lobby-title">Property Tycoon</h1>
+    <h1 class="lobby-title">Monopoly</h1>
     <p class="lobby-subtitle">
       Buy up the districts of Brightharbor, collect rent, build upgrades and outsmart your rivals. 2 to 6 players, one quick game or a full takeover.
     </p>
@@ -384,7 +384,7 @@
               <path d="M0 100V84h24V72h16v12h14V66h12v18h18V76h14V62h14v22h16V72h22V80h16V68h12v16h20V74h18V100Z" fill="#090c20"/>
               <g fill="#f2b33d" opacity="0.7"><rect x="40" y="76" width="2" height="2"/><rect x="62" y="70" width="2" height="2"/><rect x="108" y="68" width="2" height="2"/><rect x="150" y="74" width="2" height="2"/><rect x="214" y="70" width="2" height="2"/><rect x="262" y="76" width="2" height="2"/></g>
             </svg>
-            <div class="logo">BRIGHTHARBOR<small>PROPERTY TYCOON</small></div>
+            <div class="logo">BRIGHTHARBOR<small>MONOPOLY</small></div>
             <div class="dice"><div class="die" id="die1"></div><div class="die" id="die2"></div></div>
             <div class="ctr-info" id="ctr-info"></div>
             <div class="card-pop" id="card-pop"></div>
@@ -423,7 +423,7 @@
   /* ==========================================================================
      1. CONSTANTS & HELPERS
      ========================================================================== */
-  const T = TYCOON;
+  const T = MONOPOLY;
   const S = T.SPACES, G = T.GROUPS, CF = T.CFG, N = CF.size;
   const TOKENS = [
     { c: "#ff5a5f", g: "◆" }, { c: "#14c8b7", g: "▲" }, { c: "#ffb020", g: "●" },
@@ -470,11 +470,11 @@
 
   let clientId;
   try {
-    clientId = sessionStorage.getItem("tycoon_tab_client_id");
-    if (!clientId) { clientId = makeRandomId("client_"); sessionStorage.setItem("tycoon_tab_client_id", clientId); }
+    clientId = sessionStorage.getItem("monopoly_tab_client_id");
+    if (!clientId) { clientId = makeRandomId("client_"); sessionStorage.setItem("monopoly_tab_client_id", clientId); }
   } catch (e) { clientId = makeRandomId("client_"); }
   let playerName = "";
-  try { playerName = localStorage.getItem("tycoon_player_name") || ""; } catch (e) {}
+  try { playerName = localStorage.getItem("monopoly_player_name") || ""; } catch (e) {}
   const myJoinedAt = Date.now();
 
   let roomRoster = {};      // { id: { id, name, joinedAt } }
@@ -509,7 +509,7 @@
   /* ==========================================================================
      3. NETWORKING (MQTT room, presence, host authority)
      ========================================================================== */
-  function roomTopic() { return `damfloc/tycoon/${currentRoom}`; }
+  function roomTopic() { return `damfloc/monopoly/${currentRoom}`; }
 
   function teardownClient() {
     if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
@@ -544,7 +544,7 @@
     initAudio();
     const newRoom = roomCode.toUpperCase().trim();
     if (isConnecting && connectingRoom === newRoom) return;
-    if (client && isConnected && client.isConnected() && subscribedTopic === `damfloc/tycoon/${newRoom}`) return;
+    if (client && isConnected && client.isConnected() && subscribedTopic === `damfloc/monopoly/${newRoom}`) return;
 
     teardownClient();
     currentRoom = newRoom;
@@ -647,13 +647,13 @@
   function persistState() {
     if (!currentRoom || !joined) return;
     try {
-      sessionStorage.setItem("tycoon_state", JSON.stringify({ room: currentRoom, hostId: hostId, gameId: gameState.gameId, ver: gameState.stateVersion || 0, ts: Date.now(), roster: roomRoster, state: gameState }));
+      sessionStorage.setItem("monopoly_state", JSON.stringify({ room: currentRoom, hostId: hostId, gameId: gameState.gameId, ver: gameState.stateVersion || 0, ts: Date.now(), roster: roomRoster, state: gameState }));
     } catch (e) {}
   }
   // After a reload: bring back the last state we knew. If we were the host we resume as host.
   function restoreState(code) {
     let sv = null;
-    try { sv = JSON.parse(sessionStorage.getItem("tycoon_state") || "null"); } catch (e) {}
+    try { sv = JSON.parse(sessionStorage.getItem("monopoly_state") || "null"); } catch (e) {}
     if (!sv || sv.room !== code || !sv.state || typeof sv.state !== "object" || Date.now() - (sv.ts || 0) > 30 * 60 * 1000) return;
     const s = sv.state;
     if (!s.players || !s.props || !Array.isArray(s.log) || !Array.isArray(s.trades)) return;
@@ -889,7 +889,7 @@
     st.standings = arr;
     st.winner = arr[0] ? arr[0].id : null;
     st.endWhy = why;
-    lg(st.winner, why === "last" ? "is the last tycoon standing and wins!" : "is the richest tycoon and wins!", "win");
+    lg(st.winner, why === "last" ? "is the last player standing and wins!" : "is the richest player and wins!", "win");
   }
 
   function startMove(p, to, dir, opts) {
@@ -1729,7 +1729,7 @@
     let h = `<div class="panel-title">Game settings ${host ? "" : "(host only)"}</div>`;
     h += `<div class="setting-row"><div class="setting-label">Game length</div><div class="pill-row">` +
       pill("Quick game", s.mode === "quick", "setSettings({mode:'quick'})") +
-      pill("Full game (last tycoon standing)", s.mode === "full", "setSettings({mode:'full'})") + `</div></div>`;
+      pill("Full game (last player standing)", s.mode === "full", "setSettings({mode:'full'})") + `</div></div>`;
     if (s.mode === "quick") {
       h += `<div class="setting-row"><div class="setting-label">Rounds (richest player wins at the end)</div><div class="pill-row">` +
         [10, 15, 20].map(r => pill(`${r} rounds`, s.rounds === r, `setSettings({rounds:${r}})`)).join("") + `</div></div>`;
@@ -1737,7 +1737,7 @@
     h += `<div class="setting-row"><div class="setting-label">Upgrade rule</div><div class="pill-row">` +
       pill("Build any way you like", !s.even, "setSettings({even:false})") +
       pill("Even upgrades only", s.even, "setSettings({even:true})") + `</div></div>`;
-    h += `<div class="hint">Everyone starts with ${money(CF.startCash)} and earns ${money(CF.salary)} each time they pass Harbor Gate. ${s.mode === "quick" ? `About ${Math.round(s.rounds * Math.max(2, Math.min(list.length, CF.maxPlayers)) * 0.5)} minutes with ${Math.max(2, Math.min(list.length, CF.maxPlayers))} players.` : "A full game runs until one tycoon is left. From round 25 it goes into overtime: the Harbor Gate salary stops and rents climb."}</div>`;
+    h += `<div class="hint">Everyone starts with ${money(CF.startCash)} and earns ${money(CF.salary)} each time they pass Harbor Gate. ${s.mode === "quick" ? `About ${Math.round(s.rounds * Math.max(2, Math.min(list.length, CF.maxPlayers)) * 0.5)} minutes with ${Math.max(2, Math.min(list.length, CF.maxPlayers))} players.` : "A full game runs until one player is left. From round 25 it goes into overtime: the Harbor Gate salary stops and rents climb."}</div>`;
     setHTML(document.getElementById("lobby-settings"), h);
 
     document.getElementById("lobby-count-title").textContent = `Players (${Math.min(list.length, CF.maxPlayers)} of ${CF.maxPlayers} seats)`;
@@ -2061,7 +2061,7 @@
   function updateTitle() {
     const st = gameState;
     const mine = st.status === "playing" && st.turn === clientId;
-    document.title = mine ? "🎲 Your turn! - Property Tycoon" : "Property Tycoon - Online Property Trading Board Game for 2-6 Players";
+    document.title = mine ? "🎲 Your turn! - Monopoly" : "Monopoly - Online Property Trading Board Game for 2-6 Players";
   }
 
   function tickUI() {
@@ -2191,18 +2191,18 @@
   function readName() {
     const input = document.getElementById("player-name-input");
     let v = input ? input.value.trim() : "";
-    if (!v) { v = "Tycoon " + Math.floor(100 + Math.random() * 900); if (input) input.value = v; }
+    if (!v) { v = "Player " + Math.floor(100 + Math.random() * 900); if (input) input.value = v; }
     return v;
   }
 
   function enterRoom(code, creator) {
     initAudio();
     playerName = readName();
-    try { localStorage.setItem("tycoon_player_name", playerName); } catch (e) {}
+    try { localStorage.setItem("monopoly_player_name", playerName); } catch (e) {}
     resetForRoom(code);
     joined = true;
-    try { sessionStorage.setItem("tycoon_session", JSON.stringify({ room: code, name: playerName })); } catch (e) {}
-    if (creator) { hostId = clientId; hasSynced = true; try { sessionStorage.removeItem("tycoon_state"); } catch (e) {} }
+    try { sessionStorage.setItem("monopoly_session", JSON.stringify({ room: code, name: playerName })); } catch (e) {}
+    if (creator) { hostId = clientId; hasSynced = true; try { sessionStorage.removeItem("monopoly_state"); } catch (e) {} }
     else restoreState(code);
     myRosterEntry();
     document.getElementById("lobby-room-code-display").innerText = code;
@@ -2224,7 +2224,7 @@
     inspectIdx = null; lastTurnKey = "";
   }
 
-  function createRoom() { enterRoom("TYC-" + Math.floor(100 + Math.random() * 900), true); }
+  function createRoom() { enterRoom("MON-" + Math.floor(100 + Math.random() * 900), true); }
 
   function joinEnteredRoom() {
     const codeInput = document.getElementById("room-code-input");
@@ -2243,7 +2243,7 @@
     gameState = freshState();
     resetEffects();
     closeTrade();
-    try { sessionStorage.removeItem("tycoon_session"); sessionStorage.removeItem("tycoon_state"); } catch (e) {}
+    try { sessionStorage.removeItem("monopoly_session"); sessionStorage.removeItem("monopoly_state"); } catch (e) {}
     document.getElementById("hud-room-code-text").innerText = "No Room";
     setStatusDot(false);
     renderAll();
@@ -2251,7 +2251,7 @@
 
   function shareLink(evt) {
     if (!currentRoom) return;
-    copyRoomLink(currentRoom, "Property Tycoon", evt);
+    copyRoomLink(currentRoom, "Monopoly", evt);
   }
 
   window.addEventListener("DOMContentLoaded", () => {
@@ -2265,7 +2265,7 @@
     });
 
     let saved = null;
-    try { saved = JSON.parse(sessionStorage.getItem("tycoon_session") || "null"); } catch (e) {}
+    try { saved = JSON.parse(sessionStorage.getItem("monopoly_session") || "null"); } catch (e) {}
     const roomParam = new URLSearchParams(window.location.search).get("room");
     if (saved && saved.room && saved.name && (!roomParam || roomParam.trim().toUpperCase() === saved.room)) {
       if (nameInput) nameInput.value = saved.name;

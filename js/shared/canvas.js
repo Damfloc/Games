@@ -1,5 +1,5 @@
 /**
- * Shared drawing canvas + toolbar (Doodle Dash, Draw Telephone)
+ * Shared drawing canvas + toolbar (Pictionary, Draw Telephone)
  *
  * Strokes are stored resolution-independent so a drawing looks the same on any screen:
  *   stroke = { c: colourIndex (-1 = eraser), w: sizeIndex, p: [x0, y0, x1, y1, ...] }

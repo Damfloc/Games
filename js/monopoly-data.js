@@ -1,4 +1,4 @@
-/* Property Tycoon: board, districts, rules constants and event cards.
+/* Monopoly: board, districts, rules constants and event cards.
    Everything here (city, names, prices, cards) is original to this site. */
 (function (global) {
   "use strict";
@@ -101,7 +101,7 @@
     return { c: 0, r: 7 - (i - 21) };
   }
 
-  global.TYCOON = {
+  global.MONOPOLY = {
     CFG: CFG, GROUPS: GROUPS, SPACES: SPACES, CARDS: CARDS,
     TRANSIT_IDX: TRANSIT_IDX, UTIL_IDX: UTIL_IDX, GROUP_IDX: GROUP_IDX,
     coords: coords

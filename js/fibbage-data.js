@@ -1,5 +1,5 @@
 /**
- * Bluff Trivia question bank.
+ * Fibbage question bank.
  * Each entry: q (question), a (the true answer, a short phrase), alts (other accepted
  * spellings / forms, used only for the "too close to the truth" check on fake answers).
  * All facts are well-established; the questions are original wording.
@@ -9,7 +9,7 @@
 
   const Q = (q, a, alts) => ({ q: q, a: a, alts: alts || [] });
 
-  const BLUFF_QUESTIONS = [
+  const FIBBAGE_QUESTIONS = [
     // ---- Animals ----
     Q("A group of crows is called a what?", "Murder", ["a murder"]),
     Q("A group of owls is called a what?", "Parliament", ["a parliament"]),
@@ -209,5 +209,5 @@
     Q("In which year were the first modern Olympic Games held in Athens?", "1896", [])
   ];
 
-  global.BLUFF_QUESTIONS = BLUFF_QUESTIONS;
+  global.FIBBAGE_QUESTIONS = FIBBAGE_QUESTIONS;
 })(typeof window !== 'undefined' ? window : this);

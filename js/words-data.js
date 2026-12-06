@@ -1,5 +1,5 @@
 /**
- * Shared word bank (Charades, Doodle Dash). Categorized prompt lists.
+ * Shared word bank (Charades, Pictionary). Categorized prompt lists.
  * Defines the global WORD_CATEGORIES.
  */
 const WORD_CATEGORIES = {
@@ -221,11 +221,11 @@ const WORD_CATEGORIES = {
 };
 
 /**
- * Doodle Dash prompt pools (drawing board game). Built from WORD_CATEGORIES plus extra words.
+ * Pictionary prompt pools (drawing board game). Built from WORD_CATEGORIES plus extra words.
  * Franchise / brand / character names are left out because they are unfair to draw.
  * Keys: things, creatures, moves, brain, grab  (each an array of strings).
  */
-const DOODLE_WORDS = (function() {
+const PICTIONARY_WORDS = (function() {
   const W = (typeof WORD_CATEGORIES !== "undefined") ? WORD_CATEGORIES : {};
   const SKIP = [
     "Rubik's Cube", "Magic 8-Ball", "Segway", "Slinky", "Polaroid Camera", "Jack-in-the-Box", "Inflatable Tube Guy",

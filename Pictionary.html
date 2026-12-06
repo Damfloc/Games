@@ -3,28 +3,28 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Doodle Dash - Team Drawing Race Board Game for 4-12 Players</title>
-<meta name="description" content="Play Doodle Dash online with friends! Teams race around a winding board by drawing secret words for their teammates to guess. Free live drawing board game for 4 to 12 players on any phone.">
+<title>Pictionary - Team Drawing Race Board Game for 4-12 Players</title>
+<meta name="description" content="Play Pictionary online with friends! Teams race around a winding board by drawing secret words for their teammates to guess. Free live drawing board game for 4 to 12 players on any phone.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="manifest" href="site.webmanifest">
 <meta name="theme-color" content="#0f1015">
 
 <!-- Open Graph / Social Previews -->
 <meta property="og:type" content="website">
-<meta property="og:title" content="Doodle Dash - Join Room">
-<meta property="og:description" content="You've been invited to a Doodle Dash game! Draw for your team and race around the board.">
+<meta property="og:title" content="Pictionary - Join Room">
+<meta property="og:description" content="You've been invited to a Pictionary game! Draw for your team and race around the board.">
 <meta property="og:image" content="favicon.svg">
 
 <!-- Twitter Card -->
 <meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="Doodle Dash - Join Room">
-<meta name="twitter:description" content="Play Doodle Dash with 4 to 12 friends on any phone or desktop!">
+<meta name="twitter:title" content="Pictionary - Join Room">
+<meta name="twitter:description" content="Play Pictionary with 4 to 12 friends on any phone or desktop!">
 <meta name="twitter:image" content="favicon.svg">
 
 <!-- iOS Mobile Web App -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Doodle Dash">
+<meta name="apple-mobile-web-app-title" content="Pictionary">
 
 <!-- Paho MQTT for Serverless Real-Time WebSockets on GitHub Pages -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
@@ -291,7 +291,7 @@
 <nav class="top-navbar">
   <a href="index.html" class="nav-brand">
     <span>🏁</span>
-    <span>DOODLE DASH</span>
+    <span>PICTIONARY</span>
   </a>
   <div class="nav-controls">
     <div style="display: flex; align-items: center; gap: 6px; font-size: 0.78rem; color: #8e8e93; cursor: pointer;" onclick="shareLink(event)" title="Click to copy invite link">
@@ -307,7 +307,7 @@
 <div id="landing-screen" class="screen active">
   <div class="lobby-card">
     <span style="font-size: 3.5rem; margin-bottom: 8px; display: block;">🏁</span>
-    <h1 class="lobby-title">Doodle Dash</h1>
+    <h1 class="lobby-title">Pictionary</h1>
     <p class="lobby-subtitle">
       Teams race around a winding board. Draw the secret word for your teammates, roll the die and dash to the finish. 4 to 12 players, live on every phone.
     </p>
@@ -546,16 +546,16 @@
   // Per-tab identity (sessionStorage survives reloads of this tab but is not shared between tabs)
   let clientId;
   try {
-    clientId = sessionStorage.getItem("doodledash_tab_client_id");
+    clientId = sessionStorage.getItem("pictionary_tab_client_id");
     if (!clientId) {
       clientId = makeRandomId("client_");
-      sessionStorage.setItem("doodledash_tab_client_id", clientId);
+      sessionStorage.setItem("pictionary_tab_client_id", clientId);
     }
   } catch (e) {
     clientId = makeRandomId("client_");
   }
   let playerName = "";
-  try { playerName = localStorage.getItem("doodledash_player_name") || ""; } catch (e) {}
+  try { playerName = localStorage.getItem("pictionary_player_name") || ""; } catch (e) {}
 
   // Roster: { [clientId]: { id, name, spectator: bool } }
   let roomRoster = {};
@@ -727,7 +727,7 @@
   /* ==========================================================================
      4. NETWORKING (MQTT room, presence, host authority)
      ========================================================================== */
-  function roomTopic() { return `damfloc/doodledash/${currentRoom}`; }
+  function roomTopic() { return `damfloc/pictionary/${currentRoom}`; }
 
   function teardownClient() {
     if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
@@ -763,7 +763,7 @@
     initAudio();
     const newRoom = roomCode.toUpperCase().trim();
     if (isConnecting && connectingRoom === newRoom) return;
-    if (client && isConnected && client.isConnected() && subscribedTopic === `damfloc/doodledash/${newRoom}`) return;
+    if (client && isConnected && client.isConnected() && subscribedTopic === `damfloc/pictionary/${newRoom}`) return;
 
     teardownClient();
     currentRoom = newRoom;
@@ -1074,7 +1074,7 @@
 
   function wordPool(cat) {
     const key = CATS[cat] && CATS[cat].pool;
-    const p = typeof DOODLE_WORDS !== "undefined" && key ? DOODLE_WORDS[key] : null;
+    const p = typeof PICTIONARY_WORDS !== "undefined" && key ? PICTIONARY_WORDS[key] : null;
     return p && p.length ? p : ["Cat", "Tree", "House", "Boat", "Cake", "Sun"];
   }
 
@@ -2111,10 +2111,10 @@
   function enterRoom(code, creator) {
     initAudio();
     playerName = readName();
-    try { localStorage.setItem("doodledash_player_name", playerName); } catch (e) {}
+    try { localStorage.setItem("pictionary_player_name", playerName); } catch (e) {}
     resetForRoom(code);
     joined = true;
-    try { sessionStorage.setItem("doodledash_session", JSON.stringify({ room: code, name: playerName })); } catch (e) {}
+    try { sessionStorage.setItem("pictionary_session", JSON.stringify({ room: code, name: playerName })); } catch (e) {}
     if (creator) { hostId = clientId; hasSynced = true; }
     myRosterEntry();
     document.getElementById("lobby-room-code-display").innerText = code;
@@ -2151,7 +2151,7 @@
   }
 
   function createRoom() {
-    enterRoom("DASH-" + Math.floor(100 + Math.random() * 900), true);
+    enterRoom("PIC-" + Math.floor(100 + Math.random() * 900), true);
   }
 
   function joinEnteredRoom() {
@@ -2176,7 +2176,7 @@
     hadState = false;
     gameState = freshState();
     resetClientGameBits();
-    try { sessionStorage.removeItem("doodledash_session"); } catch (e) {}
+    try { sessionStorage.removeItem("pictionary_session"); } catch (e) {}
     document.getElementById("hud-room-code-text").innerText = "No Room";
     setStatusDot(false);
     renderAll();
@@ -2184,7 +2184,7 @@
 
   function shareLink(evt) {
     if (!currentRoom) return;
-    copyRoomLink(currentRoom, "Doodle Dash", evt);
+    copyRoomLink(currentRoom, "Pictionary", evt);
   }
 
   window.addEventListener("DOMContentLoaded", () => {
@@ -2210,7 +2210,7 @@
 
     // Auto-rejoin after a reload in the same tab
     let saved = null;
-    try { saved = JSON.parse(sessionStorage.getItem("doodledash_session") || "null"); } catch (e) {}
+    try { saved = JSON.parse(sessionStorage.getItem("pictionary_session") || "null"); } catch (e) {}
     const roomParam = new URLSearchParams(window.location.search).get("room");
     if (saved && saved.room && saved.name && (!roomParam || roomParam.trim().toUpperCase() === saved.room)) {
       if (nameInput) nameInput.value = saved.name;
