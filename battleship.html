@@ -372,11 +372,25 @@
   .sunk-pop .sp-s svg { display: block; width: 100%; height: 100%; overflow: visible; animation: popsink 2.2s ease-in forwards; }
   @keyframes popsink { 0% { transform: none; filter: none; } 35% { transform: rotate(-3deg); } 100% { transform: translateY(26px) rotate(14deg); filter: brightness(0.35) saturate(0.4); opacity: 0.4; } }
   .sunk-pop .sp-m { font-size: 0.92rem; font-weight: 700; color: #f5f5f7; }
+  /* YOUR TURN indicator (fixed overlay: never affects layout) */
+  .turn-pop {
+    position: fixed; top: 40%; left: 50%; transform: translate(-50%, -50%) scale(0.6); z-index: 410; pointer-events: none;
+    padding: 16px 30px; border-radius: 20px; text-align: center;
+    background: rgba(10, 30, 20, 0.94); border: 2px solid #30d158; box-shadow: 0 0 40px rgba(48,209,88,0.5);
+    opacity: 0; transition: opacity 0.25s, transform 0.35s cubic-bezier(.3,1.6,.5,1);
+  }
+  .turn-pop.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  .turn-pop .tp-t { font-size: 1.9rem; font-weight: 900; letter-spacing: 0.08em; color: #30d158; text-shadow: 0 0 16px rgba(48,209,88,0.7); }
+  .turn-pop .tp-s { font-size: 0.85rem; color: #d1d1d6; margin-top: 4px; font-weight: 600; }
+  .turn-pop .tp-i { font-size: 2rem; display: inline-block; animation: tpspin 1.2s ease-out; }
+  @keyframes tpspin { from { transform: rotate(-90deg) scale(0.4); } to { transform: none; } }
+  .tab.turn-me-dot::after { content: ""; }
   #confetti-canvas { position: fixed; inset: 0; pointer-events: none; z-index: 999; }
 
   @media (prefers-reduced-motion: reduce) {
     .gwrap::before, .ship svg, .ship.snap, .ship.sunkd.fresh svg, .mk i, .mk::before, .mk::after, .banner.mine, .cell.aim, .blink, .sunk-pop .sp-s svg, .banner.pend .sub::after { animation: none !important; }
-    .sunk-pop { transition: opacity 0.2s; }
+    .sunk-pop, .turn-pop { transition: opacity 0.2s; }
+    .turn-pop .tp-i { animation: none !important; }
   }
 </style>
 </head>
@@ -384,6 +398,7 @@
 
 <canvas id="confetti-canvas"></canvas>
 <div id="sunk-pop" class="sunk-pop" aria-live="polite"></div>
+<div id="turn-pop" class="turn-pop" aria-live="assertive"><div class="tp-i">🎯</div><div class="tp-t">YOUR TURN</div><div class="tp-s">Pick a target and fire!</div></div>
 
 <!-- Top Navbar Strip -->
 <nav class="top-navbar">
@@ -658,6 +673,9 @@
   // myFleet.ships: array of FLEET.length entries, each null or { i, n, l, r, c, h }
   let myFleet = { gameId: null, ships: FLEET.map(() => null) };
   let teamFleets = {};         // { teammateId: [ship, ...] }
+  let finalFleets = {};        // { playerId: [ship, ...] } revealed when the match ends
+  let finalFleetSentFor = null; // gameId we've already revealed our fleet for
+  let wasMyTurn = false;
   let selShip = 0;             // tray selection during placement
   let placeHoriz = true;
   let aimCell = -1;
@@ -726,6 +744,9 @@
   // Called whenever the authoritative gameId changes
   function onGameIdChanged(newId) {
     teamFleets = {};
+    finalFleets = {};
+    finalFleetSentFor = null;
+    wasMyTurn = false;
     freshAt = {}; seenReady = false;
     Object.keys(sunkGeo).forEach(k => delete sunkGeo[k]);
     aimCell = -1;
@@ -997,6 +1018,7 @@
     processEffects();
     renderAll();
     maybeAnswerPending();
+    sendFinalFleet(false);
   }
 
   // Send an action to the host (or process it directly if we are the host)
@@ -1483,6 +1505,7 @@
     processEffects();
     renderAll();
     maybeAnswerPending();
+    sendFinalFleet(false);
   }
 
   function handleNetworkMessage(data) {
@@ -1545,6 +1568,8 @@
       acceptTeamFleet(data);
     } else if (data.type === "REQUEST_TEAM_FLEET") {
       sendTeamFleetSoon();
+    } else if (data.type === "FLEET_REVEAL") {
+      acceptFinalFleet(data);
     }
   }
 
@@ -1646,7 +1671,27 @@
   }
 
   // Ships of an enemy board that are revealed because they sank
+  // End of match: every player broadcasts their full fleet so all boards can be revealed
+  function sendFinalFleet(force) {
+    if (gameState.status !== "over" || !gameState.gameId || !myGamePlayer()) return;
+    if (finalFleetSentFor === gameState.gameId && !force) return;
+    const firstTime = finalFleetSentFor !== gameState.gameId;
+    finalFleetSentFor = gameState.gameId;
+    publishMessage({ type: "FLEET_REVEAL", gameId: gameState.gameId, ships: myFleet.ships.filter(Boolean), want: firstTime });
+  }
+
+  function acceptFinalFleet(data) {
+    if (!data.gameId || data.gameId !== gameState.gameId || !Array.isArray(data.ships)) return;
+    if (!gameState.players[data.senderId]) return;
+    finalFleets[data.senderId] = data.ships.filter(s => s && Number.isInteger(s.i) && FLEET[s.i] &&
+      Number.isInteger(s.r) && Number.isInteger(s.c)).map(s => ({ i: s.i, n: FLEET[s.i].n, l: FLEET[s.i].l, r: s.r, c: s.c, h: !!s.h }));
+    // Someone just arrived at game over and wants everyone's fleets: send ours again (once)
+    if (data.want) sendFinalFleet(finalFleetSentFor === gameState.gameId);
+    renderAll();
+  }
+
   function revealedShips(tid) {
+    if (gameState.status === "over" && finalFleets[tid]) return finalFleets[tid];
     const marks = (gameState.shots && gameState.shots[tid]) || {};
     const geo = (sunkGeo[tid] || []).filter(s => shipCells(s).every(c => marks[c] === "s"));
     const out = geo.slice();
@@ -2173,6 +2218,12 @@
     banner.className = cls;
     setHTML(banner, html);
 
+    // "YOUR TURN" indicator when the turn passes to us
+    const myTurnNow = !over && !st.pending && st.turn === clientId && !!me && !me.out;
+    if (myTurnNow && !wasMyTurn) showTurnPop();
+    wasMyTurn = myTurnNow;
+    updateTitleForTurn(myTurnNow);
+
     // Tabs (opponent tabs double as fleet trackers)
     let tabs = "";
     Object.values(st.players).forEach(p => {
@@ -2195,12 +2246,12 @@
     const ally = tp && me && st.mode === "teams" && tp.team === me.team;
     const fireOK = canFireNow() && tp && legalTarget(tp.id);
     setHTML(document.getElementById("target-title"), tp
-      ? `${ally ? "Teammate" : fireOK ? "Target" : "Board"}: ${teamDot(tp.team)}${escapeHTML(tp.name)}`
+      ? `${over ? "Final board" : ally ? "Teammate" : fireOK ? "Target" : "Board"}: ${teamDot(tp.team)}${escapeHTML(tp.name)}`
       : "No board to show");
     setHTML(document.getElementById("target-fleet"), tp ? trackerHTML(tp.sunk, 12, true) : "");
     setHTML(document.getElementById("target-grid"), tp
       ? gridHTML({
-          ships: ally ? teamFleets[tp.id] : revealedShips(tp.id), shots: marks, cls: "big", aim: fireOK ? aimCell : -1,
+          ships: (over && finalFleets[tp.id]) ? finalFleets[tp.id] : ally ? teamFleets[tp.id] : revealedShips(tp.id), shots: marks, cls: "big", aim: fireOK ? aimCell : -1,
           click: fireOK ? "t" : null, canTap: (i) => !marks[i], tid: tp.id,
           pend: st.pending && st.pending.target === tp.id ? st.pending.cell : -1
         })
@@ -2210,6 +2261,8 @@
       fr = `<button class="btn-primary" ${aimCell >= 0 ? "" : "disabled"} onclick="fireShot()"><span>${aimCell >= 0 ? "FIRE at " + cellLabel(aimCell) + "!" : "Tap a cell to aim"}</span></button>`;
     } else if (ally) {
       fr = `<p class="hint">Teammates cannot be targeted. Their fleet is shown if they have shared it.</p>`;
+    } else if (over && tp) {
+      fr = `<p class="hint">${finalFleets[tp.id] ? "Fleet revealed. Use the tabs to see every board." : "Revealing fleet..."}</p>`;
     } else if (tp && tp.out) {
       fr = `<p class="hint">This fleet is out of the game.</p>`;
     } else if (canFireNow()) {
@@ -2287,6 +2340,39 @@
     sendAction({ kind: "FIRE", target: viewTarget, cell });
     renderBattle();
   }
+
+  function showTurnPop() {
+    const el = document.getElementById("turn-pop");
+    if (!el) return;
+    el.classList.remove("show");
+    void el.offsetWidth;
+    el.classList.add("show");
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.remove("show"), 1600);
+    try {
+      playTone(523.25, 0.12, "triangle", 0.18);
+      setTimeout(() => playTone(783.99, 0.18, "triangle", 0.18), 120);
+    } catch (e) {}
+    try { if (navigator.vibrate) navigator.vibrate([80, 60, 80]); } catch (e) {}
+  }
+
+  // Flash the browser tab title while it's your turn and the tab is in the background
+  const baseTitle = document.title;
+  let titleFlash = null;
+  function updateTitleForTurn(myTurn) {
+    if (myTurn && document.hidden) {
+      if (!titleFlash) {
+        let on = false;
+        titleFlash = setInterval(() => { on = !on; document.title = on ? "🎯 Your turn!" : baseTitle; }, 1000);
+      }
+    } else if (titleFlash) {
+      clearInterval(titleFlash); titleFlash = null; document.title = baseTitle;
+    }
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) updateTitleForTurn(false);
+    else if (wasMyTurn) updateTitleForTurn(true);
+  });
 
   // Live countdown text (no full re-render)
   function tickUI() {
