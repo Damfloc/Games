@@ -2998,7 +2998,35 @@
     if (g === a) return true;
     if (g.replace(/\s/g, "") === a.replace(/\s/g, "")) return true;
     // Simple plural tolerance on the whole phrase ("cat" == "cats", "box" == "boxes")
-    return g === a + "s" || a === g + "s" || g === a + "es" || a === g + "es";
+    if (g === a + "s" || a === g + "s" || g === a + "es" || a === g + "es") return true;
+    return isCloseSpelling(g.replace(/\s/g, ""), a.replace(/\s/g, ""));
+  }
+
+  // Forgive small typos: 1 mistake for words of 4-7 letters, 2 for 8+.
+  // Very short words must be exact, and differing numbers never count ("2" vs "3").
+  function isCloseSpelling(g, a) {
+    if (a.length < 4) return false;
+    if ((g.match(/\d+/g) || []).join(",") !== (a.match(/\d+/g) || []).join(",")) return false;
+    const allowed = a.length >= 8 ? 2 : 1;
+    if (Math.abs(g.length - a.length) > allowed) return false;
+    return editDistance(g, a) <= allowed;
+  }
+
+  // Damerau-Levenshtein distance (swapped neighbouring letters count as one mistake)
+  function editDistance(s, t) {
+    const d = [];
+    for (let i = 0; i <= s.length; i++) { d[i] = [i]; }
+    for (let j = 0; j <= t.length; j++) { d[0][j] = j; }
+    for (let i = 1; i <= s.length; i++) {
+      for (let j = 1; j <= t.length; j++) {
+        const cost = s[i - 1] === t[j - 1] ? 0 : 1;
+        d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+        if (i > 1 && j > 1 && s[i - 1] === t[j - 2] && s[i - 2] === t[j - 1]) {
+          d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+        }
+      }
+    }
+    return d[s.length][t.length];
   }
 
   function submitMyGuess() {

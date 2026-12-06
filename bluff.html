@@ -427,9 +427,10 @@
     let n = String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
       .replace(/&/g, " and ").replace(/[^\p{L}\p{N} ]/gu, " ").replace(/\s+/g, " ").trim();
     n = n.replace(/^(the|a|an) /, "");
-    n = n.replace(/ /g, "");
     return n || String(s || "").trim().toLowerCase();
   }
+  const ROMAN_RE = /^(?=[mdclxvi])m{0,3}(cm|cd|d?c{0,3})(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})$/;
+  function isSpecialToken(t) { return t.length < 2 || /\d/.test(t) || ROMAN_RE.test(t); }
   function editDistance(a, b) {
     if (a === b) return 0;
     const m = a.length, n = b.length;
@@ -444,11 +445,19 @@
     }
     return prev[n];
   }
+  // Equal after normalisation, or a trivial typo in a long word. Differences in numbers, roman numerals or single letters never count as close.
   function isCloseNorm(a, b) {
     if (a === b) return true;
-    const len = Math.max(a.length, b.length);
-    const thr = len >= 9 ? 2 : len >= 5 ? 1 : 0;
-    return thr > 0 && editDistance(a, b) <= thr;
+    const ca = a.replace(/ /g, ""), cb = b.replace(/ /g, "");
+    if (ca === cb) return true;
+    const rest = b.split(" ");
+    const diff = [];
+    a.split(" ").forEach(t => { const i = rest.indexOf(t); if (i >= 0) rest.splice(i, 1); else diff.push(t); });
+    if (diff.concat(rest).some(isSpecialToken)) return false;
+    if (/\d/.test(ca) || /\d/.test(cb)) return false;
+    const len = Math.max(ca.length, cb.length);
+    const thr = len >= 11 ? 2 : len >= 6 ? 1 : 0;
+    return thr > 0 && editDistance(ca, cb) <= thr;
   }
   // Every option is shown in the same capitalisation so the real answer can't be spotted by its styling
   function displayAnswer(s) {
@@ -491,6 +500,9 @@
   let hostId = null;
   let hasSynced = false;
   let syncWaitTimer = null;
+  let syncTries = 0;
+  let syncWaitMs = 4000;       // how long to listen for an existing host before taking over
+  let lastSyncAsk = 0;
   function isHost() { return hostId === clientId; }
 
   function freshState() {
@@ -516,6 +528,7 @@
       nextAt: 0,
       usedH: [],             // hashes of questions already asked
       notice: "",
+      paused: false,         // true while too few players are present
       winners: []
     };
   }
@@ -527,7 +540,10 @@
   let priv = null;             // { key, truth, truthN, alts, fakes:{id:text}, votes:{id:optId}, opts:[{id,text,authors,truth,voters}] }
 
   // Local (per-device) round state
-  let myFake = "";
+  let myFake = "";             // the fake the host has accepted (shown in the box)
+  let pendingFake = "";        // sent, not yet acknowledged by the host
+  let lastFakeSend = 0;
+  let lastVoteSend = 0;
   let fakeMsg = "";
   let fakeMsgKind = "";
   let myVote = "";
@@ -653,20 +669,31 @@
     publishMessage({ type: "PLAYER_JOIN", player: me });
     publishMessage({ type: "REQUEST_SYNC" });
 
-    // If no host answers shortly, we are alone in the room: become host.
+    // If no host answers for a while and nobody else is around, we are alone in the room: become host.
     if (!hasSynced && !isHost()) {
       if (syncWaitTimer) clearTimeout(syncWaitTimer);
-      syncWaitTimer = setTimeout(() => {
-        syncWaitTimer = null;
-        if (!hasSynced && (!hostId || !roomRoster[hostId] || hostId === clientId)) {
-          hostId = clientId;
-          hasSynced = true;
-          renderAll();
-        }
-      }, 2500);
+      syncWaitTimer = setTimeout(syncTimeout, syncWaitMs);
     } else if (isHost()) {
       broadcastState(null);
     }
+    renderAll();
+  }
+
+  function syncTimeout() {
+    syncWaitTimer = null;
+    if (hasSynced || !joined) return;
+    const now = Date.now();
+    const others = Object.keys(roomRoster).filter(id => id !== clientId && now - (lastSeen[id] || 0) < STALE_MS);
+    if (others.length && syncTries < 4) {
+      // Other players are present (e.g. the host is reloading or about to answer): keep asking, never self-elect
+      syncTries++;
+      publishMessage({ type: "REQUEST_SYNC" });
+      syncWaitTimer = setTimeout(syncTimeout, 3000);
+      return;
+    }
+    if (others.length) { hostId = null; hasSynced = true; electHostIfNeeded(); }   // nobody hosts: deterministic election
+    else { hostId = clientId; hasSynced = true; }
+    if (isHost()) broadcastState(null);
     renderAll();
   }
 
@@ -777,15 +804,29 @@
   }
 
   // Host: broadcast the authoritative roster + game state (no secrets in here)
-  function broadcastState(action) {
+  // Changes within STATE_MIN_MS are coalesced; the used-question list only goes out now and then (it is for failover)
+  const STATE_MIN_MS = 250;
+  let stateTimer = null, lastStateAt = 0, stateSeq = 0;
+  function broadcastState(action, full) {
     if (!isHost()) return;
-    gameState.hostNow = Date.now();
+    const wait = STATE_MIN_MS - (Date.now() - lastStateAt);
+    if (full || wait <= 0) { sendStateNow(action, full); return; }
+    if (!stateTimer) stateTimer = setTimeout(() => { stateTimer = null; sendStateNow(null, false); }, wait);
+  }
+  function sendStateNow(action, full) {
+    if (stateTimer) { clearTimeout(stateTimer); stateTimer = null; }
+    if (!isHost()) return;
+    lastStateAt = Date.now();
+    gameState.hostNow = lastStateAt;
     clockOff = 0;
+    stateSeq++;
+    const st = Object.assign({}, gameState);
+    if (!(full || stateSeq % 8 === 0)) delete st.usedH;
     publishMessage({
       type: "STATE",
       hostId: clientId,
       roster: roomRoster,
-      state: gameState,
+      state: st,
       action: action || null
     });
   }
@@ -855,9 +896,11 @@
       truthN: normAnswer(Q.a),
       alts: (Q.alts || []).map(normAnswer),
       fakes: {},
+      changes: {},         // { id: how many times they changed their fake }
       votes: {},
       opts: []
     };
+    allInAt = 0;
     st.status = "write";
     st.submitted = {};
     st.voted = {};
@@ -868,6 +911,12 @@
     st.phaseEnds = Date.now() + st.writeSecs * 1000;
   }
 
+  let allInAt = 0;          // when everybody had submitted / voted (the phase ends shortly after, unless someone changes)
+  let pausedAt = 0;         // when the game ran short of players
+  const MAX_FAKE_CHANGES = 3;
+  const ALLIN_GRACE_MS = 3000;
+  const PAUSE_GRACE_MS = 120000;
+
   function isTooCloseToTruth(n) {
     if (!priv) return false;
     return isCloseNorm(priv.truthN, n) || priv.alts.some(a => isCloseNorm(a, n));
@@ -876,6 +925,11 @@
   function rejectFake(to, reason) {
     if (to === clientId) { onFakeRejected(reason); return; }
     publishMessage({ type: "REJECT", to, reason, key: gameState.qKey });
+  }
+
+  function ackFake(to, text) {
+    if (to === clientId) { onFakeAccepted(text); return; }
+    publishMessage({ type: "FAKE_OK", to, text, key: gameState.qKey });
   }
 
   function sendMine(pid) {
@@ -891,6 +945,7 @@
     Object.keys(priv.fakes).forEach(pid => {
       const text = priv.fakes[pid];
       const n = normAnswer(text);
+      if (isTooCloseToTruth(n)) return;   // silently counts as the truth: no card of its own, no fool points
       const m = merged.find(x => isCloseNorm(x.n, n));
       if (m) m.authors.push(pid);
       else merged.push({ text: displayAnswer(text), n, authors: [pid] });
@@ -902,6 +957,7 @@
     priv.opts = opts;
     st.options = opts.map(o => ({ id: o.id, text: o.text }));
     st.voted = {};
+    allInAt = 0;
     if (merged.length === 0) {
       // Nobody bluffed: nothing to vote on
       st.notice = "Nobody wrote a fake answer, so no points this round.";
@@ -956,6 +1012,16 @@
     priv = null;
   }
 
+  function returnToLobby() {
+    const st = gameState;
+    const keep = { rounds: st.rounds, writeSecs: st.writeSecs, voteSecs: st.voteSecs, room: st.room, usedH: st.usedH };
+    gameState = freshState();
+    Object.assign(gameState, keep);
+    priv = null;
+    pausedAt = 0;
+    commit(null);
+  }
+
   function advanceRound() {
     const st = gameState;
     if (st.round >= st.rounds) finishGame("");
@@ -971,9 +1037,26 @@
     const present = presentIds();
 
     if (present.length < 2) {
-      finishGame("Not enough players are left to continue.");
-      commit(null);
+      // Pause (a brief disconnect must not end the game); give up only after a long grace period
+      if (!pausedAt) { pausedAt = now; st.paused = true; commit(null); return; }
+      if (now - pausedAt > PAUSE_GRACE_MS) {
+        pausedAt = 0;
+        const scored = st.order.some(id => st.players[id] && st.players[id].score > 0);
+        if (!scored) returnToLobby();
+        else { finishGame("Not enough players came back to continue."); commit(null); }
+      }
       return;
+    }
+    if (pausedAt || st.paused) {
+      // Players are back: push every deadline out by the time we spent paused and carry on
+      const dt = pausedAt ? now - pausedAt : 0;
+      pausedAt = 0;
+      st.paused = false;
+      if (st.phaseEnds) st.phaseEnds += dt;
+      if (st.revealAt) st.revealAt += dt;
+      if (st.nextAt) st.nextAt += dt;
+      allInAt = 0;
+      commit(null);
     }
 
     if (st.status === "write" || st.status === "vote") {
@@ -988,10 +1071,12 @@
 
     if (st.status === "write") {
       const allIn = present.every(id => priv.fakes[id] !== undefined);
-      if (allIn || now >= st.phaseEnds) { endWrite(); commit(null); }
+      if (allIn) { if (!allInAt) allInAt = now; } else allInAt = 0;
+      if ((allInAt && now - allInAt >= ALLIN_GRACE_MS) || now >= st.phaseEnds) { endWrite(); commit(null); }
     } else if (st.status === "vote") {
       const allIn = present.every(id => st.voted[id]);
-      if (allIn || now >= st.phaseEnds) { endVote(); commit(null); }
+      if (allIn) { if (!allInAt) allInAt = now; } else allInAt = 0;
+      if ((allInAt && now - allInAt >= ALLIN_GRACE_MS) || now >= st.phaseEnds) { endVote(); commit(null); }
     } else if (st.status === "reveal") {
       if (now >= st.nextAt) advanceRound();
     }
@@ -1000,9 +1085,14 @@
 
   function hostHandleAction(senderId, action) {
     if (!isHost() || !action) return;
-    const sender = roomRoster[senderId];
-    if (!sender) return;
     const st = gameState;
+    if (!roomRoster[senderId]) {
+      // Pruned by a heartbeat gap but still part of this game: bring them back instead of dropping the action
+      const gp = st.players[senderId];
+      if (!gp) return;
+      roomRoster[senderId] = { id: senderId, name: gp.name };
+      lastSeen[senderId] = Date.now();
+    }
     const fromHost = senderId === clientId;
 
     if (action.kind === "SETTINGS") {
@@ -1024,11 +1114,7 @@
     }
     if (action.kind === "RETURN_TO_LOBBY") {
       if (!fromHost) return;
-      const keep = { rounds: st.rounds, writeSecs: st.writeSecs, voteSecs: st.voteSecs, room: st.room, usedH: st.usedH };
-      gameState = freshState();
-      Object.assign(gameState, keep);
-      priv = null;
-      commit(null);
+      returnToLobby();
       return;
     }
     if (action.kind === "SUBMIT_FAKE") {
@@ -1037,9 +1123,16 @@
       const text = cleanText(action.text);
       const n = normAnswer(text);
       if (!text || !n) { rejectFake(senderId, "Type an answer first."); return; }
-      if (isTooCloseToTruth(n)) { rejectFake(senderId, "Too close to the truth. Try again!"); return; }
+      if (priv.fakes[senderId] === text) { ackFake(senderId, text); return; }   // a resend we already hold
+      if (priv.fakes[senderId] !== undefined) {
+        if ((priv.changes[senderId] || 0) >= MAX_FAKE_CHANGES) { rejectFake(senderId, "You've changed your answer too many times."); return; }
+        priv.changes[senderId] = (priv.changes[senderId] || 0) + 1;
+      }
+      // A fake that is too close to the truth is accepted like any other; it is quietly treated as the truth when the round closes
       priv.fakes[senderId] = text;
       st.submitted[senderId] = true;
+      allInAt = 0;
+      ackFake(senderId, text);
       commit(null);
       return;
     }
@@ -1048,6 +1141,7 @@
       if (action.key && action.key !== st.qKey) return;
       const o = priv.opts.find(x => x.id === action.opt);
       if (!o || o.authors.includes(senderId)) return;   // no self-votes
+      if (priv.votes[senderId] !== o.id) allInAt = 0;
       priv.votes[senderId] = o.id;
       st.voted[senderId] = true;
       commit(null);
@@ -1073,18 +1167,24 @@
     renderAll();
   }
 
+  function onFakeAccepted(text) {
+    myFake = text; pendingFake = "";
+    fakeMsg = ""; fakeMsgKind = "";
+    renderAll();
+  }
+
   function onFakeRejected(reason) {
     fakeMsg = reason || "Try a different answer.";
     fakeMsgKind = "err";
-    myFake = "";
+    pendingFake = "";
     renderAll();
     const inp = document.getElementById("fake-input");
-    if (inp) inp.focus();
+    if (inp) { inp.value = myFake; inp.focus(); }   // show exactly what the host holds
     playTone(160, 0.3, "sawtooth", 0.2);
   }
 
   function resetLocalRound() {
-    myFake = ""; fakeMsg = ""; fakeMsgKind = ""; myVote = "";
+    myFake = ""; pendingFake = ""; lastFakeSend = 0; lastVoteSend = 0; fakeMsg = ""; fakeMsgKind = ""; myVote = "";
     myOptIds = []; myOptsKey = "";
     lastRevStep = -9;
   }
@@ -1098,9 +1198,11 @@
       const mine = myRosterEntry();
       const next = {};
       const now = Date.now();
+      // Keep the host's order so every device lists (and marks "Watching") the same way
       Object.keys(data.roster).forEach(id => {
         const p = data.roster[id];
-        if (!p || id === clientId) return;
+        if (!p) return;
+        if (id === clientId) { next[id] = mine; return; }
         next[id] = { id, name: String(p.name || "Player").substring(0, 16) };
         if (!lastSeen[id]) lastSeen[id] = now;
       });
@@ -1110,7 +1212,9 @@
     }
 
     if (data.state && typeof data.state === "object") {
+      const prevUsed = gameState.usedH;
       gameState = data.state;
+      if (!Array.isArray(gameState.usedH)) gameState.usedH = Array.isArray(prevUsed) ? prevUsed : [];
       gameState.room = currentRoom;
       if (!gameState.players) gameState.players = {};
       if (!gameState.order) gameState.order = [];
@@ -1179,7 +1283,7 @@
 
     if (data.type === "REQUEST_SYNC") {
       if (isHost()) {
-        broadcastState(null);
+        broadcastState(null, true);
         if (gameState.status === "vote" && priv && gameState.players[data.senderId]) sendMine(data.senderId);
       }
     } else if (data.type === "STATE") {
@@ -1200,13 +1304,19 @@
         upsertPeer(data.player);
         onRosterChanged();
       }
-      if (data.hostId && !hostId) hostId = data.hostId;
+      if (data.hostId && !hasSynced) {
+        // A host is alive (e.g. we just reloaded): adopt its state instead of starting our own
+        if (!hostId) hostId = data.hostId;
+        if (Date.now() - lastSyncAsk > 1500) { lastSyncAsk = Date.now(); publishMessage({ type: "REQUEST_SYNC" }); }
+      } else if (data.hostId && !hostId) hostId = data.hostId;
     } else if (data.type === "PLAYER_LEAVE") {
       if (data.playerId === data.senderId && removePlayer(data.playerId)) onRosterChanged();
     } else if (data.type === "ACTION") {
       if (isHost()) hostHandleAction(data.senderId, data.action);
     } else if (data.type === "REJECT") {
       if (data.to === clientId && data.senderId === hostId && data.key === gameState.qKey) onFakeRejected(data.reason);
+    } else if (data.type === "FAKE_OK") {
+      if (data.to === clientId && data.senderId === hostId && data.key === gameState.qKey) onFakeAccepted(String(data.text || ""));
     } else if (data.type === "MINE") {
       if (data.to === clientId && data.senderId === hostId && Array.isArray(data.ids)) setMine(data.key, data.ids);
     }
@@ -1311,7 +1421,8 @@
     const st = gameState;
     const el = document.getElementById("g-timer");
     if (!el) return;
-    if (st.status === "write" || st.status === "vote") el.textContent = `${Math.max(0, Math.ceil((loc(st.phaseEnds) - Date.now()) / 1000))}s`;
+    if (st.paused) el.textContent = "";
+    else if (st.status === "write" || st.status === "vote") el.textContent = `${Math.max(0, Math.ceil((loc(st.phaseEnds) - Date.now()) / 1000))}s`;
     else if (st.status === "reveal") el.textContent = `${Math.max(0, Math.ceil((loc(st.nextAt) - Date.now()) / 1000))}s`;
   }
 
@@ -1337,6 +1448,7 @@
       title = step < 1 ? `🥁 Drumroll...` : done ? `📊 Round complete` : `🎭 The reveal`;
       sub = done ? (st.round >= st.rounds ? "Final results coming up" : "Next question in") + `<span class="timer" id="g-timer" style="font-size:0.82rem;min-width:2.2em"></span>` : (st.notice ? escapeHTML(st.notice) : "Who wrote what, and who fell for it?");
     }
+    if (st.paused) { title = `⏸ Waiting for players…<span class="timer" id="g-timer"></span>`; sub = "The round continues when enough players are back"; }
     if (dbl) cls += " dbl";
     setHTML(document.getElementById("g-banner"), `<div>${title}</div><div class="sub">${sub}</div>`);
     document.getElementById("g-banner").className = cls;
@@ -1353,9 +1465,9 @@
         const sub2 = st.submitted[clientId];
         main = `<div class="write">` +
           `<div class="panel-title" style="margin-bottom:0">Your fake answer</div>` +
-          `<input type="text" class="text-input" id="fake-input" maxlength="${MAX_FAKE_LEN}" placeholder="Type something believable..." value="${escapeHTML(myFake)}" autocomplete="off" autocorrect="off" spellcheck="false">` +
+          `<input type="text" class="text-input" id="fake-input" maxlength="${MAX_FAKE_LEN}" placeholder="Type something believable..." value="${escapeHTML(pendingFake || myFake)}" autocomplete="off" autocorrect="off" spellcheck="false">` +
           `<button class="btn-primary" onclick="submitFake()"><span>${sub2 ? "Update my answer" : "Lock it in"}</span></button>` +
-          `<div class="hint${fakeMsgKind ? " " + fakeMsgKind : ""}">${fakeMsg ? escapeHTML(fakeMsg) : sub2 ? "✅ Locked in! You can still change it until time is up." : "Short and plausible works best. Matching the real answer is rejected."}</div>` +
+          `<div class="hint${fakeMsgKind ? " " + fakeMsgKind : ""}">${fakeMsg ? escapeHTML(fakeMsg) : sub2 ? "✅ Answer locked in. You can still change it until everyone is in or time is up." : "Short and plausible works best."}</div>` +
           `</div>`;
       }
     } else if (st.status === "vote") {
@@ -1369,7 +1481,7 @@
             (mine ? `<span class="otag">Yours</span>` : sel ? `<span class="otag">Your vote</span>` : "") +
             `</button>`;
         }).join("") +
-        `<div class="hint center" style="min-height:2.6em">${!me ? "Spectating." : st.voted[clientId] ? (myVote ? "✅ Vote locked in. You can change it until time is up." : "✅ You've voted.") : "Choose carefully."}</div>`;
+        `<div class="hint center" style="min-height:2.6em">${!me ? "Spectating." : st.voted[clientId] ? (myVote ? "✅ Vote locked in. You can change it until everyone has voted or time is up." : "✅ You've voted.") : "Choose carefully."}</div>`;
     } else if (st.status === "reveal" && st.rev) {
       const rev = st.rev;
       main = st.options.map(op => {
@@ -1429,8 +1541,9 @@
     const inp = document.getElementById("fake-input");
     const text = cleanText(inp ? inp.value : "");
     if (!text) { fakeMsg = "Type an answer first."; fakeMsgKind = "err"; renderAll(); return; }
-    myFake = text;
+    pendingFake = text;
     fakeMsg = ""; fakeMsgKind = "";
+    lastFakeSend = Date.now();
     sendAction({ kind: "SUBMIT_FAKE", text, key: gameState.qKey });
     renderAll();
   }
@@ -1443,6 +1556,7 @@
     if (gameState.status !== "vote" || myOptIds.includes(optId)) return;
     if (myOptsKey !== gameState.qKey) { showToast("One moment..."); sendAction({ kind: "REQUEST_MINE" }); return; }
     myVote = optId;
+    lastVoteSend = Date.now();
     sendAction({ kind: "VOTE", opt: optId, key: gameState.qKey });
     playTone(600, 0.1, "triangle", 0.14);
     renderAll();
@@ -1492,6 +1606,15 @@
     if (st.status === "write" || st.status === "vote") {
       const left = Math.max(0, Math.ceil((loc(st.phaseEnds) - Date.now()) / 1000));
       if (left <= 5 && left > 0 && left !== lastTickSec) { lastTickSec = left; playTone(880, 0.06, "square", 0.08); }
+      // The host acknowledges actions through STATE (submitted / voted): resend if it never got ours
+      if (Date.now() - (st.status === "write" ? lastFakeSend : lastVoteSend) > 3000 && st.players[clientId] && !isHost()) {
+        if (st.status === "write") {
+          const t = pendingFake || (st.submitted[clientId] ? "" : myFake);
+          if (t) { lastFakeSend = Date.now(); sendAction({ kind: "SUBMIT_FAKE", text: t, key: st.qKey }); }
+        } else if (myVote && !st.voted[clientId] && myOptsKey === st.qKey) {
+          lastVoteSend = Date.now(); sendAction({ kind: "VOTE", opt: myVote, key: st.qKey });
+        }
+      }
       // A late MINE message (or a reload mid-vote): ask the host again who wrote which option
       if (st.status === "vote" && st.players[clientId] && myOptsKey !== st.qKey && Date.now() - lastMineReq > 2500) {
         lastMineReq = Date.now();
@@ -1535,7 +1658,7 @@
     resetForRoom(code);
     joined = true;
     try { sessionStorage.setItem("bluff_session", JSON.stringify({ room: code, name: playerName })); } catch (e) {}
-    if (creator) { hostId = clientId; hasSynced = true; }
+    syncWaitMs = creator ? 1500 : 4000;   // a creator listens briefly for an existing host (code clash) before hosting
     myRosterEntry();
     document.getElementById("lobby-room-code-display").innerText = code;
     document.getElementById("hud-room-code-text").innerText = `ROOM: ${code}`;
@@ -1549,6 +1672,9 @@
     roomRoster = {};
     hostId = null;
     hasSynced = false;
+    syncTries = 0;
+    if (syncWaitTimer) { clearTimeout(syncWaitTimer); syncWaitTimer = null; }
+    pausedAt = 0; allInAt = 0;
     gameState = freshState();
     gameState.room = code;
     clockOff = 0;
@@ -1558,7 +1684,10 @@
   }
 
   function createRoom() {
-    enterRoom("BLF-" + Math.floor(100 + Math.random() * 900), true);
+    const abc = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+    let code = "BLF-";
+    for (let i = 0; i < 5; i++) code += abc[Math.floor(Math.random() * abc.length)];
+    enterRoom(code, true);
   }
 
   function joinEnteredRoom() {

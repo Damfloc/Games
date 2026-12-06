@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Property Tycoon - Online Property Trading Board Game for 2-6 Players</title>
 <meta name="description" content="Play Property Tycoon online with friends! Buy districts of Brightharbor, collect rent, build upgrades, trade and outbid rivals in a fast 15-round game for 2 to 6 players.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
@@ -168,11 +168,15 @@
   @media (max-width: 900px) {
     .game-wrap { flex-direction: column; align-items: stretch; }
     .col-board { width: 100%; max-width: 640px; margin: 0 auto; }
+    /* side column dissolves so the action panel can stay pinned to the bottom of the screen */
+    .col-side { display: contents; }
+    .game-wrap > .act { position: sticky; bottom: 0; z-index: 150; min-height: 0; max-height: 44vh; overflow: auto; gap: 6px; padding: 8px 10px; background: #1d2030; border-color: rgba(255,255,255,0.18); box-shadow: 0 -6px 18px rgba(0,0,0,0.55); }
+    .game-wrap > .panel, .game-wrap > .bn { width: 100%; max-width: 640px; margin: 0 auto; }
   }
   .zoom-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
   .zoom-bar .zb { display: flex; gap: 6px; }
   .zoom-bar .info { font-size: 0.78rem; color: #a1a1a6; font-weight: 700; }
-  #board-vp { width: 100%; aspect-ratio: 1; overflow: auto; border-radius: 14px; border: 1px solid rgba(255,255,255,0.14); background: #0b0d14; -webkit-overflow-scrolling: touch; position: relative; touch-action: pan-x pan-y; }
+  #board-vp { width: 100%; aspect-ratio: 1; overflow: auto; border-radius: 14px; border: 1px solid rgba(255,255,255,0.14); background: #0b0d14; -webkit-overflow-scrolling: touch; position: relative; touch-action: pan-x pan-y pinch-zoom; }
   #board { --cell: 40px; position: relative; width: calc(var(--cell) * 8); height: calc(var(--cell) * 8); font-size: calc(var(--cell) * 0.17); display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); margin: 0 auto; }
   #cells { display: contents; }
 
@@ -351,7 +355,7 @@
         Owning a whole district doubles its rent, and you can then add up to 3 upgrades to each property.
         Trade with other players, mortgage when you are short, and avoid the Lockup.
         Doubles give another roll (three in a row sends you to the Lockup).
-        Quick mode ends after a set number of rounds and the richest player wins.
+        Quick mode ends after a set number of rounds and the richest player wins. In a full game, overtime starts at round 25: the Harbor Gate salary stops and rents climb every few rounds.
       </div>
     </div>
     <div id="lobby-actions"></div>
@@ -428,7 +432,10 @@
   const HEARTBEAT_MS = 5000;
   const STALE_MS = 17000;     // presence timeout: a silent player is dropped from the roster
   const SKIP_MS = 9000;       // an absent player's turn is skipped after this long
-  const ELIM_MS = 90000;      // absent this long (in a game) => eliminated, assets return to the bank
+  const ELIM_MS = 300000;     // absent this long AND ELIM_SKIPS turns skipped in a row => eliminated, assets return to the bank
+  const ELIM_SKIPS = 3;
+  const DEBT_AWAY_MS = 20000; // an absent debtor is auto-liquidated after this long
+  const NUDGE_LATE_MS = 20000; // clients ask a silent host to tick when a deadline is overdue by this much
   const DICE_MS = 1000, STEP_MS = 200, CARD_MS = 2700;
   const ROLL_MS = 50000, BUY_MS = 35000, POST_MS = 60000, DEBT_MS = 150000;
   const AUCTION_MS = 14000, BID_EXT = 7000, TRADE_MS = 120000;
@@ -473,6 +480,7 @@
   let roomRoster = {};      // { id: { id, name, joinedAt } }
   const lastSeen = {};
   let hostId = null, hasSynced = false, syncWaitTimer = null;
+  let stateSeq = 0, lastNudge = 0;   // stateVersion counter (monotonic across hosts); last NUDGE we sent
   function isHost() { return hostId === clientId; }
 
   function freshState() {
@@ -491,11 +499,12 @@
       trades: [], tradeN: 0,
       log: [], logN: 0,
       winner: null, standings: null, endWhy: "",
-      hostNow: 0
+      hostNow: 0, stateVersion: 0, cardLand: false
     };
   }
   let gameState = freshState();
   const goneSince = {};      // host-local: when each in-game player first went missing
+  const awaySkips = {};      // host-local: consecutive turns skipped because the player was away
 
   /* ==========================================================================
      3. NETWORKING (MQTT room, presence, host authority)
@@ -591,17 +600,77 @@
     publishMessage({ type: "PLAYER_JOIN", player: me });
     publishMessage({ type: "REQUEST_SYNC" });
     if (!hasSynced && !isHost()) {
-      if (syncWaitTimer) clearTimeout(syncWaitTimer);
-      syncWaitTimer = setTimeout(() => {
-        syncWaitTimer = null;
-        if (!hasSynced && (!hostId || !roomRoster[hostId] || hostId === clientId)) {
-          hostId = clientId; hasSynced = true; renderAll();
-        }
-      }, 2500);
+      scheduleSyncWait(0);
     } else if (isHost()) {
       broadcastState(null);
     }
     renderAll();
+  }
+
+  // A client that has not heard from a host waits for it. It only self-elects when no
+  // recently-seen peers exist (or it is the lowest id among them), so a reload never wipes a live game.
+  function scheduleSyncWait(attempt) {
+    if (syncWaitTimer) clearTimeout(syncWaitTimer);
+    syncWaitTimer = setTimeout(() => {
+      syncWaitTimer = null;
+      if (hasSynced || !joined) return;
+      const now = Date.now();
+      const peers = Object.keys(lastSeen).filter(id => id !== clientId && now - lastSeen[id] < STALE_MS);
+      if (peers.length) {
+        publishMessage({ type: "REQUEST_SYNC" });
+        publishMessage({ type: "PLAYER_JOIN", player: myRosterEntry() });
+        if (attempt >= 4 && [clientId].concat(peers).sort()[0] === clientId) { selfElect(); return; }
+        scheduleSyncWait(attempt + 1);
+        return;
+      }
+      if (!hostId || !roomRoster[hostId] || hostId === clientId || attempt >= 4) selfElect();
+      else scheduleSyncWait(attempt + 1);
+    }, attempt ? 4000 : 2500);
+  }
+  function selfElect() {
+    hostId = clientId; hasSynced = true;
+    resumeAsHost();
+    broadcastState(null);
+    renderAll();
+  }
+  // Taking over (reload, failover): never reset the game, just give players a moment before timers bite
+  function resumeAsHost() {
+    stateSeq = Math.max(stateSeq, gameState.stateVersion || 0) + 1;
+    gameState.stateVersion = stateSeq;
+    if (gameState.status === "playing") {
+      const until = Date.now() + 10000;
+      if (gameState.phaseEnds && gameState.phaseEnds < until) gameState.phaseEnds = until;
+      gameState.trades.forEach(t => { if (t.ends < until) t.ends = until; });
+    }
+  }
+
+  function persistState() {
+    if (!currentRoom || !joined) return;
+    try {
+      sessionStorage.setItem("tycoon_state", JSON.stringify({ room: currentRoom, hostId: hostId, gameId: gameState.gameId, ver: gameState.stateVersion || 0, ts: Date.now(), roster: roomRoster, state: gameState }));
+    } catch (e) {}
+  }
+  // After a reload: bring back the last state we knew. If we were the host we resume as host.
+  function restoreState(code) {
+    let sv = null;
+    try { sv = JSON.parse(sessionStorage.getItem("tycoon_state") || "null"); } catch (e) {}
+    if (!sv || sv.room !== code || !sv.state || typeof sv.state !== "object" || Date.now() - (sv.ts || 0) > 30 * 60 * 1000) return;
+    const s = sv.state;
+    if (!s.players || !s.props || !Array.isArray(s.log) || !Array.isArray(s.trades)) return;
+    s.room = code;
+    gameState = s;
+    stateSeq = Math.max(stateSeq, Number(s.stateVersion) || 0);
+    if (sv.hostId && okId(sv.hostId)) hostId = sv.hostId;
+    if (sv.roster && typeof sv.roster === "object") {
+      const now = Date.now();
+      Object.keys(sv.roster).forEach(id => {
+        const r = sv.roster[id];
+        if (!r || id === clientId || !okId(id)) return;
+        roomRoster[id] = { id, name: String(r.name || "Player").substring(0, 16), joinedAt: Number(r.joinedAt) || 0 };
+        lastSeen[id] = now;
+      });
+    }
+    if (hostId === clientId) { hasSynced = true; resumeAsHost(); }
   }
 
   function onConnectFailure() { isConnected = false; setStatusDot(false); scheduleReconnect(2000); }
@@ -616,7 +685,11 @@
       publishMessage({ type: "REQUEST_SYNC" });
     }
   }
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkAndRestoreConnection(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible") return;
+    checkAndRestoreConnection();
+    hostTick();   // catch up at once after a throttled background tab
+  });
   window.addEventListener("focus", checkAndRestoreConnection);
   window.addEventListener("pageshow", checkAndRestoreConnection);
   window.addEventListener("pagehide", () => {
@@ -628,6 +701,13 @@
     lastSeen[clientId] = Date.now();
     publishMessage({ type: "HEARTBEAT", player: myRosterEntry(), hostId: isHost() ? clientId : undefined });
     pruneStalePlayers();
+    // Host still alive but its timers look stalled (throttled tab)? Ask it to tick.
+    const st = gameState, now = Date.now();
+    if (!isHost() && hasSynced && hostId && st.status === "playing" && st.phaseEnds && now - st.phaseEnds > NUDGE_LATE_MS &&
+        lastSeen[hostId] && now - lastSeen[hostId] < STALE_MS && now - lastNudge > 10000) {
+      lastNudge = now;
+      publishMessage({ type: "NUDGE" });
+    }
   }, HEARTBEAT_MS);
 
   function removePlayer(id) {
@@ -650,7 +730,7 @@
     if (!hasSynced) return;
     const ids = Object.keys(roomRoster).sort();
     hostId = ids[0] || clientId;
-    if (isHost()) broadcastState(null);
+    if (isHost()) { resumeAsHost(); broadcastState(null); }
   }
   function onRosterChanged() {
     electHostIfNeeded();
@@ -678,6 +758,8 @@
   function broadcastState(action) {
     if (!isHost()) return;
     gameState.hostNow = Date.now();
+    gameState.stateVersion = stateSeq = Math.max(stateSeq, gameState.stateVersion || 0) + 1;
+    persistState();
     publishMessage({ type: "STATE", hostId: clientId, roster: roomRoster, state: gameState, action: action || null });
   }
   function commit(action) {
@@ -733,10 +815,10 @@
     }
     return Math.round(rent * (mult || 1) * overtimeFactor());
   }
-  // Full games speed up late on: from round 25 rents climb and the salary stops
+  // Full games speed up late on: overtime starts at round 25. The salary stops and rents climb every 4 rounds.
+  function isOvertime() { return gameState.settings.mode === "full" && gameState.round >= 25; }
   function overtimeFactor() {
-    const st = gameState;
-    return st.settings.mode === "full" && st.round > 25 ? 1 + Math.floor((st.round - 25) / 4) * 0.5 : 1;
+    return isOvertime() ? 1 + (1 + Math.floor((gameState.round - 25) / 4)) * 0.5 : 1;
   }
   function lg(pid, m, k) {
     const st = gameState;
@@ -819,6 +901,7 @@
     const pass = !opts.tp && dir > 0 && n > 0 && from + n >= N;
     p.pos = to;
     st.moveSeq++;
+    st.cardLand = !!opts.card;
     st.move = { id: p.id, from: from, to: to, dir: opts.tp ? 0 : dir, n: n, pass: pass, tp: !!opts.tp, jail: !!opts.jail, diceMs: opts.dice ? DICE_MS : 0, kind: "move" };
     setPhase("moving", st.move.diceMs + (opts.tp ? 700 : n * STEP_MS + 350));
   }
@@ -895,7 +978,7 @@
     if (amt <= 0) { afterLanding(); return; }
     if (p.cash >= amt) {
       p.cash -= amt;
-      if (to && st.players[to]) st.players[to].cash += amt;
+      if (to && st.players[to] && !st.players[to].out) st.players[to].cash += amt;   // an out creditor's share goes to the bank
       afterLanding();
       return;
     }
@@ -911,8 +994,10 @@
     const p = PL(d.id);
     if (!p || p.out || p.cash < d.amt) return;
     p.cash -= d.amt;
-    if (d.to && PL(d.to) && !PL(d.to).out) PL(d.to).cash += d.amt;
-    lg(p.id, `paid ${money(d.amt)}${d.to ? " to " + PL(d.to).name : ""}.`, "rent");
+    // A creditor who has since gone bankrupt cannot receive cash: the payment goes to the bank.
+    const credOk = d.to && PL(d.to) && !PL(d.to).out;
+    if (credOk) PL(d.to).cash += d.amt;
+    lg(p.id, `paid ${money(d.amt)}${credOk ? " to " + PL(d.to).name : d.to ? " to the bank (the creditor is out)" : ""}.`, "rent");
     st.debt = null;
     if (d.cont && d.cont.kind === "move") startMove(p, (p.pos + d.cont.steps) % N, 1, { dice: false });
     else afterLanding();
@@ -923,12 +1008,14 @@
     const m = st.move;
     const p = m && PL(m.id);
     if (!p || p.out) { nextTurn(); return; }
-    if (m.pass && overtimeFactor() === 1) { p.cash += CF.salary; lg(p.id, `passed Harbor Gate and collects ${money(CF.salary)}.`, "buy"); }
+    if (m.pass && !isOvertime()) { p.cash += CF.salary; lg(p.id, `passed Harbor Gate and collects ${money(CF.salary)}.`, "buy"); }
     if (m.kind === "none" || m.jail) { afterLanding(); return; }
-    landOn(p, p.pos);
+    const viaCard = st.cardLand;
+    st.cardLand = false;
+    landOn(p, p.pos, viaCard);
   }
 
-  function landOn(p, i) {
+  function landOn(p, i, viaCard) {
     const st = gameState;
     const sp = S[i];
     const dblRent = st.dblRent;
@@ -946,7 +1033,15 @@
       if (pr.owner === p.id) { afterLanding(); return; }
       if (pr.mort) { lg(p.id, `landed on ${sp.n}. It is mortgaged, so no rent.`, "sys"); afterLanding(); return; }
       const mult = dblRent ? 2 : 1;
-      const rent = computeRent(i, st.dice[0] + st.dice[1], mult);
+      let diceSum = st.dice[0] + st.dice[1];
+      if (viaCard && sp.t === "util") {
+        // moved by a card: the last roll is stale, so roll fresh dice for the utility rent
+        const d1 = 1 + Math.floor(Math.random() * 6), d2 = 1 + Math.floor(Math.random() * 6);
+        st.dice = [d1, d2]; st.rollSeq++;
+        diceSum = d1 + d2;
+        lg(p.id, `rolls ${d1}+${d2} for the ${sp.n} rent.`, "sys");
+      }
+      const rent = computeRent(i, diceSum, mult);
       lg(p.id, `pays ${money(rent)} rent to ${PL(pr.owner).name} for ${sp.n}.`, "rent");
       charge(p, rent, pr.owner, "rent");
       return;
@@ -999,10 +1094,10 @@
     switch (card.t) {
       case "gain": p.cash += card.amt; lg(p.id, `collects ${money(card.amt)}.`, "buy"); afterLanding(); break;
       case "pay": lg(p.id, `pays ${money(card.amt)}.`, "rent"); charge(p, card.amt, null, "card"); break;
-      case "moveTo": startMove(p, card.to, 1, {}); break;
+      case "moveTo": startMove(p, card.to, 1, { card: true }); break;
       case "moveBy": {
         const to = ((p.pos + card.n) % N + N) % N;
-        startMove(p, to, card.n >= 0 ? 1 : -1, {});
+        startMove(p, to, card.n >= 0 ? 1 : -1, { card: true });
         break;
       }
       case "jail": lg(p.id, "goes to the Lockup.", "jail"); sendToJail(p, false); break;
@@ -1031,7 +1126,7 @@
         let to = T.TRANSIT_IDX.find(i => i > p.pos);
         if (to === undefined) to = T.TRANSIT_IDX[0];
         st.dblRent = true;
-        startMove(p, to, 1, {});
+        startMove(p, to, 1, { card: true });
         break;
       }
       default: afterLanding();
@@ -1044,11 +1139,15 @@
     const p = PL(id);
     if (!p || p.out) return;
     const cr = creditorId && PL(creditorId) && !PL(creditorId).out && creditorId !== id ? PL(creditorId) : null;
+    let upN = 0, refund = 0;
     ownedBy(id).forEach(i => {
       const pr = st.props[i];
-      if (cr) { pr.owner = cr.id; pr.up = 0; }
+      const n = pr.up || 0;
+      upN += n;
+      if (cr) { pr.owner = cr.id; pr.up = 0; refund += n * Math.floor((S[i].u || 0) / 2); }
       else delete st.props[i];
     });
+    if (cr && refund) cr.cash += refund;   // upgrades are stripped; the creditor gets their half value in cash
     if (cr) cr.cash += p.cash;
     for (let k = 0; k < p.jailCards; k++) {
       if (cr) cr.jailCards++;
@@ -1057,6 +1156,7 @@
     p.cash = 0; p.jailCards = 0; p.jail = 0; p.out = true;
     st.trades = st.trades.filter(t => t.from !== id && t.to !== id);
     lg(id, reason + (cr ? ` Assets go to ${cr.name}.` : " Assets return to the bank."), "rent");
+    if (upN) lg(null, cr ? `${upN} upgrade${upN > 1 ? "s were" : " was"} removed and ${cr.name} receives ${money(refund)} for them.` : `${upN} upgrade${upN > 1 ? "s were" : " was"} removed with the properties.`, "sys");
     if (st.status !== "playing") return;
     if (checkEnd()) return;
     if (st.auction && st.auction.by === id) { st.auction.high = 0; st.auction.by = null; }
@@ -1093,6 +1193,20 @@
     const seen = {};
     const props = ((o && o.props) || []).map(Number).filter(i => Number.isInteger(i) && i >= 0 && i < N && S[i] && (S[i].t === "prop" || S[i].t === "transit" || S[i].t === "util") && !seen[i] && (seen[i] = true)).slice(0, 12);
     return { cash, props };
+  }
+
+  // Raise cash for an absent debtor: mortgage free properties, then sell upgrades (highest first, so the even rule holds)
+  function autoLiquidate(p, need) {
+    const st = gameState;
+    let sold = 0, mort = 0, guard = 200;
+    while (p.cash < need && guard-- > 0) {
+      const free = ownedBy(p.id).filter(i => !st.props[i].mort && !groupHasUps(i)).sort((a, b) => mortValue(S[b]) - mortValue(S[a]));
+      if (free.length) { p.cash += mortValue(S[free[0]]); st.props[free[0]].mort = true; mort++; continue; }
+      const ups = ownedBy(p.id).filter(i => st.props[i].up > 0).sort((a, b) => st.props[b].up - st.props[a].up);
+      if (ups.length) { st.props[ups[0]].up--; p.cash += Math.floor(S[ups[0]].u / 2); sold++; continue; }
+      break;
+    }
+    if (sold || mort) lg(p.id, `is away, so ${sold ? sold + " upgrade" + (sold > 1 ? "s were sold" : " was sold") : ""}${sold && mort ? " and " : ""}${mort ? mort + " propert" + (mort > 1 ? "ies were" : "y was") + " mortgaged" : ""} to cover the debt.`, "rent");
   }
 
   function hostHandleAction(senderId, action) {
@@ -1185,14 +1299,15 @@
       commit({ kind: "BANKRUPT" }); return;
     }
 
-    // ---- Property management (any time, not mid-auction for building) ----
+    // ---- Property management (not while a move, card or auction is resolving; debt allows raising cash) ----
+    const busy = st.phase === "moving" || st.phase === "card" || st.phase === "auction";
     if (k === "BUILD" || k === "SELL_UP" || k === "MORTGAGE" || k === "UNMORTGAGE") {
+      if (busy) { notify(senderId, "Wait for the move or auction to finish."); return; }
       const idx = Math.floor(Number(action.space));
       const sp = S[idx], pr = st.props[idx];
       if (!sp || !pr || pr.owner !== senderId) return;
       const members = sp.t === "prop" ? T.GROUP_IDX[sp.g] : [];
       if (k === "BUILD") {
-        if (st.phase === "auction") { notify(senderId, "Wait for the auction to finish."); return; }
         if (sp.t !== "prop") return;
         if (!groupComplete(sp.g, senderId)) { notify(senderId, "Own the whole district first."); return; }
         if (groupHasMort(sp.g)) { notify(senderId, "Unmortgage the district first."); return; }
@@ -1213,7 +1328,6 @@
         lg(p.id, `mortgaged ${sp.n} for ${money(mortValue(sp))}.`, "sys");
       } else {
         if (!pr.mort) return;
-        if (st.phase === "auction") { notify(senderId, "Wait for the auction to finish."); return; }
         if (p.cash < unmortCost(sp)) { notify(senderId, "Not enough cash."); return; }
         p.cash -= unmortCost(sp); pr.mort = false;
         lg(p.id, `redeemed ${sp.n} for ${money(unmortCost(sp))}.`, "sys");
@@ -1225,7 +1339,7 @@
 
     // ---- Trades ----
     if (k === "TRADE_PROPOSE") {
-      if (st.phase === "auction") { notify(senderId, "Wait for the auction to finish."); return; }
+      if (busy) { notify(senderId, "Wait for the move or auction to finish."); return; }
       if (!okId(action.to) || action.to === senderId) return;
       const t = { id: ++st.tradeN, from: senderId, to: action.to, give: cleanSide(action.give), take: cleanSide(action.take), ends: Date.now() + TRADE_MS };
       const err = validateTrade(t);
@@ -1247,7 +1361,7 @@
       return;
     }
     if (k === "TRADE_ACCEPT") {
-      if (st.phase === "auction") { notify(senderId, "Wait for the auction to finish."); return; }
+      if (busy) { notify(senderId, "Wait for the move or auction to finish."); return; }
       const t = st.trades.find(x => x.id === action.id);
       if (!t || t.to !== senderId) return;
       const err = validateTrade(t);
@@ -1280,9 +1394,9 @@
     let changed = false;
 
     aliveList().forEach(p => {
-      if (roomRoster[p.id]) { delete goneSince[p.id]; return; }
+      if (roomRoster[p.id]) { delete goneSince[p.id]; delete awaySkips[p.id]; return; }
       if (!goneSince[p.id]) goneSince[p.id] = now;
-      else if (now - goneSince[p.id] > ELIM_MS) {
+      else if (now - goneSince[p.id] > ELIM_MS && (awaySkips[p.id] || 0) >= ELIM_SKIPS) {
         bankrupt(p.id, null, `${p.name} left the game and is out. Their assets return to the bank.`);
         changed = true;
       }
@@ -1301,14 +1415,19 @@
     else if (phase === "card" && expired) { applyCard(); changed = true; }
     else if (phase === "auction" && expired) { endAuction(); changed = true; }
     else if (phase === "roll" && (expired || absent)) {
-      if (absent) { lg(p.id, "is away. Turn skipped.", "sys"); nextTurn(); }
+      if (absent) { awaySkips[p.id] = (awaySkips[p.id] || 0) + 1; lg(p.id, "is away. Turn skipped.", "sys"); nextTurn(); }
       else { lg(p.id, "ran out of time and the dice roll automatically.", "sys"); doRoll(p); }
       changed = true;
     }
     else if (phase === "buy" && (expired || absent)) { startAuction(st.buy.space); changed = true; }
     else if (phase === "post" && (expired || absent)) { nextTurn(); changed = true; }
-    else if (phase === "debt" && expired && st.debt) {
-      bankrupt(st.debt.id, st.debt.to, `${PL(st.debt.id).name} ran out of time and is bankrupt.`);
+    else if (phase === "debt" && st.debt && (expired || (goneSince[st.debt.id] && now - goneSince[st.debt.id] > DEBT_AWAY_MS))) {
+      const d = st.debt, dp = PL(d.id);
+      if (dp && !expired) {
+        autoLiquidate(dp, d.amt);
+        checkDebt();
+      }
+      if (st.phase === "debt" && st.debt) bankrupt(d.id, d.to, `${dp ? dp.name : "The player"} ${expired ? "ran out of time" : "is away and cannot pay"} and is bankrupt.`);
       changed = true;
     }
     if (changed) commit(null);
@@ -1319,6 +1438,7 @@
      6. CLIENT STATE APPLICATION
      ========================================================================== */
   function applyHostState(data) {
+    if (data.state && typeof data.state === "object") stateSeq = Math.max(stateSeq, Number(data.state.stateVersion) || 0);
     hostId = data.hostId;
     hasSynced = true;
     if (syncWaitTimer) { clearTimeout(syncWaitTimer); syncWaitTimer = null; }
@@ -1351,6 +1471,7 @@
       s.trades.forEach(t => { t.ends -= off; });
       gameState = s;
     }
+    persistState();
     processEffects();
     renderAll();
     if (data.action && data.action.kind === "TRADE_OFFER" && data.action.to === clientId) playTone(660, 0.12, "triangle", 0.14);
@@ -1380,10 +1501,20 @@
       if (isHost()) broadcastState(null);
     } else if (data.type === "STATE") {
       if (data.senderId !== data.hostId) return;
+      const inV = data.state && Number(data.state.stateVersion) || 0;
+      const myV = gameState.stateVersion || 0;
       if (isHost() && data.hostId !== clientId) {
-        if (data.hostId < clientId) applyHostState(data);
+        // two hosts: the newer state wins, ties go to the lower id
+        if (inV > myV || (inV === myV && data.hostId < clientId)) applyHostState(data);
         else broadcastState(null);
         return;
+      }
+      if (hasSynced) {
+        const fromHost = data.hostId === hostId;
+        // never regress: older versions are ignored, and a different game mid-play only from the established host and newer
+        if (inV < myV) return;
+        if (gameState.status === "playing" && data.state && data.state.gameId !== gameState.gameId && !(fromHost && inV > myV)) return;
+        if (!fromHost && inV === myV) return;
       }
       applyHostState(data);
     } else if (data.type === "PLAYER_JOIN") {
@@ -1395,6 +1526,8 @@
       if (data.hostId && !hostId) hostId = data.hostId;
     } else if (data.type === "PLAYER_LEAVE") {
       if (data.playerId === data.senderId && removePlayer(data.playerId)) onRosterChanged();
+    } else if (data.type === "NUDGE") {
+      if (isHost()) hostTick();
     } else if (data.type === "ACTION") {
       if (isHost()) hostHandleAction(data.senderId, data.action);
     } else if (data.type === "NOTICE") {
@@ -1604,7 +1737,7 @@
     h += `<div class="setting-row"><div class="setting-label">Upgrade rule</div><div class="pill-row">` +
       pill("Build any way you like", !s.even, "setSettings({even:false})") +
       pill("Even upgrades only", s.even, "setSettings({even:true})") + `</div></div>`;
-    h += `<div class="hint">Everyone starts with ${money(CF.startCash)} and earns ${money(CF.salary)} each time they pass Harbor Gate. ${s.mode === "quick" ? `About ${Math.round(s.rounds * 2)} minutes with 4 players.` : "A full game runs until one tycoon is left; late on, rents climb to speed things up."}</div>`;
+    h += `<div class="hint">Everyone starts with ${money(CF.startCash)} and earns ${money(CF.salary)} each time they pass Harbor Gate. ${s.mode === "quick" ? `About ${Math.round(s.rounds * Math.max(2, Math.min(list.length, CF.maxPlayers)) * 0.5)} minutes with ${Math.max(2, Math.min(list.length, CF.maxPlayers))} players.` : "A full game runs until one tycoon is left. From round 25 it goes into overtime: the Harbor Gate salary stops and rents climb."}</div>`;
     setHTML(document.getElementById("lobby-settings"), h);
 
     document.getElementById("lobby-count-title").textContent = `Players (${Math.min(list.length, CF.maxPlayers)} of ${CF.maxPlayers} seats)`;
@@ -1748,16 +1881,16 @@
       const sp = S[i], pr = st.props[i];
       const gc = sp.t === "prop" ? G[sp.g].c : "#4a5166";
       let btns = "";
-      const free = st.phase !== "auction";
+      const free = !(st.phase === "moving" || st.phase === "card" || st.phase === "auction");
       if (pr.mort) {
         btns = `<button class="btn-sec sm gold" ${me.cash >= unmortCost(sp) && free ? "" : "disabled"} onclick="sendAction({kind:'UNMORTGAGE',space:${i}})">Redeem ${money(unmortCost(sp))}</button>`;
       } else {
         if (sp.t === "prop") {
           const canB = groupComplete(sp.g, clientId) && !groupHasMort(sp.g) && pr.up < CF.maxUpgrades && me.cash >= sp.u && free;
           btns += `<button class="btn-sec sm go" ${canB ? "" : "disabled"} title="Add an upgrade" onclick="sendAction({kind:'BUILD',space:${i}})">⬆ ${money(sp.u)}</button>`;
-          if (pr.up > 0) btns += `<button class="btn-sec sm" title="Sell an upgrade" onclick="sendAction({kind:'SELL_UP',space:${i}})">⬇ +${money(Math.floor(sp.u / 2))}</button>`;
+          if (pr.up > 0) btns += `<button class="btn-sec sm" ${free ? "" : "disabled"} title="Sell an upgrade" onclick="sendAction({kind:'SELL_UP',space:${i}})">⬇ +${money(Math.floor(sp.u / 2))}</button>`;
         }
-        if (!groupHasUps(i)) btns += `<button class="btn-sec sm" title="Mortgage" onclick="sendAction({kind:'MORTGAGE',space:${i}})">🏦 +${money(mortValue(sp))}</button>`;
+        if (!groupHasUps(i)) btns += `<button class="btn-sec sm" ${free ? "" : "disabled"} title="Mortgage" onclick="sendAction({kind:'MORTGAGE',space:${i}})">🏦 +${money(mortValue(sp))}</button>`;
       }
       let lvl = "";
       if (sp.t === "prop") lvl = pr.up ? " " + "▲".repeat(pr.up) : (groupComplete(sp.g, clientId) ? " (set!)" : "");
@@ -1771,9 +1904,9 @@
       const p = st.players[id];
       const t = TOKENS[p.tk % 6];
       const gone = !p.out && !roomRoster[id];
-      const sub = p.out ? "out" : `NW ${money(netWorth(p))} · ${ownedBy(id).length}🏠${p.jail ? " 🔒" : ""}${p.jailCards ? " 🎫" : ""}${gone ? " · away" : ""}`;
+      const sub = p.out ? "out" : `NW ${money(netWorth(p))} · ${ownedBy(id).length}🏠${p.jail ? " 🔒" : ""}${p.jailCards ? " 🎫" : ""}`;
       return `<div class="pc${st.turn === id && st.status === "playing" ? " turn" : ""}${p.out ? " out" : ""}" style="--pc:${t.c}" onclick="onPlayerClick('${id}')">` +
-        `<span class="tk" style="--pc:${t.c}">${t.g}</span><div class="pb"><div class="pn">${escapeHTML(p.name)}${id === clientId ? " (you)" : ""}</div><div class="pm">${p.out ? "—" : money(p.cash)}</div><div class="ps">${sub}</div></div></div>`;
+        `<span class="tk" style="--pc:${t.c}">${t.g}</span><div class="pb"><div class="pn">${escapeHTML(p.name)}${id === clientId ? " (you)" : ""}${gone ? ' <span class="tag off" style="margin-left:2px">away</span>' : ""}</div><div class="pm">${p.out ? "—" : money(p.cash)}</div><div class="ps">${sub}</div></div></div>`;
     }).join("");
   }
   function onPlayerClick(id) {
@@ -1900,7 +2033,13 @@
     fitBoard();
     if (inspectIdx === null) inspectIdx = 0;
     const cp = st.players[st.turn];
-    // keep the inspector on the current token's space during play unless the user picked one
+    // on a new turn the inspector jumps to the current token's space (set before rendering)
+    const key = st.turn + "|" + st.round;
+    const newTurn = key !== lastTurnKey;
+    if (newTurn) {
+      lastTurnKey = key;
+      if (cp && st.status === "playing") inspectIdx = cp.pos;
+    }
     setHTML(document.getElementById("cells"), S.map(cellHTML).join(""));
     setHTML(document.getElementById("ctr-info"), ctrInfoHTML());
     setHTML(document.getElementById("turn-banner"), bannerHTML());
@@ -1915,12 +2054,8 @@
     renderResults();
     updateTitle();
     tickUI();
-    const key = st.turn + "|" + st.round;
-    if (key !== lastTurnKey) {
-      lastTurnKey = key;
-      if (st.turn === clientId && st.status === "playing") { playTone(740, 0.12, "triangle", 0.16); setTimeout(() => playTone(988, 0.18, "triangle", 0.16), 120); }
-      if (cp && st.status === "playing") { inspectIdx = cp.pos; }
-    }
+    refreshTradeModal();
+    if (newTurn && st.turn === clientId && st.status === "playing") { playTone(740, 0.12, "triangle", 0.16); setTimeout(() => playTone(988, 0.18, "triangle", 0.16), 120); }
   }
 
   function updateTitle() {
@@ -1967,9 +2102,29 @@
     closeTrade();
     showToast("Offer sent.");
   }
+  // Re-render the open trade window when ownership or players change; drop picks that are no longer valid
+  let tradeSig = "";
+  function refreshTradeModal() {
+    const d = tradeDraft;
+    const modal = document.getElementById("trade-modal");
+    if (!d || !modal.classList.contains("open")) return;
+    const me = myGP();
+    if (!me || me.out || gameState.status !== "playing") { closeTrade(); return; }
+    const sig = aliveList().map(p => p.id).join(",") + "|" + JSON.stringify(gameState.props);
+    if (sig === tradeSig) return;
+    if (d.to && (!PL(d.to) || PL(d.to).out)) { d.to = null; d.take = []; d.tc = 0; }
+    d.give = d.give.filter(i => tradable(i, clientId));
+    d.take = d.take.filter(i => d.to && tradable(i, d.to));
+    const box = document.getElementById("trade-box");
+    const ins = Array.prototype.slice.call(box.querySelectorAll(".cashin"));
+    const fi = ins.indexOf(document.activeElement);
+    renderTradeModal();
+    if (fi >= 0) { const el = box.querySelectorAll(".cashin")[fi]; if (el) el.focus(); }
+  }
   function renderTradeModal() {
     const d = tradeDraft;
     if (!d) return;
+    tradeSig = aliveList().map(p => p.id).join(",") + "|" + JSON.stringify(gameState.props);
     const others = aliveList().filter(p => p.id !== clientId);
     let h = `<div class="mt">🤝 Propose a trade</div><div class="pill-row">` +
       others.map(o => `<button class="pill${d.to === o.id ? " on" : ""}" onclick="tdTo('${o.id}')">${escapeHTML(o.name)}</button>`).join("") + `</div>`;
@@ -2000,7 +2155,8 @@
     const modal = document.getElementById("offer-modal");
     if (!t) { modal.classList.remove("open"); setHTML(document.getElementById("offer-box"), ""); return; }
     const sm = tradeSummary(t);
-    const err = validateTrade(t);
+    const busy = st.phase === "moving" || st.phase === "card" || st.phase === "auction";
+    const err = validateTrade(t) || (busy ? "Wait for the move or auction to finish." : null);
     setHTML(document.getElementById("offer-box"),
       `<div class="mt">🤝 Trade offer from ${escapeHTML(pname(t.from))}</div>` +
       `<div class="tsum"><b>${escapeHTML(pname(t.from))} gives you:</b> ${escapeHTML(sm.give)}<br><b>You give:</b> ${escapeHTML(sm.take)}</div>` +
@@ -2046,7 +2202,8 @@
     resetForRoom(code);
     joined = true;
     try { sessionStorage.setItem("tycoon_session", JSON.stringify({ room: code, name: playerName })); } catch (e) {}
-    if (creator) { hostId = clientId; hasSynced = true; }
+    if (creator) { hostId = clientId; hasSynced = true; try { sessionStorage.removeItem("tycoon_state"); } catch (e) {} }
+    else restoreState(code);
     myRosterEntry();
     document.getElementById("lobby-room-code-display").innerText = code;
     document.getElementById("hud-room-code-text").innerText = `ROOM: ${code}`;
@@ -2086,7 +2243,7 @@
     gameState = freshState();
     resetEffects();
     closeTrade();
-    try { sessionStorage.removeItem("tycoon_session"); } catch (e) {}
+    try { sessionStorage.removeItem("tycoon_session"); sessionStorage.removeItem("tycoon_state"); } catch (e) {}
     document.getElementById("hud-room-code-text").innerText = "No Room";
     setStatusDot(false);
     renderAll();

@@ -1,0 +1,2234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Doodle Dash - Team Drawing Race Board Game for 4-12 Players</title>
+<meta name="description" content="Play Doodle Dash online with friends! Teams race around a winding board by drawing secret words for their teammates to guess. Free live drawing board game for 4 to 12 players on any phone.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="manifest" href="site.webmanifest">
+<meta name="theme-color" content="#0f1015">
+
+<!-- Open Graph / Social Previews -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Doodle Dash - Join Room">
+<meta property="og:description" content="You've been invited to a Doodle Dash game! Draw for your team and race around the board.">
+<meta property="og:image" content="favicon.svg">
+
+<!-- Twitter Card -->
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Doodle Dash - Join Room">
+<meta name="twitter:description" content="Play Doodle Dash with 4 to 12 friends on any phone or desktop!">
+<meta name="twitter:image" content="favicon.svg">
+
+<!-- iOS Mobile Web App -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Doodle Dash">
+
+<!-- Paho MQTT for Serverless Real-Time WebSockets on GitHub Pages -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
+
+<!-- Shared Design System -->
+<link rel="stylesheet" href="css/common.css">
+
+<!-- Shared Modular Libraries -->
+<script src="js/shared/ui.js"></script>
+<script src="js/shared/audio.js"></script>
+<script src="js/shared/network.js"></script>
+<script src="js/shared/canvas.js"></script>
+<script src="js/words-data.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+
+  :root {
+    --bg-dark: #0f1015;
+    --card-bg: #181a22;
+    --card-border: rgba(255, 255, 255, 0.08);
+    --blue: #0A84FF;
+    --cyan: #00f2fe;
+    --gold: #FFD60A;
+    --green: #30d158;
+    --red: #FF453A;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg-dark);
+    color: #f5f5f7;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+    overflow-x: hidden;
+    overflow-anchor: none;
+  }
+
+  /* Top Navigation Strip */
+  .top-navbar {
+    width: 100%; max-width: 1100px; height: 56px; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(10, 11, 16, 0.85); backdrop-filter: blur(12px); position: sticky; top: 0; z-index: 200;
+  }
+  .nav-brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 1.1rem; letter-spacing: -0.02em; color: #fff; text-decoration: none; }
+  .nav-controls { display: flex; align-items: center; gap: 8px; }
+  .nav-pill-btn {
+    padding: 6px 12px; font-size: 0.8rem; font-weight: 600; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08); color: #a1a1a6; border: 1px solid rgba(255, 255, 255, 0.12);
+    cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; transition: all 0.2s;
+  }
+  .nav-pill-btn:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+  .network-status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: #32d74b; box-shadow: 0 0 8px #32d74b; }
+  .network-status-dot.disconnected { background: #ff453a; box-shadow: 0 0 8px #ff453a; }
+
+  /* Screens */
+  .screen { display: none; flex-direction: column; align-items: center; width: 100%; max-width: 1080px; padding: 10px 16px 40px; animation: fadeIn 0.2s ease-out; }
+  .screen.active { display: flex; }
+  @media (max-width: 600px) { .screen { padding: 6px 8px 24px; } }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Landing */
+  .lobby-card {
+    background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 24px; padding: 36px 28px;
+    max-width: 480px; width: 100%; text-align: center; box-shadow: 0 20px 48px rgba(0,0,0,0.5); margin-top: 20px;
+  }
+  @media (max-width: 400px) { .lobby-card { padding: 28px 18px; } }
+  .lobby-title { font-size: 2.2rem; font-weight: 800; margin-bottom: 8px; }
+  .lobby-subtitle { color: #8e8e93; font-size: 0.95rem; margin-bottom: 28px; line-height: 1.5; }
+  .input-group { display: flex; flex-direction: column; gap: 8px; text-align: left; margin-bottom: 18px; }
+  .input-label { font-size: 0.85rem; font-weight: 700; color: #a1a1a6; text-transform: uppercase; letter-spacing: 0.05em; }
+  .text-input {
+    background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 12px;
+    padding: 14px 16px; color: #fff; font-size: 1.05rem; font-weight: 600; outline: none; transition: border-color 0.2s;
+    width: 100%; user-select: text; -webkit-user-select: text;
+  }
+  .text-input:focus { border-color: var(--blue); }
+  .text-input:disabled { opacity: 0.5; }
+  .btn-primary {
+    width: 100%; padding: 15px; font-size: 1.1rem; font-weight: 700; background: var(--blue); color: white; border: none;
+    border-radius: 14px; cursor: pointer; box-shadow: 0 8px 24px rgba(10, 132, 255, 0.3); transition: all 0.2s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .btn-primary:hover { background: #0071e3; transform: translateY(-2px); }
+  .btn-primary:active { transform: scale(0.98); }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+  .btn-sec {
+    padding: 11px 16px; font-size: 0.92rem; font-weight: 700; color: #fff; background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.14); border-radius: 12px; cursor: pointer; transition: all 0.2s;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .btn-sec:hover { background: rgba(255,255,255,0.16); }
+  .btn-sec:disabled { opacity: 0.4; cursor: not-allowed; }
+  .divider { display: flex; align-items: center; text-align: center; margin: 20px 0; color: #555; font-size: 0.85rem; font-weight: 600; }
+  .divider::before, .divider::after { content: ''; flex: 1; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+  .divider span { padding: 0 12px; }
+
+  /* Panels */
+  .panel { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 18px; padding: 12px; width: 100%; }
+  .panel-title { font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #8e8e93; margin-bottom: 8px; }
+  .stack { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 860px; }
+  .stack.wide { max-width: 1040px; }
+  .center { text-align: center; }
+
+  /* Lobby */
+  .room-code-display {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: rgba(10, 132, 255, 0.1); border: 1px dashed rgba(10, 132, 255, 0.4); border-radius: 14px; padding: 12px 16px; width: 100%;
+  }
+  .room-code-val { font-size: 1.7rem; font-weight: 800; letter-spacing: 0.1em; color: #fff; font-family: monospace; }
+  .pill-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pill { padding: 9px 14px; border-radius: 999px; font-size: 0.88rem; font-weight: 700; cursor: pointer; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); color: #c7c7cc; }
+  .pill.on { background: rgba(10,132,255,0.25); border-color: var(--blue); color: #fff; }
+  .pill.ro { cursor: default; }
+  .setting-row { margin-bottom: 12px; }
+  .setting-label { font-size: 0.8rem; font-weight: 700; color: #a1a1a6; margin-bottom: 6px; }
+  .roster-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 8px 12px;
+    border-radius: 12px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06); margin-bottom: 8px;
+  }
+  .rname { font-weight: 700; overflow-wrap: anywhere; min-width: 0; }
+  .tag { font-size: 0.68rem; font-weight: 800; padding: 2px 7px; border-radius: 999px; margin-left: 6px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .tag.host { background: rgba(255,214,10,0.18); color: var(--gold); }
+  .tag.you { background: rgba(0,242,254,0.15); color: var(--cyan); }
+  .tag.spec { background: rgba(255,255,255,0.1); color: #c7c7cc; }
+  .hint { color: #8e8e93; font-size: 0.85rem; line-height: 1.45; }
+  .hint.warn { color: var(--gold); }
+  .tpill { width: 38px; height: 34px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.05); cursor: pointer; font-size: 1.05rem; padding: 0; color: #fff; }
+  .tpill.on { border-color: var(--tc); background: var(--tcbg); box-shadow: 0 0 0 1px var(--tc); }
+  .tpill.auto { font-size: 0.7rem; font-weight: 800; color: #c7c7cc; }
+  .tpill.auto.on { border-color: #fff; background: rgba(255,255,255,0.18); box-shadow: none; }
+  .tpill.ro { cursor: default; }
+  .team-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+  .tcol { border-radius: 12px; padding: 8px 10px; border: 2px solid var(--tc); background: var(--tcbg); min-height: 90px; }
+  .tcol .th { font-weight: 800; font-size: 0.9rem; margin-bottom: 4px; }
+  .tcol .tm { font-size: 0.82rem; font-weight: 700; color: #e5e5ea; overflow-wrap: anywhere; line-height: 1.5; }
+  .tcol .tm i { color: #8e8e93; font-weight: 600; }
+
+  /* How to play note */
+  .rules-mini { font-size: 0.8rem; line-height: 1.5; color: #a1a1a6; }
+  .rules-mini b { color: #e5e5ea; }
+
+  /* Track */
+  .track-card { padding: 8px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 10px; justify-content: center; font-size: 0.68rem; font-weight: 700; color: #a1a1a6; margin-top: 6px; min-height: 2.7em; align-content: flex-start; }
+  .legend span { white-space: nowrap; }
+  .track { position: relative; width: 100%; max-width: 600px; margin: 0 auto; }
+  .track-layer { position: absolute; inset: 0; }
+  .sq { position: absolute; display: flex; align-items: center; justify-content: center; }
+  .sq .shape {
+    width: 86%; height: 86%; display: flex; align-items: center; justify-content: center;
+    background: var(--c); color: #111; font-size: clamp(11px, 3.4vw, 21px); line-height: 1;
+  }
+  .sq.hl { filter: drop-shadow(0 0 4px #fff) drop-shadow(0 0 2px #fff); z-index: 2; }
+  .sh-circle { border-radius: 50%; }
+  .sh-squircle { border-radius: 30%; }
+  .sh-hex { clip-path: polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0 50%); }
+  .sh-diamond { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+  .sh-oct { clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
+  .sh-star { clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+  .sq .shape.dim { opacity: 0.9; }
+  .sq .shape.start { background: linear-gradient(135deg, #30d158, #0a9d3a); color: #fff; font-weight: 900; font-size: clamp(8px, 2.4vw, 13px); }
+  .sq .shape.fin { background: repeating-conic-gradient(#fff 0 25%, #222 0 50%) 0 0 / 50% 50%; font-size: clamp(11px, 3.4vw, 21px); }
+  .tok {
+    position: absolute; width: 6%; aspect-ratio: 1; border-radius: 50%; border: 2px solid #fff; background: var(--tc);
+    display: flex; align-items: center; justify-content: center; font-size: clamp(7px, 2vw, 12px); z-index: 4;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.6); transition: left 0.24s ease-out, top 0.24s ease-out; pointer-events: none;
+  }
+  .tok.act { animation: tokpulse 1.2s ease-in-out infinite; z-index: 5; }
+  @keyframes tokpulse { 0%,100% { box-shadow: 0 0 0 0 rgba(255,255,255,0.7), 0 2px 5px rgba(0,0,0,0.6); } 50% { box-shadow: 0 0 0 5px rgba(255,255,255,0), 0 2px 5px rgba(0,0,0,0.6); } }
+
+  /* Game: fixed-height regions so nothing reflows when state changes */
+  .banner {
+    position: relative; width: 100%; text-align: center; padding: 8px 56px; border-radius: 16px; font-weight: 800;
+    background: rgba(255,255,255,0.05); border: 2px solid var(--tc, rgba(255,255,255,0.1));
+    height: 92px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; overflow: hidden;
+  }
+  .banner.mine { background: rgba(48,209,88,0.12); }
+  .banner .b-title { font-size: 0.92rem; line-height: 1.2; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .banner .b-hint { min-height: 30px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 2px; max-width: 100%; overflow: hidden; max-height: 34px; }
+  .banner .b-sub { font-size: 0.72rem; font-weight: 600; color: #a1a1a6; min-height: 1em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .hchar { display: inline-flex; align-items: flex-end; justify-content: center; width: 15px; height: 24px; border-bottom: 3px solid #8e8e93; font-size: 1rem; font-weight: 800; color: #fff; line-height: 1.1; }
+  .hchar.s { width: 10px; height: 18px; }
+  .hchar.p { border-bottom: none; width: 8px; }
+  .hgap { display: inline-block; width: 10px; }
+  .bigword { font-size: 1.4rem; font-weight: 900; letter-spacing: 0.03em; color: var(--green); text-shadow: 0 0 12px rgba(48,209,88,0.45); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #dd-timer {
+    position: absolute; right: 10px; top: 8px; min-width: 2.4em; text-align: center; font-size: 1.1rem; font-weight: 900;
+    color: var(--gold); font-variant-numeric: tabular-nums; padding: 4px 8px; border-radius: 10px; background: rgba(0,0,0,0.25);
+  }
+  #dd-timer:empty { visibility: hidden; }
+  #dd-timer.low { color: var(--red); }
+  .strip { display: flex; gap: 8px; overflow-x: auto; width: 100%; padding: 2px 0 4px; height: 66px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .strip::-webkit-scrollbar { display: none; }
+  .chip {
+    flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 3px; min-width: 118px; max-width: 220px;
+    padding: 6px 10px; border-radius: 12px; background: rgba(255,255,255,0.05); border: 2px solid rgba(255,255,255,0.08); font-size: 0.8rem; font-weight: 700;
+  }
+  .chip .cn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--tc); }
+  .chip .cs { font-size: 0.72rem; color: #a1a1a6; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chip .bar { height: 4px; border-radius: 3px; background: rgba(255,255,255,0.1); overflow: hidden; }
+  .chip .bar i { display: block; height: 100%; background: var(--tc); border-radius: 3px; transition: width 0.3s; }
+  .chip.act { border-color: var(--tc); background: var(--tcbg); }
+  .tabs { display: flex; gap: 6px; width: 100%; height: 34px; overflow-x: auto; scrollbar-width: none; align-items: center; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .vt { flex: 0 0 auto; padding: 5px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 800; border: 2px solid var(--tc); background: rgba(255,255,255,0.04); color: #fff; cursor: pointer; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vt.on { background: var(--tc); color: #111; }
+  .vt.ro { cursor: default; }
+  .dd-main { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 12px; width: 100%; align-items: start; }
+  @media (max-width: 760px) { .dd-main { grid-template-columns: minmax(0, 1fr); } }
+  #dd-cv-host { position: relative; width: 100%; max-width: 620px; margin: 0 auto; padding-bottom: 92px; }
+  #dd-cv-host .dc-tools { position: absolute; left: 0; right: 0; bottom: 0; margin-top: 0; height: 86px; }
+  #dd-cv-host .dc-root { position: static; }
+  .dd-teamcv { width: 100%; }
+  .dd-rules {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 86px; padding-top: 8px; font-size: 0.76rem; line-height: 1.45; color: #a1a1a6; text-align: center;
+  }
+  .dd-rules b { color: #ffd60a; }
+  #dd-cv-host.editing .dd-rules { display: none; }
+  .dd-ov { position: absolute; left: 0; right: 0; top: 0; aspect-ratio: 4 / 3; z-index: 6; display: none; pointer-events: none; border-radius: 12px; overflow: hidden; }
+  .dd-ov.on { display: flex; align-items: center; justify-content: center; background: rgba(15,16,21,0.82); }
+  .ovc { text-align: center; padding: 10px 14px; max-width: 100%; }
+  .ovc .ovt { font-size: 1.25rem; font-weight: 900; line-height: 1.2; margin-bottom: 4px; }
+  .ovc .ovs { font-size: 0.86rem; font-weight: 700; color: #d1d1d6; line-height: 1.35; }
+  .ovc .ovs b { color: var(--green); }
+  .ovc .okpop { font-size: 1.9rem; font-weight: 900; color: var(--green); text-shadow: 0 0 18px rgba(48,209,88,0.6); animation: pop 0.55s cubic-bezier(.2,1.6,.4,1) both; }
+  .ovc .trophy { font-size: 3.2rem; animation: pop 0.6s cubic-bezier(.2,1.6,.4,1) both; }
+  @keyframes pop { from { transform: scale(0.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .die { display: inline-grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 3px; width: 58px; height: 58px; padding: 8px; margin: 8px auto 4px; border-radius: 12px; background: #fff; box-shadow: 0 4px 14px rgba(0,0,0,0.5); }
+  .die i { border-radius: 50%; background: transparent; }
+  .die i.p { background: #111; }
+  .die.roll { animation: dieshake 0.3s linear infinite; }
+  @keyframes dieshake { 0% { transform: rotate(0) translateY(0); } 25% { transform: rotate(-18deg) translateY(-6px); } 50% { transform: rotate(10deg) translateY(0); } 75% { transform: rotate(18deg) translateY(-6px); } 100% { transform: rotate(0) translateY(0); } }
+  .chat { height: 190px; overflow-y: auto; font-size: 0.86rem; line-height: 1.4; user-select: text; -webkit-user-select: text; overflow-anchor: none; background: rgba(0,0,0,0.18); border-radius: 12px; padding: 6px 10px; }
+  @media (min-width: 761px) { .chat { height: 300px; } }
+  .chat div { padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,0.05); color: #d1d1d6; overflow-wrap: anywhere; }
+  .chat .n { font-weight: 800; color: #fff; }
+  .chat .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  .chat .ok { color: var(--green); font-weight: 800; }
+  .chat .cl { color: var(--gold); font-weight: 700; }
+  .chat .sy { color: #8e9bb0; font-style: italic; }
+  .chat-row { display: flex; gap: 8px; margin-top: 8px; }
+  .chat-row .text-input { padding: 11px 14px; font-size: 1rem; }
+  .chat-row .btn-sec { flex: 0 0 auto; }
+
+  /* Results */
+  .rank-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,0.04); margin-bottom: 8px; border: 2px solid rgba(255,255,255,0.06); }
+  .rank-row.first { background: var(--tcbg); border-color: var(--tc); }
+  .rank-n { font-weight: 900; font-size: 1.1rem; width: 1.8em; text-align: center; }
+  .rank-name { flex: 1; font-weight: 800; min-width: 0; overflow-wrap: anywhere; }
+  .rank-name small { display: block; font-weight: 600; color: #a1a1a6; font-size: 0.76rem; }
+  .rank-score { font-weight: 900; font-variant-numeric: tabular-nums; color: var(--gold); white-space: nowrap; }
+
+  #confetti-canvas { position: fixed; inset: 0; pointer-events: none; z-index: 999; }
+</style>
+</head>
+<body>
+
+<canvas id="confetti-canvas"></canvas>
+
+<!-- Top Navbar Strip -->
+<nav class="top-navbar">
+  <a href="index.html" class="nav-brand">
+    <span>🏁</span>
+    <span>DOODLE DASH</span>
+  </a>
+  <div class="nav-controls">
+    <div style="display: flex; align-items: center; gap: 6px; font-size: 0.78rem; color: #8e8e93; cursor: pointer;" onclick="shareLink(event)" title="Click to copy invite link">
+      <span class="network-status-dot disconnected" id="hud-status-dot"></span>
+      <span id="hud-room-code-text">No Room</span>
+    </div>
+    <button class="nav-pill-btn" onclick="toggleMute()" id="sound-btn">🔊</button>
+    <a href="index.html" class="nav-pill-btn">← Hub</a>
+  </div>
+</nav>
+
+<!-- SCREEN 1: LANDING -->
+<div id="landing-screen" class="screen active">
+  <div class="lobby-card">
+    <span style="font-size: 3.5rem; margin-bottom: 8px; display: block;">🏁</span>
+    <h1 class="lobby-title">Doodle Dash</h1>
+    <p class="lobby-subtitle">
+      Teams race around a winding board. Draw the secret word for your teammates, roll the die and dash to the finish. 4 to 12 players, live on every phone.
+    </p>
+
+    <div class="input-group">
+      <label class="input-label">Your Name</label>
+      <input type="text" class="text-input" id="player-name-input" placeholder="Enter your name" maxlength="16" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false">
+    </div>
+
+    <button class="btn-primary" onclick="createRoom()"><span>Create New Room</span></button>
+
+    <div class="divider"><span>OR JOIN AN EXISTING ROOM</span></div>
+
+    <div class="input-group">
+      <label class="input-label">Room Code</label>
+      <input type="text" class="text-input" id="room-code-input" placeholder="ROOM CODE" maxlength="12" style="text-transform: uppercase;" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+    </div>
+
+    <button class="btn-primary" style="background: rgba(255,255,255,0.12); box-shadow: none;" onclick="joinEnteredRoom()"><span>Enter Room →</span></button>
+  </div>
+</div>
+
+<!-- SCREEN 2: LOBBY -->
+<div id="lobby-screen" class="screen">
+  <div class="stack">
+    <div class="room-code-display">
+      <div>
+        <div style="font-size: 0.72rem; text-transform: uppercase; color: var(--blue); font-weight: 800; letter-spacing: 0.06em;">Room Code</div>
+        <div class="room-code-val" id="lobby-room-code-display">----</div>
+      </div>
+      <button class="btn-sec" onclick="shareLink(event)"><span>🔗 Share Link</span></button>
+    </div>
+    <div class="panel" id="lobby-settings"></div>
+    <div class="panel">
+      <div class="panel-title">Teams</div>
+      <div class="team-cols" id="lobby-teams"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-title" id="lobby-count-title">Players</div>
+      <div id="lobby-roster"></div>
+    </div>
+    <div class="panel rules-mini">
+      <b>How to play:</b> Teams take turns. One teammate draws the secret word (no letters, numbers or symbols, and no talking or gesturing), and the rest of the team guesses before time runs out. A correct guess means a die roll and a move, and the team keeps going with a new artist. Land on a <b>Mad Scramble</b> space and every team draws the same word at once, first to guess wins the roll. Pass the Finish, then win with one last correct guess.
+    </div>
+    <div id="lobby-actions"></div>
+  </div>
+</div>
+
+<!-- SCREEN 3: GAME -->
+<div id="game-screen" class="screen">
+  <div class="stack wide">
+    <div class="panel track-card">
+      <div class="track" id="dd-track">
+        <div class="track-layer" id="dd-cells"></div>
+        <div class="track-layer" id="dd-tokens"></div>
+      </div>
+      <div class="legend" id="dd-legend"></div>
+    </div>
+    <div class="strip" id="dd-teams"></div>
+    <div class="banner" id="dd-banner">
+      <div class="b-title" id="dd-b-title"></div>
+      <div class="b-hint" id="dd-b-hint"></div>
+      <div class="b-sub" id="dd-b-sub"></div>
+      <div id="dd-timer"></div>
+    </div>
+    <div class="tabs" id="dd-tabs"></div>
+    <div class="dd-main">
+      <div>
+        <div id="dd-cv-host">
+          <div class="dd-ov" id="dd-ov"></div>
+          <div class="dd-rules">
+            <b>No letters, numbers or symbols</b> in your drawing.<br>
+            <b>No talking or gesturing</b> while you draw. Teammates: shout "letters used!" if someone cheats.
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">Guesses</div>
+        <div class="chat" id="dd-chat"></div>
+        <div class="chat-row">
+          <input type="text" class="text-input" id="dd-guess-input" placeholder="Type your guess..." maxlength="40" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="send">
+          <button class="btn-sec" id="dd-guess-btn" onclick="submitGuess()">Send</button>
+        </div>
+      </div>
+    </div>
+    <div id="dd-late"></div>
+    <div class="center"><button class="btn-sec" onclick="leaveRoom()">Leave Room</button></div>
+  </div>
+</div>
+
+<!-- SCREEN 4: RESULTS -->
+<div id="results-screen" class="screen">
+  <div class="stack">
+    <div class="panel center">
+      <div style="font-size: 3rem;">🏆</div>
+      <h2 style="margin: 6px 0 4px;" id="res-title">Game over</h2>
+      <div class="hint" id="res-sub"></div>
+    </div>
+    <div class="panel"><div id="res-list"></div></div>
+    <div id="res-actions"></div>
+  </div>
+</div>
+
+<script>
+  /* ==========================================================================
+     1. CONSTANTS & HELPERS
+     ========================================================================== */
+  const HEARTBEAT_MS = 5000;
+  const STALE_MS = 17000;         // presence timeout: a silent player is dropped from the roster
+  const GONE_MS = 6000;           // an artist being absent this long skips their drawing
+  const REVEAL_ROLL_MS = 6200;    // reveal after a correct guess (celebration + dice + hops)
+  const REVEAL_SHORT_MS = 4200;   // reveal after a timeout / skipped turn
+  const REVEAL_WIN_MS = 6000;     // reveal of the winning guess
+  const DICE_MS = 1300;           // dice rattle duration (client side)
+  const HOP_MS = 260;             // token step duration
+  const CHAT_MAX = 40;
+  const MIN_PLAYERS = 4;
+  const MAX_PLAYERS = 12;
+  const COLS = 8;                 // board columns (serpentine track)
+
+  // Original team identities
+  const TEAM_DEFS = [
+    { name: "Ruby Rockets", color: "#ff453a", icon: "🚀" },
+    { name: "Blue Bolts", color: "#0a84ff", icon: "⚡" },
+    { name: "Lime Llamas", color: "#30d158", icon: "🦙" },
+    { name: "Gold Geckos", color: "#ffd60a", icon: "🦎" }
+  ];
+
+  // Original space categories: each has its own colour, icon and shape.
+  // t=Stuff c=Critters & Places v=Moves b=Brain-Busters (harder) g=Grab Bag f=Mad Scramble (free-for-all)
+  const CATS = {
+    t: { name: "Stuff", icon: "🔧", color: "#4cc9f0", shape: "circle", pool: "things" },
+    c: { name: "Critters & Places", icon: "🦊", color: "#6ee7a0", shape: "hex", pool: "creatures" },
+    v: { name: "Moves", icon: "🏃", color: "#ffa94d", shape: "diamond", pool: "moves" },
+    b: { name: "Brain-Busters", icon: "🧠", color: "#b69cff", shape: "oct", pool: "brain" },
+    g: { name: "Grab Bag", icon: "🎒", color: "#ffe066", shape: "squircle", pool: "grab" },
+    f: { name: "Mad Scramble", icon: "⚡", color: "#ff7aa8", shape: "star", pool: null }
+  };
+
+  function hexA(hex, a) {
+    const h = hex.replace("#", "");
+    return `rgba(${parseInt(h.substr(0, 2), 16)},${parseInt(h.substr(2, 2), 16)},${parseInt(h.substr(4, 2), 16)},${a})`;
+  }
+  function teamStyle(i) {
+    const d = TEAM_DEFS[i] || TEAM_DEFS[0];
+    return `--tc:${d.color};--tcbg:${hexA(d.color, 0.14)}`;
+  }
+
+  function escapeHTML(str) {
+    if (str === null || str === undefined) return "";
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+
+  function toggleMute() {
+    const muted = toggleAudioMuted();
+    document.getElementById("sound-btn").innerText = muted ? "🔇" : "🔊";
+  }
+
+  function makeRandomId(prefix) {
+    return prefix + Math.random().toString(36).substring(2, 10) + Date.now().toString(36).slice(-4);
+  }
+
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function pickOne(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+  // Normalized exact match: lowercase, strip accents/punctuation/leading articles
+  function normalizeGuessText(str) {
+    let t = String(str || "").toLowerCase();
+    try { t = t.normalize("NFD").replace(/[̀-ͯ]/g, ""); } catch (e) {}
+    t = t.replace(/&/g, " and ").replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+    t = t.replace(/^(a|an|the)\s+/, "");
+    return t;
+  }
+
+  function isGuessCorrect(guess, actual) {
+    const g = normalizeGuessText(guess);
+    const a = normalizeGuessText(actual);
+    if (!g || !a) return false;
+    if (g === a) return true;
+    if (g.replace(/\s/g, "") === a.replace(/\s/g, "")) return true;
+    return g === a + "s" || a === g + "s" || g === a + "es" || a === g + "es";
+  }
+
+  function editDistance(a, b) {
+    if (a === b) return 0;
+    if (Math.abs(a.length - b.length) > 3) return 99;
+    let prev = [];
+    for (let j = 0; j <= b.length; j++) prev[j] = j;
+    for (let i = 1; i <= a.length; i++) {
+      const cur = [i];
+      for (let j = 1; j <= b.length; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      }
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+
+  function isClose(guess, actual) {
+    const g = normalizeGuessText(guess);
+    const a = normalizeGuessText(actual);
+    if (!g || !a) return false;
+    if (a.length >= 4 && editDistance(g, a) <= (a.length >= 9 ? 2 : 1)) return true;
+    if (g.length >= 3 && (" " + g + " ").indexOf(" " + a + " ") >= 0) return true;
+    return false;
+  }
+
+  function maskOf(word) { return String(word).replace(/[A-Za-z0-9]/g, "_"); }
+
+  /* ==========================================================================
+     2. IDENTITY, ROOM & GAME STATE
+     ========================================================================== */
+  let client = null;
+  let currentRoom = null;
+  let isConnected = false;
+  let isConnecting = false;
+  let connectionGen = 0;
+  let reconnectTimer = null;
+  let subscribedTopic = null;
+  let connectingRoom = null;
+  let joined = false;
+
+  // Per-tab identity (sessionStorage survives reloads of this tab but is not shared between tabs)
+  let clientId;
+  try {
+    clientId = sessionStorage.getItem("doodledash_tab_client_id");
+    if (!clientId) {
+      clientId = makeRandomId("client_");
+      sessionStorage.setItem("doodledash_tab_client_id", clientId);
+    }
+  } catch (e) {
+    clientId = makeRandomId("client_");
+  }
+  let playerName = "";
+  try { playerName = localStorage.getItem("doodledash_player_name") || ""; } catch (e) {}
+
+  // Roster: { [clientId]: { id, name, spectator: bool } }
+  let roomRoster = {};
+  const lastSeen = {};
+  let hostId = null;
+  let hasSynced = false;
+  let syncWaitTimer = null;
+  function isHost() { return hostId === clientId; }
+
+  function mkTeams(count) {
+    const teams = [];
+    for (let i = 0; i < count; i++) teams.push({ i, name: TEAM_DEFS[i].name, pos: 0, members: [], rot: 0 });
+    return teams;
+  }
+
+  function freshState(keep) {
+    const st = {
+      room: "", gameId: null,
+      status: "lobby",       // 'lobby' | 'drawing' | 'reveal' | 'paused' | 'over'
+      teamCount: 2,
+      len: 30,               // spaces between Start and Finish: 20 or 30
+      time: 60,              // 45, 60 or 90 seconds of drawing
+      teams: [],             // [{ i, name, pos, members:[ids], rot }]
+      assign: {},            // { playerId: teamIndex }
+      names: {},             // { playerId: name } (for people who later disconnect)
+      board: [],             // category letter per space, 0..len
+      cur: 0,                // team whose turn it is
+      nextTeam: 0,           // team that plays after the reveal
+      winner: -1,
+      tseq: 0,
+      turn: null,            // { n, kind:'normal'|'ffa'|'final', cat, team, arts:{team:artistId}, out:{team:true}, mask, word, gTeam, gBy, roll, win, why, wordKnown }
+      turnEnds: 0,
+      hostNow: 0,
+      chat: [],              // [{ i, k:'m'|'ok'|'close'|'sys', id, tm, t, ff }]
+      chatN: 0
+    };
+    if (keep) Object.assign(st, keep);
+    if (!st.teams.length) st.teams = mkTeams(st.teamCount);
+    return st;
+  }
+  let gameState = freshState();
+  let turnEndsLocal = 0;       // phase deadline expressed in this device's clock
+  const goneSince = {};        // host-local: when each artist first went missing
+
+  // Host-local secret (never in broadcast state)
+  let secret = { n: 0, word: "", since: 0 };
+  const usedWords = new Set();
+
+  // Private info for me as artist
+  let myWord = { n: 0, word: "" };
+
+  // Token animation (client local)
+  const dispPos = {};          // displayed board position per team
+  const animating = {};        // team -> true while hopping
+  let lastRollN = 0;
+  let rollDoneN = 0;           // turn number whose dice anim has finished
+  let lastWinN = 0;
+
+  function myTeam() {
+    const a = gameState.assign[clientId];
+    return typeof a === "number" ? a : -1;
+  }
+
+  /* ==========================================================================
+     3. DRAWING SYNC (one canvas per team; strokes stream as batched ops)
+     ========================================================================== */
+  const cvs = {};              // teamIndex -> { dc, el, n, seq }
+  let lastStrokeReq = 0;
+  let viewTeam = -1;           // team canvas the user chose to watch during a scramble
+  let lastViewKey = "";
+
+  function getCv(tid) {
+    if (cvs[tid]) return cvs[tid];
+    const host = document.getElementById("dd-cv-host");
+    const el = document.createElement("div");
+    el.className = "dd-teamcv";
+    el.style.display = "none";
+    host.insertBefore(el, document.getElementById("dd-ov"));
+    const o = { dc: null, el, n: 0, seq: 0 };
+    o.dc = DrawCanvas.create(el, {
+      aspect: 0.75, toolbar: true, editable: false, onOps: (ops) => sendOps(tid, ops), batchMs: 50
+    });
+    cvs[tid] = o;
+    return o;
+  }
+
+  function isMyDrawingNow(tid) {
+    const t = gameState.turn;
+    if (gameState.status !== "drawing" || !t || !t.arts) return false;
+    const cv = cvs[tid];
+    return t.arts[tid] === clientId && !!cv && cv.n === t.n;
+  }
+
+  function sendOps(tid, ops) {
+    if (!isMyDrawingNow(tid)) return;
+    const cv = cvs[tid];
+    cv.seq++;
+    publishMessage({ type: "DRAW", tm: tid, n: cv.n, seq: cv.seq, ops });
+  }
+
+  function requestStrokes() {
+    const now = Date.now();
+    if (now - lastStrokeReq < 1500) return;
+    lastStrokeReq = now;
+    publishMessage({ type: "REQUEST_STROKES" });
+  }
+
+  function resetCv(tid, n) {
+    const cv = getCv(tid);
+    cv.n = n;
+    cv.seq = 0;
+    cv.dc.setStrokes([]);
+  }
+
+  function resetAllCanvases() {
+    Object.keys(cvs).forEach(k => { cvs[k].n = 0; cvs[k].seq = 0; cvs[k].dc.setStrokes([]); });
+  }
+
+  // Make sure every canvas that takes part in this turn belongs to it
+  function syncCanvasToTurn(firstState) {
+    const t = gameState.turn;
+    if (!t || !t.arts) return false;
+    let switched = false;
+    Object.keys(t.arts).forEach(k => {
+      const cv = getCv(+k);
+      if (t.n > cv.n) { resetCv(+k, t.n); switched = true; }
+    });
+    if ((firstState || switched) && (gameState.status === "drawing" || gameState.status === "reveal")) {
+      if (firstState || Object.keys(t.arts).some(k => cvs[k].seq === 0)) requestStrokes();
+    }
+    return switched;
+  }
+
+  function handleDraw(data) {
+    const t = gameState.turn;
+    if (!t || !t.arts || typeof data.n !== "number" || typeof data.tm !== "number") return;
+    if (t.arts[data.tm] !== data.senderId) return;
+    if (data.n !== t.n) return;
+    const cv = getCv(data.tm);
+    if (data.n < cv.n) return;
+    if (data.n > cv.n) resetCv(data.tm, data.n);
+    if (typeof data.seq !== "number" || data.seq <= cv.seq) return;
+    if (data.seq !== cv.seq + 1) { requestStrokes(); return; }
+    if (Array.isArray(data.ops)) data.ops.forEach(op => cv.dc.applyOp(op));
+    cv.seq = data.seq;
+  }
+
+  function handleStrokes(data) {
+    if (data.to !== clientId || typeof data.n !== "number" || typeof data.tm !== "number") return;
+    const t = gameState.turn;
+    if (!t || data.n !== t.n || !t.arts || t.arts[data.tm] === undefined) return;
+    const cv = getCv(data.tm);
+    if (data.n > cv.n) resetCv(data.tm, data.n);
+    if (data.n < cv.n || data.seq < cv.seq) return;
+    cv.dc.setStrokes(data.strokes);
+    cv.seq = data.seq;
+  }
+
+  function replyStrokes(toId) {
+    const t = gameState.turn;
+    if (!t || !t.arts) return;
+    Object.keys(t.arts).forEach(k => {
+      const cv = cvs[k];
+      if (!cv || cv.n !== t.n) return;
+      publishMessage({ type: "STROKES", to: toId, tm: +k, n: cv.n, seq: cv.seq, strokes: cv.dc.serialize() });
+    });
+  }
+
+  /* ==========================================================================
+     4. NETWORKING (MQTT room, presence, host authority)
+     ========================================================================== */
+  function roomTopic() { return `damfloc/doodledash/${currentRoom}`; }
+
+  function teardownClient() {
+    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+    const old = client;
+    client = null;
+    isConnected = false;
+    if (!old) return;
+    old.onConnectionLost = function() {};
+    old.onMessageArrived = function() {};
+    try {
+      if (old.isConnected()) {
+        if (subscribedTopic) { try { old.unsubscribe(subscribedTopic); } catch (e) {} }
+        old.disconnect();
+      }
+    } catch (e) {}
+    subscribedTopic = null;
+  }
+
+  function scheduleReconnect(delay) {
+    if (reconnectTimer) clearTimeout(reconnectTimer);
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      if (currentRoom && joined && !isConnected && !isConnecting) connectToRoom(currentRoom);
+    }, delay);
+  }
+
+  function setStatusDot(ok) {
+    const d = document.getElementById("hud-status-dot");
+    if (d) d.className = "network-status-dot" + (ok ? "" : " disconnected");
+  }
+
+  function connectToRoom(roomCode) {
+    initAudio();
+    const newRoom = roomCode.toUpperCase().trim();
+    if (isConnecting && connectingRoom === newRoom) return;
+    if (client && isConnected && client.isConnected() && subscribedTopic === `damfloc/doodledash/${newRoom}`) return;
+
+    teardownClient();
+    currentRoom = newRoom;
+    gameState.room = currentRoom;
+    document.getElementById("hud-room-code-text").innerText = `ROOM: ${currentRoom}`;
+    document.getElementById("lobby-room-code-display").innerText = currentRoom;
+    setStatusDot(false);
+
+    try {
+      if (typeof Paho !== "undefined" && Paho.MQTT) {
+        const gen = ++connectionGen;
+        isConnecting = true;
+        connectingRoom = currentRoom;
+        // Unique MQTT connection id per attempt so a stale session never kicks us off
+        const c = new Paho.MQTT.Client("broker.emqx.io", 8084, "/mqtt", clientId + "_" + Math.random().toString(36).substring(2, 8));
+        client = c;
+        c.onConnectionLost = (resp) => { if (gen === connectionGen) onConnectionLost(resp); };
+        c.onMessageArrived = (msg) => { if (gen === connectionGen) onMessageArrived(msg); };
+
+        const will = new Paho.MQTT.Message(JSON.stringify({
+          type: "PLAYER_LEAVE", room: currentRoom, senderId: clientId, playerId: clientId,
+          msgId: `${clientId}_will_${Date.now()}`
+        }));
+        will.destinationName = roomTopic();
+        will.qos = 0;
+
+        c.connect({
+          useSSL: true,
+          timeout: 5,
+          keepAliveInterval: 30,
+          cleanSession: true,
+          willMessage: will,
+          onSuccess: () => {
+            if (gen !== connectionGen) return;
+            isConnecting = false;
+            onConnectSuccess();
+          },
+          onFailure: (err) => {
+            if (gen !== connectionGen) return;
+            isConnecting = false;
+            onConnectFailure(err);
+          }
+        });
+      } else {
+        console.warn("Paho MQTT library not ready yet.");
+        scheduleReconnect(1500);
+      }
+    } catch (e) {
+      isConnecting = false;
+      console.warn("MQTT connection error:", e);
+    }
+  }
+
+  function myRosterEntry() {
+    if (!roomRoster[clientId]) {
+      roomRoster[clientId] = { id: clientId, name: playerName, spectator: false };
+    }
+    roomRoster[clientId].name = playerName;
+    return roomRoster[clientId];
+  }
+
+  function onConnectSuccess() {
+    isConnected = true;
+    setStatusDot(true);
+    subscribedTopic = roomTopic();
+    client.subscribe(subscribedTopic, { qos: 1 });
+
+    const me = myRosterEntry();
+    lastSeen[clientId] = Date.now();
+
+    publishMessage({ type: "PLAYER_JOIN", player: me });
+    publishMessage({ type: "REQUEST_SYNC" });
+
+    // If no host answers shortly, we are alone in the room: become host.
+    if (!hasSynced && !isHost()) {
+      if (syncWaitTimer) clearTimeout(syncWaitTimer);
+      syncWaitTimer = setTimeout(() => {
+        syncWaitTimer = null;
+        if (!hasSynced && (!hostId || !roomRoster[hostId] || hostId === clientId)) {
+          hostId = clientId;
+          hasSynced = true;
+          renderAll();
+        }
+      }, 2500);
+    } else if (isHost()) {
+      broadcastState(null);
+    }
+    renderAll();
+  }
+
+  function onConnectFailure() {
+    isConnected = false;
+    setStatusDot(false);
+    scheduleReconnect(2000);
+  }
+
+  function onConnectionLost() {
+    isConnected = false;
+    subscribedTopic = null;
+    setStatusDot(false);
+    scheduleReconnect(1200);
+  }
+
+  function checkAndRestoreConnection() {
+    if (!currentRoom || !joined || isConnecting) return;
+    if (!isConnected || !client || (typeof client.isConnected === "function" && !client.isConnected())) {
+      connectToRoom(currentRoom);
+    } else {
+      publishMessage({ type: "PLAYER_JOIN", player: myRosterEntry() });
+      publishMessage({ type: "REQUEST_SYNC" });
+      requestStrokes();
+    }
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") checkAndRestoreConnection();
+  });
+  window.addEventListener("focus", checkAndRestoreConnection);
+  window.addEventListener("pageshow", checkAndRestoreConnection);
+  window.addEventListener("pagehide", () => {
+    // A reload keeps the room in sessionStorage, so we rejoin as the same player.
+    if (isConnected && joined) publishMessage({ type: "PLAYER_LEAVE", playerId: clientId });
+  });
+
+  // Heartbeat + stale-player pruning. The host also reports each canvas's stroke sequence so anyone who missed a batch notices.
+  setInterval(() => {
+    if (!currentRoom || !isConnected || !joined) return;
+    lastSeen[clientId] = Date.now();
+    const hb = { type: "HEARTBEAT", player: myRosterEntry(), hostId: isHost() ? clientId : undefined };
+    if (isHost() && gameState.turn && gameState.turn.arts) {
+      hb.dn = gameState.turn.n;
+      hb.ds = {};
+      Object.keys(gameState.turn.arts).forEach(k => { if (cvs[k] && cvs[k].n === gameState.turn.n) hb.ds[k] = cvs[k].seq; });
+    }
+    publishMessage(hb);
+    pruneStalePlayers();
+  }, HEARTBEAT_MS);
+
+  function removePlayer(id) {
+    if (!id || id === clientId || !roomRoster[id]) return false;
+    delete roomRoster[id];
+    delete lastSeen[id];
+    return true;
+  }
+
+  function pruneStalePlayers() {
+    const now = Date.now();
+    let changed = false;
+    Object.keys(roomRoster).forEach(id => {
+      if (id === clientId) return;
+      if (!lastSeen[id]) lastSeen[id] = now;
+      if (now - lastSeen[id] > STALE_MS) changed = removePlayer(id) || changed;
+    });
+    if (changed) onRosterChanged();
+  }
+
+  function electHostIfNeeded() {
+    if (hostId && roomRoster[hostId]) return;
+    if (!hasSynced) return;
+    const ids = Object.keys(roomRoster).sort();
+    hostId = ids[0] || clientId;
+    if (isHost()) {
+      // Take over: our copy of the board, teams and canvases is already current.
+      // The secret word is not: an artist restores it (we may be that artist ourselves).
+      secret = { n: 0, word: "", since: Date.now() };
+      const t = gameState.turn;
+      if (t && gameState.status === "drawing" && myWord.n === t.n && myWord.word && amArtist(t)) {
+        secret = { n: t.n, word: myWord.word, since: Date.now() };
+      }
+      broadcastState(null);
+    }
+  }
+
+  function onRosterChanged() {
+    electHostIfNeeded();
+    if (isHost()) broadcastState(null);
+    renderAll();
+  }
+
+  const seenMessageIds = new Set();
+
+  function publishMessage(payload) {
+    if (!client || !isConnected) return;
+    try {
+      payload.senderId = clientId;
+      payload.room = currentRoom;
+      payload.msgId = `${clientId}_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+      const message = new Paho.MQTT.Message(JSON.stringify(payload));
+      message.destinationName = roomTopic();
+      message.qos = 1;
+      client.send(message);
+    } catch (e) {}
+  }
+
+  function onMessageArrived(message) {
+    try {
+      handleNetworkMessage(JSON.parse(message.payloadString));
+    } catch (e) {}
+  }
+
+  // Host: broadcast the authoritative roster + game state
+  function broadcastState(action) {
+    if (!isHost()) return;
+    gameState.hostNow = Date.now();
+    gameState.turnEnds = turnEndsLocal;
+    if (gameState.turn) gameState.turn.wordKnown = !!secret.word && secret.n === gameState.turn.n;
+    publishMessage({
+      type: "STATE",
+      hostId: clientId,
+      roster: roomRoster,
+      state: gameState,
+      action: action || null
+    });
+  }
+
+  // Host-side: push local changes to everyone and refresh our own UI
+  function commit(action) {
+    syncCanvasToTurn(false);
+    broadcastState(action);
+    processEffects();
+    renderAll();
+  }
+
+  // Send an action to the host (or process it directly if we are the host)
+  function sendAction(action) {
+    if (isHost()) {
+      hostHandleAction(clientId, action);
+    } else {
+      publishMessage({ type: "ACTION", action });
+    }
+  }
+
+  // Targeted message (everyone sees the topic; only `to` acts on it). To ourselves, handle directly.
+  function sendPrivate(toId, payload) {
+    payload.to = toId;
+    if (toId === clientId) handlePrivate(payload);
+    else publishMessage(payload);
+  }
+
+  function handlePrivate(data) {
+    if (data.type === "WORD") {
+      if (typeof data.n !== "number" || typeof data.word !== "string") return;
+      myWord = { n: data.n, word: data.word.slice(0, 40) };
+      const t = gameState.turn;
+      if (t && t.arts && Object.keys(t.arts).some(k => t.arts[k] === clientId)) renderAll();
+    }
+  }
+
+  /* ==========================================================================
+     5. HOST AUTHORITY: LOBBY, TEAMS, BOARD, TURNS, GUESSING
+     ========================================================================== */
+  function addChat(kind, fields) {
+    const st = gameState;
+    st.chatN++;
+    st.chat.push(Object.assign({ i: st.chatN, k: kind }, fields));
+    while (st.chat.length > CHAT_MAX) st.chat.shift();
+  }
+
+  function activePlayers() {
+    return Object.values(roomRoster).filter(p => !p.spectator);
+  }
+
+  // Preview/real team plan: honour manual picks, put everyone else in the smallest team
+  function planTeams() {
+    const st = gameState;
+    const ids = activePlayers().map(p => p.id);
+    const map = {};
+    const auto = {};
+    const counts = [];
+    for (let i = 0; i < st.teamCount; i++) counts.push(0);
+    ids.forEach(id => {
+      const a = st.assign[id];
+      if (typeof a === "number" && a < st.teamCount) { map[id] = a; counts[a]++; }
+    });
+    ids.filter(id => map[id] === undefined).forEach(id => {
+      let b = 0;
+      counts.forEach((c, i) => { if (c < counts[b]) b = i; });
+      map[id] = b; auto[id] = true; counts[b]++;
+    });
+    return { map, auto, counts, total: ids.length };
+  }
+
+  function startError() {
+    const st = gameState;
+    const plan = planTeams();
+    if (plan.total < MIN_PLAYERS) return `Need at least ${MIN_PLAYERS} players (${plan.total} so far).`;
+    if (plan.total > MAX_PLAYERS) return `At most ${MAX_PLAYERS} players: ${plan.total - MAX_PLAYERS} must switch to spectating.`;
+    for (let i = 0; i < plan.counts.length; i++) {
+      if (plan.counts[i] < 2) return `${st.teams[i].name} needs at least 2 players (${plan.counts[i]} now).`;
+    }
+    return "";
+  }
+
+  function genBoard(len) {
+    const keys = ["t", "t", "c", "c", "v", "v", "g", "g", "b"];
+    const board = ["g"];
+    let prev = "g";
+    for (let i = 1; i < len; i++) {
+      let c;
+      if (i % 5 === 0) c = "f";
+      else { do { c = pickOne(keys); } while (c === prev); }
+      board.push(c);
+      prev = c;
+    }
+    board.push("x");   // Finish
+    return board;
+  }
+
+  function wordPool(cat) {
+    const key = CATS[cat] && CATS[cat].pool;
+    const p = typeof DOODLE_WORDS !== "undefined" && key ? DOODLE_WORDS[key] : null;
+    return p && p.length ? p : ["Cat", "Tree", "House", "Boat", "Cake", "Sun"];
+  }
+
+  function pickWord(cat) {
+    const all = wordPool(cat);
+    const fresh = all.filter(w => !usedWords.has(w.toLowerCase()));
+    const src = fresh.length ? fresh : all;
+    const w = pickOne(src);
+    usedWords.add(w.toLowerCase());
+    return w;
+  }
+
+  function isOnline(id) { const r = roomRoster[id]; return !!r && !r.spectator; }
+
+  function teamOnline(tm) { return tm.members.filter(isOnline); }
+
+  function teamPlayable(i) {
+    const tm = gameState.teams[i];
+    return !!tm && teamOnline(tm).length >= 2;
+  }
+
+  function nextPlayable(from) {
+    const n = gameState.teams.length;
+    for (let k = 1; k <= n; k++) {
+      const idx = (from + k) % n;
+      if (teamPlayable(idx)) return idx;
+    }
+    return -1;
+  }
+
+  // Per-team artist rotation: advances by one for every new word
+  function takeArtist(tm) {
+    const n = tm.members.length;
+    for (let k = 0; k < n; k++) {
+      const idx = (tm.rot + k) % n;
+      const id = tm.members[idx];
+      if (isOnline(id)) { tm.rot = idx + 1; return id; }
+    }
+    return null;
+  }
+
+  function startGame() {
+    const st = gameState;
+    const plan = planTeams();
+    const keep = { teamCount: st.teamCount, len: st.len, time: st.time, room: st.room, tseq: st.tseq };
+    gameState = freshState(keep);
+    const g = gameState;
+    g.teams = mkTeams(g.teamCount);
+    g.assign = {};
+    Object.keys(plan.map).forEach(id => {
+      g.assign[id] = plan.map[id];
+      g.names[id] = roomRoster[id].name;
+    });
+    g.teams.forEach(tm => {
+      tm.members = shuffle(Object.keys(plan.map).filter(id => plan.map[id] === tm.i));
+    });
+    g.gameId = Date.now().toString(36);
+    g.board = genBoard(g.len);
+    g.cur = Math.floor(Math.random() * g.teamCount);
+    g.nextTeam = g.cur;
+    usedWords.clear();
+    secret = { n: 0, word: "", since: 0 };
+    Object.keys(goneSince).forEach(k => delete goneSince[k]);
+    addChat("sys", { t: "Race starts! Teams take turns drawing." });
+    nextTurn();
+  }
+
+  function nextTurn() {
+    const st = gameState;
+    if (st.winner >= 0) { finishGame(); return; }
+    let ti = st.nextTeam;
+    if (!teamPlayable(ti)) ti = nextPlayable(ti);
+    if (ti < 0) {
+      // Nobody can play right now (too many disconnects): wait for people to return
+      st.status = "paused";
+      turnEndsLocal = 0;
+      return;
+    }
+    st.cur = ti;
+    const team = st.teams[ti];
+    let kind = "normal";
+    let cat = st.board[team.pos];
+    if (team.pos >= st.len) { kind = "final"; cat = pickOne(["t", "c", "v", "g", "b"]); }
+    else if (cat === "f") { kind = "ffa"; cat = pickOne(["t", "c", "v", "g", "b"]); }
+    st.tseq++;
+    const arts = {};
+    if (kind === "ffa") {
+      st.teams.forEach(tm => {
+        if (tm.pos < st.len && teamPlayable(tm.i)) { const a = takeArtist(tm); if (a) arts[tm.i] = a; }
+      });
+    }
+    if (arts[ti] === undefined) arts[ti] = takeArtist(team);
+    const word = pickWord(cat);
+    secret = { n: st.tseq, word, since: Date.now() };
+    st.turn = {
+      n: st.tseq, kind, cat, team: ti, arts, out: {}, mask: maskOf(word), word: "",
+      gTeam: -1, gBy: "", roll: null, win: false, why: "", wordKnown: true
+    };
+    st.status = "drawing";
+    turnEndsLocal = Date.now() + st.time * 1000;
+    Object.keys(arts).forEach(k => sendPrivate(arts[k], { type: "WORD", n: st.tseq, word }));
+  }
+
+  function finishGame() {
+    const st = gameState;
+    st.status = "over";
+    turnEndsLocal = 0;
+    secret = { n: 0, word: "", since: 0 };
+  }
+
+  // The turn is over without a correct guess (timeout, artist left, word lost)
+  function endTurn(why) {
+    const st = gameState;
+    const t = st.turn;
+    if (st.status !== "drawing" || !t) return;
+    st.status = "reveal";
+    t.word = secret.word || "";
+    t.why = why || "";
+    let nx = nextPlayable(t.team);
+    if (nx < 0) nx = t.team;
+    st.nextTeam = nx;
+    turnEndsLocal = Date.now() + REVEAL_SHORT_MS;
+    if (t.word) addChat("sys", { t: `Time's up! The word was "${t.word}"` });
+    else addChat("sys", { t: "Drawing skipped" });
+  }
+
+  // A team guessed the word
+  function resolveCorrect(tmIdx, byId) {
+    const st = gameState;
+    const t = st.turn;
+    const team = st.teams[tmIdx];
+    st.status = "reveal";
+    t.word = secret.word || "";
+    t.gTeam = tmIdx;
+    t.gBy = byId;
+    addChat("ok", { id: byId, tm: tmIdx, ff: t.kind === "ffa" });
+    if (t.kind === "final") {
+      t.win = true;
+      st.winner = tmIdx;
+      st.nextTeam = tmIdx;
+      turnEndsLocal = Date.now() + REVEAL_WIN_MS;
+      return;
+    }
+    const d = 1 + Math.floor(Math.random() * 6);
+    const from = team.pos;
+    const to = Math.min(from + d, st.len);
+    team.pos = to;
+    t.roll = { team: tmIdx, d, from, to };
+    if (t.kind === "normal" && to < st.len) {
+      st.nextTeam = tmIdx;                   // the team keeps going with a new artist
+    } else {
+      let nx = nextPlayable(t.team);
+      st.nextTeam = nx < 0 ? t.team : nx;
+    }
+    turnEndsLocal = Date.now() + REVEAL_ROLL_MS;
+  }
+
+  function handleGuess(senderId, text) {
+    const st = gameState;
+    const t = st.turn;
+    if (st.status !== "drawing" || !t || !secret.word) return;
+    const tm = st.assign[senderId];
+    if (typeof tm !== "number") return;
+    if (t.arts[tm] === undefined || t.out[tm] || t.arts[tm] === senderId) return;
+    const r = roomRoster[senderId];
+    if (!r || r.spectator) return;
+    text = String(text || "").replace(/\s+/g, " ").trim().slice(0, 40);
+    if (!text) return;
+    const ff = t.kind === "ffa";
+    if (isGuessCorrect(text, secret.word)) {
+      resolveCorrect(tm, senderId);
+    } else if (isClose(text, secret.word)) {
+      addChat("close", { id: senderId, tm, ff });
+    } else {
+      addChat("m", { id: senderId, tm, t: text, ff });
+    }
+  }
+
+  function hostHandleAction(senderId, action) {
+    if (!isHost() || !action) return;
+    const sender = roomRoster[senderId];
+    if (!sender) return;
+    const st = gameState;
+    const fromHost = senderId === clientId;
+
+    if (action.kind === "SET_PROFILE") {
+      if (typeof action.spectator === "boolean" && (st.status === "lobby" || typeof st.assign[senderId] !== "number")) {
+        sender.spectator = action.spectator;
+        if (action.spectator && st.status === "lobby") delete st.assign[senderId];
+      }
+      commit(null);
+      return;
+    }
+    if (action.kind === "SETTINGS") {
+      if (!fromHost || st.status !== "lobby") return;
+      if ([2, 3, 4].includes(action.teamCount)) {
+        st.teamCount = action.teamCount;
+        st.teams = mkTeams(st.teamCount);
+        Object.keys(st.assign).forEach(id => { if (st.assign[id] >= st.teamCount) delete st.assign[id]; });
+      }
+      if ([20, 30].includes(action.len)) st.len = action.len;
+      if ([45, 60, 90].includes(action.time)) st.time = action.time;
+      commit(null);
+      return;
+    }
+    if (action.kind === "PICK_TEAM") {
+      if (st.status !== "lobby" || sender.spectator) return;
+      if (typeof action.team === "number" && action.team >= 0 && action.team < st.teamCount) st.assign[senderId] = action.team;
+      else delete st.assign[senderId];
+      commit(null);
+      return;
+    }
+    if (action.kind === "ASSIGN") {
+      if (!fromHost) return;
+      const id = String(action.id || "");
+      const r = roomRoster[id];
+      if (!r || r.spectator) return;
+      const team = action.team;
+      if (st.status === "lobby") {
+        if (typeof team === "number" && team >= 0 && team < st.teamCount) st.assign[id] = team;
+        else delete st.assign[id];
+        commit(null);
+        return;
+      }
+      // In a game: only players who are not on a team yet can be placed (between turns is fine too)
+      if (typeof st.assign[id] === "number") return;
+      if (typeof team !== "number" || team < 0 || team >= st.teams.length) return;
+      const tm = st.teams[team];
+      st.assign[id] = team;
+      st.names[id] = r.name;
+      if (tm.members.indexOf(id) < 0) tm.members.push(id);
+      addChat("sys", { t: `${r.name} joined ${tm.name}` });
+      commit(null);
+      return;
+    }
+    if (action.kind === "AUTO_BALANCE") {
+      if (!fromHost || st.status !== "lobby") return;
+      st.assign = {};
+      shuffle(activePlayers().map(p => p.id)).forEach((id, k) => { st.assign[id] = k % st.teamCount; });
+      commit(null);
+      return;
+    }
+    if (action.kind === "START_GAME" || action.kind === "NEW_GAME") {
+      if (!fromHost) return;
+      if (action.kind === "START_GAME" && st.status !== "lobby") return;
+      if (action.kind === "NEW_GAME" && st.status !== "over") return;
+      const err = startError();
+      if (err) { showToast(err); return; }
+      startGame();
+      commit({ kind: action.kind });
+      return;
+    }
+    if (action.kind === "RETURN_TO_LOBBY") {
+      if (!fromHost) return;
+      const keep = { teamCount: st.teamCount, len: st.len, time: st.time, room: st.room, tseq: st.tseq, assign: st.assign };
+      gameState = freshState(keep);
+      gameState.teams = mkTeams(gameState.teamCount);
+      turnEndsLocal = 0;
+      secret = { n: 0, word: "", since: 0 };
+      commit({ kind: "RETURN_TO_LOBBY" });
+      return;
+    }
+
+    const t = st.turn;
+    if (action.kind === "NEED_WORD") {
+      if (!t || !t.arts || st.status !== "drawing" || !secret.word || secret.n !== t.n) return;
+      if (Object.keys(t.arts).some(k => t.arts[k] === senderId)) sendPrivate(senderId, { type: "WORD", n: t.n, word: secret.word });
+      return;
+    }
+    if (action.kind === "DRAWER_WORD") {
+      // A new host has no secret; an artist knows the word and restores it
+      if (st.status !== "drawing" || !t || !t.arts || secret.word || action.n !== t.n) return;
+      if (!Object.keys(t.arts).some(k => t.arts[k] === senderId)) return;
+      const word = String(action.word || "").slice(0, 40);
+      if (!word) return;
+      secret = { n: t.n, word, since: Date.now() };
+      t.mask = maskOf(word);
+      commit(null);
+      return;
+    }
+    if (action.kind === "GUESS") {
+      handleGuess(senderId, action.t);
+      commit(null);
+      return;
+    }
+  }
+
+  function hostTick() {
+    if (!isHost() || !hasSynced || !joined) return;
+    const st = gameState;
+    if (st.status === "lobby" || st.status === "over") return;
+    const now = Date.now();
+    let changed = false;
+
+    const t = st.turn;
+    if (t && t.arts) {
+      Object.keys(t.arts).forEach(k => {
+        const id = t.arts[k];
+        if (roomRoster[id]) { delete goneSince[id]; return; }
+        if (!goneSince[id]) goneSince[id] = now;
+      });
+    }
+
+    if (st.status === "drawing" && t) {
+      const keys = Object.keys(t.arts);
+      keys.forEach(k => {
+        const g = goneSince[t.arts[k]];
+        if (g && now - g > GONE_MS && !t.out[k]) { t.out[k] = true; changed = true; }
+      });
+      const allOut = keys.every(k => t.out[k]);
+      if (t.kind !== "ffa" ? t.out[t.team] : allOut) { endTurn("left"); changed = true; }
+      else if (!secret.word) {
+        // Word lost (host change) and no artist has restored it
+        if (now - secret.since > 12000) { endTurn("lost"); changed = true; }
+      } else if (now > turnEndsLocal) { endTurn("time"); changed = true; }
+    } else if (st.status === "reveal") {
+      if (now > turnEndsLocal) { nextTurn(); changed = true; }
+    } else if (st.status === "paused") {
+      nextTurn();
+      if (st.status !== "paused") changed = true;
+    }
+    if (changed) commit(null);
+  }
+  setInterval(hostTick, 1000);
+
+  /* ==========================================================================
+     6. INBOUND MESSAGES & STATE APPLICATION
+     ========================================================================== */
+  let lastChatSeen = null;
+  let lastTurnSeen = null;
+  let hadState = false;
+  let lastNeedAt = 0;
+
+  function dieFace(v) {
+    const P = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+    const on = P[v] || P[1];
+    let s = "";
+    for (let i = 0; i < 9; i++) s += `<i class="${on.indexOf(i) >= 0 ? "p" : ""}"></i>`;
+    return s;
+  }
+
+  function startRollAnim(t) {
+    const r = t.roll;
+    const tmIdx = r.team;
+    animating[tmIdx] = true;
+    dispPos[tmIdx] = r.from;
+    const n = t.n;
+    let ticks = 0;
+    const iv = setInterval(() => {
+      const el = document.getElementById("dd-die");
+      ticks++;
+      if (el) el.innerHTML = dieFace(1 + Math.floor(Math.random() * 6));
+      try { playTone(300 + Math.random() * 300, 0.04, "square", 0.04); } catch (e) {}
+    }, 90);
+    setTimeout(() => {
+      clearInterval(iv);
+      rollDoneN = n;
+      try { playChime(); } catch (e) {}
+      renderAll();
+      // Hop the token along the track one space at a time
+      let step = r.from;
+      const hop = setInterval(() => {
+        step++;
+        dispPos[tmIdx] = Math.min(step, r.to);
+        updateTokens();
+        if (step >= r.to) {
+          clearInterval(hop);
+          animating[tmIdx] = false;
+          renderAll();
+        }
+      }, HOP_MS);
+      if (r.to <= r.from) { clearInterval(hop); animating[tmIdx] = false; }
+    }, DICE_MS);
+  }
+
+  function processEffects() {
+    const st = gameState;
+    // Displayed token positions follow the real ones unless a hop animation owns them
+    st.teams.forEach(tm => { if (!animating[tm.i]) dispPos[tm.i] = tm.pos; });
+
+    const t = st.turn;
+    if (t && t.roll && t.n !== lastRollN) {
+      lastRollN = t.n;
+      startRollAnim(t);
+      try { playSuccess(); } catch (e) {}
+    }
+    if (t && t.win && t.n !== lastWinN) {
+      lastWinN = t.n;
+      try { launchConfetti(5000); playVictoryFanfare(); } catch (e) {}
+    }
+
+    // Chat sounds
+    if (lastChatSeen === null || st.chatN < lastChatSeen) lastChatSeen = st.chatN;
+    if (st.chatN > lastChatSeen) {
+      st.chat.forEach(e => {
+        if (e.i > lastChatSeen && e.k === "ok") {
+          if (e.tm === myTeam()) { /* the roll sound plays with the dice */ }
+          else playTone(660, 0.08, "sine", 0.08);
+        }
+      });
+      lastChatSeen = st.chatN;
+    }
+    // My turn to draw
+    const key = t ? t.n + ":" + st.status : "";
+    if (key !== lastTurnSeen) {
+      lastTurnSeen = key;
+      if (t && st.status === "drawing" && t.arts && Object.keys(t.arts).some(k => t.arts[k] === clientId)) {
+        showToast("Your turn to draw!");
+        playChime();
+      }
+    }
+  }
+
+  function applyHostState(data) {
+    hostId = data.hostId;
+    hasSynced = true;
+    if (syncWaitTimer) { clearTimeout(syncWaitTimer); syncWaitTimer = null; }
+
+    if (data.roster && typeof data.roster === "object") {
+      const mine = myRosterEntry();
+      const hostMine = data.roster[clientId];
+      const next = {};
+      const now = Date.now();
+      Object.keys(data.roster).forEach(id => {
+        const p = data.roster[id];
+        if (!p || id === clientId) return;
+        next[id] = { id, name: String(p.name || "Player"), spectator: !!p.spectator };
+        if (!lastSeen[id]) lastSeen[id] = now;
+      });
+      if (hostMine) { mine.spectator = !!hostMine.spectator; }
+      next[clientId] = mine;
+      roomRoster = next;
+      if (!hostMine) publishMessage({ type: "PLAYER_JOIN", player: mine });
+    }
+
+    if (data.state && typeof data.state === "object") {
+      gameState = data.state;
+      gameState.room = currentRoom;
+      if (!gameState.teams || !gameState.teams.length) gameState.teams = mkTeams(gameState.teamCount || 2);
+      if (!gameState.assign) gameState.assign = {};
+      if (!gameState.names) gameState.names = {};
+      if (!gameState.chat) gameState.chat = [];
+      if (!gameState.board) gameState.board = [];
+      const off = (gameState.hostNow || Date.now()) - Date.now();
+      turnEndsLocal = gameState.turnEnds ? gameState.turnEnds - off : 0;
+    }
+
+    const first = !hadState;
+    hadState = true;
+    syncCanvasToTurn(first);
+    processEffects();
+    renderAll();
+    maybeRequestSecrets();
+  }
+
+  // As artist: ask the host for my word if I lack it (reload), or restore the word to a new host
+  function maybeRequestSecrets() {
+    const st = gameState;
+    const t = st.turn;
+    if (!t || !t.arts || st.status !== "drawing") return;
+    if (!Object.keys(t.arts).some(k => t.arts[k] === clientId)) return;
+    const now = Date.now();
+    if (myWord.n !== t.n) {
+      if (now - lastNeedAt > 1500) { lastNeedAt = now; sendAction({ kind: "NEED_WORD" }); }
+    } else if (!t.wordKnown) {
+      if (now - lastNeedAt > 1500) { lastNeedAt = now; sendAction({ kind: "DRAWER_WORD", n: t.n, word: myWord.word }); }
+    }
+  }
+
+  function handleNetworkMessage(data) {
+    if (!data || typeof data !== "object") return;
+    if (data.room !== currentRoom) return;
+
+    if (data.msgId) {
+      if (seenMessageIds.has(data.msgId)) return;
+      seenMessageIds.add(data.msgId);
+      if (seenMessageIds.size > 400) {
+        seenMessageIds.delete(seenMessageIds.values().next().value);
+      }
+    }
+
+    if (data.senderId === clientId) return; // ignore self-echo
+    if (data.senderId) lastSeen[data.senderId] = Date.now();
+
+    const upsertPeer = (p) => {
+      if (!p || !p.id || p.id === clientId || p.id !== data.senderId) return false;
+      const existing = roomRoster[p.id];
+      const name = String(p.name || "Player").substring(0, 16);
+      if (existing) {
+        const changed = existing.name !== name;
+        existing.name = name;
+        return changed;
+      }
+      roomRoster[p.id] = { id: p.id, name, spectator: !!p.spectator };
+      return true;
+    };
+
+    if (data.type === "REQUEST_SYNC") {
+      if (isHost()) { broadcastState(null); replyStrokes(data.senderId); }
+    } else if (data.type === "REQUEST_STROKES") {
+      if (isHost()) replyStrokes(data.senderId);
+    } else if (data.type === "STATE") {
+      if (data.senderId !== data.hostId) return;
+      if (isHost() && data.hostId !== clientId) {
+        // Two hosts (e.g. after a split): lowest id wins
+        if (data.hostId < clientId) applyHostState(data);
+        else broadcastState(null);
+        return;
+      }
+      applyHostState(data);
+    } else if (data.type === "PLAYER_JOIN") {
+      const changed = upsertPeer(data.player);
+      if (isHost()) broadcastState(null);
+      if (changed) renderAll();
+    } else if (data.type === "HEARTBEAT") {
+      if (!roomRoster[data.senderId]) {
+        upsertPeer(data.player);
+        onRosterChanged();
+      }
+      if (data.hostId && !hostId) hostId = data.hostId;
+      // Host reports each canvas's stroke sequence: if we are behind on the same turn, resync
+      if (data.hostId && data.hostId === data.senderId && data.ds && typeof data.dn === "number") {
+        Object.keys(data.ds).forEach(k => {
+          const cv = cvs[k];
+          if (cv && cv.n === data.dn && data.ds[k] > cv.seq) requestStrokes();
+        });
+      }
+    } else if (data.type === "PLAYER_LEAVE") {
+      if (data.playerId === data.senderId && removePlayer(data.playerId)) onRosterChanged();
+    } else if (data.type === "ACTION") {
+      if (isHost()) hostHandleAction(data.senderId, data.action);
+    } else if (data.type === "DRAW") {
+      handleDraw(data);
+    } else if (data.type === "STROKES") {
+      handleStrokes(data);
+    } else if (data.type === "WORD") {
+      if (data.to === clientId && data.senderId === hostId) handlePrivate(data);
+    }
+  }
+
+  /* ==========================================================================
+     7. RENDERING
+     ========================================================================== */
+  function switchScreen(id) {
+    const t = document.getElementById(id);
+    if (!t || t.classList.contains("active")) return;   // already showing: never re-trigger fade/scroll
+    document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+    t.classList.add("active");
+    window.scrollTo({ top: 0 });
+  }
+
+  function pname(id) {
+    const r = roomRoster[id];
+    if (r) return r.name;
+    return gameState.names[id] || "Player";
+  }
+
+  function tname(i) { const tm = gameState.teams[i]; return tm ? tm.name : "Team"; }
+  function ticon(i) { return (TEAM_DEFS[i] || TEAM_DEFS[0]).icon; }
+
+  // Stable: only touch the DOM when the markup actually changed (keeps scroll, focus and hover steady)
+  function setHTML(el, html) {
+    if (!el || el._h === html) return;
+    el._h = html;
+    el.innerHTML = html;
+  }
+
+  function setText(el, txt) {
+    if (!el || el._t === txt) return;
+    el._t = txt;
+    el.textContent = txt;
+  }
+
+  function renderAll() {
+    if (!joined) { switchScreen("landing-screen"); return; }
+    const st = gameState.status;
+    if (st === "lobby") { renderLobby(); switchScreen("lobby-screen"); }
+    else if (st === "over") { renderResults(); switchScreen("results-screen"); }
+    else { renderGame(); switchScreen("game-screen"); }
+  }
+
+  /* ---------- Lobby ---------- */
+  function teamPills(playerId, plan, canEdit) {
+    const st = gameState;
+    const picked = st.assign[playerId];
+    let s = `<div class="pill-row" style="gap:5px">`;
+    const onAction = (team) => canEdit
+      ? (playerId === clientId ? `onclick="pickTeam(${team})"` : `onclick="assignTeam('${playerId}',${team})"`)
+      : "";
+    s += `<button class="tpill auto ${typeof picked !== "number" ? "on" : ""} ${canEdit ? "" : "ro"}" ${onAction(-1)}>Auto</button>`;
+    for (let i = 0; i < st.teamCount; i++) {
+      s += `<button class="tpill ${picked === i ? "on" : ""} ${canEdit ? "" : "ro"}" style="${teamStyle(i)}" ${onAction(i)}>${TEAM_DEFS[i].icon}</button>`;
+    }
+    return s + `</div>`;
+  }
+
+  function renderLobby() {
+    const st = gameState;
+    const host = isHost();
+    const list = Object.values(roomRoster);
+    const playing = list.filter(p => !p.spectator);
+    const plan = planTeams();
+
+    let s = `<div class="panel-title">Game Settings</div>`;
+    s += `<div class="setting-row"><div class="setting-label">Number of teams</div><div class="pill-row">`;
+    [2, 3, 4].forEach(v => {
+      s += `<div class="pill ${st.teamCount === v ? "on" : ""} ${host ? "" : "ro"}" ${host ? `onclick="setSetting('teamCount',${v})"` : ""}>${v} teams</div>`;
+    });
+    s += `</div></div><div class="setting-row"><div class="setting-label">Board length</div><div class="pill-row">`;
+    [[20, "Short (20)"], [30, "Normal (30)"]].forEach(([v, label]) => {
+      s += `<div class="pill ${st.len === v ? "on" : ""} ${host ? "" : "ro"}" ${host ? `onclick="setSetting('len',${v})"` : ""}>${label}</div>`;
+    });
+    s += `</div></div><div class="setting-row" style="margin-bottom:0"><div class="setting-label">Drawing time</div><div class="pill-row">`;
+    [45, 60, 90].forEach(v => {
+      s += `<div class="pill ${st.time === v ? "on" : ""} ${host ? "" : "ro"}" ${host ? `onclick="setSetting('time',${v})"` : ""}>${v}s</div>`;
+    });
+    s += `</div></div>`;
+    if (!host) s += `<p class="hint" style="margin-top:10px">Only the host can change settings.</p>`;
+    setHTML(document.getElementById("lobby-settings"), s);
+
+    // Team preview
+    let tc = "";
+    for (let i = 0; i < st.teamCount; i++) {
+      const members = playing.filter(p => plan.map[p.id] === i);
+      tc += `<div class="tcol" style="${teamStyle(i)}"><div class="th">${TEAM_DEFS[i].icon} ${escapeHTML(TEAM_DEFS[i].name)} <span style="color:#8e8e93;font-weight:700">(${members.length})</span></div><div class="tm">`;
+      tc += members.length ? members.map(p => `${escapeHTML(p.name)}${plan.auto[p.id] ? " <i>(auto)</i>" : ""}`).join("<br>") : `<i>Empty</i>`;
+      tc += `</div></div>`;
+    }
+    setHTML(document.getElementById("lobby-teams"), tc);
+
+    setText(document.getElementById("lobby-count-title"),
+      `Players (${playing.length} playing${list.length - playing.length ? ", " + (list.length - playing.length) + " spectating" : ""})`);
+
+    let r = "";
+    list.forEach(p => {
+      const me = p.id === clientId;
+      r += `<div class="roster-row"><div class="rname">${escapeHTML(p.name)}`;
+      if (p.id === hostId) r += `<span class="tag host">Host</span>`;
+      if (me) r += `<span class="tag you">You</span>`;
+      if (p.spectator) r += `<span class="tag spec">Spectator</span>`;
+      r += `</div><div class="pill-row" style="align-items:center">`;
+      if (!p.spectator) r += teamPills(p.id, plan, me || host);
+      if (me) r += `<div class="pill ${p.spectator ? "on" : ""}" onclick="toggleSpectate()">${p.spectator ? "Spectating" : "Spectate"}</div>`;
+      r += `</div></div>`;
+    });
+    setHTML(document.getElementById("lobby-roster"), r);
+
+    const err = startError();
+    let a = "";
+    if (host) {
+      a += `<div class="pill-row" style="margin-bottom:10px"><button class="btn-sec" style="flex:1" onclick="sendAction({kind:'AUTO_BALANCE'})">🔀 Auto-balance teams</button></div>`;
+      a += `<button class="btn-primary" onclick="requestStart()"><span>Start Game</span></button>`;
+      a += `<p class="hint ${err ? "warn" : ""}" style="margin-top:10px;text-align:center">${err ? escapeHTML(err) : "Teams of 2 or more. Tap your team's icon to join it, or leave it on Auto."}</p>`;
+    } else {
+      a += `<p class="hint center">Pick your team above, then wait for the host to start...</p>`;
+    }
+    a += `<div class="center" style="margin-top:14px"><button class="btn-sec" onclick="leaveRoom()">Leave Room</button></div>`;
+    setHTML(document.getElementById("lobby-actions"), a);
+  }
+
+  function setSetting(k, v) { const a = { kind: "SETTINGS" }; a[k] = v; sendAction(a); }
+  function pickTeam(i) { sendAction({ kind: "PICK_TEAM", team: i }); }
+  function assignTeam(id, i) { sendAction({ kind: "ASSIGN", id, team: i }); }
+  function toggleSpectate() { sendAction({ kind: "SET_PROFILE", spectator: !myRosterEntry().spectator }); }
+  function requestStart() {
+    const err = startError();
+    if (err) { showToast(err); return; }
+    sendAction({ kind: "START_GAME" });
+  }
+
+  /* ---------- Game: track ---------- */
+  function cellXY(idx, rows) {
+    const row = Math.floor(idx / COLS);
+    const c = idx % COLS;
+    const col = row % 2 === 0 ? c : COLS - 1 - c;
+    return { row, col };
+  }
+
+  function renderCells() {
+    const st = gameState;
+    const total = st.board.length;
+    if (!total) { setHTML(document.getElementById("dd-cells"), ""); return; }
+    const rows = Math.ceil(total / COLS);
+    const track = document.getElementById("dd-track");
+    const pb = (rows / COLS * 100).toFixed(3) + "%";
+    if (track.style.paddingBottom !== pb) track.style.paddingBottom = pb;
+    const t = st.turn;
+    const hlPos = (t && st.status !== "over") ? (animating[t.team] || dispPos[t.team] !== undefined ? dispPos[t.team] : st.teams[t.team].pos) : -1;
+    let h = "";
+    st.board.forEach((c, idx) => {
+      const { row, col } = cellXY(idx, rows);
+      const style = `left:${(col * 100 / COLS).toFixed(3)}%;top:${(row * 100 / rows).toFixed(3)}%;width:${(100 / COLS).toFixed(3)}%;height:${(100 / rows).toFixed(3)}%`;
+      let inner;
+      if (idx === 0) inner = `<div class="shape sh-squircle start">GO</div>`;
+      else if (c === "x") inner = `<div class="shape sh-squircle fin">🏆</div>`;
+      else { const d = CATS[c]; inner = `<div class="shape sh-${d.shape}" style="--c:${d.color}" title="${escapeHTML(d.name)}">${d.icon}</div>`; }
+      h += `<div class="sq ${idx === hlPos ? "hl" : ""}" style="${style}">${inner}</div>`;
+    });
+    setHTML(document.getElementById("dd-cells"), h);
+
+    let lg = "";
+    Object.keys(CATS).forEach(k => { lg += `<span>${CATS[k].icon} ${escapeHTML(CATS[k].name)}</span>`; });
+    lg += `<span>🏆 Finish</span>`;
+    setHTML(document.getElementById("dd-legend"), lg);
+  }
+
+  // Tokens are persistent elements so CSS transitions can animate their movement
+  function updateTokens() {
+    const st = gameState;
+    const layer = document.getElementById("dd-tokens");
+    const total = st.board.length;
+    if (!total) { layer.innerHTML = ""; layer._toks = {}; return; }
+    const rows = Math.ceil(total / COLS);
+    const els = layer._toks || (layer._toks = {});
+    Object.keys(els).forEach(k => { if (!st.teams[k]) { els[k].remove(); delete els[k]; } });
+    // group teams by displayed space for stacking offsets
+    const groups = {};
+    st.teams.forEach(tm => {
+      const p = dispPos[tm.i] !== undefined ? dispPos[tm.i] : tm.pos;
+      (groups[p] = groups[p] || []).push(tm.i);
+    });
+    const t = st.turn;
+    st.teams.forEach(tm => {
+      let el = els[tm.i];
+      if (!el) {
+        el = document.createElement("div");
+        el.className = "tok";
+        el.style.cssText = teamStyle(tm.i);
+        el.textContent = ticon(tm.i);
+        el.title = tm.name;
+        layer.appendChild(el);
+        els[tm.i] = el;
+      }
+      const p = dispPos[tm.i] !== undefined ? dispPos[tm.i] : tm.pos;
+      const grp = groups[p];
+      const m = grp.length, k = grp.indexOf(tm.i);
+      const offs = m === 1 ? [[0, 0]] : m === 2 ? [[-3, 0], [3, 0]] : m === 3 ? [[-3, -1], [3, -1], [0, 1]] : [[-3, -1], [3, -1], [-3, 1], [3, 1]];
+      const [dx, dy] = offs[k];
+      const { row, col } = cellXY(p, rows);
+      const x = col * (100 / COLS) + (50 / COLS) - 3 + dx;
+      const y = row * (100 / rows) + (50 / rows) - (24 / rows) + dy * (24 / rows);
+      el.style.left = x.toFixed(2) + "%";
+      el.style.top = y.toFixed(2) + "%";
+      el.classList.toggle("act", !!t && st.status !== "over" && t.team === tm.i);
+    });
+  }
+
+  /* ---------- Game ---------- */
+  function hintHTML(mask) {
+    const small = mask.length > 15;
+    let s = "";
+    for (let i = 0; i < mask.length; i++) {
+      const ch = mask[i];
+      if (ch === " ") s += `<span class="hgap"></span>`;
+      else if (ch === "_") s += `<span class="hchar ${small ? "s" : ""}"></span>`;
+      else s += `<span class="hchar p">${escapeHTML(ch)}</span>`;
+    }
+    return s;
+  }
+
+  function amArtist(t) {
+    return !!t && !!t.arts && Object.keys(t.arts).some(k => t.arts[k] === clientId);
+  }
+
+  function effectiveView(t) {
+    if (!t || !t.arts) return -1;
+    const keys = Object.keys(t.arts).map(Number);
+    if (t.kind !== "ffa") return t.team;
+    if (viewTeam >= 0 && keys.indexOf(viewTeam) >= 0) return viewTeam;
+    const mt = myTeam();
+    if (keys.indexOf(mt) >= 0) return mt;
+    return keys.indexOf(t.team) >= 0 ? t.team : keys[0];
+  }
+
+  function overlayHTML(t) {
+    const st = gameState;
+    if (st.status !== "reveal" || !t) return "";
+    const word = t.word ? `<b>${escapeHTML(t.word)}</b>` : "";
+    if (t.win) {
+      return `<div class="ovc"><div class="trophy">🏆</div><div class="ovt" style="color:${TEAM_DEFS[t.gTeam].color}">${escapeHTML(tname(t.gTeam))} wins!</div><div class="ovs">Final drawing: ${word}<br>Guessed by ${escapeHTML(pname(t.gBy))}</div></div>`;
+    }
+    if (t.roll) {
+      const done = rollDoneN === t.n;
+      const r = t.roll;
+      const who = `<span style="color:${TEAM_DEFS[r.team].color}">${ticon(r.team)} ${escapeHTML(tname(r.team))}</span>`;
+      let s = `<div class="ovc"><div class="okpop">✅ Correct!</div><div class="ovs">${who} · ${escapeHTML(pname(t.gBy))} got ${word}</div>`;
+      s += `<div class="die ${done ? "" : "roll"}" id="dd-die">${dieFace(done ? r.d : 3)}</div>`;
+      s += `<div class="ovs">${done ? (r.to >= st.len ? `Rolled ${r.d}! Reached the Finish. Final drawing next turn!` : `Rolled ${r.d}! Move ${r.to - r.from} space${r.to - r.from === 1 ? "" : "s"}.`) : "Rolling..."}</div></div>`;
+      return s;
+    }
+    if (t.kind === "final") {
+      return `<div class="ovc"><div class="ovt">So close!</div><div class="ovs">${escapeHTML(tname(t.team))} stays on the Finish and tries again next turn.<br>The word was ${word}</div></div>`;
+    }
+    if (t.why === "left" || t.why === "lost") {
+      return `<div class="ovc"><div class="ovt">Artist left</div><div class="ovs">Drawing skipped. ${t.word ? "The word was " + word : ""}</div></div>`;
+    }
+    return `<div class="ovc"><div class="ovt">⏰ Time's up!</div><div class="ovs">The word was ${word}${t.kind === "ffa" ? "<br>Nobody cracked it." : ""}</div></div>`;
+  }
+
+  function renderGame() {
+    const st = gameState;
+    const t = st.turn;
+    const me = clientId;
+    const mt = myTeam();
+    const artist = amArtist(t);
+    const drawing = st.status === "drawing";
+
+    renderCells();
+    updateTokens();
+
+    // Banner
+    const banner = document.getElementById("dd-banner");
+    banner.classList.toggle("mine", artist && drawing);
+    const accent = t ? (TEAM_DEFS[t.team] || TEAM_DEFS[0]).color : "";
+    if (banner._ac !== accent) { banner._ac = accent; if (accent) banner.style.setProperty("--tc", accent); else banner.style.removeProperty("--tc"); }
+    let title = "", hint = "", sub = "";
+    if (st.status === "paused") {
+      title = "Waiting for players to reconnect...";
+    } else if (t) {
+      const cat = CATS[t.kind === "ffa" ? "f" : t.cat] || CATS.g;
+      const tn = tname(t.team);
+      const aName = t.arts[t.team] ? pname(t.arts[t.team]) : "";
+      if (drawing) {
+        if (artist) {
+          title = t.kind === "ffa" ? "⚡ Scramble! Draw this word:" : t.kind === "final" ? "🏁 Final drawing! Draw this word:" : "Draw this word:";
+          hint = myWord.n === t.n && myWord.word ? `<span class="bigword">${escapeHTML(myWord.word)}</span>` : `<span class="hint">Loading your word...</span>`;
+        } else if (t.kind === "ffa") {
+          title = "⚡ Mad Scramble! Every team draws the same word";
+          hint = hintHTML(t.mask || "");
+        } else if (mt === t.team) {
+          title = `${aName} is drawing for your team. Guess!`;
+          hint = hintHTML(t.mask || "");
+        } else {
+          title = `${tn} is guessing. Watch along!`;
+          hint = hintHTML(t.mask || "");
+        }
+        sub = t.kind === "ffa" ? `${tn} landed on a ${cat.icon} ${cat.name} space` : t.kind === "final" ? `Final guess for ${tn} · Category: ${(CATS[t.cat] || CATS.g).icon} ${(CATS[t.cat] || CATS.g).name}` : `${tn} · Category: ${cat.icon} ${cat.name}`;
+      } else if (st.status === "reveal") {
+        title = t.win ? `🏆 ${tname(t.gTeam)} wins!` : t.roll ? `✅ ${tname(t.gTeam)} got it!` : "Round over";
+        hint = t.word ? `<span class="bigword" style="color:#fff;text-shadow:none">${escapeHTML(t.word)}</span>` : "";
+        sub = "Get ready for the next drawing...";
+      }
+    }
+    setText(document.getElementById("dd-b-title"), title);
+    setHTML(document.getElementById("dd-b-hint"), hint);
+    setText(document.getElementById("dd-b-sub"), sub);
+
+    // Team scoreboard
+    let chips = "";
+    st.teams.forEach(tm => {
+      const act = !!t && t.team === tm.i && st.status !== "over";
+      const p = dispPos[tm.i] !== undefined ? dispPos[tm.i] : tm.pos;
+      const pct = Math.round(p / st.len * 100);
+      let line = p >= st.len ? "🏁 On the Finish" : p === 0 ? "At the start" : `Space ${p} / ${st.len}`;
+      if (t && t.arts && t.arts[tm.i] !== undefined && drawing) line += ` · ✏️ ${pname(t.arts[tm.i])}`;
+      const mine = mt === tm.i ? " (you)" : "";
+      chips += `<div class="chip ${act ? "act" : ""}" style="${teamStyle(tm.i)}"><div class="cn">${TEAM_DEFS[tm.i].icon} ${escapeHTML(tm.name)}${mine}</div><div class="cs">${escapeHTML(line)}</div><div class="bar"><i style="width:${pct}%"></i></div></div>`;
+    });
+    setHTML(document.getElementById("dd-teams"), chips);
+
+    // View tabs
+    let tabs = "";
+    const view = effectiveView(t);
+    if (t && t.arts && (drawing || st.status === "reveal")) {
+      const keys = Object.keys(t.arts).map(Number);
+      const clickable = t.kind === "ffa" && keys.length > 1;
+      keys.forEach(k => {
+        const label = `${ticon(k)} ${escapeHTML(tname(k))} · ✏️ ${escapeHTML(pname(t.arts[k]))}${t.out && t.out[k] ? " (gone)" : ""}`;
+        tabs += `<button class="vt ${view === k ? "on" : ""} ${clickable ? "" : "ro"}" style="${teamStyle(k)}" ${clickable ? `onclick="setView(${k})"` : ""}>${label}</button>`;
+      });
+    }
+    setHTML(document.getElementById("dd-tabs"), tabs);
+
+    // Canvases: show one team's drawing; only the current artist can edit, on their own canvas
+    if (t && t.arts) Object.keys(t.arts).forEach(k => getCv(+k));
+    let editingNow = false;
+    Object.keys(cvs).forEach(k => {
+      const tid = +k;
+      const cv = cvs[k];
+      const show = view === tid && !!t && !!t.arts && t.arts[tid] !== undefined;
+      const disp = show ? "" : "none";
+      if (cv.el.style.display !== disp) cv.el.style.display = disp;
+      const edit = show && drawing && t.arts[tid] === me && cv.n === t.n;
+      cv.dc.setEditable(edit);
+      if (edit) editingNow = true;
+    });
+    document.getElementById("dd-cv-host").classList.toggle("editing", editingNow);
+    const vk = t ? t.n + ":" + view : "";
+    if (vk !== lastViewKey) {
+      lastViewKey = vk;
+      if (cvs[view]) requestAnimationFrame(() => { try { cvs[view].dc.redraw(); } catch (e) {} });
+    }
+
+    const ov = document.getElementById("dd-ov");
+    const ovHTML = overlayHTML(t);
+    const ovCls = "dd-ov" + (ovHTML ? " on" : "");
+    if (ov.className !== ovCls) ov.className = ovCls;
+    setHTML(ov, ovHTML);
+
+    // Guess feed
+    const chat = document.getElementById("dd-chat");
+    let c = "";
+    st.chat.forEach(e => {
+      const dot = e.tm !== undefined && TEAM_DEFS[e.tm] ? `<span class="dot" style="background:${TEAM_DEFS[e.tm].color}"></span>` : "";
+      const hideText = e.ff && e.tm !== mt;
+      if (e.k === "m") c += `<div>${dot}<span class="n">${escapeHTML(pname(e.id))}:</span> ${hideText ? "<i>guessed</i>" : escapeHTML(e.t)}</div>`;
+      else if (e.k === "ok") c += `<div class="ok">✅ ${dot}${escapeHTML(pname(e.id))} guessed it for ${escapeHTML(tname(e.tm))}!</div>`;
+      else if (e.k === "close") c += `<div class="cl">🔥 ${dot}${hideText ? escapeHTML(pname(e.id)) + " is close!" : e.id === me ? "So close! Keep going." : escapeHTML(pname(e.id)) + " is so close!"}</div>`;
+      else c += `<div class="sy">${escapeHTML(e.t)}</div>`;
+    });
+    if (chat._h !== c) {
+      const near = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 40;
+      setHTML(chat, c);
+      if (near || !chat._init) { chat.scrollTop = chat.scrollHeight; chat._init = true; }
+    }
+
+    // Guess box: only the artist's teammates (every team's guessers during a scramble)
+    const input = document.getElementById("dd-guess-input");
+    const btn = document.getElementById("dd-guess-btn");
+    const r = roomRoster[me];
+    const teamHasArtist = !!t && !!t.arts && t.arts[mt] !== undefined && !(t.out && t.out[mt]);
+    const can = drawing && mt >= 0 && teamHasArtist && t.arts[mt] !== me && !(r && r.spectator);
+    let ph = "Type your guess...";
+    if (mt < 0) ph = "You're not on a team yet";
+    else if (r && r.spectator) ph = "Spectating";
+    else if (artist) ph = "You are drawing";
+    else if (drawing && !teamHasArtist) ph = "Not your team's drawing";
+    else if (!drawing) ph = "Waiting for the next drawing...";
+    if (input.placeholder !== ph) input.placeholder = ph;
+    if (input.disabled === can) { input.disabled = !can; btn.disabled = !can; }
+
+    // Players waiting for a team (late joiners)
+    renderLate();
+    tickUI();
+  }
+
+  function setView(k) { viewTeam = k; renderAll(); }
+
+  function renderLate() {
+    const st = gameState;
+    const host = isHost();
+    const waiting = Object.values(roomRoster).filter(p => !p.spectator && typeof st.assign[p.id] !== "number");
+    let h = "";
+    if (waiting.length) {
+      h += `<div class="panel"><div class="panel-title">Waiting for a team</div>`;
+      waiting.forEach(p => {
+        h += `<div class="roster-row"><div class="rname">${escapeHTML(p.name)}${p.id === clientId ? '<span class="tag you">You</span>' : ""}</div>`;
+        if (host) {
+          h += `<div class="pill-row" style="gap:5px">`;
+          st.teams.forEach(tm => { h += `<button class="tpill" style="${teamStyle(tm.i)}" title="${escapeHTML(tm.name)}" onclick="assignTeam('${p.id}',${tm.i})">${TEAM_DEFS[tm.i].icon}</button>`; });
+          h += `</div>`;
+        } else {
+          h += `<span class="hint">Watching until the host adds you</span>`;
+        }
+        h += `</div>`;
+      });
+      h += `</div>`;
+    }
+    setHTML(document.getElementById("dd-late"), h);
+  }
+
+  function submitGuess() {
+    const input = document.getElementById("dd-guess-input");
+    if (!input || input.disabled) return;
+    const v = input.value.trim();
+    if (!v) return;
+    input.value = "";
+    sendAction({ kind: "GUESS", t: v });
+    input.focus();
+  }
+
+  function tickUI() {
+    const el = document.getElementById("dd-timer");
+    if (!el) return;
+    const st = gameState;
+    if (st.status !== "drawing" || !turnEndsLocal) { setText(el, ""); return; }
+    const left = Math.max(0, Math.ceil((turnEndsLocal - Date.now()) / 1000));
+    setText(el, left + "s");
+    el.classList.toggle("low", left <= 10);
+    if (left <= 5 && left > 0 && el._lastTick !== left) { el._lastTick = left; playTimerTick(); }
+  }
+  setInterval(tickUI, 500);
+
+  /* ---------- Results ---------- */
+  let confettiFor = null;
+  function renderResults() {
+    const st = gameState;
+    const w = st.winner;
+    const order = st.teams.slice().sort((a, b) => (b.i === w) - (a.i === w) || b.pos - a.pos);
+    if (w >= 0 && st.teams[w]) {
+      setText(document.getElementById("res-title"), `${st.teams[w].name} win!`);
+      setText(document.getElementById("res-sub"), `${st.teams[w].members.map(id => pname(id)).join(", ")}`);
+    } else {
+      setText(document.getElementById("res-title"), "Game over");
+      setText(document.getElementById("res-sub"), "");
+    }
+    let h = "";
+    order.forEach((tm, i) => {
+      const medal = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : (i + 1) + ".";
+      const where = tm.pos >= st.len ? "On the Finish" : `Space ${tm.pos} / ${st.len}`;
+      h += `<div class="rank-row ${i === 0 && w >= 0 ? "first" : ""}" style="${teamStyle(tm.i)}"><div class="rank-n">${medal}</div><div class="rank-name">${TEAM_DEFS[tm.i].icon} ${escapeHTML(tm.name)}${st.assign[clientId] === tm.i ? ' <span class="tag you">Your team</span>' : ""}<small>${escapeHTML(tm.members.map(id => pname(id)).join(", "))}</small></div><div class="rank-score">${escapeHTML(where)}</div></div>`;
+    });
+    setHTML(document.getElementById("res-list"), h);
+
+    let a = "";
+    if (isHost()) {
+      a += `<button class="btn-primary" onclick="sendAction({kind:'NEW_GAME'})"><span>Play Again ↺</span></button>`;
+      a += `<div class="center" style="margin-top:10px"><button class="btn-sec" onclick="sendAction({kind:'RETURN_TO_LOBBY'})">Back to Lobby</button></div>`;
+    } else {
+      a += `<p class="hint center">Waiting for the host to start a rematch...</p>`;
+    }
+    a += `<div class="center" style="margin-top:14px"><button class="btn-sec" onclick="leaveRoom()">Leave Room</button></div>`;
+    setHTML(document.getElementById("res-actions"), a);
+
+    if (st.gameId && confettiFor !== st.gameId) {
+      confettiFor = st.gameId;
+      if (w >= 0 && st.assign[clientId] === w) { try { launchConfetti(); playVictoryFanfare(); } catch (e) {} }
+    }
+  }
+
+  /* ==========================================================================
+     8. ENTERING / LEAVING ROOMS
+     ========================================================================== */
+  function readName() {
+    const input = document.getElementById("player-name-input");
+    let v = input ? input.value.trim() : "";
+    if (!v) {
+      v = "Player " + Math.floor(100 + Math.random() * 900);
+      if (input) input.value = v;
+    }
+    return v;
+  }
+
+  function enterRoom(code, creator) {
+    initAudio();
+    playerName = readName();
+    try { localStorage.setItem("doodledash_player_name", playerName); } catch (e) {}
+    resetForRoom(code);
+    joined = true;
+    try { sessionStorage.setItem("doodledash_session", JSON.stringify({ room: code, name: playerName })); } catch (e) {}
+    if (creator) { hostId = clientId; hasSynced = true; }
+    myRosterEntry();
+    document.getElementById("lobby-room-code-display").innerText = code;
+    document.getElementById("hud-room-code-text").innerText = `ROOM: ${code}`;
+    renderAll();
+    connectToRoom(code);
+  }
+
+  function resetClientGameBits() {
+    Object.keys(dispPos).forEach(k => delete dispPos[k]);
+    Object.keys(animating).forEach(k => delete animating[k]);
+    lastRollN = 0; rollDoneN = 0; lastWinN = 0;
+    viewTeam = -1; lastViewKey = "";
+    myWord = { n: 0, word: "" };
+    const layer = document.getElementById("dd-tokens");
+    if (layer) { layer.innerHTML = ""; layer._toks = {}; layer._h = undefined; }
+    resetAllCanvases();
+  }
+
+  function resetForRoom(code) {
+    teardownClient();
+    currentRoom = code;
+    roomRoster = {};
+    hostId = null;
+    hasSynced = false;
+    hadState = false;
+    gameState = freshState();
+    gameState.room = code;
+    turnEndsLocal = 0;
+    lastChatSeen = null;
+    lastTurnSeen = null;
+    secret = { n: 0, word: "", since: 0 };
+    resetClientGameBits();
+  }
+
+  function createRoom() {
+    enterRoom("DASH-" + Math.floor(100 + Math.random() * 900), true);
+  }
+
+  function joinEnteredRoom() {
+    const codeInput = document.getElementById("room-code-input");
+    const code = codeInput ? codeInput.value.trim().toUpperCase() : "";
+    if (!code) {
+      showToast("Please enter a room code.");
+      if (codeInput) codeInput.focus();
+      return;
+    }
+    enterRoom(code, false);
+  }
+
+  function leaveRoom() {
+    if (isConnected) publishMessage({ type: "PLAYER_LEAVE", playerId: clientId });
+    joined = false;
+    teardownClient();
+    currentRoom = null;
+    roomRoster = {};
+    hostId = null;
+    hasSynced = false;
+    hadState = false;
+    gameState = freshState();
+    resetClientGameBits();
+    try { sessionStorage.removeItem("doodledash_session"); } catch (e) {}
+    document.getElementById("hud-room-code-text").innerText = "No Room";
+    setStatusDot(false);
+    renderAll();
+  }
+
+  function shareLink(evt) {
+    if (!currentRoom) return;
+    copyRoomLink(currentRoom, "Doodle Dash", evt);
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    const nameInput = document.getElementById("player-name-input");
+    const codeInput = document.getElementById("room-code-input");
+    const guessInput = document.getElementById("dd-guess-input");
+    if (nameInput) nameInput.value = "";
+    if (guessInput) {
+      guessInput.disabled = true;
+      document.getElementById("dd-guess-btn").disabled = true;
+      guessInput.addEventListener("keydown", (e) => { if (e.key === "Enter") submitGuess(); });
+    }
+    [nameInput, codeInput].forEach(inp => {
+      if (inp) {
+        inp.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            if (codeInput && codeInput.value.trim()) joinEnteredRoom();
+            else createRoom();
+          }
+        });
+      }
+    });
+
+    // Auto-rejoin after a reload in the same tab
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem("doodledash_session") || "null"); } catch (e) {}
+    const roomParam = new URLSearchParams(window.location.search).get("room");
+    if (saved && saved.room && saved.name && (!roomParam || roomParam.trim().toUpperCase() === saved.room)) {
+      if (nameInput) nameInput.value = saved.name;
+      enterRoom(saved.room, false);
+      return;
+    }
+
+    try { if (nameInput && playerName) nameInput.value = playerName; } catch (e) {}
+    if (roomParam) {
+      const formatted = roomParam.trim().toUpperCase();
+      if (codeInput) codeInput.value = formatted;
+      const subtitle = document.querySelector("#landing-screen .lobby-subtitle");
+      if (subtitle) {
+        subtitle.innerHTML = `You've been invited to join room <strong style="color: #FFD60A; font-size: 1.15rem; letter-spacing: 0.05em;">${escapeHTML(formatted)}</strong>!<br>Enter your name below to join.`;
+      }
+      if (nameInput) setTimeout(() => nameInput.focus(), 250);
+    }
+  });
+</script>
+</body>
+</html>

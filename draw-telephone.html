@@ -207,6 +207,7 @@
 
   /* Results */
   .chain-row { border-radius: 14px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); margin-bottom: 10px; overflow: hidden; }
+  .chain-row.myvote { box-shadow: 0 0 0 2px rgba(10,132,255,0.7) inset; }
   .chain-row.best { background: linear-gradient(135deg, rgba(255,214,10,0.16), rgba(255,149,0,0.07)); border-color: rgba(255,214,10,0.55); }
   .chain-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px; cursor: pointer; font-weight: 800; }
   .chain-head .cv { color: var(--gold); white-space: nowrap; }
@@ -461,6 +462,14 @@
   let store = {};
   // What I authored (kept so a new host can be given everything after a host change)
   let myAuthored = {};
+  // Every entry I authored or received (PASS / REVEAL_ENTRY): "chain:round" -> entry. Survives host changes and reloads.
+  let held = {};
+  let pendingSubmit = null;     // my SUBMIT, resent until the host's state shows me done
+  const outbox = [];            // action/pass messages queued while disconnected
+  const HELD_CAP = 1800000;     // max chars persisted to sessionStorage
+  let persistTimer = null;
+  let lastAskAt = 0;
+  let missingNow = false;
   // Entries received for the reveal: "chain:round" -> entry
   let revealCache = {};
   let incoming = { key: "", entry: null };   // the previous entry in the chain I currently hold
@@ -469,6 +478,37 @@
   let lastHostSeen = null;
   let lastNeedAt = 0;
   let lastReqRevealAt = 0;
+
+  function doPersist() {
+    try {
+      if (!gameState.gameId) return;
+      const o = { gid: gameState.gameId, held, store };
+      let t = JSON.stringify(o);
+      if (t.length > HELD_CAP) { o.held = myAuthored; t = JSON.stringify(o); }
+      if (t.length > HELD_CAP) { o.store = {}; t = JSON.stringify(o); }
+      if (t.length > HELD_CAP) return;
+      sessionStorage.setItem("drawtel_held", t);
+    } catch (e) {}
+  }
+  function persistHeld() {
+    if (persistTimer) return;
+    persistTimer = setTimeout(() => { persistTimer = null; doPersist(); }, 400);
+  }
+  function hold(key, entry) {
+    if (!entry || (entry.t !== "x" && entry.t !== "d")) return;
+    held[key] = entry;
+    persistHeld();
+  }
+  function loadHeld(gid) {
+    try {
+      const o = JSON.parse(sessionStorage.getItem("drawtel_held") || "null");
+      if (!o || !gid || o.gid !== gid) return false;
+      Object.keys(o.held || {}).forEach(k => { if (!held[k]) held[k] = o.held[k]; });
+      Object.keys(o.store || {}).forEach(k => { if (!held[k] && o.store[k] && !o.store[k].a) held[k] = o.store[k]; });
+      return true;
+    } catch (e) { return false; }
+  }
+  window.addEventListener("pagehide", doPersist);
 
   function N() { return gameState.order.length; }
   function playerIndex(id) { return gameState.order.indexOf(id); }
@@ -597,6 +637,8 @@
 
     publishMessage({ type: "PLAYER_JOIN", player: me });
     publishMessage({ type: "REQUEST_SYNC" });
+    outbox.splice(0).forEach(p => publishMessage(p));
+    if (gameState.status !== "lobby" && !isHost() && playerIndex(clientId) >= 0) resubmitMine(true);
 
     // If no host answers shortly, we are alone in the room: become host.
     if (!hasSynced && !isHost()) {
@@ -606,6 +648,7 @@
         if (!hasSynced && (!hostId || !roomRoster[hostId] || hostId === clientId)) {
           hostId = clientId;
           hasSynced = true;
+          ingestHeld();
           renderAll();
         }
       }, 2500);
@@ -643,8 +686,9 @@
   });
   window.addEventListener("focus", checkAndRestoreConnection);
   window.addEventListener("pageshow", checkAndRestoreConnection);
-  window.addEventListener("pagehide", () => {
-    // A reload keeps the room in sessionStorage, so we rejoin as the same player.
+  // Only a real unload says goodbye; a merely backgrounded page (mobile pagehide) relies on the heartbeat timeout.
+  window.addEventListener("beforeunload", () => {
+    doPersist();
     if (isConnected && joined) publishMessage({ type: "PLAYER_LEAVE", playerId: clientId });
   });
 
@@ -680,9 +724,9 @@
     const ids = Object.keys(roomRoster).sort();
     hostId = ids[0] || clientId;
     if (isHost()) {
-      // Take over: our game state is current, but the entry store only holds what we authored.
+      // Take over: our game state is current, but the entry store only holds what we held.
       // Everyone else re-sends their entries when they see us announce ourselves.
-      ingestMyAuthored();
+      ingestHeld();
       broadcastState(null);
     }
   }
@@ -695,8 +739,16 @@
 
   const seenMessageIds = new Set();
 
+  function queueOut(payload) {
+    if (!currentRoom || !joined) return;
+    const k = payload.action && payload.action.kind;
+    if (!(payload.type === "PASS" || payload.type === "REVEAL_ENTRY" || k === "SUBMIT" || k === "RESUBMIT" || k === "VOTE")) return;
+    outbox.push(payload);
+    if (outbox.length > 40) outbox.shift();
+  }
+
   function publishMessage(payload) {
-    if (!client || !isConnected) return;
+    if (!client || !isConnected) { queueOut(payload); return; }
     try {
       payload.senderId = clientId;
       payload.room = currentRoom;
@@ -705,7 +757,7 @@
       message.destinationName = roomTopic();
       message.qos = 1;
       client.send(message);
-    } catch (e) {}
+    } catch (e) { queueOut(payload); }
   }
 
   function onMessageArrived(message) {
@@ -774,11 +826,27 @@
     return roundKind(r) === "draw" ? p.draw : p.write;
   }
 
+  // Halve the point count of every stroke (keeping endpoints) so an oversized drawing still fits
+  function simplifyStrokes(strokes) {
+    return strokes.map(s => {
+      const n = s.p.length / 2;
+      if (n <= 2) return s;
+      const p = [];
+      for (let i = 0; i < n; i++) if (i % 2 === 0 || i === n - 1) p.push(s.p[2 * i], s.p[2 * i + 1]);
+      return { c: s.c, w: s.w, p };
+    });
+  }
+
+  function fitStrokes(strokes) {
+    for (let i = 0; i < 10 && JSON.stringify(strokes).length > MAX_DRAWING_JSON; i++) strokes = simplifyStrokes(strokes);
+    while (strokes.length && JSON.stringify(strokes).length > MAX_DRAWING_JSON) strokes = strokes.slice(0, Math.floor(strokes.length * 0.8));
+    return strokes;
+  }
+
   function cleanEntry(entry, round) {
     const kind = roundKind(round);
     if (kind === "draw") {
-      let strokes = DrawCanvas.sanitize(entry && entry.t === "d" ? entry.v : []);
-      while (strokes.length && JSON.stringify(strokes).length > MAX_DRAWING_JSON) strokes = strokes.slice(0, Math.floor(strokes.length * 0.8));
+      const strokes = fitStrokes(DrawCanvas.sanitize(entry && entry.t === "d" ? entry.v : []));
       return { t: "d", v: strokes };
     }
     let text = entry && entry.t === "x" ? String(entry.v || "") : "";
@@ -787,20 +855,47 @@
     return { t: "x", v: text };
   }
 
-  function putEntry(chain, round, entry) {
+  // A real entry may replace a host-generated blank fill (marked a:1), but never another real entry
+  function putEntry(chain, round, entry, auto) {
     const key = chain + ":" + round;
-    if (store[key]) return false;
-    store[key] = cleanEntry(entry, round);
+    if (store[key] && !(store[key].a && !auto)) return false;
+    const e = cleanEntry(entry, round);
+    if (auto) e.a = 1;
+    store[key] = e;
+    persistHeld();
     return true;
   }
 
-  function ingestMyAuthored() {
-    Object.keys(myAuthored).forEach(key => {
-      if (!store[key]) {
-        const [k, r] = key.split(":").map(Number);
-        store[key] = cleanEntry(myAuthored[key], r);
-      }
+  function ingestHeld() {
+    const n = N();
+    Object.keys(held).forEach(key => {
+      if (store[key]) return;
+      const [k, r] = key.split(":").map(Number);
+      if (!(k >= 0 && k < n && r >= 0 && r < n)) return;
+      putEntry(k, r, held[key]);
     });
+  }
+
+  // Entry for a store key; falls back to anything the host itself holds
+  function hostEntry(key) {
+    if (store[key] && !(store[key].a && held[key])) return store[key];
+    if (held[key]) {
+      const [k, r] = key.split(":").map(Number);
+      if (k >= 0 && k < N() && r >= 0 && r < N()) putEntry(k, r, held[key]);
+    }
+    return store[key] || null;
+  }
+
+  function askEntries(keys) {
+    const now = Date.now();
+    if (!keys.length || now - lastAskAt < 3000) return;
+    lastAskAt = now;
+    publishMessage({ type: "ASK_ENTRIES", gameId: gameState.gameId, keys: keys.slice(0, 40) });
+  }
+
+  function shownAlready(k, r) {
+    const st = gameState;
+    return st.status === "over" || (st.status === "reveal" && (k < st.reveal.chain || (k === st.reveal.chain && r < st.reveal.step)));
   }
 
   function recomputeDone() {
@@ -834,7 +929,7 @@
     if (st.round === 0) return;
     st.order.forEach((id, i) => {
       const k = chainOf(id, st.round);
-      const entry = store[k + ":" + (st.round - 1)];
+      const entry = hostEntry(k + ":" + (st.round - 1));
       if (entry) sendPrivate(id, { type: "PASS", round: st.round, gameId: st.gameId, entry });
     });
   }
@@ -855,8 +950,8 @@
   }
 
   function hostShowEntry(chain, r) {
-    const entry = store[chain + ":" + r];
-    if (!entry) return;
+    const entry = hostEntry(chain + ":" + r);
+    if (!entry) { askEntries([chain + ":" + r]); return; }
     revealCache[chain + ":" + r] = entry;
     publishMessage({ type: "REVEAL_ENTRY", chain, r, gameId: gameState.gameId, entry });
   }
@@ -865,8 +960,7 @@
     const st = gameState;
     const k = chainOf(id, st.round);
     if (k < 0 || store[k + ":" + st.round]) return false;
-    putEntry(k, st.round, { t: "x", v: "" });   // cleanEntry turns this into a random phrase / empty text / empty drawing
-    if (roundKind(st.round) === "draw") store[k + ":" + st.round] = { t: "d", v: [] };
+    putEntry(k, st.round, { t: "x", v: "" }, true);   // auto fill: random phrase / empty text / empty drawing
     return true;
   }
 
@@ -880,7 +974,12 @@
 
   function hostHandleAction(senderId, action) {
     if (!isHost() || !action) return;
-    const sender = roomRoster[senderId];
+    let sender = roomRoster[senderId];
+    if (!sender && gameState.players[senderId]) {
+      // A known game player who was pruned from presence (e.g. a stalled phone): bring them back
+      sender = roomRoster[senderId] = { id: senderId, name: gameState.players[senderId].name, spectator: false };
+      lastSeen[senderId] = Date.now();
+    }
     if (!sender) return;
     const st = gameState;
     const fromHost = senderId === clientId;
@@ -912,31 +1011,38 @@
       gameState = freshState();
       Object.assign(gameState, keep);
       store = {};
+      held = {};
       roundEndsLocal = 0;
       commit({ kind: "RETURN_TO_LOBBY" });
       return;
     }
 
     if (action.kind === "SUBMIT") {
-      if (st.status !== "play" || action.round !== st.round) return;
-      const k = chainOf(senderId, st.round);
+      if (action.gameId !== st.gameId || st.status === "lobby") return;
+      const rd = action.round;
+      if (typeof rd !== "number" || rd < 0 || rd >= st.order.length) return;
+      const k = chainOf(senderId, rd);
       if (k < 0) return;
-      putEntry(k, st.round, action.entry);
-      recomputeDone();
-      if (allDone()) advanceRound();
-      commit(null);
+      if (st.status === "play" && rd === st.round) {
+        putEntry(k, rd, action.entry);
+        recomputeDone();
+        if (allDone()) advanceRound();
+        commit(null);
+      } else if (putEntry(k, rd, action.entry)) {
+        // Late arrival: only succeeds over an auto-filled blank; reveal uses the real entry
+        if (shownAlready(k, rd)) hostShowEntry(k, rd);
+        commit(null);
+      }
       return;
     }
     if (action.kind === "RESUBMIT") {
-      // After a host change: players hand back the entries they authored
-      if (!Array.isArray(action.entries)) return;
+      // After a host change: players hand back every entry they hold (authored or received)
+      if (action.gameId !== st.gameId || !Array.isArray(action.entries)) return;
       action.entries.slice(0, 12).forEach(e => {
-        if (!e || typeof e.k !== "number" || typeof e.r !== "number") return;
+        if (!e || typeof e.k !== "number" || typeof e.r !== "number" || !e.e) return;
         if (e.r < 0 || e.r >= st.order.length || e.k < 0 || e.k >= st.order.length) return;
-        if (holderOf(e.k, e.r) !== senderId) return;      // you can only supply your own entries
-        if (putEntry(e.k, e.r, e.e) && (st.status === "over" || (st.status === "reveal" && (e.k < st.reveal.chain || (e.k === st.reveal.chain && e.r < st.reveal.step))))) {
-          hostShowEntry(e.k, e.r);
-        }
+        if (st.status === "play" && (e.r > st.round || (e.r === st.round && holderOf(e.k, e.r) !== senderId))) return;
+        if (putEntry(e.k, e.r, e.e) && shownAlready(e.k, e.r)) hostShowEntry(e.k, e.r);
       });
       recomputeDone();
       if (st.status === "play" && allDone()) advanceRound();
@@ -946,7 +1052,7 @@
     if (action.kind === "NEED_INPUT") {
       if (st.status !== "play" || st.round === 0) return;
       const k = chainOf(senderId, st.round);
-      const entry = k >= 0 ? store[k + ":" + (st.round - 1)] : null;
+      const entry = k >= 0 ? hostEntry(k + ":" + (st.round - 1)) : null;
       if (entry) sendPrivate(senderId, { type: "PASS", round: st.round, gameId: st.gameId, entry });
       return;
     }
@@ -956,10 +1062,13 @@
       if (typeof c !== "number" || c < 0 || c >= st.order.length) return;
       let upto = st.order.length;
       if (st.status === "reveal") upto = c < st.reveal.chain ? st.order.length : c === st.reveal.chain ? st.reveal.step : 0;
+      const lacking = [];
       for (let r = 0; r < upto; r++) {
-        const entry = store[c + ":" + r];
+        const entry = hostEntry(c + ":" + r);
         if (entry) sendPrivate(senderId, { type: "REVEAL_ENTRY", chain: c, r, gameId: st.gameId, entry });
+        else lacking.push(c + ":" + r);
       }
+      askEntries(lacking);   // anyone holding a copy hands it to the host
       return;
     }
     if (action.kind === "NEXT") {
@@ -1017,6 +1126,9 @@
      ========================================================================== */
   function resetGameLocals() {
     myAuthored = {};
+    held = {};
+    store = {};
+    pendingSubmit = null;
     revealCache = {};
     incoming = { key: "", entry: null };
     my = { key: "", submitted: false };
@@ -1028,6 +1140,8 @@
     const st = gameState;
     if (data.gameId !== st.gameId || typeof data.round !== "number") return;
     incoming = { key: st.gameId + ":" + data.round, entry: data.entry || null };
+    const ck = chainOf(clientId, data.round);
+    if (ck >= 0 && data.round > 0) hold(ck + ":" + (data.round - 1), data.entry);
     renderAll();
   }
 
@@ -1036,19 +1150,45 @@
     const e = data.entry;
     if (!e || (e.t !== "x" && e.t !== "d")) return;
     revealCache[data.chain + ":" + data.r] = e.t === "d" ? { t: "d", v: DrawCanvas.sanitize(e.v) } : { t: "x", v: String(e.v || "").slice(0, MAX_TEXT) };
+    hold(data.chain + ":" + data.r, revealCache[data.chain + ":" + data.r]);
     renderAll();
   }
 
-  function resubmitMine() {
-    const entries = [];
-    Object.keys(myAuthored).forEach(key => {
-      const [k, r] = key.split(":").map(Number);
-      entries.push({ k, r, e: myAuthored[key] });
-    });
-    // Send in small groups so no single message gets huge
-    for (let i = 0; i < entries.length; i += 3) {
-      publishMessage({ type: "ACTION", action: { kind: "RESUBMIT", entries: entries.slice(i, i + 3) } });
+  // Hand entries to the host: everything I hold (authored + received + any store I kept), or just mine
+  function resubmitMine(onlyMine) {
+    const all = {};
+    if (onlyMine) Object.keys(myAuthored).forEach(k => { all[k] = myAuthored[k]; });
+    else {
+      Object.keys(held).forEach(k => { all[k] = held[k]; });
+      Object.keys(store).forEach(k => { if (!store[k].a) all[k] = store[k]; });
     }
+    const entries = [];
+    Object.keys(all).forEach(key => {
+      const [k, r] = key.split(":").map(Number);
+      entries.push({ k, r, e: all[key] });
+    });
+    const gameId = gameState.gameId;
+    // Send in small groups so no single message gets huge
+    for (let i = 0; i < entries.length; i += 2) {
+      publishMessage({ type: "ACTION", action: { kind: "RESUBMIT", gameId, entries: entries.slice(i, i + 2) } });
+    }
+  }
+
+  function answerAsk(keys) {
+    if (!Array.isArray(keys)) return;
+    const entries = [];
+    keys.slice(0, 40).forEach(key => {
+      if (typeof key !== "string" || !/^\d+:\d+$/.test(key) || !held[key]) return;
+      const [k, r] = key.split(":").map(Number);
+      entries.push({ k, r, e: held[key] });
+    });
+    const gameId = gameState.gameId;
+    setTimeout(() => {
+      if (gameState.gameId !== gameId) return;
+      for (let i = 0; i < entries.length; i += 2) {
+        publishMessage({ type: "ACTION", action: { kind: "RESUBMIT", gameId, entries: entries.slice(i, i + 2) } });
+      }
+    }, Math.random() * 1200);
   }
 
   function applyHostState(data) {
@@ -1087,12 +1227,14 @@
       roundEndsLocal = gameState.roundEnds ? gameState.roundEnds - off : 0;
     }
 
+    let restored = false;
     if (gameState.gameId !== lastGameId) {
       lastGameId = gameState.gameId;
       resetGameLocals();
+      restored = gameState.gameId ? loadHeld(gameState.gameId) : false;
     }
-    // A different host took over mid-game: give it the entries I wrote
-    if (prevHost && prevHost !== data.hostId && gameState.status !== "lobby") resubmitMine();
+    // A different host took over mid-game (or I just reloaded): give it every entry I hold
+    if (((prevHost && prevHost !== data.hostId) || restored) && gameState.status !== "lobby" && !isHost()) resubmitMine();
 
     renderAll();
   }
@@ -1131,8 +1273,12 @@
       if (data.senderId !== data.hostId) return;
       if (isHost() && data.hostId !== clientId) {
         // Two hosts (e.g. after a split): lowest id wins
-        if (data.hostId < clientId) applyHostState(data);
-        else broadcastState(null);
+        if (data.hostId < clientId) {
+          // I lose: transfer everything I hold to the winner before yielding
+          resubmitMine();
+          lastHostSeen = data.hostId;
+          applyHostState(data);
+        } else broadcastState(null);
         return;
       }
       applyHostState(data);
@@ -1150,6 +1296,8 @@
       if (data.playerId === data.senderId && removePlayer(data.playerId)) onRosterChanged();
     } else if (data.type === "ACTION") {
       if (isHost()) hostHandleAction(data.senderId, data.action);
+    } else if (data.type === "ASK_ENTRIES") {
+      if (data.senderId === hostId && data.gameId === gameState.gameId) answerAsk(data.keys);
     } else if (data.type === "PASS") {
       if (data.to === clientId && data.senderId === hostId) handlePass(data);
     } else if (data.type === "REVEAL_ENTRY") {
@@ -1189,6 +1337,7 @@
   }
 
   function renderAll() {
+    missingNow = false;
     if (!joined) { switchScreen("landing-screen"); return; }
     const st = gameState.status;
     if (st === "lobby") { renderLobby(); switchScreen("lobby-screen"); }
@@ -1339,7 +1488,8 @@
       show(wait, mineDone);
       if (mineDone) {
         const left = st.order.filter(id => !st.done[id] && id !== clientId).length;
-        setText(wait, left > 0 ? `Sent! Waiting for ${left} more player${left === 1 ? "" : "s"}...` : "Sent! Moving on...");
+        if (!st.done[clientId]) setText(wait, "Sending...");
+        else setText(wait, left > 0 ? `Sent! Waiting for ${left} more player${left === 1 ? "" : "s"}...` : "Sent! Moving on...");
       }
     }
 
@@ -1367,7 +1517,13 @@
     if (kind !== "write" && round !== 0 && !(incoming.key === st.gameId + ":" + round && incoming.entry)) { /* nothing received: still send blank */ }
     let entry;
     if (kind === "draw") {
-      entry = { t: "d", v: drawDC ? drawDC.serialize() : [] };
+      let v = drawDC ? drawDC.serialize() : [];
+      const clean = DrawCanvas.sanitize(v);
+      if (JSON.stringify(clean).length > MAX_DRAWING_JSON) {
+        v = fitStrokes(clean).map(x => [x.c, x.w, x.p]);
+        showToast("Drawing was too detailed and was simplified to send.");
+      }
+      entry = { t: "d", v };
     } else {
       const v = document.getElementById("tp-text").value.replace(/\s+/g, " ").trim().slice(0, MAX_TEXT);
       if (!v && !auto) { showToast(kind === "write" ? "Write a phrase first (or tap Random)." : "Describe what you see first."); return; }
@@ -1375,7 +1531,9 @@
     }
     my.submitted = true;
     myAuthored[k + ":" + round] = entry;
-    sendAction({ kind: "SUBMIT", round, entry });
+    hold(k + ":" + round, entry);
+    pendingSubmit = { gameId: st.gameId, round, k, entry, at: Date.now() };
+    sendAction({ kind: "SUBMIT", gameId: st.gameId, round, entry });
     renderAll();
   }
 
@@ -1383,6 +1541,19 @@
     const el = document.getElementById("tp-timer");
     if (!el) return;
     const st = gameState;
+    if (missingNow) renderAll();   // lets "Loading..." cards turn into "(missing)" after a timeout
+    if (pendingSubmit) {
+      const p = pendingSubmit;
+      if (p.gameId !== st.gameId) pendingSubmit = null;
+      else if (st.status === "play" && st.round === p.round) {
+        if (st.done[clientId]) pendingSubmit = null;
+        else if (Date.now() - p.at > 2500) { p.at = Date.now(); sendAction({ kind: "SUBMIT", gameId: p.gameId, round: p.round, entry: p.entry }); }
+      } else {
+        // Round moved on without me seeing "done": make sure the host holds my real entry
+        pendingSubmit = null;
+        if (!isHost()) publishMessage({ type: "ACTION", action: { kind: "RESUBMIT", gameId: p.gameId, entries: [{ k: p.k, r: p.round, e: p.entry }] } });
+      }
+    }
     if (st.status !== "play" || !roundEndsLocal) { setText(el, ""); return; }
     const left = Math.max(0, Math.ceil((roundEndsLocal - Date.now()) / 1000));
     setText(el, left + "s");
@@ -1411,7 +1582,7 @@
   }
 
   function getEntry(chain, r) {
-    return revealCache[chain + ":" + r] || (isHost() ? store[chain + ":" + r] : null) || null;
+    return revealCache[chain + ":" + r] || (isHost() ? store[chain + ":" + r] : null) || held[chain + ":" + r] || null;
   }
 
   function requestReveal(chain) {
@@ -1435,7 +1606,14 @@
         container.appendChild(el);
         c = view.cards[r] = { el, loaded: false, dc: null };
       }
-      if (!entry) { missing = true; if (!c.el._ph) { c.el._ph = true; c.el.innerHTML = `<div class="ea">${entryLabel(r, pname(holderOf(chain, r)))}</div><div class="et blank">Loading...</div>`; } continue; }
+      if (!entry) {
+        missing = true;
+        if (!c.t0) c.t0 = Date.now();
+        const gone = Date.now() - c.t0 > 8000;
+        const ph = gone ? "m" : "l";
+        if (c.el._ph !== ph) { c.el._ph = ph; c.el.innerHTML = `<div class="ea">${entryLabel(r, pname(holderOf(chain, r)))}</div><div class="et blank">${gone ? "(missing)" : "Loading..."}</div>`; }
+        continue;
+      }
       if (c.loaded) continue;
       c.loaded = true; c.el._ph = false;
       const who = pname(holderOf(chain, r));
@@ -1451,7 +1629,7 @@
       }
     }
     view.inited = true;
-    if (missing) requestReveal(chain);
+    if (missing) { missingNow = true; requestReveal(chain); }
   }
 
   function destroyCards(view) {
@@ -1522,7 +1700,8 @@
     }
     if (complete) {
       if (mine) c += `<button class="btn-sec" disabled>Your own chain: no voting</button>`;
-      else c += `<button class="btn-sec ${myVote === chain ? "on" : ""}" onclick="voteChain(${chain})">${myVote === chain ? "★ Voted best chain" : "☆ Vote this the best chain"} (${voted} voted)</button>`;
+      else c += `<button class="btn-sec ${myVote === chain ? "on" : ""}" onclick="voteChain(${chain})">${myVote === chain ? "★ Your vote is on this chain" : (typeof myVote === "number" ? "☆ Move my vote here" : "☆ Vote this the best chain")} (${voted} voted)</button>`;
+      if (st.players[clientId]) c += `<div class="hint">You have 1 vote in total${typeof myVote === "number" ? " - currently: <b>Chain " + (myVote + 1) + "</b>" : " - not used yet"}.</div>`;
     } else {
       c += `<div class="hint">Voting opens when the chain is complete.</div>`;
     }
@@ -1567,7 +1746,8 @@
     for (let k = 0; k < n; k++) {
       const row = list.children[k];
       row.classList.toggle("best", winners.indexOf(k) >= 0);
-      setText(row.querySelector(".cn"), `${winners.indexOf(k) >= 0 ? "🏆 " : ""}Chain ${k + 1} · ${pname(st.order[k])}`);
+      row.classList.toggle("myvote", st.votes[clientId] === k);
+      setText(row.querySelector(".cn"), `${winners.indexOf(k) >= 0 ? "🏆 " : ""}Chain ${k + 1} · ${pname(st.order[k])}${st.votes[clientId] === k ? " · your vote ★" : ""}`);
       setText(row.querySelector(".cv"), `${t[k]} ★ ${openChains[k] ? "▲" : "▼"}`);
       const body = row.querySelector(".chain-body");
       show(body, !!openChains[k]);
@@ -1623,7 +1803,10 @@
     gameState.room = code;
     roundEndsLocal = 0;
     store = {};
+    outbox.length = 0;
     clearWork();
+    destroyCards(revealView);
+    Object.keys(resultViews).forEach(k => { destroyCards(resultViews[k]); delete resultViews[k]; });
     resetGameLocals();
     my = { key: "", submitted: false };
     const rl = document.getElementById("rv-list"); if (rl) rl.innerHTML = "";
@@ -1673,7 +1856,8 @@
     store = {};
     clearWork();
     resetGameLocals();
-    try { sessionStorage.removeItem("drawtel_session"); } catch (e) {}
+    outbox.length = 0;
+    try { sessionStorage.removeItem("drawtel_session"); sessionStorage.removeItem("drawtel_held"); } catch (e) {}
     document.getElementById("hud-room-code-text").innerText = "No Room";
     setStatusDot(false);
     renderAll();

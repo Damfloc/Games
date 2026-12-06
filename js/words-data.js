@@ -1,5 +1,5 @@
 /**
- * Shared word bank (Charades, Draw & Guess). Categorized prompt lists.
+ * Shared word bank (Charades, Doodle Dash). Categorized prompt lists.
  * Defines the global WORD_CATEGORIES.
  */
 const WORD_CATEGORIES = {
@@ -219,3 +219,79 @@ const WORD_CATEGORIES = {
     ]
   }
 };
+
+/**
+ * Doodle Dash prompt pools (drawing board game). Built from WORD_CATEGORIES plus extra words.
+ * Franchise / brand / character names are left out because they are unfair to draw.
+ * Keys: things, creatures, moves, brain, grab  (each an array of strings).
+ */
+const DOODLE_WORDS = (function() {
+  const W = (typeof WORD_CATEGORIES !== "undefined") ? WORD_CATEGORIES : {};
+  const SKIP = [
+    "Rubik's Cube", "Magic 8-Ball", "Segway", "Slinky", "Polaroid Camera", "Jack-in-the-Box", "Inflatable Tube Guy",
+    "Barometer", "Trebuchet", "Tuning Fork", "Barcode Scanner", "Night Vision Goggles", "Newton's Cradle",
+    "TikTok Dance", "The Floss Dance", "The Macarena", "The Robot", "The Worm", "Playing Twister", "Walking into Glass",
+    "Dodging Lasers", "Runaway Ball", "Runway Model", "Squeaky Shoes", "Bad Haircut", "Cold Shower", "Eyelash in Eye",
+    "Rock in Shoe", "Hot Sand", "Invisible Stairs", "Airport Sprint", "Slow Motion Run", "Bathroom Line", "Trapped in Box",
+    "Hurricane Wind", "Tight Jeans", "High Heels", "Spider Web", "Moon Landing", "Winning the Lottery", "Disco Dancing",
+    "Oreos & Milk", "Nutella", "Salt Bae", "Ring Pop", "Pop Rocks", "Hot Pocket", "Jawbreaker", "Poutine", "Wasabi",
+    "Tasmanian Devil", "Black Panther", "Python", "Defusing a Bomb", "Changing a Diaper", "Zombie Walk", "Mechanical Bull",
+    "Guacamole & Chips", "Chips & Guacamole"
+  ].map(s => s.toLowerCase());
+  const skip = new Set(SKIP);
+
+  function pool(keys, extra) {
+    const seen = new Set();
+    const out = [];
+    keys.forEach(k => { if (W[k] && W[k].words) W[k].words.forEach(w => add(w)); });
+    (extra || []).forEach(w => add(w));
+    function add(w) {
+      const l = String(w).toLowerCase();
+      if (skip.has(l) || seen.has(l)) return;
+      seen.add(l);
+      out.push(w);
+    }
+    return out;
+  }
+
+  return {
+    things: pool(["objects"], [
+      "Teapot", "Ladder", "Key", "Padlock", "Spoon", "Crown", "Treasure Chest", "Wizard Hat", "Bookshelf", "Snow Globe",
+      "Piggy Bank", "Birdhouse", "Rocking Chair", "Toolbox", "Paintbrush", "Light Bulb", "Wristwatch", "Sandcastle",
+      "Picnic Basket", "Weather Vane", "Teddy Bear", "Gift Box", "Treasure Map", "Pirate Ship", "Spaceship", "Football",
+      "Sailboat", "Bell", "Broom", "Bucket", "Fork", "Drawbridge", "Rocket", "Calculator"
+    ]),
+    creatures: pool(["animals"], [
+      "Lighthouse", "Castle", "Volcano", "Desert Island", "Igloo", "Pyramid", "Waterfall", "Haunted House", "Treehouse",
+      "Skyscraper", "Campsite", "Playground", "Library", "Airport", "Farm", "Cave", "Rainforest", "Beach", "Bridge",
+      "Dragon", "Unicorn", "Phoenix", "Yeti", "Sea Monster", "Ghost", "Alien", "Vampire Bat", "Scarecrow", "Circus Tent",
+      "Train Station", "Mountain Cabin", "Zoo", "Lake", "Island"
+    ]),
+    moves: pool(["actions"], [
+      "Sleeping", "Crying", "Laughing", "Swimming", "Digging", "Climbing", "Whispering", "Sweeping", "Knitting", "Hiccuping",
+      "Yawning", "Stretching", "Waving", "Typing", "Shivering", "Tiptoeing", "Hugging", "Dancing", "Pushing a Cart",
+      "Carrying Groceries", "Planting a Tree", "Hanging a Picture", "Painting a Fence", "Reading a Book", "Counting Sheep"
+    ]),
+    grab: pool(["food"], [
+      "Rainbow", "Snowflake", "Thunderstorm", "Sunrise", "Mountain", "Tornado", "Crescent Moon", "Sunglasses", "Raincoat",
+      "Mittens", "Top Hat", "Flip Flops", "Necklace", "Necktie", "Sock", "Shoelace", "Elbow", "Fingerprint", "Eyebrow",
+      "Skeleton", "Birthday Party", "Campfire", "Snowman", "Sunflower", "Cactus", "Palm Tree", "Four-Leaf Clover",
+      "Pumpkin", "Seashell", "Feather", "Compass Rose", "Treasure", "Igloo Door", "Spider", "Footprint", "Heart", "Star"
+    ]),
+    brain: [
+      "Traffic Jam", "Stage Fright", "Time Flies", "Jet Lag", "Brainstorm", "Rainy Day", "Daydream", "Peer Pressure",
+      "Gold Medal", "Fire Drill", "Group Hug", "Wild Goose Chase", "Butterflies in Stomach", "Sleepwalking", "Hot Potato",
+      "Writer's Block", "Déjà Vu", "Blind Date", "Cold Feet", "Cloud Nine", "Black Sheep", "Piece of Cake", "Raining Cats and Dogs",
+      "Elephant in the Room", "Bull in a China Shop", "Early Bird", "Night Owl", "Couch Potato", "Cry Over Spilled Milk",
+      "Falling Behind", "Climbing the Ladder", "Burning Bridges", "Break the Ice", "Under the Weather", "Bucket List",
+      "Rush Hour", "Culture Shock", "Beginner's Luck", "Dark Horse", "Lost in Translation", "Missing Piece", "Tug of Love",
+      "Peace Treaty", "Optical Illusion", "Gravity", "Echo", "Memory Lane", "Homesick", "Survival of the Fittest",
+      "Social Distancing", "Green with Envy", "Seeing Double", "Spring Cleaning", "Midlife Crisis", "Power Nap",
+      "Procrastination", "Photosynthesis", "Static Electricity", "Time Zone", "Pen Pal", "Road Trip", "Plot Twist",
+      "Happy Ending", "Stand-Up Comedy", "Fashion Statement", "Brain Freeze", "Secret Admirer", "Sneak Preview",
+      "Slippery Slope", "Vicious Circle", "Fish Out of Water", "Walking on Eggshells", "Hide and Seek", "Low Battery",
+      "Rock Bottom", "Fresh Start", "Wishful Thinking", "Tip of the Iceberg", "Cabin Fever", "Home Sweet Home",
+      "Full Moon", "Ghost Town"
+    ]
+  };
+})();

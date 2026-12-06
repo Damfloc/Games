@@ -1,5 +1,5 @@
 /**
- * Shared drawing canvas + toolbar (Draw & Guess, Draw Telephone)
+ * Shared drawing canvas + toolbar (Doodle Dash, Draw Telephone)
  *
  * Strokes are stored resolution-independent so a drawing looks the same on any screen:
  *   stroke = { c: colourIndex (-1 = eraser), w: sizeIndex, p: [x0, y0, x1, y1, ...] }
@@ -133,6 +133,7 @@
     let flushTimer = null;
     let replayCancel = null;
     let destroyed = false;
+    let replayDraw = null;   // while a replay runs: repaints only the strokes replayed so far
 
     // ----- rendering -----
     function strokeColor(s) { return s.c < 0 ? BG : PALETTE[s.c]; }
@@ -162,6 +163,7 @@
 
     function redraw(list) {
       if (!cv.width) return;
+      if (!list && replayDraw) { replayDraw(); return; }
       ctx.fillStyle = BG;
       ctx.fillRect(0, 0, cv.width, cv.height);
       (list || strokes).forEach(s => paint(s, 1));
@@ -189,9 +191,10 @@
       if (op.t === "b") {
         const s = cleanStroke({ c: op.c, w: op.w, p: op.p && op.p.length ? op.p : [0, 0] });
         if (!s) return;
-        if (strokes.length >= MAX_STROKES) strokes.shift();
+        let dropped = false;
+        while (strokes.length >= MAX_STROKES) { strokes.shift(); dropped = true; }
         strokes.push(s);
-        paint(s, 1);
+        if (dropped) redraw(); else paint(s, 1);
       } else if (op.t === "a") {
         const s = strokes[strokes.length - 1];
         if (!s) return;
@@ -264,7 +267,33 @@
         add.push(x, y);
         lastX = x; lastY = y;
       });
-      if (add.length) localOp({ t: "a", p: add }, false);
+      if (add.length) appendLocal(add);
+    }
+
+    // Append points to the active stroke; when it hits the point cap, end it and
+    // continue seamlessly in a new stroke (same colour/width) from the last point.
+    function appendLocal(add) {
+      let guard = 0;
+      while (add.length && guard++ < 1000) {
+        const s = strokes[strokes.length - 1];
+        if (!s) return;
+        let room = MAX_PTS_PER_STROKE - s.p.length;
+        room -= room % 2;
+        if (room <= 0) {
+          localOp({ t: "b", c: s.c, w: s.w, p: [s.p[s.p.length - 2], s.p[s.p.length - 1]] }, false);
+          continue;
+        }
+        const take = add.length <= room ? add : add.slice(0, room);
+        add = add.length <= room ? [] : add.slice(room);
+        localOp({ t: "a", p: take }, false);
+      }
+    }
+
+    function endStroke() {
+      if (!drawing) return;
+      drawing = false;
+      activePointer = null;
+      flush();
     }
 
     function onUp(e) {
@@ -363,8 +392,8 @@
     };
     api.serialize = () => strokes.map(s => [s.c, s.w, s.p]);
     api.load = api.setStrokes;
-    api.undo = function() { if (strokes.length) localOp({ t: "u" }, true); };
-    api.clear = function() { if (strokes.length) localOp({ t: "x" }, true); };
+    api.undo = function() { endStroke(); if (strokes.length) localOp({ t: "u" }, true); };
+    api.clear = function() { endStroke(); if (strokes.length) localOp({ t: "x" }, true); };
     api.isEmpty = () => strokes.length === 0;
     api.redraw = () => { resize(); redraw(); };
     api.replay = function(o) {
@@ -377,11 +406,9 @@
       const t0 = performance.now();
       let raf = 0, stopped = false;
       const keep = strokes;
-      ctx.fillStyle = BG; ctx.fillRect(0, 0, cv.width, cv.height);
-      function frame(now) {
-        if (stopped || destroyed) return;
-        const frac = Math.min(1, (now - t0) / ms);
-        let budget = Math.floor(total * frac);
+      let shown = 0;
+      function drawFrame() {
+        let budget = shown;
         ctx.fillStyle = BG; ctx.fillRect(0, 0, cv.width, cv.height);
         for (let i = 0; i < list.length && budget > 0; i++) {
           const n = list[i].p.length / 2;
@@ -389,11 +416,19 @@
           budget -= take;
           paint({ c: list[i].c, w: list[i].w, p: list[i].p.slice(0, take * 2) }, 1);
         }
+      }
+      replayDraw = drawFrame;
+      drawFrame();
+      function frame(now) {
+        if (stopped || destroyed) return;
+        const frac = Math.min(1, (now - t0) / ms);
+        shown = Math.floor(total * frac);
+        drawFrame();
         if (frac < 1) raf = requestAnimationFrame(frame);
-        else { replayCancel = null; redraw(keep); if (o.onDone) o.onDone(); }
+        else { replayCancel = null; replayDraw = null; redraw(keep); if (o.onDone) o.onDone(); }
       }
       raf = requestAnimationFrame(frame);
-      replayCancel = function() { stopped = true; cancelAnimationFrame(raf); replayCancel = null; redraw(); };
+      replayCancel = function() { stopped = true; cancelAnimationFrame(raf); replayCancel = null; replayDraw = null; redraw(); };
       return replayCancel;
     };
     api.destroy = function() {
