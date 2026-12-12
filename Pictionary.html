@@ -328,9 +328,9 @@
     .chat-row .text-input { padding: 10px 12px; }
     /* Keyboard open: shrink everything above the canvas so canvas + input fit the visible area */
     body.kb .top-navbar, body.kb .strip-row, body.kb .track-card, body.kb .tabs, body.kb #dd-late, body.kb #game-screen .center, body.kb .gpanel > .chat { display: none; }
-    body.kb .banner { height: 64px; }
-    body.kb .banner .b-sub { display: none; }
-    body.kb #dd-cv-host { max-width: max(150px, calc((var(--vvh, 640px) - 64px - 62px - 24px) * 1.3333)); }
+    body.kb .banner { height: 76px; }
+    body.kb .banner .b-sub { font-size: 0.66rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    body.kb #dd-cv-host { max-width: max(150px, calc((var(--vvh, 640px) - 76px - 62px - 24px) * 1.3333)); }
     body.kb .screen { padding-top: 4px; }
   }
 
@@ -596,7 +596,7 @@
     return false;
   }
 
-  function maskOf(word) { return String(word).replace(/[A-Za-z0-9]/g, "_"); }
+  function maskOf(word) { return String(word).replace(/[\p{L}\p{N}]/gu, "_"); }
 
   /* ==========================================================================
      2. IDENTITY, ROOM & GAME STATE
@@ -1477,12 +1477,7 @@
     const to = Math.min(from + d, st.len);
     team.pos = to;
     t.roll = { team: tmIdx, d, from, to };
-    if (t.kind === "normal" && to < st.len) {
-      st.nextTeam = tmIdx;                   // the team keeps going with a new artist
-    } else {
-      let nx = nextPlayable(t.team);
-      st.nextTeam = nx < 0 ? t.team : nx;
-    }
+    st.nextTeam = tmIdx;                     // whoever guessed it keeps the turn (incl. scramble wins)
     turnEndsLocal = Date.now() + REVEAL_ROLL_MS;
   }
 
@@ -1530,7 +1525,7 @@
         st.teams = mkTeams(st.teamCount);
         Object.keys(st.assign).forEach(id => { if (st.assign[id] >= st.teamCount) delete st.assign[id]; });
       }
-      if ([20, 30].includes(action.len)) st.len = action.len;
+      if ([20, 30, 45, 60].includes(action.len)) st.len = action.len;
       if ([45, 60, 90].includes(action.time)) st.time = action.time;
       commit(null);
       return;
@@ -1964,7 +1959,7 @@
       s += `<div class="pill ${st.teamCount === v ? "on" : ""} ${host ? "" : "ro"}" ${host ? `onclick="setSetting('teamCount',${v})"` : ""}>${v} teams</div>`;
     });
     s += `</div></div><div class="setting-row"><div class="setting-label">Board length</div><div class="pill-row">`;
-    [[20, "Short (20)"], [30, "Normal (30)"]].forEach(([v, label]) => {
+    [[20, "Short (20)"], [30, "Normal (30)"], [45, "Long (45)"], [60, "Epic (60)"]].forEach(([v, label]) => {
       s += `<div class="pill ${st.len === v ? "on" : ""} ${host ? "" : "ro"}" ${host ? `onclick="setSetting('len',${v})"` : ""}>${label}</div>`;
     });
     s += `</div></div><div class="setting-row" style="margin-bottom:0"><div class="setting-label">Drawing time</div><div class="pill-row">`;
@@ -2039,7 +2034,7 @@
   const NARROW_PX = 560;
   let COLS = 8;
   function syncCols() {
-    const n = (window.innerWidth || 1024) <= NARROW_PX ? 5 : 8;
+    const big = gameState && gameState.len > 30; const n = (window.innerWidth || 1024) <= NARROW_PX ? (big ? 6 : 5) : (big ? 10 : 8);
     COLS = n;
   }
   function cellXY(idx, rows) {
@@ -2189,7 +2184,7 @@
   window.addEventListener("resize", () => {
     clearTimeout(_rsT);
     _rsT = setTimeout(() => {
-      const n = (window.innerWidth || 1024) <= NARROW_PX ? 5 : 8;
+      const big = gameState && gameState.len > 30; const n = (window.innerWidth || 1024) <= NARROW_PX ? (big ? 6 : 5) : (big ? 10 : 8);
       if (n === _rsCols) return;
       _rsCols = n;
       if (gameState && gameState.board && gameState.board.length) {

@@ -259,24 +259,28 @@ const PICTIONARY_WORDS = (function() {
       "Teapot", "Ladder", "Key", "Padlock", "Spoon", "Crown", "Treasure Chest", "Wizard Hat", "Bookshelf", "Snow Globe",
       "Piggy Bank", "Birdhouse", "Rocking Chair", "Toolbox", "Paintbrush", "Light Bulb", "Wristwatch", "Sandcastle",
       "Picnic Basket", "Weather Vane", "Teddy Bear", "Gift Box", "Treasure Map", "Pirate Ship", "Spaceship", "Football",
-      "Sailboat", "Bell", "Broom", "Bucket", "Fork", "Drawbridge", "Rocket", "Calculator"
+      "Sailboat", "Bell", "Broom", "Bucket", "Fork", "Drawbridge", "Rocket", "Calculator",
+      "Umbrella", "Hammock", "Kite", "Lantern", "Magnifying Glass", "Microscope", "Telescope", "Headphones", "Backpack", "Scissors", "Stapler", "Hourglass", "Candle", "Anchor", "Trophy", "Robot", "Skateboard", "Bicycle", "Helicopter", "Hot Air Balloon", "Submarine", "Tractor", "Fire Truck", "Wheelbarrow", "Mailbox", "Alarm Clock", "Toothbrush", "Hair Dryer", "Vacuum Cleaner", "Washing Machine", "Fishing Rod", "Tent", "Sleeping Bag", "Guitar", "Drum", "Trumpet", "Piano", "Microphone", "Camera", "Globe", "Chess Board", "Dice", "Yo-Yo", "Balloon", "Pinwheel", "Swing", "Slide", "Trampoline", "Paper Airplane", "Envelope"
     ]),
     creatures: pool(["animals"], [
       "Lighthouse", "Castle", "Volcano", "Desert Island", "Igloo", "Pyramid", "Waterfall", "Haunted House", "Treehouse",
       "Skyscraper", "Campsite", "Playground", "Library", "Airport", "Farm", "Cave", "Rainforest", "Beach", "Bridge",
       "Dragon", "Unicorn", "Phoenix", "Yeti", "Sea Monster", "Ghost", "Alien", "Vampire Bat", "Scarecrow", "Circus Tent",
-      "Train Station", "Mountain Cabin", "Zoo", "Lake", "Island"
+      "Train Station", "Mountain Cabin", "Zoo", "Lake", "Island",
+      "Mermaid", "Robot Dog", "Mummy", "Witch", "Wizard", "Knight", "Pirate", "Astronaut", "Ninja", "Cowboy", "Superhero", "Lighthouse Keeper", "Snail", "Octopus", "Jellyfish", "Penguin", "Flamingo", "Peacock", "Kangaroo", "Giraffe", "Hedgehog", "Owl", "Bat", "Crab", "Seahorse", "Turtle", "Frog", "Bee", "Ladybug", "Butterfly", "Hospital", "Bakery", "Museum", "Stadium", "Windmill", "Barn", "Bowling Alley", "Swimming Pool", "Ferris Wheel", "Roller Coaster"
     ]),
     moves: pool(["actions"], [
       "Sleeping", "Crying", "Laughing", "Swimming", "Digging", "Climbing", "Whispering", "Sweeping", "Knitting", "Hiccuping",
       "Yawning", "Stretching", "Waving", "Typing", "Shivering", "Tiptoeing", "Hugging", "Dancing", "Pushing a Cart",
-      "Carrying Groceries", "Planting a Tree", "Hanging a Picture", "Painting a Fence", "Reading a Book", "Counting Sheep"
+      "Carrying Groceries", "Planting a Tree", "Hanging a Picture", "Painting a Fence", "Reading a Book", "Counting Sheep",
+      "Juggling", "Skiing", "Surfing", "Fishing", "Bowling", "Ice Skating", "Jumping Rope", "Brushing Teeth", "Taking a Selfie", "Blowing Bubbles", "Flying a Kite", "Building a Snowman", "Walking the Dog", "Riding a Horse", "Rowing a Boat", "Lifting Weights", "Doing Yoga", "Playing Golf", "Shooting Hoops", "Ironing", "Baking a Cake", "Mowing the Lawn", "Washing Dishes", "Sneezing", "Snoring", "Tying Shoes", "Pitching a Tent", "Roasting Marshmallows", "Making a Wish", "Taking a Bath"
     ]),
     grab: pool(["food"], [
       "Rainbow", "Snowflake", "Thunderstorm", "Sunrise", "Mountain", "Tornado", "Crescent Moon", "Sunglasses", "Raincoat",
       "Mittens", "Top Hat", "Flip Flops", "Necklace", "Necktie", "Sock", "Shoelace", "Elbow", "Fingerprint", "Eyebrow",
       "Skeleton", "Birthday Party", "Campfire", "Snowman", "Sunflower", "Cactus", "Palm Tree", "Four-Leaf Clover",
-      "Pumpkin", "Seashell", "Feather", "Compass Rose", "Treasure", "Igloo Door", "Spider", "Footprint", "Heart", "Star"
+      "Pumpkin", "Seashell", "Feather", "Compass Rose", "Treasure", "Igloo Door", "Spider", "Footprint", "Heart", "Star",
+      "Pizza", "Hamburger", "Hot Dog", "Taco", "Ice Cream Cone", "Donut", "Cupcake", "Popcorn", "Pancakes", "Spaghetti", "Sushi", "Watermelon", "Pineapple", "Banana", "Cherry", "Carrot", "Corn", "Broccoli", "Cheese", "Sandwich", "Pretzel", "Lollipop", "Milkshake", "Waffle", "Egg", "Lightning", "Cloud", "Iceberg", "Moon", "Comet", "Planet", "Mushroom", "Leaf", "Acorn", "Rose", "Tulip", "Nose", "Hand", "Tooth", "Glasses", "Crown Jewels", "Scarf", "Boot", "Bow Tie", "Wedding Cake"
     ]),
     brain: [
       "Traffic Jam", "Stage Fright", "Time Flies", "Jet Lag", "Brainstorm", "Rainy Day", "Daydream", "Peer Pressure",
@@ -291,7 +295,8 @@ const PICTIONARY_WORDS = (function() {
       "Happy Ending", "Stand-Up Comedy", "Fashion Statement", "Brain Freeze", "Secret Admirer", "Sneak Preview",
       "Slippery Slope", "Vicious Circle", "Fish Out of Water", "Walking on Eggshells", "Hide and Seek", "Low Battery",
       "Rock Bottom", "Fresh Start", "Wishful Thinking", "Tip of the Iceberg", "Cabin Fever", "Home Sweet Home",
-      "Full Moon", "Ghost Town"
+      "Full Moon", "Ghost Town",
+      "Big Bang", "Bookworm", "Heartbreak", "Sweet Tooth", "Couch Surfing", "Night Shift", "Love at First Sight", "Once in a Blue Moon", "Head in the Clouds", "Cat Nap", "Snowball Effect", "Domino Effect", "Time Travel", "Speed Limit", "Dead End", "Shooting Star", "Good Luck", "Bad Hair Day", "Spill the Beans", "Let the Cat Out of the Bag", "Over the Moon", "Hit the Road", "Second Hand", "Firewall", "Wi-Fi", "Password", "Hangover", "Daylight Saving", "Feeling Blue", "Tongue Twister"
     ]
   };
 })();
