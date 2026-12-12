@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content">
 <title>Pictionary - Team Drawing Race Board Game for 4-12 Players</title>
 <meta name="description" content="Play Pictionary online with friends! Teams race around a winding board by drawing secret words for their teammates to guess. Free live drawing board game for 4 to 12 players on any phone.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
@@ -212,6 +212,16 @@
     height: 92px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; overflow: hidden;
   }
   .banner.mine { background: rgba(48,209,88,0.12); }
+  .banner.role-draw { background: rgba(48,209,88,0.16); border-color: var(--green); }
+  .banner.role-guess { background: rgba(10,132,255,0.18); border-color: var(--blue); }
+  .banner.role-spec { background: rgba(191,90,242,0.16); border-color: #bf5af2; }
+  .banner.role-draw .b-title { color: var(--green); }
+  .banner.role-guess .b-title { color: #64b5ff; }
+  .banner.role-spec .b-title { color: #d9a0ff; }
+  .banner.role-draw .b-title, .banner.role-guess .b-title, .banner.role-spec .b-title { font-size: 1rem; font-weight: 900; letter-spacing: 0.04em; }
+  .banner.flash { animation: roleflash 1.3s ease-out; }
+  @keyframes roleflash { 0% { box-shadow: 0 0 0 0 rgba(255,255,255,0.9), 0 0 24px rgba(255,255,255,0.5); transform: scale(1.03); } 100% { box-shadow: 0 0 0 10px rgba(255,255,255,0), 0 0 0 rgba(255,255,255,0); transform: scale(1); } }
+  .banner .bigword.spec { color: #e9c4ff; text-shadow: 0 0 12px rgba(191,90,242,0.5); }
   .banner .b-title { font-size: 0.92rem; line-height: 1.2; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .banner .b-hint { min-height: 30px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 2px; max-width: 100%; overflow: hidden; max-height: 34px; }
   .banner .b-sub { font-size: 0.72rem; font-weight: 600; color: #a1a1a6; min-height: 1em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
@@ -281,6 +291,48 @@
   .chat-row { display: flex; gap: 8px; margin-top: 8px; }
   .chat-row .text-input { padding: 11px 14px; font-size: 1rem; }
   .chat-row .btn-sec { flex: 0 0 auto; }
+  .guess-bar { margin-top: 8px; min-height: 48px; }
+  .guess-bar .chat-row { margin-top: 0; }
+  .guess-note { display: none; align-items: center; min-height: 48px; padding: 8px 12px; border-radius: 12px; font-size: 0.84rem; font-weight: 700; line-height: 1.3; color: #d1d1d6; background: rgba(191,90,242,0.12); border: 1px solid rgba(191,90,242,0.4); }
+  .guess-note.draw { background: rgba(48,209,88,0.12); border-color: rgba(48,209,88,0.45); }
+  .strip-row { display: flex; align-items: center; gap: 6px; width: 100%; }
+  .strip-row .strip { flex: 1 1 auto; min-width: 0; width: auto; }
+  #dd-board-btn { display: none; flex: 0 0 auto; padding: 8px 10px; }
+
+  /* Phones: canvas + guess bar always on screen together (no scrolling to guess) */
+  @media (max-width: 760px) {
+    .dd-main, .dd-main .gpanel { display: contents; }
+    .gpanel .panel-title { display: none; }
+    .stack.wide { gap: 6px; }
+    .gpanel > .guess-bar { order: 1; position: sticky; bottom: var(--kbo, 0px); z-index: 30; margin-top: 0; padding: 6px; border-radius: 14px; background: var(--card-bg); border: 1px solid var(--card-border); box-shadow: 0 -6px 14px rgba(0,0,0,0.45); }
+    .gpanel > .chat { order: 2; height: 84px; margin-top: 0; font-size: 0.8rem; }
+    .stack.wide > #dd-late { order: 3; }
+    .stack.wide > .center { order: 4; }
+    .top-navbar { height: 44px; }
+    .strip-row { height: 50px; }
+    .strip { height: 50px; padding: 3px 3px 4px; gap: 6px; }
+    .chip { min-width: 104px; padding: 3px 8px; gap: 1px; }
+    .chip .bar { display: none; }
+    .chip .cs { font-size: 0.66rem; }
+    .banner { height: 88px; padding: 6px 8px; gap: 2px; }
+    .banner .b-title { margin: 0 44px; max-width: calc(100% - 88px); }
+    .banner .b-hint { min-height: 26px; max-height: 30px; }
+    .banner .b-sub { font-size: 0.7rem; }
+    #dd-timer { top: 6px; right: 6px; font-size: 0.95rem; padding: 2px 6px; }
+    .tabs:empty { display: none; }
+    #dd-cv-host:not(.editing) { padding-bottom: 0; }
+    #dd-cv-host:not(.editing) .dd-rules { display: none; }
+    #dd-board-btn { display: inline-flex; }
+    #game-screen:not(.show-board) .track-card { display: none; }
+    .guess-note { min-height: 44px; font-size: 0.78rem; padding: 6px 10px; }
+    .chat-row .text-input { padding: 10px 12px; }
+    /* Keyboard open: shrink everything above the canvas so canvas + input fit the visible area */
+    body.kb .top-navbar, body.kb .strip-row, body.kb .track-card, body.kb .tabs, body.kb #dd-late, body.kb #game-screen .center, body.kb .gpanel > .chat { display: none; }
+    body.kb .banner { height: 64px; }
+    body.kb .banner .b-sub { display: none; }
+    body.kb #dd-cv-host { max-width: max(150px, calc((var(--vvh, 640px) - 64px - 62px - 24px) * 1.3333)); }
+    body.kb .screen { padding-top: 4px; }
+  }
 
   /* Results */
   .rank-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,0.04); margin-bottom: 8px; border: 2px solid rgba(255,255,255,0.06); }
@@ -376,7 +428,10 @@
       </div>
       <div class="legend" id="dd-legend"></div>
     </div>
-    <div class="strip" id="dd-teams"></div>
+    <div class="strip-row">
+      <button class="btn-sec" id="dd-board-btn" onclick="toggleBoard()" title="Show or hide the board" aria-label="Show or hide the board">🗺️</button>
+      <div class="strip" id="dd-teams"></div>
+    </div>
     <div class="banner" id="dd-banner">
       <div class="b-title" id="dd-b-title"></div>
       <div class="b-hint" id="dd-b-hint"></div>
@@ -394,12 +449,15 @@
           </div>
         </div>
       </div>
-      <div class="panel">
+      <div class="panel gpanel">
         <div class="panel-title">Guesses</div>
         <div class="chat" id="dd-chat"></div>
-        <div class="chat-row">
-          <input type="text" class="text-input" id="dd-guess-input" placeholder="Type your guess..." maxlength="40" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="send">
-          <button class="btn-sec" id="dd-guess-btn" onclick="submitGuess()">Send</button>
+        <div class="guess-bar" id="dd-guess-bar">
+          <div class="chat-row" id="dd-guess-row">
+            <input type="text" class="text-input" id="dd-guess-input" placeholder="Type your guess..." maxlength="40" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="send">
+            <button class="btn-sec" id="dd-guess-btn" onpointerdown="event.preventDefault()" onclick="submitGuess()">Send</button>
+          </div>
+          <div class="guess-note" id="dd-guess-note"></div>
         </div>
       </div>
     </div>
@@ -616,6 +674,10 @@
 
   // Private info for me as artist
   let myWord = { n: 0, word: "" };
+  // Word shown to spectators (people who cannot guess this turn); only ever sent by the host to eligible players
+  let specWord = { n: 0, word: "" };
+  let lastRoleKey = "";
+  let lastRoleName = "";
 
   // Token animation (client local)
   const dispPos = {};          // displayed board position per team
@@ -1175,7 +1237,32 @@
       myWord = { n: data.n, word: data.word.slice(0, 40) };
       const t = gameState.turn;
       if (t && t.arts && Object.keys(t.arts).some(k => t.arts[k] === clientId)) renderAll();
+    } else if (data.type === "SWORD") {
+      if (typeof data.n !== "number" || typeof data.word !== "string") return;
+      specWord = { n: data.n, word: data.word.slice(0, 40) };
+      renderAll();
     }
+  }
+
+  // Who may be shown the secret word as a spectator: not an artist, not on the guessing team, and (in a Mad Scramble,
+  // where every team competes) not on any team at all. Used by the host to decide, and by clients to know what to expect.
+  function canSeeWord(id, t) {
+    if (!t || !t.arts) return false;
+    if (Object.keys(t.arts).some(k => t.arts[k] === id)) return false;
+    const a = gameState.assign[id];
+    if (typeof a === "number") return t.kind !== "ffa" && a !== t.team;
+    return true;
+  }
+
+  // Host: send the word to everyone who may watch it (all of them, or just one who asked)
+  function sendSpectatorWords(onlyId) {
+    const st = gameState;
+    const t = st.turn;
+    if (!isHost() || st.status !== "drawing" || !t || !t.arts || !secret.word || secret.n !== t.n) return;
+    Object.keys(roomRoster).forEach(id => {
+      if (onlyId && id !== onlyId) return;
+      if (canSeeWord(id, t)) sendPrivate(id, { type: "SWORD", n: t.n, word: secret.word });
+    });
   }
 
   /* ==========================================================================
@@ -1342,6 +1429,7 @@
     st.status = "drawing";
     turnEndsLocal = Date.now() + st.time * 1000;
     Object.keys(arts).forEach(k => sendPrivate(arts[k], { type: "WORD", n: st.tseq, word }));
+    sendSpectatorWords();
   }
 
   function finishGame() {
@@ -1511,6 +1599,11 @@
       if (Object.keys(t.arts).some(k => t.arts[k] === senderId)) sendPrivate(senderId, { type: "WORD", n: t.n, word: secret.word });
       return;
     }
+    if (action.kind === "NEED_SWORD") {
+      if (!t || !t.arts || st.status !== "drawing" || !secret.word || secret.n !== t.n) return;
+      sendSpectatorWords(senderId);
+      return;
+    }
     if (action.kind === "DRAWER_WORD") {
       // A new host has no secret; an artist knows the word and restores it
       if (st.status !== "drawing" || !t || !t.arts || secret.word || action.n !== t.n) return;
@@ -1520,6 +1613,7 @@
       secret = { n: t.n, word, since: Date.now() };
       t.mask = maskOf(word);
       commit(null);
+      sendSpectatorWords();
       return;
     }
     if (action.kind === "GUESS") {
@@ -1553,6 +1647,13 @@
       });
       const allOut = keys.every(k => t.out[k]);
       if (t.kind !== "ffa" ? t.out[t.team] : allOut) { endTurn("left"); changed = true; }
+      else if (!secret.word && specWord.n === t.n && specWord.word) {
+        // New host that was itself watching: it already knows the word
+        secret = { n: t.n, word: specWord.word, since: now };
+        t.mask = maskOf(specWord.word);
+        sendSpectatorWords();
+        changed = true;
+      }
       else if (!secret.word) {
         // Word lost (host change): an artist who is still here keeps re-sending it, so only give up when none is online
         const artistOnline = keys.some(k => !t.out[k] && roomRoster[t.arts[k]]);
@@ -1651,7 +1752,6 @@
     if (key !== lastTurnSeen) {
       lastTurnSeen = key;
       if (t && st.status === "drawing" && t.arts && Object.keys(t.arts).some(k => t.arts[k] === clientId)) {
-        showToast("Your turn to draw!");
         playChime();
       }
     }
@@ -1708,8 +1808,12 @@
     const st = gameState;
     const t = st.turn;
     if (!t || !t.arts || st.status !== "drawing") return;
-    if (!Object.keys(t.arts).some(k => t.arts[k] === clientId)) return;
     const now = Date.now();
+    if (!Object.keys(t.arts).some(k => t.arts[k] === clientId)) {
+      // Watcher (cannot guess this turn): ask the host for the word if it is missing (reload, late join, role change)
+      if (specWord.n !== t.n && canSeeWord(clientId, t) && now - lastNeedAt > 1500) { lastNeedAt = now; sendAction({ kind: "NEED_SWORD" }); }
+      return;
+    }
     if (myWord.n !== t.n) {
       if (now - lastNeedAt > 1500) { lastNeedAt = now; sendAction({ kind: "NEED_WORD" }); }
     } else if (!t.wordKnown) {
@@ -1786,7 +1890,7 @@
       handleDraw(data);
     } else if (data.type === "STROKES") {
       handleStrokes(data);
-    } else if (data.type === "WORD") {
+    } else if (data.type === "WORD" || data.type === "SWORD") {
       if (data.to === clientId && data.senderId === hostId) handlePrivate(data);
     }
   }
@@ -2146,6 +2250,64 @@
     return `<div class="ovc"><div class="ovt">⏰ Time's up!</div><div class="ovs">The word was ${word}${t.kind === "ffa" ? "<br>Nobody cracked it." : ""}</div></div>`;
   }
 
+  // My role this turn: 'artist' | 'guesser' | 'spectator' (null outside the drawing phase)
+  function myRoleInfo() {
+    const st = gameState;
+    const t = st.turn;
+    if (!t || !t.arts || st.status !== "drawing") return null;
+    if (amArtist(t)) return { role: "artist" };
+    const mt = myTeam();
+    const r = roomRoster[clientId];
+    const hasArtist = mt >= 0 && t.arts[mt] !== undefined && !(t.out && t.out[mt]);
+    if (hasArtist && !(r && r.spectator)) return { role: "guesser", artist: t.arts[mt] };
+    return { role: "spectator", seesWord: canSeeWord(clientId, t) };
+  }
+
+  // Flash the banner (and toast when the role changed) at the start of each turn
+  function announceRole(info, t, banner) {
+    if (!info || !t) return;
+    const key = t.n + ":" + info.role;
+    if (key === lastRoleKey) return;
+    lastRoleKey = key;
+    const changed = info.role !== lastRoleName;
+    lastRoleName = info.role;
+    banner.classList.remove("flash");
+    void banner.offsetWidth;
+    banner.classList.add("flash");
+    setTimeout(() => banner.classList.remove("flash"), 1400);
+    if (changed || info.role === "artist") {
+      showToast(info.role === "artist" ? "✏️ You're drawing!" : info.role === "guesser" ? "🔍 You're guessing!" : "👀 You're spectating", 2200);
+    }
+  }
+
+  function toggleBoard() {
+    document.getElementById("game-screen").classList.toggle("show-board");
+  }
+
+  // Keep the canvas and guess bar visible when the phone keyboard opens
+  (function () {
+    const input = document.getElementById("dd-guess-input");
+    let baseH = window.innerHeight;
+    function upd() {
+      const vv = window.visualViewport;
+      const h = vv ? vv.height : window.innerHeight;
+      const focused = document.activeElement === input;
+      if (!focused) baseH = Math.max(window.innerHeight, h);
+      const root = document.documentElement;
+      root.style.setProperty("--vvh", Math.round(h) + "px");
+      root.style.setProperty("--kbo", Math.round(vv ? Math.max(0, window.innerHeight - h - vv.offsetTop) : 0) + "px");
+      const kb = focused && window.innerWidth <= 760 && h < baseH - 120;
+      const was = document.body.classList.contains("kb");
+      document.body.classList.toggle("kb", kb);
+      if (kb && !was) window.scrollTo(0, 0);
+    }
+    if (window.visualViewport) { window.visualViewport.addEventListener("resize", upd); window.visualViewport.addEventListener("scroll", upd); }
+    window.addEventListener("resize", upd);
+    input.addEventListener("focus", () => { upd(); setTimeout(upd, 300); });
+    input.addEventListener("blur", () => setTimeout(upd, 100));
+    upd();
+  })();
+
   function renderGame() {
     const st = gameState;
     const t = st.turn;
@@ -2159,9 +2321,10 @@
 
     // Banner
     const banner = document.getElementById("dd-banner");
-    banner.classList.toggle("mine", artist && drawing);
     const accent = t ? (TEAM_DEFS[t.team] || TEAM_DEFS[0]).color : "";
     if (banner._ac !== accent) { banner._ac = accent; if (accent) banner.style.setProperty("--tc", accent); else banner.style.removeProperty("--tc"); }
+    const info = myRoleInfo();
+    let roleCls = "";
     let title = "", hint = "", sub = "";
     if (st.status === "paused") {
       title = "Waiting for players to reconnect...";
@@ -2169,30 +2332,48 @@
       const cat = CATS[t.kind === "ffa" ? "f" : t.cat] || CATS.g;
       const tn = tname(t.team);
       const aName = t.arts[t.team] ? pname(t.arts[t.team]) : "";
-      if (drawing) {
-        if (artist) {
-          title = t.kind === "ffa" ? "⚡ Scramble! Draw this word:" : t.kind === "final" ? "🏁 Final drawing! Draw this word:" : "Draw this word:";
+      const ffa = t.kind === "ffa", fin = t.kind === "final";
+      const catTxt = `${(CATS[t.cat] || CATS.g).icon} ${(CATS[t.cat] || CATS.g).name}`;
+      if (drawing && info) {
+        if (info.role === "artist") {
+          roleCls = "role-draw";
+          title = ffa ? "✏️ YOU'RE DRAWING · ⚡ SCRAMBLE" : fin ? "✏️ YOU'RE DRAWING · 🏁 FINAL" : "✏️ YOU'RE DRAWING";
           hint = myWord.n === t.n && myWord.word ? `<span class="bigword">${escapeHTML(myWord.word)}</span>` : `<span class="hint">Loading your word...</span>`;
-        } else if (t.kind === "ffa") {
-          title = "⚡ Mad Scramble! Every team draws the same word";
+          sub = "Draw this word · no letters, numbers or talking";
+        } else if (info.role === "guesser") {
+          roleCls = "role-guess";
+          title = ffa ? "🔍 YOU'RE GUESSING · ⚡ SCRAMBLE" : fin ? "🔍 YOU'RE GUESSING · 🏁 FINAL" : "🔍 YOU'RE GUESSING";
           hint = hintHTML(t.mask || "");
-        } else if (mt === t.team) {
-          title = `${aName} is drawing for your team. Guess!`;
-          hint = hintHTML(t.mask || "");
+          sub = `Guess what ${pname(info.artist)} is drawing${ffa ? " for your team" : ""} · ${ffa ? cat.icon + " Scramble" : catTxt}`;
         } else {
-          title = `${tn} is guessing. Watch along!`;
-          hint = hintHTML(t.mask || "");
+          roleCls = "role-spec";
+          title = "👀 SPECTATING";
+          if (info.seesWord) {
+            hint = specWord.n === t.n && specWord.word ? `<span class="bigword spec">${escapeHTML(specWord.word)}</span>` : `<span class="hint">Loading the word...</span>`;
+          } else hint = hintHTML(t.mask || "");
+          if (ffa) {
+            sub = mt >= 0 ? "Your team sits this scramble out" : `Every team draws this · ${catTxt}`;
+            if (info.seesWord) sub = `Every team draws this word · ${catTxt}`;
+          } else if (mt === t.team) {
+            sub = `Your artist left this turn · ${catTxt}`;
+          } else {
+            sub = `${aName || "Someone"} (${tn}) is drawing · ${catTxt}`;
+          }
         }
-        sub = t.kind === "ffa" ? `${tn} landed on a ${cat.icon} ${cat.name} space` : t.kind === "final" ? `Final guess for ${tn} · Category: ${(CATS[t.cat] || CATS.g).icon} ${(CATS[t.cat] || CATS.g).name}` : `${tn} · Category: ${cat.icon} ${cat.name}`;
       } else if (st.status === "reveal") {
         title = t.win ? `🏆 ${tname(t.gTeam)} wins!` : t.roll ? `✅ ${tname(t.gTeam)} got it!` : "Round over";
         hint = t.word ? `<span class="bigword" style="color:#fff;text-shadow:none">${escapeHTML(t.word)}</span>` : "";
         sub = "Get ready for the next drawing...";
       }
     }
-    setText(document.getElementById("dd-b-title"), title);
+    const bcls = "banner" + (roleCls ? " " + roleCls : "");
+    const keepFlash = banner.classList.contains("flash") ? " flash" : "";
+    if (banner.className !== bcls + keepFlash) banner.className = bcls + keepFlash;
+    banner.classList.remove("mine");
+    setHTML(document.getElementById("dd-b-title"), escapeHTML(title));
     setHTML(document.getElementById("dd-b-hint"), hint);
     setText(document.getElementById("dd-b-sub"), sub);
+    announceRole(info, t, banner);
 
     // Team scoreboard
     let chips = "";
@@ -2263,20 +2444,38 @@
       if (near || !chat._init) { chat.scrollTop = chat.scrollHeight; chat._init = true; }
     }
 
-    // Guess box: only the artist's teammates (every team's guessers during a scramble)
+    // Guess box: only the artist's teammates (every team's guessers during a scramble); everyone else sees why not
     const input = document.getElementById("dd-guess-input");
     const btn = document.getElementById("dd-guess-btn");
+    const row = document.getElementById("dd-guess-row");
+    const note = document.getElementById("dd-guess-note");
     const r = roomRoster[me];
-    const teamHasArtist = !!t && !!t.arts && t.arts[mt] !== undefined && !(t.out && t.out[mt]);
-    const can = drawing && mt >= 0 && teamHasArtist && t.arts[mt] !== me && !(r && r.spectator);
+    const can = drawing && !!info && info.role === "guesser";
     let ph = "Type your guess...";
     if (mt < 0) ph = "You're not on a team yet";
     else if (r && r.spectator) ph = "Spectating";
-    else if (artist) ph = "You are drawing";
-    else if (drawing && !teamHasArtist) ph = "Not your team's drawing";
     else if (!drawing) ph = "Waiting for the next drawing...";
     if (input.placeholder !== ph) input.placeholder = ph;
-    if (input.disabled === can) { input.disabled = !can; btn.disabled = !can; }
+    if (input.disabled === can) {
+      if (!can && document.activeElement === input) input._refocus = true;
+      input.disabled = !can; btn.disabled = !can;
+      if (can && input._refocus) { input._refocus = false; try { input.focus(); } catch (e) {} }
+    }
+    let noteTxt = "", noteCls = "guess-note";
+    if (drawing && info && info.role !== "guesser") {
+      if (info.role === "artist") { noteTxt = "✏️ You're drawing. Your teammates are guessing."; noteCls += " draw"; }
+      else if (r && r.spectator) noteTxt = "👀 Spectating. You can't guess this turn.";
+      else if (mt < 0) noteTxt = "👀 Spectating until the host adds you to a team.";
+      else if (t.kind === "ffa") noteTxt = "👀 Spectating. Your team isn't in this scramble.";
+      else if (mt === t.team) noteTxt = "👀 Your artist left, so you can't guess this turn.";
+      else noteTxt = `👀 Spectating. ${tname(t.team)} is guessing this turn.`;
+    }
+    setText(note, noteTxt);
+    if (note.className !== noteCls) note.className = noteCls;
+    const nd = noteTxt ? "flex" : "none", rd = noteTxt ? "none" : "";
+    if (note.style.display !== nd) note.style.display = nd;
+    if (row.style.display !== rd) row.style.display = rd;
+    document.body.classList.toggle("guessing", can);
 
     // Players waiting for a team (late joiners)
     renderLate();
@@ -2401,6 +2600,8 @@
     lastRollN = 0; rollDoneN = 0; lastWinN = 0;
     viewTeam = -1; lastViewKey = "";
     myWord = { n: 0, word: "" };
+    specWord = { n: 0, word: "" };
+    lastRoleKey = ""; lastRoleName = "";
     const layer = document.getElementById("dd-tokens");
     if (layer) { layer.innerHTML = ""; layer._toks = {}; layer._h = undefined; }
     resetAllCanvases();
