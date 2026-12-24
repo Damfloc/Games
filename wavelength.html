@@ -1385,6 +1385,10 @@
   let presenceTimer = null;
   let awaitingHostSync = false; // joiner waits for host state before assuming host
   let hostSyncTimer = null;
+  // True when we only stood in as host because the real one was silent (phone asleep).
+  // In the lobby we hand the crown back as soon as the real host speaks again.
+  let provisionalHost = false;
+  let reconnectTimer = null;
 
   let playerName = "";
   try {
@@ -1532,6 +1536,7 @@
         if (!awaitingHostSync) return;
         awaitingHostSync = false;
         gameState.hostId = electHost();
+        provisionalHost = gameState.hostId === clientId;
         syncSettingsPillsToState();
         renderLobbyRoster();
       }, 4000);
@@ -1548,11 +1553,18 @@
     return ids[0] || clientId;
   }
 
+  function phaseTag() { return `${gameState.status}|${gameState.round}|${gameState.phase}`; }
+
+  function sendHeartbeat() {
+    const host = isCurrentUserHost();
+    publishMessage({ type: "HEARTBEAT", player: { ...roomPlayers[clientId], isHost: host }, phase: host ? phaseTag() : undefined });
+  }
+
   function startPresence() {
     clearInterval(presenceTimer);
     presenceTimer = setInterval(() => {
       if (!currentRoom || isSoloPassAndPlay) return;
-      publishMessage({ type: "HEARTBEAT", player: roomPlayers[clientId] });
+      sendHeartbeat();
       const now = Date.now();
       Object.keys(roomPlayers).forEach(id => {
         if (id === clientId) return;
@@ -1569,6 +1581,7 @@
     const wasHost = (gameState.hostId === id);
     if (wasHost || !roomPlayers[gameState.hostId]) {
       gameState.hostId = electHost();
+      if (gameState.status === "lobby" && gameState.hostId === clientId) provisionalHost = true;
     }
     showSyncIndicator("👋 A player left the room");
     syncSettingsPillsToState();
@@ -1588,18 +1601,34 @@
 
   function onConnectFailure(err) {
     console.warn("MQTT connect failed:", err);
+    isConnected = false;
     updateNetworkStatus("disconnected");
+    scheduleReconnect(2500);
   }
+
+  function scheduleReconnect(delay) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = setTimeout(() => {
+      if (currentRoom && !isSoloPassAndPlay) initMqtt(currentRoom);
+    }, delay);
+  }
+
+  // Coming back to the tab / unlocking the phone: reconnect or catch up right away
+  function checkAndRestoreConnection() {
+    if (!currentRoom || isSoloPassAndPlay) return;
+    if (!client || !isConnected) scheduleReconnect(300);
+    else sendHeartbeat();
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") checkAndRestoreConnection();
+  });
+  window.addEventListener("pageshow", checkAndRestoreConnection);
 
   function onConnectionLost(response) {
     console.warn("MQTT connection lost:", response);
     isConnected = false;
     updateNetworkStatus("disconnected");
-    if (response.errorCode !== 0) {
-      setTimeout(() => {
-        if (currentRoom && !isSoloPassAndPlay) initMqtt(currentRoom);
-      }, 3000);
-    }
+    scheduleReconnect(1200);
   }
 
   function publishMessage(payload) {
@@ -1611,6 +1640,7 @@
     if (!client || !isConnected) return;
     try {
       const topic = `games/wavelength/${currentRoom}`;
+      if (payload.type === "SYNC_ROOM_STATE" && provisionalHost && gameState.status === "lobby") payload.provisional = true;
       const msg = new Paho.MQTT.Message(JSON.stringify(payload));
       msg.destinationName = topic;
       msg.qos = 1;
@@ -1639,18 +1669,33 @@
 
     if (data.senderId && data.type !== "LEAVE") lastSeen[data.senderId] = Date.now();
 
+    // The real host is back: hand hosting back to them
+    if (provisionalHost && gameState.status === "lobby" && data.player && data.player.isHost &&
+        data.player.id === data.senderId && (data.type === "PLAYER_JOIN" || data.type === "HEARTBEAT")) {
+      provisionalHost = false;
+      gameState.hostId = data.senderId;
+      roomPlayers[data.senderId] = { ...data.player, isOnline: true };
+      syncSettingsPillsToState();
+      renderLobbyRoster();
+      publishMessage({ type: "REQUEST_SYNC" });
+    }
+
     if (data.type === "LEAVE") {
       removePlayer(data.senderId);
     } else if (data.type === "HEARTBEAT") {
       if (data.player && data.player.id === data.senderId && !roomPlayers[data.senderId]) {
-        roomPlayers[data.senderId] = { ...data.player, isOnline: true };
-        if (gameState.scores[data.senderId] === undefined) gameState.scores[data.senderId] = 0;
-        renderLobbyRoster();
+        // We missed their PLAYER_JOIN: handle it now (the host also re-syncs everyone)
+        handleIncomingMessage({ type: "PLAYER_JOIN", senderId: data.senderId, player: data.player });
+      }
+      // The host is in a different phase (or is someone else than we think): we missed an update
+      if (data.phase && !isCurrentUserHost() && (data.phase !== phaseTag() || gameState.hostId !== data.senderId)) {
+        publishMessage({ type: "REQUEST_SYNC" });
       }
     } else if (data.type === "REQUEST_SYNC") {
       if (isCurrentUserHost()) {
         publishMessage({
           type: "SYNC_ROOM_STATE",
+          to: data.senderId, // only the one who asked: don't redraw everybody's dial
           gameState: gameState,
           players: roomPlayers
         });
@@ -1678,7 +1723,15 @@
         }
       }
     } else if (data.type === "SYNC_ROOM_STATE") {
+      if (data.to && data.to !== clientId) return;
       if (data.gameState) {
+        // A stand-in host's state never overrides the real host's lobby
+        if (data.provisional && gameState.hostId === clientId && !provisionalHost) return;
+        if (data.gameState.hostId !== clientId) provisionalHost = false;
+        // The host doesn't know us yet (it missed our join): announce again
+        if (data.players && !data.players[clientId] && roomPlayers[clientId]) {
+          publishMessage({ type: "PLAYER_JOIN", player: { ...roomPlayers[clientId], isHost: false } });
+        }
         awaitingHostSync = false;
         clearTimeout(hostSyncTimer);
         gameState = data.gameState;
@@ -1776,7 +1829,8 @@
       if (data.players) Object.assign(roomPlayers, data.players);
       renderGameUI();
     } else if (data.type === "REQUEST_NEXT_ROUND") {
-      if (isCurrentUserHost()) {
+      // Two people tapping "Next Round" together must not skip a round
+      if (isCurrentUserHost() && gameState.phase === "reveal" && (data.round === undefined || data.round === gameState.round)) {
         advanceNextRound();
       }
     } else if (data.type === "SPIN_TARGET") {
@@ -1954,6 +2008,7 @@
     currentRoom = code;
     gameState.room = code;
     awaitingHostSync = false;
+    provisionalHost = false;
     gameState.hostId = clientId;
     gameState.playerOrder = [clientId];
 
@@ -1991,6 +2046,7 @@
     gameState.room = currentRoom;
     gameState.hostId = "";
     awaitingHostSync = true;
+    provisionalHost = false;
     gameState.playerOrder = [clientId];
     roomPlayers = {
       [clientId]: {
@@ -2416,7 +2472,7 @@
 
   function advanceNextRound() {
     if (!isCurrentUserHost()) {
-      publishMessage({ type: "REQUEST_NEXT_ROUND" });
+      publishMessage({ type: "REQUEST_NEXT_ROUND", round: gameState.round });
       const nextBtn = document.getElementById("next-round-btn");
       if (nextBtn) {
         nextBtn.disabled = true;

@@ -1544,13 +1544,26 @@
     return `${gameState.roundNumber}|${gameState.speakerIndex}|${gameState.turnEndsAt || ""}`;
   }
 
+  function myPlayerCard() {
+    const me = roomRoster[clientId] || {};
+    return {
+      id: clientId,
+      name: playerName,
+      avatar: me.avatar || getPlayerAvatar(playerName),
+      score: me.score || 0,
+      isHost: isCurrentUserHost()
+    };
+  }
+
   function presenceTick() {
     if (!isConnected) return;
     publishMessage({
       type: "HEARTBEAT",
+      player: myPlayerCard(), // lets anyone who missed our join (e.g. phone was asleep) add us
       hostId: gameState.hostId,
       status: gameState.status,
-      roundNumber: gameState.roundNumber
+      roundNumber: gameState.roundNumber,
+      speakerIndex: gameState.speakerIndex
     });
 
     // Host failover: adopt hostship if the previous host has departed
@@ -1750,10 +1763,18 @@
     if (data.type === "HEARTBEAT") {
       if (!gameState.hostId && data.hostId) gameState.hostId = data.hostId;
       // If the host is in a different phase/round than us, we missed something: resync
-      if (isFromHost(data) && (data.status !== gameState.status || data.roundNumber !== gameState.roundNumber)) {
+      if (isFromHost(data) && (data.status !== gameState.status || data.roundNumber !== gameState.roundNumber ||
+          (data.speakerIndex !== undefined && data.speakerIndex !== gameState.speakerIndex))) {
         publishMessage({ type: "REQUEST_SYNC" });
       }
-      if (!roomRoster[data.senderId]) publishMessage({ type: "REQUEST_SYNC" });
+      if (!roomRoster[data.senderId]) {
+        if (data.player && data.player.id === data.senderId) {
+          // We missed their PLAYER_JOIN: handle it now (the host also re-syncs everyone)
+          handleNetworkMessage({ type: "PLAYER_JOIN", senderId: data.senderId, player: data.player });
+        } else {
+          publishMessage({ type: "REQUEST_SYNC" });
+        }
+      }
     } else if (data.type === "PLAYER_LEAVE") {
       if (data.playerId === data.senderId) delete lastSeen[data.playerId];
       presenceTick();
@@ -1769,6 +1790,8 @@
       // Accept sync only from the host (or adopt host if we don't know one yet)
       if (gameState.hostId && !isFromHost(data) && !(data.state && data.state.hostId === data.senderId)) return;
       if (data.roster) {
+        // The host doesn't know us yet (it missed our join): announce again
+        if (!data.roster[clientId] && playerName) publishMessage({ type: "PLAYER_JOIN", player: myPlayerCard() });
         Object.keys(data.roster).forEach(id => {
           if (id === clientId) {
             const mine = roomRoster[clientId] || {};

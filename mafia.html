@@ -1243,6 +1243,7 @@
 
   function claimHost() {
     gameState.hostId = clientId;
+    gameState.standInHost = gameState.status === "lobby"; // gives way if the room's creator wakes up
     Object.values(roomRoster).forEach(p => { p.isHost = p.id === clientId; });
     if (gameState.status === "lobby") renderLobbyRoster();
     broadcastRoomSync();
@@ -1266,7 +1267,9 @@
   // Heartbeat: presence + host housekeeping + host failover
   setInterval(() => {
     if (!client || !isConnected || !currentRoom) return;
-    publishMessage({ type: "HEARTBEAT" });
+    // Carry our name so a host that missed our join (phone asleep) can still add us
+    publishMessage({ type: "HEARTBEAT", player: { id: clientId, name: playerName, avatar: getPlayerAvatar(playerName) },
+      phase: isCurrentUserHost() ? phaseKey(gameState) : undefined });
 
     if (isCurrentUserHost()) {
       if (gameState.status === "lobby") {
@@ -1457,6 +1460,12 @@
 
   function handleNetworkMessage(data) {
     if (data.type === "HEARTBEAT") {
+      if (data.player && data.player.id === data.senderId && !roomRoster[data.senderId] &&
+          (isCurrentUserHost() || gameState.status === "lobby")) {
+        handleNetworkMessage({ type: "PLAYER_JOIN", senderId: data.senderId, player: data.player });
+      }
+      // The host is in a different phase than us: we missed an update
+      if (data.phase && data.senderId === gameState.hostId && data.phase !== phaseKey(gameState)) publishMessage({ type: "REQUEST_SYNC" });
       return;
     } else if (data.type === "PLAYER_LEAVE") {
       const id = data.senderId;
@@ -1480,10 +1489,15 @@
       // Only accept sync from the host the state names
       if (data.senderId !== data.state.hostId) return;
       if (isCurrentUserHost() && data.senderId !== clientId) {
-        // Two hosts (e.g. simultaneous timeout claims): lower id wins
-        if (clientId < data.senderId) { broadcastRoomSync(); return; }
+        // Two hosts: the room's creator beats a stand-in; between equals the lower id wins
+        const mine = !!gameState.standInHost, theirs = !!data.state.standInHost;
+        if (mine !== theirs ? theirs : clientId < data.senderId) { broadcastRoomSync(); return; }
       }
       if (hostClaimTimer) { clearTimeout(hostClaimTimer); hostClaimTimer = null; }
+      if (data.roster && data.state.status === "lobby") {
+        // Lobby list = exactly what the host has (drops players who left)
+        Object.keys(roomRoster).forEach(id => { if (id !== clientId && !data.roster[id]) delete roomRoster[id]; });
+      }
       mergeRoster(data.roster);
       adoptState(data.state, data);
       if (gameState.status === "lobby") {

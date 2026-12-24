@@ -784,7 +784,21 @@
 
   const seenMessageIds = new Set();
 
+  /* Missed-update safety net: the host numbers every STATE and repeats the latest number in its
+     heartbeat, so a phone that missed one notices within seconds and asks for a fresh copy. */
+  let sentRev = 0;
+  const hostRev = { id: null, rev: 0 };
+  function noteHostRev(data) {
+    if (typeof data.rev === "number") { hostRev.id = data.senderId; hostRev.rev = data.rev; }
+  }
+  function checkHostRev(data) {
+    if (isHost() || !data.rev || data.senderId !== hostId) return;
+    if (hostRev.id !== data.senderId || hostRev.rev !== data.rev) publishMessage({ type: "REQUEST_SYNC" });
+  }
+
   function publishMessage(payload) {
+    if (payload.type === "STATE") payload.rev = ++sentRev;
+    else if (payload.type === "HEARTBEAT" && isHost()) payload.rev = sentRev;
     if (!client || !isConnected) return;
     try {
       payload.senderId = clientId;
@@ -1288,6 +1302,7 @@
       }
     } else if (data.type === "STATE") {
       if (data.senderId !== data.hostId) return;
+      noteHostRev(data);
       if (isHost() && data.hostId !== clientId) {
         // Two hosts (e.g. after a split): lowest id wins
         if (data.hostId < clientId) applyHostState(data);
@@ -1300,6 +1315,7 @@
       if (isHost()) broadcastState(null);
       if (changed) renderAll();
     } else if (data.type === "HEARTBEAT") {
+      checkHostRev(data);
       if (!roomRoster[data.senderId]) {
         upsertPeer(data.player);
         onRosterChanged();

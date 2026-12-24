@@ -2123,8 +2123,15 @@
 
   function toggleExpansion(key) {
     if (gameState.status !== "lobby") return;
+    if (!isRoomHost()) { renderExpansionToggles(); return; } // only the host picks expansions
     config[key] = !config[key];
+    renderExpansionToggles();
 
+    if (!isSoloMode) publishMessage({ type: "CONFIG_UPDATE", config: config });
+    renderLobbyRoster();
+  }
+
+  function renderExpansionToggles() {
     const cardMap = {
       enableDodgeCity: 'toggle-dc-card',
       enableHighNoon: 'toggle-hn-card',
@@ -2140,20 +2147,15 @@
       enableShadowGunslingers: 'toggle-shadow'
     };
 
-    const card = document.getElementById(cardMap[key]);
-    const chk = document.getElementById(chkMap[key]);
-    if (card) card.className = `toggle-card ${config[key] ? 'checked' : ''}`;
-    if (chk) chk.checked = config[key];
+    Object.keys(cardMap).forEach(key => {
+      const card = document.getElementById(cardMap[key]);
+      const chk = document.getElementById(chkMap[key]);
+      if (card) card.className = `toggle-card ${config[key] ? 'checked' : ''}`;
+      if (chk) chk.checked = !!config[key];
+    });
 
     const maxLbl = document.getElementById("max-players-label");
     if (maxLbl) maxLbl.innerText = config.enableDodgeCity ? "8" : "7";
-
-    if (isCurrentUserHost()) {
-      publishMessage({
-        type: "CONFIG_UPDATE",
-        config: config
-      });
-    }
   }
 
   /* ==========================================================================
@@ -2171,12 +2173,13 @@
   let currentRoom = "";
   let savedClientId = null;
   try {
-    savedClientId = localStorage.getItem("party_games_client_id");
+    // Per tab, so two tabs / installed app + browser on one device are two players
+    savedClientId = sessionStorage.getItem("party_bang_client_id");
   } catch(e) {}
   if (!savedClientId) {
     savedClientId = "usr_" + Math.random().toString(36).substring(2, 9);
     try {
-      localStorage.setItem("party_games_client_id", savedClientId);
+      sessionStorage.setItem("party_bang_client_id", savedClientId);
     } catch(e) {}
   }
   const clientId = savedClientId;
@@ -2276,13 +2279,70 @@
     setTimeout(() => playTone(1046.50, 0.55, 'triangle', 0.35), 480); // C6
   }
 
+  // The one real host of the room: lobby, settings, start, character picks, sync replies, rematch.
+  function isRoomHost() {
+    return isSoloMode || (!!gameState.hostId && gameState.hostId === clientId);
+  }
+
+  // "May this device run the engine?" In the lobby that is only the room host. During a match the
+  // device that acts (active player / defender) resolves the action and broadcasts the full state.
   function isCurrentUserHost() {
-    if (isSoloMode) return true;
-    return gameState.hostId === clientId || (Object.keys(roomPlayers)[0] === clientId);
+    if (gameState.status === "playing" || gameState.status === "over") return true;
+    return isRoomHost();
+  }
+
+  const HEARTBEAT_MS = 5000;
+  const PRESENCE_TIMEOUT_MS = 20000;
+  const lastSeen = {};      // playerId -> last time we heard from them
+  let lateJoiners = {};     // host: people who arrived mid-match; they join at the rematch
+
+  function myPlayerCard() {
+    const me = roomPlayers[clientId] || {};
+    return { id: clientId, name: playerName || me.name, avatar: me.avatar || getPlayerAvatar(playerName), isHost: isRoomHost(), isBot: false, hand: [], inPlay: [] };
+  }
+
+  function sendRoomSync() {
+    publishMessage({ type: "ROOM_SYNC", players: roomPlayers, state: gameState, config: config });
+  }
+
+  setInterval(() => {
+    if (isSoloMode || !isConnected || !currentRoom) return;
+    publishMessage({ type: "HEARTBEAT", player: myPlayerCard(), status: gameState.status, seq: gameState.seq || 0 });
+    if (isRoomHost() && gameState.status === "lobby") {
+      let changed = false;
+      Object.keys(roomPlayers).forEach(id => {
+        if (id === clientId || roomPlayers[id].isBot) return;
+        if (!lastSeen[id]) lastSeen[id] = Date.now();
+        else if (Date.now() - lastSeen[id] > PRESENCE_TIMEOUT_MS) { delete roomPlayers[id]; delete lastSeen[id]; changed = true; }
+      });
+      if (changed) { renderLobbyRoster(); sendRoomSync(); }
+    }
+  }, HEARTBEAT_MS);
+
+  // The host lost its state (page reload) and asks for it: exactly one other player answers
+  function shouldAnswerHost(requesterId) {
+    if (requesterId !== gameState.hostId || !gameState.hostId) return false;
+    const others = Object.keys(roomPlayers).filter(id => id !== requesterId && !roomPlayers[id].isBot &&
+      (id === clientId || (lastSeen[id] && Date.now() - lastSeen[id] < PRESENCE_TIMEOUT_MS))).sort();
+    return others[0] === clientId;
+  }
+
+  // A match is running without us (we joined late): wait in the lobby for the next one
+  function isLateFor(data) {
+    if (!data.players || data.players[clientId]) return false;
+    const s = data.state && data.state.status;
+    if (s !== "playing" && s !== "char_select" && s !== "over") return false;
+    if (data.state.hostId) gameState.hostId = data.state.hostId;
+    const box = document.getElementById("host-start-box");
+    const msg = document.getElementById("guest-waiting-msg");
+    if (box) box.style.display = "none";
+    if (msg) { msg.style.display = "block"; msg.innerText = "🤠 A shootout is already under way. You'll be dealt in when the host starts the next one!"; }
+    return true;
   }
 
   /* Network broker connection */
   let reconnectTimer = null;
+  let roomTopic = "";
   function connectToRoom(code) {
     initAudio();
     currentRoom = code.toUpperCase().trim();
@@ -2307,6 +2367,8 @@
           if (client) {
             client.onConnectionLost = null;
             client.onMessageArrived = null;
+            // The broker keeps our session, so drop the old room's subscription explicitly
+            try { if (roomTopic && roomTopic !== `partygames/bang/${currentRoom}`) client.unsubscribe(roomTopic); } catch(e) {}
             try { client.disconnect(); } catch(e) {}
           }
         } catch(e) {}
@@ -2324,18 +2386,13 @@
             isConnected = true;
             updateNetworkStatus("connected");
             const topic = `partygames/bang/${currentRoom}`;
+            roomTopic = topic;
             client.subscribe(topic, { qos: 1 });
 
             if (roomPlayers[clientId]) {
-              publishMessage({
-                type: "PLAYER_JOIN",
-                player: roomPlayers[clientId]
-              });
+              publishMessage({ type: "PLAYER_JOIN", player: myPlayerCard() });
             }
-
-            if (!isCurrentUserHost()) {
-              publishMessage({ type: "REQUEST_SYNC" });
-            }
+            publishMessage({ type: "REQUEST_SYNC" });
           },
           onFailure: () => {
             isConnected = false;
@@ -2371,11 +2428,7 @@
         connectToRoom(currentRoom);
       }, 300);
     } else {
-      try {
-        if (!isCurrentUserHost()) {
-          publishMessage({ type: "REQUEST_SYNC" });
-        }
-      } catch(e) {}
+      publishMessage({ type: "REQUEST_SYNC" });
     }
   }
   document.addEventListener("visibilitychange", () => {
@@ -2389,12 +2442,15 @@
   const seenMsgIds = new Set();
   function publishMessage(payload) {
     if (isSoloMode) {
+      if (payload.type === "HEARTBEAT" || payload.type === "REQUEST_SYNC") return;
       // In solo mode, route locally directly
       handleNetworkMessage(payload);
       return;
     }
     if (!client || !isConnected) return;
     try {
+      // Every new match state gets a higher number, so a late sync can never undo newer play
+      if (payload.state === gameState && payload.type !== "ROOM_SYNC") gameState.seq = (gameState.seq || 0) + 1;
       payload.senderId = clientId;
       payload.msgId = "msg_" + Math.random().toString(36).substring(2, 9) + Date.now();
       const message = new Paho.MQTT.Message(JSON.stringify(payload));
@@ -2406,6 +2462,8 @@
 
   function onMessageArrived(message) {
     try {
+      // Ignore messages still queued by the broker from a room we were in earlier
+      if (message.destinationName !== `partygames/bang/${currentRoom}`) return;
       const data = JSON.parse(message.payloadString);
       if (!data || typeof data !== "object") return;
       if (data.msgId) {
@@ -2414,13 +2472,33 @@
         if (seenMsgIds.size > 200) seenMsgIds.delete(seenMsgIds.values().next().value);
       }
       if (data.senderId === clientId) return;
+      if (data.senderId) lastSeen[data.senderId] = Date.now();
       handleNetworkMessage(data);
     } catch(e) {}
   }
 
   function handleNetworkMessage(data) {
-    if (data.type === "PLAYER_JOIN") {
+    if (data.type === "HEARTBEAT") {
+      const p = data.player;
+      if (!p || p.id !== data.senderId) return;
+      if (p.isHost && !gameState.hostId) gameState.hostId = p.id;
+      if (!roomPlayers[p.id] && !lateJoiners[p.id]) {
+        // We missed their PLAYER_JOIN (phone asleep): handle it now
+        handleNetworkMessage({ type: "PLAYER_JOIN", senderId: data.senderId, player: p });
+      } else if ((data.seq || 0) > (gameState.seq || 0) && gameState.status !== "lobby") {
+        // They have newer match state than us: we missed an update
+        publishMessage({ type: "REQUEST_SYNC", from: data.senderId });
+      } else if (p.isHost && data.status !== "lobby" && gameState.status === "lobby") {
+        publishMessage({ type: "REQUEST_SYNC" });
+      }
+    } else if (data.type === "PLAYER_JOIN") {
       if (data.player && data.player.id) {
+        if (!roomPlayers[data.player.id] && gameState.status !== "lobby") {
+          // Match already running: don't add them to it, seat them for the next one
+          lateJoiners[data.player.id] = data.player;
+          if (isRoomHost()) sendRoomSync();
+          return;
+        }
         if (roomPlayers[data.player.id]) {
           const existing = roomPlayers[data.player.id];
           roomPlayers[data.player.id] = {
@@ -2439,32 +2517,31 @@
         } else {
           roomPlayers[data.player.id] = data.player;
         }
-        if (!gameState.hostId) gameState.hostId = Object.keys(roomPlayers)[0];
+        if (!gameState.hostId && data.player.isHost) gameState.hostId = data.player.id;
         if (gameState.status === "lobby") renderLobbyRoster();
-        if (isCurrentUserHost()) {
-          publishMessage({
-            type: "ROOM_SYNC",
-            players: roomPlayers,
-            state: gameState,
-            config: config
-          });
-        }
+        if (isRoomHost()) sendRoomSync();
       }
     } else if (data.type === "REQUEST_SYNC") {
-      if (isCurrentUserHost()) {
-        publishMessage({
-          type: "ROOM_SYNC",
-          players: roomPlayers,
-          state: gameState,
-          config: config
-        });
-      }
+      if (data.from ? data.from === clientId : (isRoomHost() || shouldAnswerHost(data.senderId))) sendRoomSync();
     } else if (data.type === "CONFIG_UPDATE") {
       Object.assign(config, data.config);
+      renderExpansionToggles();
       if (gameState.status === "lobby") renderLobbyRoster();
     } else if (data.type === "ROOM_SYNC") {
+      const inLobby = !data.state || data.state.status === "lobby";
+      if (inLobby && isRoomHost()) return;                 // my lobby list is the real one
+      if (inLobby && gameState.status !== "lobby") return; // stale: we're already playing
+      if (!inLobby && gameState.status !== "lobby" && (data.state.seq || 0) <= (gameState.seq || 0)) return; // nothing newer
+      if (isLateFor(data)) return;
+      if (inLobby && data.players) {
+        // Lobby list = exactly what the host has (drops people and bots that left)
+        const meCard = roomPlayers[clientId];
+        const missing = meCard && !data.players[clientId];
+        roomPlayers = missing ? { [clientId]: meCard } : {};
+        if (missing) publishMessage({ type: "PLAYER_JOIN", player: myPlayerCard() });
+      }
       if (data.players) Object.assign(roomPlayers, data.players);
-      if (data.config) Object.assign(config, data.config);
+      if (data.config) { Object.assign(config, data.config); renderExpansionToggles(); }
       if (data.state) {
         gameState = data.state;
         if (gameState.status === "playing") {
@@ -2481,7 +2558,9 @@
       }
       if (gameState.status === "lobby") renderLobbyRoster();
     } else if (data.type === "START_CHAR_SELECT") {
+      if (isLateFor(data)) return;
       gameState = data.state;
+      roomPlayers = {};
       Object.assign(roomPlayers, data.players);
       switchScreen("gameplay-screen");
       const myPlayer = roomPlayers[clientId];
@@ -2490,7 +2569,7 @@
       }
       playSaloonChime();
     } else if (data.type === "CHOOSE_CHARACTER") {
-      if (isCurrentUserHost()) {
+      if (isRoomHost() && gameState.status === "char_select") {
         const p = roomPlayers[data.playerId];
         if (p) p.charKey = data.charKey;
         const remaining = Object.values(roomPlayers).filter(pl => !pl.charKey);
@@ -2513,11 +2592,13 @@
         scrapOpponentBlackCard(data.opponentId, data.cardIndex, data.playerId);
       }
     } else if (data.type === "START_GAME") {
+      if (isLateFor(data)) return;
       gameState = data.state;
       Object.assign(roomPlayers, data.players);
       syncActiveShootoutUI();
       playSaloonChime();
     } else if (data.type === "GAME_STATE_UPDATE") {
+      if (isLateFor(data)) return;
       gameState = data.state;
       if (data.players) Object.assign(roomPlayers, data.players);
       syncActiveShootoutUI();
@@ -2525,6 +2606,7 @@
       else if (data.sound === "dynamite") playDynamite();
       else if (data.sound === "draw") playCardDraw();
     } else if (data.type === "GAME_OVER") {
+      if (isLateFor(data)) return;
       gameState = data.state;
       if (data.players) Object.assign(roomPlayers, data.players);
       showGameOverScreen();
@@ -2626,6 +2708,14 @@
       sessionStorage.setItem("party_bang_room", code);
     } catch(e) {}
 
+    if (gameState.room !== code) {
+      // A different room than before: start clean instead of dragging old players along
+      roomPlayers = {};
+      lateJoiners = {};
+      gameState.hostId = "";
+      gameState.status = "lobby";
+      gameState.seq = 0;
+    }
     const existing = roomPlayers[clientId] || {};
     roomPlayers[clientId] = {
       ...existing,
@@ -2759,7 +2849,7 @@
 
     players.forEach(p => {
       const isMe = p.id === clientId;
-      const isHost = p.id === gameState.hostId || (players[0] && players[0].id === p.id);
+      const isHost = p.id === gameState.hostId;
       const card = document.createElement("div");
       card.className = `roster-card ${isHost ? 'is-host' : ''}`;
       card.innerHTML = `
@@ -2820,7 +2910,15 @@
   }
 
   function requestStartGame() {
-    if (!isCurrentUserHost()) return;
+    if (!isRoomHost()) return;
+    // Seat anyone who arrived during the previous match and is still here
+    const maxSeats = config.enableDodgeCity ? 8 : 7;
+    Object.keys(lateJoiners).forEach(id => {
+      if (Object.keys(roomPlayers).length < maxSeats && lastSeen[id] && Date.now() - lastSeen[id] < PRESENCE_TIMEOUT_MS) {
+        roomPlayers[id] = { ...lateJoiners[id], isHost: false };
+      }
+    });
+    lateJoiners = {};
     const playerList = Object.values(roomPlayers);
     if (playerList.length < 3) {
       alert("At least 3 players are required to start a game of BANG!");
@@ -2992,7 +3090,7 @@
     const me = roomPlayers[clientId];
     if (me) me.charKey = chosenKey;
 
-    if (isSoloMode || isCurrentUserHost()) {
+    if (isRoomHost()) {
       const playerList = Object.values(roomPlayers);
       const remaining = playerList.filter(p => !p.charKey);
       if (remaining.length === 0) {
@@ -8261,7 +8359,11 @@
   }
 
   function rematchGame() {
-    if (!isCurrentUserHost()) return;
+    if (!isRoomHost()) {
+      const h = roomPlayers[gameState.hostId];
+      alert(`Only the host${h ? " (" + h.name + ")" : ""} can start the rematch.`);
+      return;
+    }
     requestStartGame();
   }
 
