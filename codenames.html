@@ -1440,8 +1440,8 @@
     const statusDot = document.getElementById("hud-status-dot");
     statusDot.className = "status-dot disconnected";
 
-    const host = "broker.emqx.io";
-    const port = 8084;
+    const host = "broker.hivemq.com"; // not broker.emqx.io: its two regions often fail to pass messages to each other
+    const port = 8884;
     const path = "/mqtt";
 
     try {
@@ -1464,7 +1464,7 @@
 
         c.connect({
           useSSL: true,
-          timeout: 5,
+          timeout: 15,
           keepAliveInterval: 30,
           cleanSession: true,
           willMessage: will,

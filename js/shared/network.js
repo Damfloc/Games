@@ -7,7 +7,6 @@
   'use strict';
 
   const DEFAULT_BROKERS = [
-    { host: 'broker.emqx.io', port: 8084, path: '/mqtt', ssl: true, name: 'EMQX' },
     { host: 'broker.hivemq.com', port: 8884, path: '/mqtt', ssl: true, name: 'HiveMQ' }
   ];
 

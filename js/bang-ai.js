@@ -31,6 +31,8 @@
     const active = roomPlayers[gameState.activePlayerId];
     if (!active || !active.isBot || !botCanAct(active)) return;
     if (gameState.turnPhase !== "play") return;
+    // Multiplayer: the device that started this bot's turn plays it; others must not play it a second time
+    if (!isSoloMode && gameState.botDriver && gameState.botDriver !== clientId) return;
 
     if (botTurnTimer) clearTimeout(botTurnTimer);
     botTurnTimer = setTimeout(() => {

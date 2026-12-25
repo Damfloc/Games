@@ -2319,6 +2319,147 @@
     }
   }, HEARTBEAT_MS);
 
+  /* ---- Players who leave mid-match ----
+     After AWAY_MS without a sign of life a player is "away": their turn is skipped and anything the
+     table is waiting on from them is settled. If they come back they simply play on. */
+  const AWAY_MS = 30000;
+  let onlineSince = 0;   // since when our own messages have been coming back to us without a gap
+  let lastEcho = 0;
+  let lastWatchSeq = -1, lastWatchChange = 0, lastAwayKey = "";
+
+  function noteEcho() {
+    const now = Date.now();
+    if (now - lastEcho > HEARTBEAT_MS * 2.5) onlineSince = now;   // we were offline or asleep: start judging afresh
+    lastEcho = now;
+  }
+
+  function isAway(id) {
+    const p = roomPlayers[id];
+    if (isSoloMode || !p || p.isBot || id === clientId) return false;
+    const now = Date.now();
+    // Never call others away when it may be our own connection that is down
+    if (now - lastEcho > HEARTBEAT_MS * 2.5 || now - onlineSince < AWAY_MS) return false;
+    return now - Math.max(lastSeen[id] || 0, onlineSince) > AWAY_MS;
+  }
+
+  // Exactly one present player tidies up after the missing ones: the host, or else the lowest id
+  function isWatcher() {
+    if (roomPlayers[gameState.hostId] && !isAway(gameState.hostId)) return isRoomHost();
+    const present = Object.keys(roomPlayers).filter(id => !roomPlayers[id].isBot && !isAway(id)).sort();
+    return present[0] === clientId;
+  }
+
+  // Update player objects in place, so a bot turn or card check in progress never works on an outdated copy
+  function mergePlayers(players) {
+    Object.keys(players).forEach(id => {
+      const cur = roomPlayers[id];
+      if (!cur) { roomPlayers[id] = players[id]; return; }
+      Object.keys(cur).forEach(k => { if (!(k in players[id])) delete cur[k]; });
+      Object.assign(cur, players[id]);
+    });
+  }
+
+  // Close pop-ups whose decision was already settled (we were away, or someone else finished it)
+  function closeStaleModals() {
+    const hide = id => { const el = document.getElementById(id); if (el) el.classList.remove("active"); };
+    const pi = gameState.pendingInterrupt, duel = gameState.activeDuel;
+    if (!(pi && (pi.defenderId === clientId || pi.responderId === clientId)) && !(duel && duel.currentTurn === clientId)) hide("interrupt-modal");
+    if (!gameState.generalStoreCards || gameState.generalStoreCards.length === 0) hide("general-store-modal");
+    if (gameState.status !== "char_select") hide("character-select-modal");
+    if (gameState.activePlayerId !== clientId) {
+      if (activeDiscardPrompt && !activeDiscardPrompt.allowCancel) cancelDiscardSelection();
+      if (activeTheftState) closeCardTheftModal();
+      const picker = document.getElementById("target-picker-modal");
+      if (picker && picker.classList.contains("active")) closeTargetPicker(true);
+    }
+  }
+
+  function awayLog(id, what) {
+    addActivityLog(`💤 <strong>${escapeHTML(roomPlayers[id].name)}</strong> is away: ${what}`);
+  }
+
+  function watchAwayPlayers() {
+    const st = gameState;
+    if (isSoloMode || !isConnected || !currentRoom || st.status === "lobby" || !roomPlayers[clientId]) return;
+    const awayIds = Object.keys(roomPlayers).filter(isAway);
+    const key = awayIds.join();
+    if (key !== lastAwayKey) {
+      lastAwayKey = key;
+      if (st.status === "playing" && selectedCardIndex === null && selectedGreenCardIndex === null) renderOpponentsGrid();
+    }
+    if ((st.seq || 0) !== lastWatchSeq) { lastWatchSeq = st.seq || 0; lastWatchChange = Date.now(); }
+    if (awayIds.length === 0 || !isWatcher()) return;
+
+    // The host left: take over hosting (rematch, syncing late arrivals)
+    if (!isRoomHost() && (!roomPlayers[st.hostId] || isAway(st.hostId))) {
+      st.hostId = clientId;
+      if (st.status !== "char_select") publishMessage({ type: st.status === "over" ? "GAME_OVER" : "GAME_STATE_UPDATE", state: st, players: roomPlayers });
+      else broadcastGameState();
+    }
+
+    if (st.status === "char_select") {
+      const waiting = awayIds.filter(id => !roomPlayers[id].charKey);
+      if (waiting.length === 0) return;
+      waiting.forEach(id => { roomPlayers[id].charKey = (roomPlayers[id].characterChoices || [])[0] || "BART_CASSIDY"; });
+      if (Object.values(roomPlayers).every(p => p.charKey)) startShootoutAfterSelection();
+      else broadcastGameState();
+      return;
+    }
+    if (st.status !== "playing") return;
+
+    // 1. Something the whole table is waiting on
+    const store = st.generalStoreCards && st.generalStoreCards.length > 0 ? (st.generalStoreQueue || [])[0] : null;
+    if (store) {
+      if (isAway(store)) { awayLog(store, "a General Store card was picked for them."); executeGeneralStorePick(store, 0); }
+      return;
+    }
+    if (st.activeDuel) {
+      const who = st.activeDuel.currentTurn;
+      if (isAway(who)) { awayLog(who, "they can't answer the duel."); handleRemoteDuelAction(who, "concede"); }
+      return;
+    }
+    if (st.pendingInterrupt) {
+      const who = st.pendingInterrupt.defenderId;
+      if (who && isAway(who)) { awayLog(who, "they can't dodge the attack."); executeHostDefenseOutcome(who, "take_hit", null); }
+      return;
+    }
+    if (st.pendingDrawChoice) {
+      const who = st.pendingDrawChoice.playerId;
+      const pick = {
+        KIT_CARLSON: { action: "KIT_CARLSON_RETURN", returnIndex: 0 },
+        DUTCH_WILL: { action: "DUTCH_WILL_KEEP", keepIndex: 0 },
+        PEDRO_RAMIREZ: { action: "PEDRO_DECK" },
+        JESSE_JONES: { action: "JESSE_DECK" },
+        PAT_BRENNAN: { action: "PAT_DECK" }
+      }[st.pendingDrawChoice.type];
+      if (who && isAway(who) && pick) executeDrawChoiceAction(who, pick);
+      return;
+    }
+
+    // 2. Whose turn is it?
+    const active = roomPlayers[st.activePlayerId];
+    if (!active) return;
+    const stalled = Date.now() - lastWatchChange > 12000;
+    if (st.attackChain) {
+      // The device that was working through this attack is gone
+      if (stalled) processAttackChainStep();
+    } else if (isAway(active.id)) {
+      if (st.turnPhase !== "play" && !stalled) return;   // their draw phase is still being played out
+      awayLog(active.id, "turn skipped.");
+      isAdvancingTurn = false;
+      botDiscardPhase(active);                           // trims the hand to the limit and passes the turn on
+    } else if (Date.now() - lastWatchChange > 28000 && st.turnPhase !== "play") {   // (a card choice may take 25s)
+      // The device that was starting this turn is gone: start it from here
+      isAdvancingTurn = true;
+      executePhase0Event();
+    } else if (stalled && active.isBot && (!st.botDriver || isAway(st.botDriver))) {
+      clearBotTurnState();
+      st.botDriver = clientId;
+      checkBotTurnTrigger();
+    }
+  }
+  setInterval(watchAwayPlayers, 2000);
+
   // The host lost its state (page reload) and asks for it: exactly one other player answers
   function shouldAnswerHost(requesterId) {
     if (requesterId !== gameState.hostId || !gameState.hostId) return false;
@@ -2357,8 +2498,8 @@
     if (codeDisplay) codeDisplay.innerText = currentRoom;
     updateNetworkStatus("connecting");
 
-    const host = "broker.emqx.io";
-    const port = 8084;
+    const host = "broker.hivemq.com"; // not broker.emqx.io: its two regions often fail to pass messages to each other
+    const port = 8884;
     const path = "/mqtt";
 
     try {
@@ -2379,7 +2520,7 @@
 
         client.connect({
           useSSL: true,
-          timeout: 5,
+          timeout: 15,
           keepAliveInterval: 30,
           cleanSession: false,
           onSuccess: () => {
@@ -2471,7 +2612,7 @@
         seenMsgIds.add(data.msgId);
         if (seenMsgIds.size > 200) seenMsgIds.delete(seenMsgIds.values().next().value);
       }
-      if (data.senderId === clientId) return;
+      if (data.senderId === clientId) { noteEcho(); return; }
       if (data.senderId) lastSeen[data.senderId] = Date.now();
       handleNetworkMessage(data);
     } catch(e) {}
@@ -2540,10 +2681,11 @@
         roomPlayers = missing ? { [clientId]: meCard } : {};
         if (missing) publishMessage({ type: "PLAYER_JOIN", player: myPlayerCard() });
       }
-      if (data.players) Object.assign(roomPlayers, data.players);
+      if (data.players) mergePlayers(data.players);
       if (data.config) { Object.assign(config, data.config); renderExpansionToggles(); }
       if (data.state) {
         gameState = data.state;
+        closeStaleModals();
         if (gameState.status === "playing") {
           syncActiveShootoutUI();
         } else if (gameState.status === "char_select") {
@@ -2561,7 +2703,7 @@
       if (isLateFor(data)) return;
       gameState = data.state;
       roomPlayers = {};
-      Object.assign(roomPlayers, data.players);
+      mergePlayers(data.players);
       switchScreen("gameplay-screen");
       const myPlayer = roomPlayers[clientId];
       if (myPlayer && myPlayer.characterChoices && myPlayer.characterChoices.length > 0 && !myPlayer.charKey) {
@@ -2594,13 +2736,14 @@
     } else if (data.type === "START_GAME") {
       if (isLateFor(data)) return;
       gameState = data.state;
-      Object.assign(roomPlayers, data.players);
+      mergePlayers(data.players);
       syncActiveShootoutUI();
       playSaloonChime();
     } else if (data.type === "GAME_STATE_UPDATE") {
       if (isLateFor(data)) return;
       gameState = data.state;
-      if (data.players) Object.assign(roomPlayers, data.players);
+      if (data.players) mergePlayers(data.players);
+      closeStaleModals();
       syncActiveShootoutUI();
       if (data.sound === "bang") playGunshot();
       else if (data.sound === "dynamite") playDynamite();
@@ -2608,7 +2751,7 @@
     } else if (data.type === "GAME_OVER") {
       if (isLateFor(data)) return;
       gameState = data.state;
-      if (data.players) Object.assign(roomPlayers, data.players);
+      if (data.players) mergePlayers(data.players);
       showGameOverScreen();
     } else if (data.type === "PLAYER_END_TURN") {
       if (isCurrentUserHost()) {
@@ -3570,6 +3713,7 @@
 
     gameState.turnPhase = "play";
     gameState.turnBangCount = 0;
+    gameState.botDriver = active.isBot ? clientId : null;   // only this device plays the bot's turn
     isAdvancingTurn = false;
 
     addActivityLog(`🤠 <strong>${escapeHTML(active.name)}</strong> started Phase 2 (Play).`);
@@ -6417,6 +6561,7 @@
             <span>${escapeHTML(p.name)}</span>
             ${p.isBot ? '<span style="font-size: 0.7rem; color: #888;">(AI)</span>' : ''}
             ${p.isShadow ? '<span style="font-size: 0.7rem; color: #a855f7;">(Shadow)</span>' : ''}
+            ${isAway(p.id) ? '<span style="font-size: 0.7rem; color: #94a3b8;">💤 Away</span>' : ''}
           </div>
           ${p.isAlive ? `<div class="distance-badge ${inRange ? 'in-range' : ''}">Dist: ${dist}</div>` : (p.isShadow ? '<div class="distance-badge" style="border-color:#a855f7;color:#a855f7;">Shadow</div>' : '<div class="distance-badge">Dead</div>')}
         </div>

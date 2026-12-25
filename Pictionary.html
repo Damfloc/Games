@@ -1003,7 +1003,7 @@
         isConnecting = true;
         connectingRoom = currentRoom;
         // Unique MQTT connection id per attempt so a stale session never kicks us off
-        const c = new Paho.MQTT.Client("broker.emqx.io", 8084, "/mqtt", clientId + "_" + Math.random().toString(36).substring(2, 8));
+        const c = new Paho.MQTT.Client("broker.hivemq.com", 8884, "/mqtt", clientId + "_" + Math.random().toString(36).substring(2, 8));
         client = c;
         c.onConnectionLost = (resp) => { if (gen === connectionGen) onConnectionLost(resp); };
         c.onMessageArrived = (msg) => { if (gen === connectionGen) onMessageArrived(msg); };
@@ -1017,7 +1017,7 @@
 
         c.connect({
           useSSL: true,
-          timeout: 5,
+          timeout: 15,
           keepAliveInterval: 30,
           cleanSession: true,
           willMessage: will,

@@ -1435,7 +1435,7 @@
   let lastBroadcastAngle = 90;
 
   /* ==========================================================================
-     4. NETWORKING: MQTT (broker.emqx.io:8084/mqtt)
+     4. NETWORKING: MQTT (broker.hivemq.com:8884/mqtt)
      ========================================================================== */
   function updateNetworkStatus(status) {
     const dot = document.getElementById("network-dot");
@@ -1463,8 +1463,8 @@
     gameState.room = currentRoom;
     updateNetworkStatus("connecting");
 
-    const host = "broker.emqx.io";
-    const port = 8084;
+    const host = "broker.hivemq.com"; // not broker.emqx.io: its two regions often fail to pass messages to each other
+    const port = 8884;
     const path = "/mqtt";
     // Unique connection nonce prevents kicking out other tabs
     const mqttConnId = "wv_" + clientId + "_" + Math.random().toString(36).substring(2, 6);
@@ -1492,7 +1492,7 @@
 
         const connOpts = {
           useSSL: true,
-          timeout: 5,
+          timeout: 15,
           keepAliveInterval: 30,
           cleanSession: true,
           onSuccess: onConnectSuccess,

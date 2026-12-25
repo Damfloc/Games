@@ -1305,8 +1305,8 @@
     if (codeDisplay) codeDisplay.innerText = currentRoom;
     updateNetworkStatus("connecting");
 
-    const host = "broker.emqx.io";
-    const port = 8084;
+    const host = "broker.hivemq.com"; // not broker.emqx.io: its two regions often fail to pass messages to each other
+    const port = 8884;
     const path = "/mqtt";
 
     try {
@@ -1335,7 +1335,7 @@
 
         client.connect({
           useSSL: true,
-          timeout: 5,
+          timeout: 15,
           keepAliveInterval: 15,
           cleanSession: true,
           willMessage: will,
