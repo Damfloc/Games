@@ -782,7 +782,7 @@
        ========================================================================= -->
   <div id="lobby-screen" class="screen active">
     <h1 style="margin-top: 10px;">Imposter</h1>
-    <p class="subtitle">Join a room on your phone! One secret imposter blends in while everyone else receives the famous person.</p>
+    <p class="subtitle">Join a room on your phone! One secret imposter blends in while everyone else sees the secret: a famous person, a food, a place or an animal.</p>
 
     <!-- Join / Create Switcher -->
     <div class="card-box" id="entry-box">
@@ -861,7 +861,7 @@
        ========================================================================= -->
   <div id="reveal-screen" class="screen">
     <div class="card-box-header" style="width: 100%; margin-bottom: 4px;">
-      <span>Round <span id="hud-round-num">1</span> Identity</span>
+      <span>Round <span id="hud-round-num">1</span> Secret</span>
       <span style="color: var(--accent-gold);">Private Card</span>
     </div>
     <p class="subtitle" style="margin-bottom: 12px;">Make sure no one is looking at your phone screen!</p>
@@ -872,7 +872,7 @@
         <!-- Hidden State Contents -->
         <div id="card-hidden-state">
           <div style="font-size: 3.5rem; margin-bottom: 12px;">🔒</div>
-          <h2 style="margin-bottom: 6px;">Tap to Reveal Identity</h2>
+          <h2 style="margin-bottom: 6px;">Tap to Reveal Your Card</h2>
           <p style="font-size: 0.9rem; color: #8e8e93; max-width: 280px; margin: 0 auto 16px;">
             Tap to see your secret role. Tap again to hide it before showing others.
           </p>
@@ -891,7 +891,7 @@
           </div>
 
           <div style="margin-top: 18px; font-size: 0.84rem; color: #a1a1a6; line-height: 1.4;" id="card-instructions">
-            Give subtle clues that prove you know this person without making it too obvious for the Imposter!
+            Give subtle clues that prove you know the secret without making it too obvious for the Imposter!
           </div>
 
           <div class="peek-btn" style="background: rgba(255,255,255,0.15); margin-top: 20px;">🙈 Tap to Hide Again</div>
@@ -949,9 +949,9 @@
         <span>How to Play this Round</span>
       </div>
       <ul style="text-align: left; font-size: 0.88rem; color: #a1a1a6; line-height: 1.6; padding-left: 20px;">
-        <li>Take turns giving <strong>one-word or short hints</strong> about the person.</li>
-        <li><strong>Innocents:</strong> Don't be too specific or the Imposter will guess who it is!</li>
-        <li><strong>Imposter:</strong> Use your clue, listen carefully, and act like you know who it is.</li>
+        <li>Take turns giving <strong>one-word or short hints</strong> about the secret.</li>
+        <li><strong>Innocents:</strong> Don't be too specific or the Imposter will guess it!</li>
+        <li><strong>Imposter:</strong> Use your clue, listen carefully, and act like you know the secret.</li>
       </ul>
     </div>
 
@@ -1005,7 +1005,7 @@
 
     <!-- Final Match Stats & Next Round Actions -->
     <div class="card-box" id="reveal-details-box" style="display: none;">
-      <div class="card-box-header"><span>Secret Identity Unveiled</span></div>
+      <div class="card-box-header"><span>The Secret Unveiled</span></div>
       <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
         <div>
           <div style="font-size: 1.4rem; font-weight: 800;" id="true-person-title">Spider-Man</div>
@@ -1057,7 +1057,7 @@
 </div>
 
 <script>
-  /* The secret people and their hints are in js/imposter-data.js */
+  /* The secrets (people, food, places, animals) and their hints are in js/imposter-data.js */
 
   /* ==========================================================================
      2. AUDIO SYNTHESIZER (Native Web Audio API)
@@ -1433,6 +1433,7 @@
   function publishMessage(payload) {
     if (!client || !isConnected) return;
     if (payload.type === "REQUEST_SYNC" && !gameState.hostId) payload.fresh = true; // we know nothing about this room yet
+    if (payload.type === "ROOM_SYNC") payload.maker = !!madeRoom && madeRoom === currentRoom;
     const msgId = clientId + "_" + Date.now() + "_" + Math.random().toString(36).substring(2, 6);
     payload.senderId = clientId;
     payload.msgId = msgId;
@@ -1505,6 +1506,8 @@
         });
       }
     } else if (data.type === "ROOM_SYNC") {
+      // Two rooms were created with the same code: lowest id keeps hosting, or both would answer each other forever
+      if (data.maker && data.senderId < clientId) madeRoom = null;
       if (madeRoom && madeRoom === currentRoom && gameState.hostId === clientId && gameState.status === "lobby" &&
           data.state && data.state.status === "lobby") {
         // Someone stood in while our phone was asleep: in the lobby the room's creator carries on hosting
@@ -1757,6 +1760,11 @@
     }
   }
 
+  // "person", "food or drink", "place" or "animal"
+  function secretKind() {
+    return (gameState.secretPerson && gameState.secretPerson.kind) || "person";
+  }
+
   function isCurrentUserHost() {
     // Explicit synced hostId (set by creator, adopted by joiners from ROOM_SYNC), with presence failover
     return getEffectiveHostId() === clientId;
@@ -1869,8 +1877,10 @@
   function requestStartGame() {
     initAudio();
     if (!isCurrentUserHost()) return; // host-only
-    if (gameState.status === "lobby" && !confirmSleepers()) return;
+    // Who is here is decided before asking: while the question is open we hear nobody, and everyone would seem gone
     const players = Object.values(roomRoster).filter(p => isPlayerActive(p.id));
+    if (gameState.status === "lobby" && !confirmSleepers()) return;
+    checkSlept();
     if (players.length < MIN_PLAYERS) {
       alert(`At least ${MIN_PLAYERS} players are required to start (currently ${players.length}).`);
       if (gameState.status === "elimination") enterLobbyLocally(true);
@@ -1879,10 +1889,10 @@
 
     // Pick random secret person, avoiding repeats within the session
     if (!Array.isArray(gameState.usedPeople)) gameState.usedPeople = [];
-    let pool = IMPOSTER_PEOPLE_DATABASE.filter(p => !gameState.usedPeople.includes(p.name));
+    let pool = IMPOSTER_SECRETS.filter(p => !gameState.usedPeople.includes(p.name));
     if (pool.length === 0) {
       gameState.usedPeople = [];
-      pool = IMPOSTER_PEOPLE_DATABASE.slice();
+      pool = IMPOSTER_SECRETS.slice();
     }
     const person = pool[Math.floor(Math.random() * pool.length)];
     gameState.usedPeople.push(person.name);
@@ -1973,9 +1983,9 @@
       personName.innerText = gameState.secretPerson.name;
       categoryTag.innerText = `Category: ${gameState.secretPerson.category}`;
       clueBox.className = "clue-callout-box";
-      clueLabel.innerText = "SECRET IDENTITY:";
-      clueContent.innerText = `The secret person is "${gameState.secretPerson.name}".`;
-      instructions.innerText = "Give a subtle clue that proves to others you know this person without making it too obvious for the Imposter!";
+      clueLabel.innerText = `SECRET ${secretKind().toUpperCase()}:`;
+      clueContent.innerText = `The secret ${secretKind()} is "${gameState.secretPerson.name}".`;
+      instructions.innerText = `Give a subtle clue that proves to others you know the secret ${secretKind()} without making it too obvious for the Imposter!`;
     }
 
     // Reset Ready status panel and hide countdown overlay
@@ -2566,7 +2576,7 @@
         icon.innerText = "🏆";
         tag.innerText = "MISSION SUCCESS • INNOCENTS WIN!";
         headline.innerText = `${imposterName} was the IMPOSTER!`;
-        subtext.innerHTML = `Detective victory! You caught <strong>${escapeHTML(imposterName)}</strong>! The secret person was <strong>${escapeHTML(gameState.secretPerson.name)}</strong>.`;
+        subtext.innerHTML = `Detective victory! You caught <strong>${escapeHTML(imposterName)}</strong>! The secret ${secretKind()} was <strong>${escapeHTML(gameState.secretPerson.name)}</strong>.`;
         heroBox.className = "reveal-hero-box innocent-win";
         playSuccessFanfare();
         fireConfetti();
@@ -2575,10 +2585,10 @@
         tag.innerText = "MISSION FAILED • IMPOSTER WINS!";
         headline.innerText = `${imposterName} ESCAPED!`;
         if (isTie) {
-          subtext.innerHTML = `Votes were tied! The real Imposter was <strong>${escapeHTML(imposterName)}</strong> and they slipped away with the win! The secret person was <strong>${escapeHTML(gameState.secretPerson.name)}</strong>.`;
+          subtext.innerHTML = `Votes were tied! The real Imposter was <strong>${escapeHTML(imposterName)}</strong> and they slipped away with the win! The secret ${secretKind()} was <strong>${escapeHTML(gameState.secretPerson.name)}</strong>.`;
         } else {
           const elimName = eliminatedPlayer ? eliminatedPlayer.name : "An innocent agent";
-          subtext.innerHTML = `<strong>${escapeHTML(elimName)}</strong> was innocent! The REAL Imposter was <strong>${escapeHTML(imposterName)}</strong>! The secret person was <strong>${escapeHTML(gameState.secretPerson.name)}</strong>.`;
+          subtext.innerHTML = `<strong>${escapeHTML(elimName)}</strong> was innocent! The REAL Imposter was <strong>${escapeHTML(imposterName)}</strong>! The secret ${secretKind()} was <strong>${escapeHTML(gameState.secretPerson.name)}</strong>.`;
         }
         heroBox.className = "reveal-hero-box imposter-win";
         playImposterAlarm();

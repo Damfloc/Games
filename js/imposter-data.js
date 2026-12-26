@@ -1,12 +1,13 @@
 /**
- * Imposter: the secret people, by category, grouped by the hint the imposter gets.
- * Rule for hints: short, and true of at least three people in the category, so the hint
- * helps the imposter bluff without ever pointing at one person.
+ * Imposter: the secrets (people, food, places, animals), by category, grouped by the hint
+ * the imposter gets.
+ * Rule for hints: short, and true of at least three answers in the category, so the hint
+ * helps the imposter bluff without ever pointing at one answer.
  */
 (function(global) {
   'use strict';
 
-  const PEOPLE = {
+  const SECRETS = {
     "Superheroes & Villains": {
       "Works best at night": ["Batman", "Catwoman", "Daredevil"],
       "Comes from far away": ["Superman", "Thor", "Thanos", "Groot", "Supergirl"],
@@ -81,14 +82,48 @@
       "Takes what isn't theirs": ["Robin Hood", "Goldilocks", "Jack (and the Beanstalk)"],
       "Life changed suddenly": ["Cinderella", "Pinocchio", "Snow White", "The Little Mermaid"],
       "Very powerful": ["Hercules", "Zeus", "King Arthur", "Merlin"]
+    },
+    "Food & Drinks": {
+      "Great for a party": ["Pizza", "Nachos", "Birthday Cake", "Guacamole"],
+      "Can get messy": ["Spaghetti", "Tacos", "Barbecue Ribs", "Hamburger"],
+      "Goes with other things": ["Ketchup", "Rice", "Butter", "Cheese", "French Fries"],
+      "Popular in the morning": ["Pancakes", "Coffee", "Cereal", "Bacon", "Orange Juice", "Croissant"],
+      "Nice on a hot day": ["Ice Cream", "Lemonade", "Watermelon", "Smoothie"],
+      "Nice on a cold day": ["Hot Chocolate", "Ramen", "Chicken Soup", "Chili"],
+      "Not everyone likes it": ["Sushi", "Broccoli", "Olives", "Mushrooms", "Blue Cheese"],
+      "Hard to stop at one": ["Chocolate", "Donuts", "Cookies", "Popcorn", "Potato Chips"]
+    },
+    "Places": {
+      "Full of visitors": ["Paris", "New York City", "Rome", "Las Vegas", "Disneyland", "London"],
+      "Has been there a long time": ["The Pyramids of Egypt", "The Colosseum", "The Great Wall of China", "Stonehenge", "Machu Picchu"],
+      "Dress for the weather": ["Antarctica", "The Sahara Desert", "The North Pole", "Mount Everest", "The Amazon Rainforest"],
+      "Good for relaxing": ["The Beach", "Hawaii", "A Swimming Pool", "A Spa"],
+      "You may have to wait": ["The Airport", "A Hospital", "The Dentist", "The Bank"],
+      "Try to be quiet": ["The Library", "A Museum", "The Movie Theater", "A Church"],
+      "Can get loud": ["A Stadium", "School", "A Playground", "An Amusement Park", "A Bowling Alley"],
+      "Most people never go": ["The Moon", "Area 51", "Atlantis", "The Bermuda Triangle"]
+    },
+    "Animals": {
+      "Could live in your house": ["Dog", "Cat", "Hamster", "Goldfish", "Parrot"],
+      "Better from a distance": ["Lion", "Tiger", "Shark", "Crocodile", "Grizzly Bear"],
+      "Bigger than you": ["Elephant", "Giraffe", "Blue Whale", "Camel", "Gorilla", "Rhinoceros"],
+      "In no hurry": ["Sloth", "Turtle", "Snail", "Koala", "Panda"],
+      "Hard to catch": ["Cheetah", "Rabbit", "Squirrel", "Fox", "Kangaroo"],
+      "Likes the water": ["Penguin", "Dolphin", "Frog", "Otter", "Duck"],
+      "Makes some people nervous": ["Spider", "Snake", "Bat", "Rat", "Scorpion"],
+      "Found on a farm": ["Cow", "Horse", "Chicken", "Sheep", "Pig"],
+      "Easy to recognize": ["Zebra", "Peacock", "Flamingo", "Skunk"]
     }
   };
 
+  // What to call the secret in the game's wording; every other category is a "person"
+  const KINDS = { "Food & Drinks": "food or drink", "Places": "place", "Animals": "animal" };
+
   const list = [];
-  Object.keys(PEOPLE).forEach(category => {
-    Object.keys(PEOPLE[category]).forEach(hint => {
-      PEOPLE[category][hint].forEach(name => list.push({ name, category, clueVague: hint }));
+  Object.keys(SECRETS).forEach(category => {
+    Object.keys(SECRETS[category]).forEach(hint => {
+      SECRETS[category][hint].forEach(name => list.push({ name, category, kind: KINDS[category] || "person", clueVague: hint }));
     });
   });
-  global.IMPOSTER_PEOPLE_DATABASE = list;
+  global.IMPOSTER_SECRETS = list;
 })(typeof window !== 'undefined' ? window : this);
