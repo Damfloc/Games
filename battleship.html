@@ -514,6 +514,9 @@
   ];
   const HEARTBEAT_MS = 5000;
   const STALE_MS = 17000;        // presence timeout: a silent player is dropped from the roster
+  const DROPPED_MS = 8000;       // same, once their connection is known to have dropped
+  const LOBBY_KEEP_MS = 5 * 60 * 1000;   // in the lobby a locked phone keeps its place this long
+  const LOBBY_HOST_MS = 30000;   // ... but a silent host hands over sooner, so the others can start
   const ELIM_MS = 60000;         // absent this long (in a game) => eliminated
   const RECONNECT_GRACE_MS = 10000; // a briefly absent target (reload) gets this long before the shot is cancelled
   const PENDING_RESEND_MS = 4000;
@@ -808,6 +811,7 @@
     if (isConnecting && connectingRoom === newRoom) return;
     if (client && isConnected && client.isConnected() && subscribedTopic === `damfloc/seabattle/${newRoom}`) return;
 
+    if (liveRoom === newRoom) lostTouch();   // reconnecting
     teardownClient();
     currentRoom = newRoom;
     gameState.room = currentRoom;
@@ -827,7 +831,7 @@
         c.onMessageArrived = (msg) => { if (gen === connectionGen) onMessageArrived(msg); };
 
         const will = new Paho.MQTT.Message(JSON.stringify({
-          type: "PLAYER_LEAVE", room: currentRoom, senderId: clientId, playerId: clientId,
+          type: "PLAYER_LEAVE", room: currentRoom, senderId: clientId, playerId: clientId, away: true,
           msgId: `${clientId}_will_${Date.now()}`
         }));
         will.destinationName = roomTopic();
@@ -873,6 +877,7 @@
     setStatusDot(true);
     subscribedTopic = roomTopic();
     client.subscribe(subscribedTopic, { qos: 1 });
+    liveRoom = currentRoom;
 
     const me = myRosterEntry();
     lastSeen[clientId] = Date.now();
@@ -881,7 +886,9 @@
     publishMessage({ type: "REQUEST_SYNC" });
 
     // If no host answers shortly, we are alone in the room: become host.
-    if (!hasSynced && !isHost()) {
+    if (!hasSynced && wasHost) {
+      waitForOtherHost();
+    } else if (!hasSynced && !isHost()) {
       if (syncWaitTimer) clearTimeout(syncWaitTimer);
       syncWaitTimer = setTimeout(() => {
         syncWaitTimer = null;
@@ -911,6 +918,7 @@
   }
 
   function checkAndRestoreConnection() {
+    checkSlept();
     if (!currentRoom || !joined || isConnecting) return;
     if (!isConnected || !client || (typeof client.isConnected === "function" && !client.isConnected())) {
       connectToRoom(currentRoom);
@@ -925,21 +933,72 @@
   });
   window.addEventListener("focus", checkAndRestoreConnection);
   window.addEventListener("pageshow", checkAndRestoreConnection);
-  window.addEventListener("pagehide", () => {
+  window.addEventListener("pagehide", (e) => {
     // A reload keeps the room in sessionStorage, so we rejoin as the same player.
-    if (isConnected && joined) publishMessage({ type: "PLAYER_LEAVE", playerId: clientId });
+    if (isConnected && joined) publishMessage({ type: "PLAYER_LEAVE", playerId: clientId, away: !!(e && e.persisted) });
   });
 
   // Heartbeat + stale-player pruning
   let hbCount = 0;
   setInterval(() => {
+    checkSlept();
     if (!currentRoom || !isConnected || !joined) return;
+    try { sessionStorage.setItem("seabattle_me", JSON.stringify({ room: currentRoom, me: myRosterEntry() })); } catch (e) {}   // my team / spectator choice survives a reload
     lastSeen[clientId] = Date.now();
     publishMessage({ type: "HEARTBEAT", player: myRosterEntry(), hostId: isHost() ? clientId : undefined });
     pruneStalePlayers();
     hbCount++;
     if (hbCount % 3 === 0) sendTeamFleet();
   }, HEARTBEAT_MS);
+
+  /* ---- Locked phones ----
+     A phone that locks goes silent and loses its connection. In the lobby it keeps its place (shown as
+     away); in a game it counts as gone until it is back. The phone itself, on waking, must not believe
+     that everybody else left, nor that it is still host. */
+  const dropped = {};          // id -> true: their connection broke and we have not heard from them since
+  let liveRoom = null;         // the room we have been connected to at least once
+  let wasHost = false;         // we hosted before losing touch
+  let quietKey = "";
+  let madeRoom = null;         // the room this device created: in the lobby its host place is kept for it
+  function madeThisRoom() { return !!currentRoom && madeRoom === currentRoom; }
+
+  function silence(id) { return id === clientId ? 0 : Date.now() - (lastSeen[id] || 0); }
+  function isQuiet(id) { return silence(id) > (dropped[id] ? DROPPED_MS : STALE_MS); }
+  function awayTag(id) { return isQuiet(id) ? `<span class="tag" style="background:rgba(255,255,255,.12);color:#c7c7cc">💤 Away</span>` : ""; }
+  function hostMissing() {
+    if (!hostId || !roomRoster[hostId]) return true;
+    return gameState.status === "lobby" && silence(hostId) > LOBBY_HOST_MS;
+  }
+
+  // We were asleep or offline: give everyone a fresh start, and check whether somebody took over hosting
+  function lostTouch() {
+    const now = Date.now();
+    Object.keys(roomRoster).forEach(id => { lastSeen[id] = now; delete dropped[id]; });
+    quietKey = "?";
+    if (!isHost() || !currentRoom || !joined) return;
+    wasHost = true;
+    hostId = null;
+    hasSynced = false;
+    waitForOtherHost();
+    publishMessage({ type: "REQUEST_SYNC" });
+  }
+  const checkSlept = watchSleep(lostTouch);
+
+  function waitForOtherHost() {
+    if (syncWaitTimer) clearTimeout(syncWaitTimer);
+    syncWaitTimer = setTimeout(takeHostBack, 3000);
+  }
+  function takeHostBack() {
+    syncWaitTimer = null;
+    if (hasSynced || !wasHost || !joined) return;
+    if (!isConnected) return;   // reconnecting starts the wait again
+    wasHost = false;
+    if (hostId && hostId !== clientId && roomRoster[hostId]) return;
+    hostId = clientId;
+    hasSynced = true;
+    broadcastState(null);
+    renderAll();
+  }
 
   function removePlayer(id) {
     if (!id || id === clientId || !roomRoster[id]) return false;
@@ -951,18 +1010,21 @@
   function pruneStalePlayers() {
     const now = Date.now();
     let changed = false;
+    const lobby = gameState.status === "lobby";
     Object.keys(roomRoster).forEach(id => {
       if (id === clientId) return;
       if (!lastSeen[id]) lastSeen[id] = now;
-      if (now - lastSeen[id] > STALE_MS) changed = removePlayer(id) || changed;
+      if (lobby ? silence(id) > LOBBY_KEEP_MS : isQuiet(id)) changed = removePlayer(id) || changed;
     });
-    if (changed) onRosterChanged();
+    const key = Object.keys(roomRoster).filter(isQuiet).join();
+    if (key !== quietKey) { quietKey = key; changed = true; }   // refresh the "away" tags
+    if (changed || (hasSynced && hostMissing())) onRosterChanged();
   }
 
   function electHostIfNeeded() {
-    if (hostId && roomRoster[hostId]) return;
+    if (!hostMissing()) return;
     if (!hasSynced) return;
-    const ids = Object.keys(roomRoster).sort();
+    const ids = Object.keys(roomRoster).filter(id => !isQuiet(id)).sort();
     hostId = ids[0] || clientId;
     if (isHost()) {
       // Take over: our copy of the game state (turn, markers, pending shot) is already current.
@@ -990,8 +1052,11 @@
     if (hostRev.id !== data.senderId || hostRev.rev !== data.rev) publishMessage({ type: "REQUEST_SYNC" });
   }
 
+  let roomKnown = null;   // the room we already have real state for
   function publishMessage(payload) {
-    if (payload.type === "STATE") payload.rev = ++sentRev;
+    if (hasSynced) roomKnown = currentRoom;
+    if (payload.type === "REQUEST_SYNC" && roomKnown !== currentRoom) payload.fresh = true;
+    if (payload.type === "STATE") { payload.rev = ++sentRev; payload.maker = madeThisRoom(); }
     else if (payload.type === "HEARTBEAT" && isHost()) payload.rev = sentRev;
     if (!client || !isConnected) return;
     try {
@@ -1006,6 +1071,7 @@
   }
 
   function onMessageArrived(message) {
+    checkSlept();
     try {
       handleNetworkMessage(JSON.parse(message.payloadString));
     } catch (e) {}
@@ -1485,6 +1551,7 @@
   function applyHostState(data) {
     hostId = data.hostId;
     hasSynced = true;
+    wasHost = false;
     if (syncWaitTimer) { clearTimeout(syncWaitTimer); syncWaitTimer = null; }
 
     // Roster: host's list replaces ours; our own entry keeps our name and takes team/spectator from the host.
@@ -1535,7 +1602,11 @@
     }
 
     if (data.senderId === clientId) return; // ignore self-echo
-    if (data.senderId) lastSeen[data.senderId] = Date.now();
+    if (data.senderId && data.type !== "PLAYER_LEAVE") {
+      if (isQuiet(data.senderId)) quietKey = "?";   // they are back: redraw their "away" tag at the next heartbeat
+      lastSeen[data.senderId] = Date.now();
+      delete dropped[data.senderId];
+    }
 
     const upsertPeer = (p) => {
       if (!p || !p.id || p.id === clientId || p.id !== data.senderId) return false;
@@ -1551,10 +1622,28 @@
     };
 
     if (data.type === "REQUEST_SYNC") {
+      // Our host reloaded and lost everything: someone who still has the room takes over
+      if (data.fresh && data.senderId === hostId && hasSynced && removePlayer(hostId)) onRosterChanged();
       if (isHost()) broadcastState(null);
     } else if (data.type === "STATE") {
       if (data.senderId !== data.hostId) return;
       noteHostRev(data);
+      if (gameState.status === "lobby" && data.state && data.state.status === "lobby") {
+        // In the lobby the room's creator always hosts; whoever stood in while their phone was asleep gives way
+        if (madeThisRoom() && !hasSynced && wasHost) {
+          Object.keys(data.roster || {}).forEach(id => {
+            if (id === clientId || !data.roster[id]) return;
+            roomRoster[id] = data.roster[id];
+            if (!lastSeen[id]) lastSeen[id] = Date.now();
+          });
+          if (syncWaitTimer) clearTimeout(syncWaitTimer);
+          hostId = null;
+          takeHostBack();
+          return;
+        }
+        if (isHost() && madeThisRoom()) { broadcastState(null); return; }
+        if (isHost() && data.maker) { applyHostState(data); return; }
+      }
       if (isHost() && data.hostId !== clientId) {
         // Two hosts (e.g. after a split): lowest id wins
         if (data.hostId < clientId) applyHostState(data);
@@ -1575,7 +1664,10 @@
       }
       if (data.hostId && !hostId) hostId = data.hostId;
     } else if (data.type === "PLAYER_LEAVE") {
-      if (data.playerId === data.senderId && removePlayer(data.playerId)) onRosterChanged();
+      if (data.playerId !== data.senderId) return;
+      // A dropped connection (locked phone) is not goodbye; this may even be about a connection they already replaced
+      if (data.away) dropped[data.playerId] = true;
+      else if (removePlayer(data.playerId)) onRosterChanged();
     } else if (data.type === "ACTION") {
       if (isHost()) hostHandleAction(data.senderId, data.action);
     } else if (data.type === "SHOT_PENDING") {
@@ -1795,6 +1887,7 @@
       if (p.id === hostId) r += `<span class="tag host">Host</span>`;
       if (me) r += `<span class="tag you">You</span>`;
       if (p.spectator) r += `<span class="tag spec">Spectator</span>`;
+      r += awayTag(p.id);
       r += `</div><div class="pill-row">`;
       if (st.mode === "teams" && !p.spectator) {
         if (me) {
@@ -2419,6 +2512,7 @@
     try { localStorage.setItem("seabattle_player_name", playerName); } catch (e) {}
     resetForRoom(code);
     joined = true;
+    if (creator) madeRoom = code;
     try { sessionStorage.setItem("seabattle_session", JSON.stringify({ room: code, name: playerName })); } catch (e) {}
     if (creator) { hostId = clientId; hasSynced = true; }
     myRosterEntry();
@@ -2429,6 +2523,7 @@
   }
 
   function resetForRoom(code) {
+    wasHost = false; liveRoom = null;
     teardownClient();
     currentRoom = code;
     roomRoster = {};
@@ -2464,6 +2559,7 @@
   function leaveRoom() {
     if (isConnected) publishMessage({ type: "PLAYER_LEAVE", playerId: clientId });
     joined = false;
+    wasHost = false; liveRoom = null;
     teardownClient();
     currentRoom = null;
     roomRoster = {};
@@ -2503,6 +2599,14 @@
     if (saved && saved.room && saved.name && (!roomParam || roomParam.trim().toUpperCase() === saved.room)) {
       if (nameInput) nameInput.value = saved.name;
       enterRoom(saved.room, false);
+      try {
+        const sv = JSON.parse(sessionStorage.getItem("seabattle_me") || "null");
+        if (sv && sv.room === saved.room && sv.me) {
+          const mine = myRosterEntry();
+          mine.spectator = !!sv.me.spectator;
+          mine.team = sv.me.team || "";
+        }
+      } catch (e) {}
       return;
     }
 

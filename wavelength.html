@@ -1375,12 +1375,18 @@
     sessionId = "wv_" + Math.random().toString(36).substring(2, 9);
     try { sessionStorage.setItem("party_wavelength_session_id", sessionId); } catch(e) {}
   }
-  // Per-load suffix so duplicated tabs (which copy sessionStorage) never share an in-game id
-  let clientId = sessionId + "_" + Math.random().toString(36).substring(2, 6);
+  // Stays the same across a reload, so a phone that reloads after being locked is still the same player
+  let clientId = sessionId;
 
   // Presence tracking (heartbeats / last-will LEAVE)
   const HEARTBEAT_MS = 5000;
   const STALE_MS = 16000;
+  const DROPPED_MS = 8000;               // same, once their connection is known to have dropped
+  const LOBBY_KEEP_MS = 5 * 60 * 1000;   // in the lobby a locked phone keeps its place this long
+  const LOBBY_HOST_MS = 30000;           // ... but a silent host hands over sooner, so the others can start
+  const dropped = {};   // { [id]: true } their connection broke and we have not heard from them since
+  let liveRoom = "";    // the room we have been connected to at least once
+  let wasHost = false;  // we hosted a match before losing touch
   let lastSeen = {}; // { [id]: timestamp }
   let presenceTimer = null;
   let awaitingHostSync = false; // joiner waits for host state before assuming host
@@ -1461,7 +1467,13 @@
     initAudio();
     currentRoom = roomCode.toUpperCase().trim();
     gameState.room = currentRoom;
+    if (liveRoom === currentRoom) lostTouch(); // reconnecting
     updateNetworkStatus("connecting");
+    try {
+      sessionStorage.setItem("party_wavelength_room", currentRoom);
+      sessionStorage.setItem("party_wavelength_name", playerName);
+      sessionStorage.setItem("party_wavelength_avatar", selectedAvatar);
+    } catch(e) {}
 
     const host = "broker.hivemq.com"; // not broker.emqx.io: its two regions often fail to pass messages to each other
     const port = 8884;
@@ -1485,7 +1497,7 @@
 
         let will = null;
         try {
-          will = new Paho.MQTT.Message(JSON.stringify({ type: "LEAVE", senderId: clientId, playerId: clientId }));
+          will = new Paho.MQTT.Message(JSON.stringify({ type: "LEAVE", senderId: clientId, playerId: clientId, away: true }));
           will.destinationName = `games/wavelength/${currentRoom}`;
           will.qos = 1;
         } catch(e) { will = null; }
@@ -1511,6 +1523,7 @@
     updateNetworkStatus("connected");
     const topic = `games/wavelength/${currentRoom}`;
     client.subscribe(topic, { qos: 1 });
+    liveRoom = currentRoom;
 
     // Announce player joining
     publishMessage({
@@ -1526,30 +1539,55 @@
 
     // Request authoritative state from host if joining an existing room
     publishMessage({
-      type: "REQUEST_SYNC"
+      type: "REQUEST_SYNC",
+      fresh: awaitingHostSync && !wasHost
     });
 
-    // Joiner: if no host answers in time, elect a host deterministically
-    if (awaitingHostSync) {
-      clearTimeout(hostSyncTimer);
-      hostSyncTimer = setTimeout(() => {
-        if (!awaitingHostSync) return;
-        awaitingHostSync = false;
-        gameState.hostId = electHost();
-        provisionalHost = gameState.hostId === clientId;
-        syncSettingsPillsToState();
-        renderLobbyRoster();
-      }, 4000);
-    }
+    if (awaitingHostSync) waitForHost();
 
     startPresence();
   }
 
+  // If no host answers in time, elect one deterministically (or carry on hosting, if that was us)
+  function waitForHost() {
+    clearTimeout(hostSyncTimer);
+    hostSyncTimer = setTimeout(() => {
+      if (!awaitingHostSync || !isConnected) return;
+      awaitingHostSync = false;
+      gameState.hostId = wasHost ? clientId : electHost();
+      provisionalHost = !wasHost && gameState.hostId === clientId;
+      wasHost = false;
+      syncSettingsPillsToState();
+      renderLobbyRoster();
+    }, 4000);
+  }
+
+  function silence(id) { return id === clientId || isSoloPassAndPlay || !lastSeen[id] ? 0 : Date.now() - lastSeen[id]; }
+  function isQuiet(id) { return silence(id) > (dropped[id] ? DROPPED_MS : STALE_MS); }
+
+  // We were asleep or offline and heard nobody: that doesn't mean they all left
+  function lostTouch() {
+    Object.keys(lastSeen).forEach(id => { lastSeen[id] = Date.now(); delete dropped[id]; });
+    if (isSoloPassAndPlay || !currentRoom || gameState.status === "lobby" || gameState.hostId !== clientId) return;
+    // Mid-match someone else will have taken over with newer state: ask before hosting again
+    wasHost = true;
+    gameState.hostId = "";
+    awaitingHostSync = true;
+    if (isConnected) { publishMessage({ type: "REQUEST_SYNC" }); waitForHost(); }
+  }
+  const checkSlept = watchSleep(lostTouch);
+
+  function handOverHost() {
+    gameState.hostId = electHost();
+    if (gameState.status === "lobby" && gameState.hostId === clientId) provisionalHost = true;
+    syncSettingsPillsToState();
+  }
+
   // Deterministic host choice: earliest remaining player in playerOrder, else lowest id
   function electHost() {
-    const order = (gameState.playerOrder || []).filter(id => roomPlayers[id]);
+    const order = (gameState.playerOrder || []).filter(id => roomPlayers[id] && !isQuiet(id));
     if (order.length > 0) return order[0];
-    const ids = Object.keys(roomPlayers).sort();
+    const ids = Object.keys(roomPlayers).filter(id => !isQuiet(id)).sort();
     return ids[0] || clientId;
   }
 
@@ -1564,13 +1602,19 @@
     clearInterval(presenceTimer);
     presenceTimer = setInterval(() => {
       if (!currentRoom || isSoloPassAndPlay) return;
+      checkSlept();
+      if (!isConnected) return;
       sendHeartbeat();
       const now = Date.now();
       Object.keys(roomPlayers).forEach(id => {
         if (id === clientId) return;
         if (!lastSeen[id]) { lastSeen[id] = now; return; }
-        if (now - lastSeen[id] > STALE_MS) removePlayer(id);
+        if (gameState.status === "lobby" ? silence(id) > LOBBY_KEEP_MS : isQuiet(id)) removePlayer(id);
       });
+      if (gameState.status === "lobby") {
+        if (gameState.hostId && silence(gameState.hostId) > LOBBY_HOST_MS) handOverHost();
+        renderLobbyRoster(); // keeps the "away" tags current
+      }
     }, HEARTBEAT_MS);
   }
 
@@ -1616,6 +1660,7 @@
   // Coming back to the tab / unlocking the phone: reconnect or catch up right away
   function checkAndRestoreConnection() {
     if (!currentRoom || isSoloPassAndPlay) return;
+    checkSlept();
     if (!client || !isConnected) scheduleReconnect(300);
     else sendHeartbeat();
   }
@@ -1623,6 +1668,9 @@
     if (document.visibilityState === "visible") checkAndRestoreConnection();
   });
   window.addEventListener("pageshow", checkAndRestoreConnection);
+  window.addEventListener("pagehide", (e) => {
+    if (currentRoom && !isSoloPassAndPlay) publishMessage({ type: "LEAVE", playerId: clientId, away: !!(e && e.persisted) });
+  });
 
   function onConnectionLost(response) {
     console.warn("MQTT connection lost:", response);
@@ -1651,6 +1699,7 @@
   }
 
   function onMessageArrived(message) {
+    checkSlept();
     try {
       const data = JSON.parse(message.payloadString);
       handleIncomingMessage(data);
@@ -1667,7 +1716,7 @@
       return;
     }
 
-    if (data.senderId && data.type !== "LEAVE") lastSeen[data.senderId] = Date.now();
+    if (data.senderId && data.type !== "LEAVE") { lastSeen[data.senderId] = Date.now(); delete dropped[data.senderId]; }
 
     // The real host is back: hand hosting back to them
     if (provisionalHost && gameState.status === "lobby" && data.player && data.player.isHost &&
@@ -1681,7 +1730,8 @@
     }
 
     if (data.type === "LEAVE") {
-      removePlayer(data.senderId);
+      if (data.away) dropped[data.senderId] = true; // may even be about a connection they already replaced
+      else removePlayer(data.senderId);
     } else if (data.type === "HEARTBEAT") {
       if (data.player && data.player.id === data.senderId && !roomPlayers[data.senderId]) {
         // We missed their PLAYER_JOIN: handle it now (the host also re-syncs everyone)
@@ -1692,6 +1742,8 @@
         publishMessage({ type: "REQUEST_SYNC" });
       }
     } else if (data.type === "REQUEST_SYNC") {
+      // Our host reloaded and lost everything: someone who still has the room takes over
+      if (data.fresh && data.senderId === gameState.hostId && !awaitingHostSync) removePlayer(data.senderId);
       if (isCurrentUserHost()) {
         publishMessage({
           type: "SYNC_ROOM_STATE",
@@ -1733,6 +1785,7 @@
           publishMessage({ type: "PLAYER_JOIN", player: { ...roomPlayers[clientId], isHost: false } });
         }
         awaitingHostSync = false;
+        wasHost = false;
         clearTimeout(hostSyncTimer);
         gameState = data.gameState;
         if (data.players) Object.assign(roomPlayers, data.players);
@@ -2095,6 +2148,9 @@
     }
     isConnected = false;
     currentRoom = "";
+    liveRoom = "";
+    wasHost = false;
+    try { sessionStorage.removeItem("party_wavelength_room"); } catch(e) {}
     gameState.status = "lobby";
     document.getElementById("entry-box").style.display = "block";
     document.getElementById("room-dashboard").style.display = "none";
@@ -2142,6 +2198,7 @@
           <span class="roster-name">${escapeHTML(p.name)}</span>
         </div>
         <div style="display: flex; gap: 6px; align-items: center;">
+          ${isQuiet(p.id) ? '<span class="roster-tag">💤 AWAY</span>' : ''}
           ${isHostP ? '<span class="roster-tag">👑 HOST</span>' : ''}
           ${isYou ? '<span class="roster-tag" style="background: rgba(0, 242, 254, 0.15); color: var(--cyan-glow); border-color: rgba(0, 242, 254, 0.3);">YOU</span>' : ''}
         </div>
@@ -3802,6 +3859,10 @@
     initLobbyUI();
     renderTicks();
     setupDialInteraction();
+    rejoinRoom("party_wavelength_room", () => {
+      try { selectedAvatar = sessionStorage.getItem("party_wavelength_avatar") || selectedAvatar; } catch(e) {}
+      joinOnlineRoom();
+    });
   });
 </script>
 </body>

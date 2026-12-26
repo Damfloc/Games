@@ -2293,6 +2293,7 @@
 
   const HEARTBEAT_MS = 5000;
   const PRESENCE_TIMEOUT_MS = 20000;
+  const LOBBY_KEEP_MS = 5 * 60 * 1000;   // in the lobby a locked phone keeps its place this long
   const lastSeen = {};      // playerId -> last time we heard from them
   let lateJoiners = {};     // host: people who arrived mid-match; they join at the rematch
 
@@ -2301,11 +2302,22 @@
     return { id: clientId, name: playerName || me.name, avatar: me.avatar || getPlayerAvatar(playerName), isHost: isRoomHost(), isBot: false, hand: [], inPlay: [] };
   }
 
+  function isQuiet(id) {
+    const p = roomPlayers[id];
+    return !isSoloMode && !!p && !p.isBot && id !== clientId && !!lastSeen[id] && Date.now() - lastSeen[id] > PRESENCE_TIMEOUT_MS;
+  }
+
+  // We were asleep or offline and heard nobody: that doesn't mean they all left
+  function lostTouch() { Object.keys(lastSeen).forEach(id => { lastSeen[id] = Date.now(); }); }
+  const checkSlept = watchSleep(lostTouch);
+  let liveRoom = null;      // the room we have been connected to at least once
+
   function sendRoomSync() {
     publishMessage({ type: "ROOM_SYNC", players: roomPlayers, state: gameState, config: config });
   }
 
   setInterval(() => {
+    checkSlept();
     if (isSoloMode || !isConnected || !currentRoom) return;
     publishMessage({ type: "HEARTBEAT", player: myPlayerCard(), status: gameState.status, seq: gameState.seq || 0 });
     if (isRoomHost() && gameState.status === "lobby") {
@@ -2313,10 +2325,11 @@
       Object.keys(roomPlayers).forEach(id => {
         if (id === clientId || roomPlayers[id].isBot) return;
         if (!lastSeen[id]) lastSeen[id] = Date.now();
-        else if (Date.now() - lastSeen[id] > PRESENCE_TIMEOUT_MS) { delete roomPlayers[id]; delete lastSeen[id]; changed = true; }
+        else if (Date.now() - lastSeen[id] > LOBBY_KEEP_MS) { delete roomPlayers[id]; delete lastSeen[id]; changed = true; }
       });
-      if (changed) { renderLobbyRoster(); sendRoomSync(); }
+      if (changed) sendRoomSync();
     }
+    if (gameState.status === "lobby" && roomPlayers[clientId]) renderLobbyRoster();   // keeps the "away" tags current
   }, HEARTBEAT_MS);
 
   /* ---- Players who leave mid-match ----
@@ -2487,10 +2500,12 @@
   function connectToRoom(code) {
     initAudio();
     currentRoom = code.toUpperCase().trim();
+    if (liveRoom === currentRoom) lostTouch();   // reconnecting
     gameState.room = currentRoom;
 
     try {
       sessionStorage.setItem("party_bang_room", currentRoom);
+      sessionStorage.setItem("party_bang_name", playerName);
       if (playerName) localStorage.setItem("party_games_player_name", playerName);
     } catch(e) {}
 
@@ -2529,6 +2544,7 @@
             const topic = `partygames/bang/${currentRoom}`;
             roomTopic = topic;
             client.subscribe(topic, { qos: 1 });
+            liveRoom = currentRoom;
 
             if (roomPlayers[clientId]) {
               publishMessage({ type: "PLAYER_JOIN", player: myPlayerCard() });
@@ -2563,6 +2579,7 @@
 
   function checkAndRestoreConnection() {
     if (isSoloMode || !currentRoom) return;
+    checkSlept();
     if (!client || !isConnected) {
       if (reconnectTimer) clearTimeout(reconnectTimer);
       reconnectTimer = setTimeout(() => {
@@ -2579,6 +2596,9 @@
   });
   window.addEventListener("focus", checkAndRestoreConnection);
   window.addEventListener("pageshow", checkAndRestoreConnection);
+  window.addEventListener("pagehide", (e) => {
+    if (!isSoloMode && !(e && e.persisted)) publishMessage({ type: "PLAYER_LEAVE" });
+  });
 
   const seenMsgIds = new Set();
   function publishMessage(payload) {
@@ -2602,6 +2622,7 @@
   }
 
   function onMessageArrived(message) {
+    checkSlept();
     try {
       // Ignore messages still queued by the broker from a room we were in earlier
       if (message.destinationName !== `partygames/bang/${currentRoom}`) return;
@@ -2631,6 +2652,14 @@
         publishMessage({ type: "REQUEST_SYNC", from: data.senderId });
       } else if (p.isHost && data.status !== "lobby" && gameState.status === "lobby") {
         publishMessage({ type: "REQUEST_SYNC" });
+      }
+    } else if (data.type === "PLAYER_LEAVE") {
+      // Closed the page. In a match their seat stays (they are skipped while away, and may come back)
+      if (gameState.status === "lobby" && isRoomHost() && roomPlayers[data.senderId]) {
+        delete roomPlayers[data.senderId];
+        delete lastSeen[data.senderId];
+        renderLobbyRoster();
+        sendRoomSync();
       }
     } else if (data.type === "PLAYER_JOIN") {
       if (data.player && data.player.id) {
@@ -2998,7 +3027,7 @@
       card.innerHTML = `
         <div class="roster-avatar">${p.avatar}</div>
         <div class="roster-name">${escapeHTML(p.name)}</div>
-        <div class="roster-badge">${isHost ? '⭐ Host' : (p.isBot ? '🤖 AI Bot' : (isMe ? 'You' : 'Player'))}</div>
+        <div class="roster-badge">${isHost ? '⭐ Host' : (p.isBot ? '🤖 AI Bot' : (isMe ? 'You' : 'Player'))}${isQuiet(p.id) ? ' • 💤 Away' : ''}</div>
       `;
       grid.appendChild(card);
     });
@@ -8553,6 +8582,8 @@
       codeInput.value = roomParam.trim().toUpperCase();
       if (nameInput) setTimeout(() => nameInput.focus(), 200);
     }
+
+    rejoinRoom("party_bang_room", joinRoomByInput);
   });
 </script>
 </body>

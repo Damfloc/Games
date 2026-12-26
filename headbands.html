@@ -1490,17 +1490,40 @@
   /* Presence tracking (heartbeat + last will) */
   const HEARTBEAT_MS = 5000;
   const PRESENCE_TIMEOUT_MS = 16000;
+  const DROPPED_MS = 8000;               // same, once their connection is known to have dropped
+  const LOBBY_KEEP_MS = 5 * 60 * 1000;   // in the lobby a locked phone keeps its place this long
+  const LOBBY_HOST_MS = 30000;           // ... but a silent host hands over sooner, so the others can start
+  const dropped = {}; // { [playerId]: true } their connection broke and we have not heard from them since
   const lastSeen = {}; // { [playerId]: timestamp }
   let heartbeatInterval = null;
 
   function markSeen(id) {
-    if (id) lastSeen[id] = Date.now();
+    if (id) { lastSeen[id] = Date.now(); delete dropped[id]; }
   }
 
   function isPlayerActive(id) {
     if (!id) return false;
     if (id === clientId) return true;
-    return !!lastSeen[id] && (Date.now() - lastSeen[id]) < PRESENCE_TIMEOUT_MS;
+    return !!lastSeen[id] && (Date.now() - lastSeen[id]) < (dropped[id] ? DROPPED_MS : PRESENCE_TIMEOUT_MS);
+  }
+
+  // Shown in the lobby: active players, plus people whose phone is locked
+  function isInLobby(id) {
+    return isPlayerActive(id) || (!!lastSeen[id] && Date.now() - lastSeen[id] < LOBBY_KEEP_MS);
+  }
+
+  // We were asleep or offline and heard nobody: that doesn't mean they all left
+  function lostTouch() {
+    Object.keys(lastSeen).forEach(markSeen);
+  }
+  const checkSlept = watchSleep(lostTouch);
+  let liveRoom = null; // the room we have been connected to at least once
+  let madeRoom = null; // the room this device created: in the lobby its host place is kept for it
+
+  // Ask before starting without people whose phone is asleep
+  function confirmSleepers() {
+    const names = Object.values(roomRoster).filter(p => !isPlayerActive(p.id) && isInLobby(p.id)).map(p => p.name);
+    return !names.length || confirm(`${names.join(", ")} ${names.length > 1 ? "are" : "is"} away (phone locked?) and won't be in this round. Start anyway?`);
   }
 
   function getActivePlayerIds() {
@@ -1511,6 +1534,7 @@
   function getEffectiveHostId() {
     if (!gameState.hostId) return null;
     if (isPlayerActive(gameState.hostId)) return gameState.hostId;
+    if (gameState.status === "lobby" && lastSeen[gameState.hostId] && Date.now() - lastSeen[gameState.hostId] < LOBBY_HOST_MS) return gameState.hostId;
     const active = getActivePlayerIds().sort();
     return active.length > 0 ? active[0] : null;
   }
@@ -1556,6 +1580,7 @@
   }
 
   function presenceTick() {
+    checkSlept();
     if (!isConnected) return;
     publishMessage({
       type: "HEARTBEAT",
@@ -1596,10 +1621,12 @@
   function connectToRoom(roomCode) {
     initAudio();
     currentRoom = roomCode.toUpperCase().trim();
+    if (liveRoom === currentRoom) lostTouch(); // reconnecting
     gameState.room = currentRoom;
 
     try {
       sessionStorage.setItem("party_headbands_room", currentRoom);
+      sessionStorage.setItem("party_headbands_name", playerName);
       if (playerName) localStorage.setItem("party_games_player_name", playerName);
     } catch(e) {}
 
@@ -1633,6 +1660,7 @@
         try {
           willMessage = new Paho.MQTT.Message(JSON.stringify({
             type: "PLAYER_LEAVE",
+            away: true, // connection dropped (locked phone), not a goodbye
             playerId: clientId,
             senderId: clientId,
             msgId: clientId + "_will_" + Math.random().toString(36).substring(2, 8)
@@ -1665,6 +1693,7 @@
 
     const topic = `games/headbands/${currentRoom}`;
     client.subscribe(topic, { qos: 1 });
+    liveRoom = currentRoom;
 
     publishMessage({
       type: "PLAYER_JOIN",
@@ -1710,6 +1739,7 @@
 
   function checkAndRestoreConnection() {
     if (!currentRoom) return;
+    checkSlept();
     if (!client || !isConnected) {
       if (reconnectTimer) clearTimeout(reconnectTimer);
       reconnectTimer = setTimeout(() => connectToRoom(currentRoom), 300);
@@ -1726,9 +1756,13 @@
   });
   window.addEventListener("focus", checkAndRestoreConnection);
   window.addEventListener("pageshow", checkAndRestoreConnection);
+  window.addEventListener("pagehide", (e) => {
+    try { publishMessage({ type: "PLAYER_LEAVE", playerId: clientId, away: !!(e && e.persisted) }); } catch (err) {}
+  });
 
   function publishMessage(payload) {
     if (!client || !isConnected) return;
+    if (payload.type === "REQUEST_SYNC" && !gameState.hostId) payload.fresh = true; // we know nothing about this room yet
     const msgId = clientId + "_" + Date.now() + "_" + Math.random().toString(36).substring(2, 6);
     payload.senderId = clientId;
     payload.msgId = msgId;
@@ -1740,6 +1774,7 @@
   }
 
   function onMessageArrived(message) {
+    checkSlept();
     try {
       const data = JSON.parse(message.payloadString);
       if (data.msgId) {
@@ -1761,7 +1796,7 @@
     if (data.type !== "PLAYER_LEAVE") markSeen(data.senderId);
 
     if (data.type === "HEARTBEAT") {
-      if (!gameState.hostId && data.hostId) gameState.hostId = data.hostId;
+      if (!gameState.hostId && data.hostId && data.hostId !== clientId) gameState.hostId = data.hostId;
       // If the host is in a different phase/round than us, we missed something: resync
       if (isFromHost(data) && (data.status !== gameState.status || data.roundNumber !== gameState.roundNumber ||
           (data.speakerIndex !== undefined && data.speakerIndex !== gameState.speakerIndex))) {
@@ -1776,9 +1811,17 @@
         }
       }
     } else if (data.type === "PLAYER_LEAVE") {
-      if (data.playerId === data.senderId) delete lastSeen[data.playerId];
+      if (data.playerId !== data.senderId) return;
+      if (data.away) { dropped[data.playerId] = true; return; } // may even be about a connection they already replaced
+      delete lastSeen[data.playerId];
       presenceTick();
     } else if (data.type === "REQUEST_SYNC") {
+      // Our host reloaded and lost everything: someone who still has the room takes over
+      if (data.fresh && data.senderId === gameState.hostId) {
+        delete lastSeen[data.senderId];
+        presenceTick();
+        markSeen(data.senderId);
+      }
       if (isCurrentUserHost()) {
         publishMessage({
           type: "ROOM_SYNC",
@@ -1787,6 +1830,16 @@
         });
       }
     } else if (data.type === "ROOM_SYNC") {
+      if (madeRoom && madeRoom === currentRoom && gameState.hostId === clientId && gameState.status === "lobby" &&
+          data.state && data.state.status === "lobby") {
+        // Someone stood in while our phone was asleep: in the lobby the room's creator carries on hosting
+        Object.keys(data.roster || {}).forEach(id => {
+          if (id !== clientId && !roomRoster[id]) { roomRoster[id] = data.roster[id]; markSeen(id); }
+        });
+        publishMessage({ type: "ROOM_SYNC", roster: roomRoster, state: gameState });
+        renderRosterUI();
+        return;
+      }
       // Accept sync only from the host (or adopt host if we don't know one yet)
       if (gameState.hostId && !isFromHost(data) && !(data.state && data.state.hostId === data.senderId)) return;
       if (data.roster) {
@@ -2058,6 +2111,7 @@
       isHost: true
     };
     gameState.hostId = clientId;
+    madeRoom = code;
 
     document.getElementById("entry-box").style.display = "none";
     document.getElementById("room-dashboard").style.display = "block";
@@ -2123,7 +2177,7 @@
   }
 
   function renderRosterUI() {
-    const players = Object.values(roomRoster).filter(p => isPlayerActive(p.id));
+    const players = Object.values(roomRoster).filter(p => isInLobby(p.id));
     const grid = document.getElementById("roster-grid");
     if (!grid) return;
     grid.innerHTML = "";
@@ -2144,7 +2198,7 @@
       div.innerHTML = `
         <div class="player-avatar">${escapeHTML(p.avatar)}</div>
         <div class="player-tile-name">${escapeHTML(p.name)}</div>
-        <div class="player-tile-tag">${isHost ? '👑 Host' : (isMe ? 'You' : 'Player')}</div>
+        <div class="player-tile-tag">${isHost ? '👑 Host' : (isMe ? 'You' : 'Player')}${isPlayerActive(p.id) ? '' : ' • 💤 Away'}</div>
       `;
       grid.appendChild(div);
     });
@@ -2268,6 +2322,7 @@
   function requestStartAssignment() {
     initAudio();
     if (!isCurrentUserHost()) return; // host-only
+    if (gameState.status === "lobby" && !confirmSleepers()) return;
     const players = Object.values(roomRoster).filter(p => isPlayerActive(p.id));
     if (players.length < 2 && !confirm("Recommended at least 2 players. Continue for testing?")) {
       return;
@@ -3815,6 +3870,8 @@
     });
 
     renderCategoryVotingUI();
+
+    rejoinRoom("party_headbands_room", joinRoomByInput);
   });
 </script>
 </body>

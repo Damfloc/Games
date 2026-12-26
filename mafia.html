@@ -1195,6 +1195,11 @@
 
   /* ---- Presence / phase bookkeeping ---- */
   const PRESENCE_TIMEOUT_MS = 15000;
+  const DROPPED_MS = 8000;               // same, once their connection is known to have dropped
+  const LOBBY_KEEP_MS = 5 * 60 * 1000;   // in the lobby a locked phone keeps its place this long
+  const LOBBY_HOST_MS = 30000;           // ... but a silent host hands over sooner, so the others can start
+  const dropped = {};  // playerId -> true: their connection broke and we have not heard from them since
+  let liveRoom = null; // the room we have been connected to at least once
   const lastSeen = {}; // playerId -> timestamp of last message (0 = left)
   let connectedAt = 0;
   let hostClaimTimer = null;
@@ -1211,7 +1216,40 @@
     if (id === clientId) return true;
     const t = lastSeen[id];
     if (t === undefined) return true; // unknown yet: grace
-    return t > 0 && (Date.now() - t) < PRESENCE_TIMEOUT_MS;
+    return t > 0 && (Date.now() - t) < (dropped[id] ? DROPPED_MS : PRESENCE_TIMEOUT_MS);
+  }
+
+  function heardWithin(id, ms) {
+    return isPresent(id) || (lastSeen[id] > 0 && Date.now() - lastSeen[id] < ms);
+  }
+
+  // We were asleep or offline and heard nobody: that doesn't mean they all left
+  function lostTouch() {
+    Object.keys(lastSeen).forEach(id => { if (lastSeen[id] > 0) lastSeen[id] = Date.now(); delete dropped[id]; });
+    if (!isCurrentUserHost() || !currentRoom || gameState.status === "lobby") return;
+    // Mid-game someone else will have taken over with newer state: ask before hosting again
+    gameState.hostId = null;
+    if (isConnected) { publishMessage({ type: "REQUEST_SYNC" }); waitForHost(); }
+  }
+  const checkSlept = watchSleep(lostTouch);
+
+  // Nobody answers as host: claim it. A page that just loaded gives the others more time first.
+  function waitForHost(tries = 0) {
+    if (hostClaimTimer) clearTimeout(hostClaimTimer);
+    hostClaimTimer = setTimeout(() => {
+      if (gameState.hostId || !isConnected) return;
+      const others = Object.keys(lastSeen).some(id => id !== clientId && lastSeen[id] > 0 && isPresent(id));
+      if (others && !gameState.gameId && tries < 3) { publishMessage({ type: "REQUEST_SYNC", fresh: true }); waitForHost(tries + 1); return; }
+      claimHost();
+    }, 4000);
+  }
+
+  // Host gone: lowest present id takes over
+  function takeOverIfHostGone() {
+    const h = gameState.hostId;
+    if (!h || h === clientId || (gameState.status === "lobby" ? heardWithin(h, LOBBY_HOST_MS) : isPresent(h))) return;
+    const candidates = Object.keys(roomRoster).filter(id => id !== h && isPresent(id)).sort();
+    if (candidates[0] === clientId) claimHost();
   }
 
   function phaseKey(s) {
@@ -1266,6 +1304,7 @@
 
   // Heartbeat: presence + host housekeeping + host failover
   setInterval(() => {
+    checkSlept();
     if (!client || !isConnected || !currentRoom) return;
     // Carry our name so a host that missed our join (phone asleep) can still add us
     publishMessage({ type: "HEARTBEAT", player: { id: clientId, name: playerName, avatar: getPlayerAvatar(playerName) },
@@ -1275,7 +1314,7 @@
       if (gameState.status === "lobby") {
         let changed = false;
         Object.keys(roomRoster).forEach(id => {
-          if (!isPresent(id)) { delete roomRoster[id]; changed = true; }
+          if (!heardWithin(id, LOBBY_KEEP_MS)) { delete roomRoster[id]; changed = true; }
         });
         if (changed) { renderLobbyRoster(); broadcastRoomSync(); }
       } else if (gameState.status === "night") {
@@ -1283,21 +1322,22 @@
       } else if (gameState.status === "day") {
         checkAllDayVotesSubmitted();
       }
-    } else if (gameState.hostId && !isPresent(gameState.hostId) && Date.now() - connectedAt > PRESENCE_TIMEOUT_MS) {
-      // Host gone: lowest present id takes over
-      const candidates = Object.keys(roomRoster).filter(id => id !== gameState.hostId && isPresent(id)).sort();
-      if (candidates[0] === clientId) claimHost();
+    } else {
+      takeOverIfHostGone();
     }
+    if (gameState.status === "lobby") renderLobbyRoster(); // keeps the "away" tags current
   }, 5000);
 
   let reconnectTimer = null;
   function connectToRoom(code) {
     initAudio();
     currentRoom = code.toUpperCase().trim();
+    if (liveRoom === currentRoom) lostTouch(); // reconnecting
     gameState.room = currentRoom;
 
     try {
       sessionStorage.setItem("party_mafia_room", currentRoom);
+      sessionStorage.setItem("party_mafia_name", playerName);
       if (playerName) localStorage.setItem("party_games_player_name", playerName);
     } catch(e) {}
 
@@ -1327,6 +1367,7 @@
         // Last will: broker announces our departure on unclean disconnect
         const will = new Paho.MQTT.Message(JSON.stringify({
           type: "PLAYER_LEAVE",
+          away: true, // connection dropped (locked phone), not a goodbye
           senderId: clientId,
           msgId: `${clientId}_will_${Date.now()}`
         }));
@@ -1354,6 +1395,7 @@
 
     const topic = `games/mafia/${currentRoom}`;
     client.subscribe(topic, { qos: 1 });
+    liveRoom = currentRoom;
 
     const me = roomRoster[clientId] || {};
     publishMessage({
@@ -1369,15 +1411,10 @@
     });
 
     connectedAt = Date.now();
-    publishMessage({ type: "REQUEST_SYNC" });
+    publishMessage({ type: "REQUEST_SYNC", fresh: !gameState.hostId && !gameState.gameId });
 
     // Joiners never self-assign host unless nobody answers within a timeout
-    if (hostClaimTimer) clearTimeout(hostClaimTimer);
-    if (!gameState.hostId) {
-      hostClaimTimer = setTimeout(() => {
-        if (!gameState.hostId && isConnected) claimHost();
-      }, 4000);
-    }
+    if (!gameState.hostId) waitForHost();
 
     if (gameState.status && gameState.status !== "lobby" && phaseKey(gameState) !== localPhaseKey) {
       syncToActiveGameState();
@@ -1404,6 +1441,7 @@
 
   function checkAndRestoreConnection() {
     if (!currentRoom) return;
+    checkSlept();
     if (!client || !isConnected) {
       if (reconnectTimer) clearTimeout(reconnectTimer);
       reconnectTimer = setTimeout(() => connectToRoom(currentRoom), 300);
@@ -1420,8 +1458,8 @@
   });
   window.addEventListener("focus", checkAndRestoreConnection);
   window.addEventListener("pageshow", checkAndRestoreConnection);
-  window.addEventListener("pagehide", () => {
-    try { publishMessage({ type: "PLAYER_LEAVE" }); } catch(e) {}
+  window.addEventListener("pagehide", (ev) => {
+    try { publishMessage({ type: "PLAYER_LEAVE", away: !!(ev && ev.persisted) }); } catch(e) {}
   });
 
   const seenMessageIds = new Set();
@@ -1439,6 +1477,7 @@
   }
 
   function onMessageArrived(message) {
+    checkSlept();
     try {
       const data = JSON.parse(message.payloadString);
       if (!data || typeof data !== "object") return;
@@ -1453,7 +1492,7 @@
       }
 
       if (data.senderId === clientId) return; // avoid self-echo
-      if (data.senderId && data.type !== "PLAYER_LEAVE") lastSeen[data.senderId] = Date.now();
+      if (data.senderId && data.type !== "PLAYER_LEAVE") { lastSeen[data.senderId] = Date.now(); delete dropped[data.senderId]; }
       handleNetworkMessage(data);
     } catch (e) {}
   }
@@ -1470,7 +1509,9 @@
     } else if (data.type === "PLAYER_LEAVE") {
       const id = data.senderId;
       if (!id) return;
+      if (data.away) { dropped[id] = true; return; } // may even be about a connection they already replaced
       lastSeen[id] = 0;
+      takeOverIfHostGone();
       if (gameState.status === "lobby") {
         if (roomRoster[id]) delete roomRoster[id];
         renderLobbyRoster();
@@ -1479,6 +1520,12 @@
         else if (gameState.status === "day") checkAllDayVotesSubmitted();
       }
     } else if (data.type === "REQUEST_SYNC") {
+      // Our host reloaded and lost everything: someone who still has the room takes over
+      if (data.fresh && data.senderId === gameState.hostId) {
+        lastSeen[data.senderId] = 0;
+        takeOverIfHostGone();
+        lastSeen[data.senderId] = Date.now();
+      }
       if (isCurrentUserHost()) {
         // Reply only to the requester
         broadcastRoomSync(data.senderId);
@@ -1693,7 +1740,7 @@
       tile.innerHTML = `
         <div class="roster-avatar">${p.avatar}</div>
         <div class="roster-name">${escapeHTML(p.name)}</div>
-        <div class="roster-tag">${isHost ? '👑 Host' : (isMe ? 'You' : 'Player')}</div>
+        <div class="roster-tag">${isHost ? '👑 Host' : (isMe ? 'You' : 'Player')}${isPresent(p.id) ? '' : ' • 💤 Away'}</div>
       `;
       grid.appendChild(tile);
     });
@@ -1746,13 +1793,15 @@
      ========================================================================== */
   function requestStartGame() {
     if (!isCurrentUserHost()) return;
-    // Drop departed players before dealing roles
-    Object.keys(roomRoster).forEach(id => { if (!isPresent(id)) delete roomRoster[id]; });
-    const players = Object.values(roomRoster);
+    // Roles only go to people who are here
+    const asleep = Object.values(roomRoster).filter(p => !isPresent(p.id));
+    const players = Object.values(roomRoster).filter(p => isPresent(p.id));
     if (players.length < 4) {
-      alert("At least 4 players are required to start Mafia!");
+      alert("At least 4 players are required to start Mafia!" + (asleep.length ? ` (${asleep.map(p => p.name).join(", ")} away)` : ""));
       return;
     }
+    if (asleep.length && !confirm(`${asleep.map(p => p.name).join(", ")} ${asleep.length > 1 ? "are" : "is"} away (phone locked?) and won't be in this game. Start anyway?`)) return;
+    asleep.forEach(p => { delete roomRoster[p.id]; });
 
     const assignedRoles = getRolesForPlayerCount(players.length);
     // Shuffle roles randomly
@@ -2825,6 +2874,8 @@
         });
       }
     });
+
+    rejoinRoom("party_mafia_room", joinRoomByInput);
   });
 </script>
 </body>

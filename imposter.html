@@ -36,6 +36,7 @@
 <script src="js/shared/ui.js"></script>
 <script src="js/shared/audio.js"></script>
 <script src="js/shared/network.js"></script>
+<script src="js/imposter-data.js"></script>
 
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -938,7 +939,8 @@
       <div class="spotlight-label">Current Speaker • Give 1 Clue or Ask a Question</div>
       <div class="spotlight-name" id="current-speaker-name">Agent 123</div>
       <div style="margin-top: 10px; display: flex; justify-content: center; gap: 8px;">
-        <button class="btn-secondary" onclick="advanceSpeaker()" style="font-size: 0.85rem; padding: 6px 14px;">Next Speaker ⏭️</button>
+        <button class="btn-secondary" id="next-speaker-btn" onclick="finishMyTurn()" style="display: none; font-size: 0.85rem; padding: 6px 14px;">I'm Done, Next Speaker ⏭️</button>
+        <span id="next-speaker-wait" style="font-size: 0.85rem; padding: 6px 0; color: var(--text-secondary);"></span>
       </div>
     </div>
 
@@ -1055,103 +1057,7 @@
 </div>
 
 <script>
-  /* ==========================================================================
-     1. EXTENSIVE VIRAL IMPOSTER DATABASE: REAL & FICTITIOUS PEOPLE
-     ========================================================================== */
-  const IMPOSTER_PEOPLE_DATABASE = [
-    // --- SUPERHEROES & COMICS ---
-    { name: "Spider-Man", category: "Superheroes", clueNormal: "Associated with urban heights, agility, and heavy responsibility", clueVague: "Associated with urban heights, agility, and heavy responsibility", distractors: ["Batman", "Iron Man", "Deadpool"] },
-    { name: "Batman", category: "Superheroes", clueNormal: "A nocturnal figure surrounded by shadows, dark motifs, and high stakes", clueVague: "A nocturnal figure surrounded by shadows, dark motifs, and high stakes", distractors: ["Superman", "Spider-Man", "Iron Man"] },
-    { name: "Iron Man", category: "Superheroes", clueNormal: "Connected to advanced personal engineering and luminous energy", clueVague: "Connected to advanced personal engineering and luminous energy", distractors: ["Thor", "Captain America", "Cyborg"] },
-    { name: "Superman", category: "Superheroes", clueNormal: "A revered symbol of hope hailing from far beyond our world", clueVague: "A revered symbol of hope hailing from far beyond our world", distractors: ["Homelander", "Thor", "Captain Marvel"] },
-    { name: "Deadpool", category: "Superheroes", clueNormal: "Known for irreverent remarks, breaking boundaries, and healing resilience", clueVague: "Known for irreverent remarks, breaking boundaries, and healing resilience", distractors: ["Wolverine", "Spider-Man", "The Joker"] },
-    { name: "Wolverine", category: "Superheroes", clueNormal: "A fierce survivor with a primal edge and an elusive past", clueVague: "A fierce survivor with a primal edge and an elusive past", distractors: ["Deadpool", "Cyclops", "Magneto"] },
-    { name: "Wonder Woman", category: "Superheroes", clueNormal: "An ancient warrior ambassador guided by truth and honour", clueVague: "An ancient warrior ambassador guided by truth and honour", distractors: ["Captain Marvel", "Black Widow", "Supergirl"] },
-    { name: "Hulk", category: "Superheroes", clueNormal: "Undergoes a dramatic temperamental shift with overwhelming physical force", clueVague: "Undergoes a dramatic temperamental shift with overwhelming physical force", distractors: ["Thing", "Thanos", "Shrek"] },
-    { name: "The Joker", category: "Superheroes", clueNormal: "An unpredictable provocateur devoted to theatrical chaos", clueVague: "An unpredictable provocateur devoted to theatrical chaos", distractors: ["Pennywise", "Riddler", "Penguin"] },
-    { name: "Thanos", category: "Superheroes", clueNormal: "Fixated on an unyielding, cosmic concept of absolute equilibrium", clueVague: "Fixated on an unyielding, cosmic concept of absolute equilibrium", distractors: ["Darkseid", "Kang the Conqueror", "Galactus"] },
-    { name: "Thor", category: "Superheroes", clueNormal: "Tied to ancient mythologies, stormy skies, and worthy strength", clueVague: "Tied to ancient mythologies, stormy skies, and worthy strength", distractors: ["Loki", "Aquaman", "Hercules"] },
-    { name: "Black Panther", category: "Superheroes", clueNormal: "A sovereign protector safeguarding ancestral lineage and rare metals", clueVague: "A sovereign protector safeguarding ancestral lineage and rare metals", distractors: ["Miles Morales", "Falcon", "Batman"] },
-
-    // --- CARTOONS & ANIMATED ICONS ---
-    { name: "SpongeBob SquarePants", category: "Cartoons & Animation", clueNormal: "Relentlessly upbeat and cheerful in a deep, unusual locale", clueVague: "Relentlessly upbeat and cheerful in a deep, unusual locale", distractors: ["Patrick Star", "Squidward", "Mickey Mouse"] },
-    { name: "Mickey Mouse", category: "Cartoons & Animation", clueNormal: "A cheerful pioneer whose iconic silhouette is recognized worldwide", clueVague: "A cheerful pioneer whose iconic silhouette is recognized worldwide", distractors: ["Bugs Bunny", "Donald Duck", "Goofy"] },
-    { name: "Homer Simpson", category: "Cartoons & Animation", clueNormal: "A comfort-loving figure in an eccentric animated family household", clueVague: "A comfort-loving figure in an eccentric animated family household", distractors: ["Peter Griffin", "Fred Flintstone", "Bart Simpson"] },
-    { name: "Shrek", category: "Cartoons & Animation", clueNormal: "Prefers quiet seclusion over traditional fairy-tale glamour", clueVague: "Prefers quiet seclusion over traditional fairy-tale glamour", distractors: ["Hulk", "Grinch", "Mike Wazowski"] },
-    { name: "Buzz Lightyear", category: "Cartoons & Animation", clueNormal: "Boldly aimed at horizons beyond conventional limits", clueVague: "Boldly aimed at horizons beyond conventional limits", distractors: ["Sheriff Woody", "Iron Man", "Wall-E"] },
-    { name: "Pikachu", category: "Cartoons & Animation", clueNormal: "A lively companion known for striking, energetic sparks", clueVague: "A lively companion known for striking, energetic sparks", distractors: ["Raichu", "Sonic", "Super Mario"] },
-    { name: "Scooby-Doo", category: "Cartoons & Animation", clueNormal: "Investigates uncanny mysteries alongside friends, guided by snacks", clueVague: "Investigates uncanny mysteries alongside friends, guided by snacks", distractors: ["Pluto", "Goofy", "Garfield"] },
-    { name: "Elsa", category: "Cartoons & Animation", clueNormal: "Learned to stop concealing an innate, chilling natural force", clueVague: "Learned to stop concealing an innate, chilling natural force", distractors: ["Anna", "Rapunzel", "Cinderella"] },
-    { name: "Bugs Bunny", category: "Cartoons & Animation", clueNormal: "Remains notoriously unbothered while outwitting persistent pursuers", clueVague: "Remains notoriously unbothered while outwitting persistent pursuers", distractors: ["Daffy Duck", "Mickey Mouse", "Porky Pig"] },
-    { name: "Super Mario", category: "Cartoons & Animation", clueNormal: "Embarks on colorful journeys to protect an endangered peaceful realm", clueVague: "Embarks on colorful journeys to protect an endangered peaceful realm", distractors: ["Luigi", "Sonic the Hedgehog", "Wario"] },
-    { name: "Garfield", category: "Cartoons & Animation", clueNormal: "Unapologetically devoted to leisure, naps, and good comfort food", clueVague: "Unapologetically devoted to leisure, naps, and good comfort food", distractors: ["Tom the Cat", "Sylvester", "Puss in Boots"] },
-    { name: "The Grinch", category: "Cartoons & Animation", clueNormal: "Overcomes deep cynicism toward noisy communal seasonal gatherings", clueVague: "Overcomes deep cynicism toward noisy communal seasonal gatherings", distractors: ["Shrek", "Jack Skellington", "Scrooge"] },
-
-    // --- POP STARS & MUSICIANS ---
-    { name: "Taylor Swift", category: "Pop Stars & Music", clueNormal: "Renowned for turning personal chapters and eras into stadium-filling spectacles", clueVague: "Renowned for turning personal chapters and eras into stadium-filling spectacles", distractors: ["Beyoncé", "Ariana Grande", "Billie Eilish"] },
-    { name: "Michael Jackson", category: "Pop Stars & Music", clueNormal: "A transformative stage pioneer known for mesmerizing choreography", clueVague: "A transformative stage pioneer known for mesmerizing choreography", distractors: ["Elvis Presley", "Prince", "Stevie Wonder"] },
-    { name: "Beyoncé", category: "Pop Stars & Music", clueNormal: "Celebrated for perfectionist artistry and commanding cultural resonance", clueVague: "Celebrated for perfectionist artistry and commanding cultural resonance", distractors: ["Rihanna", "Taylor Swift", "Whitney Houston"] },
-    { name: "Eminem", category: "Pop Stars & Music", clueNormal: "Overcame immense odds through lightning cadence, razor wit, and raw expression", clueVague: "Overcame immense odds through lightning cadence, razor wit, and raw expression", distractors: ["Snoop Dogg", "Dr. Dre", "50 Cent"] },
-    { name: "Elvis Presley", category: "Pop Stars & Music", clueNormal: "Shook popular music and conventions in a mid-century golden era", clueVague: "Shook popular music and conventions in a mid-century golden era", distractors: ["Freddie Mercury", "Johnny Cash", "John Lennon"] },
-    { name: "Freddie Mercury", category: "Pop Stars & Music", clueNormal: "Commanded arena stages with unmatched vocal power and theatrical presence", clueVague: "Commanded arena stages with unmatched vocal power and theatrical presence", distractors: ["David Bowie", "Mick Jagger", "Elton John"] },
-    { name: "Billie Eilish", category: "Pop Stars & Music", clueNormal: "Crafts whispery, nocturnal soundscapes that define a modern sound", clueVague: "Crafts whispery, nocturnal soundscapes that define a modern sound", distractors: ["Olivia Rodrigo", "Ariana Grande", "Lorde"] },
-    { name: "Drake", category: "Pop Stars & Music", clueNormal: "Blends introspective relationship themes with dominant urban hooks", clueVague: "Blends introspective relationship themes with dominant urban hooks", distractors: ["Kendrick Lamar", "Kanye West", "Travis Scott"] },
-    { name: "Justin Bieber", category: "Pop Stars & Music", clueNormal: "Rose from youthful online clips to ubiquitous international pop stardom", clueVague: "Rose from youthful online clips to ubiquitous international pop stardom", distractors: ["Shawn Mendes", "Harry Styles", "Zayn Malik"] },
-    { name: "Rihanna", category: "Pop Stars & Music", clueNormal: "Evolved effortlessly from island rhythms to multi-industry empire building", clueVague: "Evolved effortlessly from island rhythms to multi-industry empire building", distractors: ["Beyoncé", "Nicki Minaj", "Cardi B"] },
-    { name: "Snoop Dogg", category: "Pop Stars & Music", clueNormal: "Radiates an instantly recognizable, mellow presence across decades", clueVague: "Radiates an instantly recognizable, mellow presence across decades", distractors: ["Dr. Dre", "Ice Cube", "Tupac Shakur"] },
-    { name: "Ariana Grande", category: "Pop Stars & Music", clueNormal: "Renowned for extraordinary vocal range and polished pop anthems", clueVague: "Renowned for extraordinary vocal range and polished pop anthems", distractors: ["Taylor Swift", "Camila Cabello", "Selena Gomez"] },
-
-    // --- CELEBRITIES & ACTORS ---
-    { name: "Leonardo DiCaprio", category: "Hollywood Celebrities", clueNormal: "Known for intense, immersive dramatic roles across vast historical sagas", clueVague: "Known for intense, immersive dramatic roles across vast historical sagas", distractors: ["Brad Pitt", "Johnny Depp", "Tom Cruise"] },
-    { name: "Dwayne 'The Rock' Johnson", category: "Hollywood Celebrities", clueNormal: "A towering figure whose charismatic screen presence commands major blockbusters", clueVague: "A towering figure whose charismatic screen presence commands major blockbusters", distractors: ["John Cena", "Dave Bautista", "Vin Diesel"] },
-    { name: "Tom Cruise", category: "Hollywood Celebrities", clueNormal: "Renowned for relentless dedication to high-stakes, adrenaline-fueled cinema", clueVague: "Renowned for relentless dedication to high-stakes, adrenaline-fueled cinema", distractors: ["Keanu Reeves", "Harrison Ford", "Brad Pitt"] },
-    { name: "Keanu Reeves", category: "Hollywood Celebrities", clueNormal: "Known for a tranquil demeanour, sharp action choreography, and public goodwill", clueVague: "Known for a tranquil demeanour, sharp action choreography, and public goodwill", distractors: ["Tom Cruise", "Nicolas Cage", "Christian Bale"] },
-    { name: "Zendaya", category: "Hollywood Celebrities", clueNormal: "Seamlessly bridged youthful television screens to striking, high-fashion cinema", clueVague: "Seamlessly bridged youthful television screens to striking, high-fashion cinema", distractors: ["Sydney Sweeney", "Florence Pugh", "Jenna Ortega"] },
-    { name: "Will Smith", category: "Hollywood Celebrities", clueNormal: "A magnetic performer whose energy defined massive blockbuster seasons", clueVague: "A magnetic performer whose energy defined massive blockbuster seasons", distractors: ["Jamie Foxx", "Eddie Murphy", "Denzel Washington"] },
-    { name: "Margot Robbie", category: "Hollywood Celebrities", clueNormal: "A dynamic creative force bridging bold eccentric characters and production leadership", clueVague: "A dynamic creative force bridging bold eccentric characters and production leadership", distractors: ["Emma Stone", "Scarlett Johansson", "Gal Gadot"] },
-    { name: "Johnny Depp", category: "Hollywood Celebrities", clueNormal: "Celebrated for leaning deeply into eccentric, stylized, and imaginative roles", clueVague: "Celebrated for leaning deeply into eccentric, stylized, and imaginative roles", distractors: ["Robert Downey Jr.", "Jim Carrey", "Orlando Bloom"] },
-    { name: "Arnold Schwarzenegger", category: "Hollywood Celebrities", clueNormal: "Achieved the pinnacle across multiple fields through sheer physical discipline", clueVague: "Achieved the pinnacle across multiple fields through sheer physical discipline", distractors: ["Sylvester Stallone", "Jean-Claude Van Damme", "Dwayne Johnson"] },
-    { name: "Jim Carrey", category: "Hollywood Celebrities", clueNormal: "A master of rubber-faced expressiveness and high-energy improvisation", clueVague: "A master of rubber-faced expressiveness and high-energy improvisation", distractors: ["Adam Sandler", "Steve Carell", "Robin Williams"] },
-    { name: "Morgan Freeman", category: "Hollywood Celebrities", clueNormal: "Possesses one of cinema's most resonant, authoritative spoken tones", clueVague: "Possesses one of cinema's most resonant, authoritative spoken tones", distractors: ["Samuel L. Jackson", "Denzel Washington", "James Earl Jones"] },
-    { name: "Gordon Ramsay", category: "Celebrity & TV", clueNormal: "Demands uncompromising culinary precision and holds nothing back", clueVague: "Demands uncompromising culinary precision and holds nothing back", distractors: ["Jamie Oliver", "Guy Fieri", "Bobby Flay"] },
-    { name: "MrBeast", category: "Celebrity & Internet", clueNormal: "Pioneered viral, high-scale philanthropic spectacles and community challenges", clueVague: "Pioneered viral, high-scale philanthropic spectacles and community challenges", distractors: ["PewDiePie", "Markiplier", "Logan Paul"] },
-
-    // --- ATHLETES & SPORTS ICONS ---
-    { name: "Lionel Messi", category: "Athletes & Sports", clueNormal: "Possesses uncanny balance, low gravity, and timeless mastery on the pitch", clueVague: "Possesses uncanny balance, low gravity, and timeless mastery on the pitch", distractors: ["Cristiano Ronaldo", "Neymar", "Diego Maradona"] },
-    { name: "Cristiano Ronaldo", category: "Athletes & Sports", clueNormal: "Defined by relentless athletic conditioning, clutch finishes, and elite standards", clueVague: "Defined by relentless athletic conditioning, clutch finishes, and elite standards", distractors: ["Lionel Messi", "Kylian Mbappé", "David Beckham"] },
-    { name: "LeBron James", category: "Athletes & Sports", clueNormal: "A generational athletic force maintaining dominance across decades", clueVague: "A generational athletic force maintaining dominance across decades", distractors: ["Michael Jordan", "Kobe Bryant", "Stephen Curry"] },
-    { name: "Michael Jordan", category: "Athletes & Sports", clueNormal: "Set the benchmark for fierce competitive drive and soaring aerial grace", clueVague: "Set the benchmark for fierce competitive drive and soaring aerial grace", distractors: ["LeBron James", "Kobe Bryant", "Magic Johnson"] },
-    { name: "Usain Bolt", category: "Athletes & Sports", clueNormal: "Associated with unmatched pure velocity on the track and joyful charisma", clueVague: "Associated with unmatched pure velocity on the track and joyful charisma", distractors: ["Carl Lewis", "Tyson Gay", "Michael Phelps"] },
-    { name: "Muhammad Ali", category: "Athletes & Sports", clueNormal: "Combined poetic bravado with legendary speed and deep conviction", clueVague: "Combined poetic bravado with legendary speed and deep conviction", distractors: ["Mike Tyson", "Floyd Mayweather", "George Foreman"] },
-    { name: "Serena Williams", category: "Athletes & Sports", clueNormal: "A commanding presence whose power and determination redefined court excellence", clueVague: "A commanding presence whose power and determination redefined court excellence", distractors: ["Venus Williams", "Naomi Osaka", "Maria Sharapova"] },
-    { name: "Tiger Woods", category: "Athletes & Sports", clueNormal: "Electrified and transformed a quiet discipline through laser focus", clueVague: "Electrified and transformed a quiet discipline through laser focus", distractors: ["Phil Mickelson", "Rory McIlroy", "Jack Nicklaus"] },
-    { name: "Stephen Curry", category: "Athletes & Sports", clueNormal: "Shifted the entire geometry of play through effortless long-range touch", clueVague: "Shifted the entire geometry of play through effortless long-range touch", distractors: ["Klay Thompson", "Kevin Durant", "James Harden"] },
-    { name: "Mike Tyson", category: "Athletes & Sports", clueNormal: "Possessed terrifying early-round ferocity and unforgettable aura", clueVague: "Possessed terrifying early-round ferocity and unforgettable aura", distractors: ["Muhammad Ali", "Evander Holyfield", "Tyson Fury"] },
-
-    // --- MOVIE & TV CHARACTERS ---
-    { name: "Harry Potter", category: "Movie Characters", clueNormal: "A chosen youth navigating hidden enchantments and shadowed destinies", clueVague: "A chosen youth navigating hidden enchantments and shadowed destinies", distractors: ["Ron Weasley", "Lord Voldemort", "Percy Jackson"] },
-    { name: "Darth Vader", category: "Movie Characters", clueNormal: "An imposing, tragic figure enforcing the will of an expansive empire", clueVague: "An imposing, tragic figure enforcing the will of an expansive empire", distractors: ["Kylo Ren", "Emperor Palpatine", "Boba Fett"] },
-    { name: "Master Yoda", category: "Movie Characters", clueNormal: "A diminutive, ancient keeper of wisdom who teaches through patience", clueVague: "A diminutive, ancient keeper of wisdom who teaches through patience", distractors: ["Baby Yoda", "Obi-Wan Kenobi", "Mace Windu"] },
-    { name: "James Bond (007)", category: "Movie Characters", clueNormal: "Moves through international espionage with sophisticated taste and resolve", clueVague: "Moves through international espionage with sophisticated taste and resolve", distractors: ["Ethan Hunt", "Jason Bourne", "Austin Powers"] },
-    { name: "Captain Jack Sparrow", category: "Movie Characters", clueNormal: "Relies on baffling charm, lucky escapes, and an idiosyncratic swagger", clueVague: "Relies on baffling charm, lucky escapes, and an idiosyncratic swagger", distractors: ["Captain Hook", "Barbossa", "Blackbeard"] },
-    { name: "Wednesday Addams", category: "Movie Characters", clueNormal: "Embraces the macabre with stoic poise amidst bright ordinary norms", clueVague: "Embraces the macabre with stoic poise amidst bright ordinary norms", distractors: ["Morticia Addams", "Coraline", "Sabrina"] },
-    { name: "Gandalf", category: "Movie Characters", clueNormal: "An enduring traveler and guide who arrives precisely when needed", clueVague: "An enduring traveler and guide who arrives precisely when needed", distractors: ["Dumbledore", "Saruman", "Merlin"] },
-    { name: "Walter White", category: "Movie Characters", clueNormal: "A quiet, overlooked individual who descends into an empire of pride and danger", clueVague: "A quiet, overlooked individual who descends into an empire of pride and danger", distractors: ["Jesse Pinkman", "Saul Goodman", "Tony Soprano"] },
-    { name: "Michael Scott", category: "Movie Characters", clueNormal: "Desperately seeks warmth, laughter, and family within an ordinary office", clueVague: "Desperately seeks warmth, laughter, and family within an ordinary office", distractors: ["Dwight Schrute", "Jim Halpert", "Ron Swanson"] },
-    { name: "Indiana Jones", category: "Movie Characters", clueNormal: "Balances academic curiosity with dangerous adventures in crumbling ruins", clueVague: "Balances academic curiosity with dangerous adventures in crumbling ruins", distractors: ["Han Solo", "Lara Croft", "Nathan Drake"] },
-
-    // --- HISTORICAL & ICONIC FIGURES ---
-    { name: "Albert Einstein", category: "Historical Figures", clueNormal: "Reimagined the foundational fabric of time, light, and thought experiments", clueVague: "Reimagined the foundational fabric of time, light, and thought experiments", distractors: ["Isaac Newton", "Nikola Tesla", "Stephen Hawking"] },
-    { name: "Cleopatra", category: "Historical Figures", clueNormal: "A shrewd sovereign who steered strategy amidst clashing classical empires", clueVague: "A shrewd sovereign who steered strategy amidst clashing classical empires", distractors: ["Nefertiti", "Queen Elizabeth", "Joan of Arc"] },
-    { name: "William Shakespeare", category: "Historical Figures", clueNormal: "Mastered dramatic human emotions, poetry, and linguistic invention on stage", clueVague: "Mastered dramatic human emotions, poetry, and linguistic invention on stage", distractors: ["Charles Dickens", "Mark Twain", "Edgar Allan Poe"] },
-    { name: "Abraham Lincoln", category: "Historical Figures", clueNormal: "A resolute statesman who stood tall to preserve unity in a nation's darkest hour", clueVague: "A resolute statesman who stood tall to preserve unity in a nation's darkest hour", distractors: ["George Washington", "Thomas Jefferson", "Theodore Roosevelt"] },
-    { name: "Leonardo da Vinci", category: "Historical Figures", clueNormal: "Looked at nature, art, and mechanics with insatiable Renaissance curiosity", clueVague: "Looked at nature, art, and mechanics with insatiable Renaissance curiosity", distractors: ["Michelangelo", "Raphael", "Picasso"] },
-    { name: "Queen Elizabeth II", category: "Historical Figures", clueNormal: "A steadfast figure of continuity and public duty through generations of change", clueVague: "A steadfast figure of continuity and public duty through generations of change", distractors: ["Queen Victoria", "Princess Diana", "Margaret Thatcher"] },
-    { name: "Julius Caesar", category: "Historical Figures", clueNormal: "A triumphant general whose swift ambition reshaped an ancient republic", clueVague: "A triumphant general whose swift ambition reshaped an ancient republic", distractors: ["Alexander the Great", "Nero", "Augustus"] },
-    { name: "Mahatma Gandhi", category: "Historical Figures", clueNormal: "Demonstrated the profound strength of moral principle and peaceful resistance", clueVague: "Demonstrated the profound strength of moral principle and peaceful resistance", distractors: ["Nelson Mandela", "Martin Luther King Jr.", "Dalai Lama"] },
-    { name: "Neil Armstrong", category: "Historical Figures", clueNormal: "Stepped quietly into uncharted celestial frontiers for all humankind", clueVague: "Stepped quietly into uncharted celestial frontiers for all humankind", distractors: ["Buzz Aldrin", "Yuri Gagarin", "John Glenn"] },
-    { name: "Santa Claus", category: "Iconic Figures", clueNormal: "A beloved seasonal tradition of generosity and warmth during cold winters", clueVague: "A beloved seasonal tradition of generosity and warmth during cold winters", distractors: ["Easter Bunny", "Tooth Fairy", "Jack Frost"] }
-  ];
+  /* The secret people and their hints are in js/imposter-data.js */
 
   /* ==========================================================================
      2. AUDIO SYNTHESIZER (Native Web Audio API)
@@ -1271,17 +1177,40 @@
   /* Presence tracking (heartbeat + last will) */
   const HEARTBEAT_MS = 5000;
   const PRESENCE_TIMEOUT_MS = 16000;
+  const DROPPED_MS = 8000;               // same, once their connection is known to have dropped
+  const LOBBY_KEEP_MS = 5 * 60 * 1000;   // in the lobby a locked phone keeps its place this long
+  const LOBBY_HOST_MS = 30000;           // ... but a silent host hands over sooner, so the others can start
+  const dropped = {}; // { [playerId]: true } their connection broke and we have not heard from them since
   const lastSeen = {}; // { [playerId]: timestamp }
   let heartbeatInterval = null;
 
   function markSeen(id) {
-    if (id) lastSeen[id] = Date.now();
+    if (id) { lastSeen[id] = Date.now(); delete dropped[id]; }
   }
 
   function isPlayerActive(id) {
     if (!id) return false;
     if (id === clientId) return true;
-    return !!lastSeen[id] && (Date.now() - lastSeen[id]) < PRESENCE_TIMEOUT_MS;
+    return !!lastSeen[id] && (Date.now() - lastSeen[id]) < (dropped[id] ? DROPPED_MS : PRESENCE_TIMEOUT_MS);
+  }
+
+  // Shown in the lobby: active players, plus people whose phone is locked
+  function isInLobby(id) {
+    return isPlayerActive(id) || (!!lastSeen[id] && Date.now() - lastSeen[id] < LOBBY_KEEP_MS);
+  }
+
+  // We were asleep or offline and heard nobody: that doesn't mean they all left
+  function lostTouch() {
+    Object.keys(lastSeen).forEach(markSeen);
+  }
+  const checkSlept = watchSleep(lostTouch);
+  let liveRoom = null; // the room we have been connected to at least once
+  let madeRoom = null; // the room this device created: in the lobby its host place is kept for it
+
+  // Ask before starting without people whose phone is asleep
+  function confirmSleepers() {
+    const names = Object.values(roomRoster).filter(p => !isPlayerActive(p.id) && isInLobby(p.id)).map(p => p.name);
+    return !names.length || confirm(`${names.join(", ")} ${names.length > 1 ? "are" : "is"} away (phone locked?) and won't be in this round. Start anyway?`);
   }
 
   function getActivePlayerIds() {
@@ -1292,6 +1221,7 @@
   function getEffectiveHostId() {
     if (!gameState.hostId) return null;
     if (isPlayerActive(gameState.hostId)) return gameState.hostId;
+    if (gameState.status === "lobby" && lastSeen[gameState.hostId] && Date.now() - lastSeen[gameState.hostId] < LOBBY_HOST_MS) return gameState.hostId;
     const active = getActivePlayerIds().sort();
     return active.length > 0 ? active[0] : null;
   }
@@ -1313,6 +1243,7 @@
   }
 
   function presenceTick() {
+    checkSlept();
     if (!isConnected) return;
     publishMessage({
       type: "HEARTBEAT",
@@ -1358,10 +1289,12 @@
   function connectToRoom(roomCode) {
     initAudio();
     currentRoom = roomCode.toUpperCase().trim();
+    if (liveRoom === currentRoom) lostTouch(); // reconnecting
     gameState.room = currentRoom;
 
     try {
       sessionStorage.setItem("party_imposter_room", currentRoom);
+      sessionStorage.setItem("party_imposter_name", playerName);
       if (playerName) localStorage.setItem("party_games_player_name", playerName);
     } catch(e) {}
 
@@ -1395,6 +1328,7 @@
         try {
           willMessage = new Paho.MQTT.Message(JSON.stringify({
             type: "PLAYER_LEAVE",
+            away: true, // connection dropped (locked phone), not a goodbye
             playerId: clientId,
             senderId: clientId,
             msgId: clientId + "_will_" + Math.random().toString(36).substring(2, 8)
@@ -1427,6 +1361,7 @@
 
     const topic = `games/imposter/${currentRoom}`;
     client.subscribe(topic, { qos: 1 });
+    liveRoom = currentRoom;
 
     // Announce my arrival preserving score
     publishMessage({
@@ -1474,6 +1409,7 @@
 
   function checkAndRestoreConnection() {
     if (!currentRoom) return;
+    checkSlept();
     if (!client || !isConnected) {
       if (reconnectTimer) clearTimeout(reconnectTimer);
       reconnectTimer = setTimeout(() => connectToRoom(currentRoom), 300);
@@ -1490,9 +1426,13 @@
   });
   window.addEventListener("focus", checkAndRestoreConnection);
   window.addEventListener("pageshow", checkAndRestoreConnection);
+  window.addEventListener("pagehide", (e) => {
+    try { publishMessage({ type: "PLAYER_LEAVE", playerId: clientId, away: !!(e && e.persisted) }); } catch (err) {}
+  });
 
   function publishMessage(payload) {
     if (!client || !isConnected) return;
+    if (payload.type === "REQUEST_SYNC" && !gameState.hostId) payload.fresh = true; // we know nothing about this room yet
     const msgId = clientId + "_" + Date.now() + "_" + Math.random().toString(36).substring(2, 6);
     payload.senderId = clientId;
     payload.msgId = msgId;
@@ -1504,6 +1444,7 @@
   }
 
   function onMessageArrived(message) {
+    checkSlept();
     try {
       const data = JSON.parse(message.payloadString);
       if (data.msgId) {
@@ -1526,7 +1467,7 @@
     if (data.type !== "PLAYER_LEAVE") markSeen(data.senderId);
 
     if (data.type === "HEARTBEAT") {
-      if (!gameState.hostId && data.hostId) {
+      if (!gameState.hostId && data.hostId && data.hostId !== clientId) {
         gameState.hostId = data.hostId;
         updateSettingsUI();
       }
@@ -1544,9 +1485,17 @@
         }
       }
     } else if (data.type === "PLAYER_LEAVE") {
-      if (data.playerId === data.senderId) delete lastSeen[data.playerId];
+      if (data.playerId !== data.senderId) return;
+      if (data.away) { dropped[data.playerId] = true; return; } // may even be about a connection they already replaced
+      delete lastSeen[data.playerId];
       presenceTick();
     } else if (data.type === "REQUEST_SYNC") {
+      // Our host reloaded and lost everything: someone who still has the room takes over
+      if (data.fresh && data.senderId === gameState.hostId) {
+        delete lastSeen[data.senderId];
+        presenceTick();
+        markSeen(data.senderId);
+      }
       // Only the host replies with roster and state
       if (isCurrentUserHost()) {
         publishMessage({
@@ -1556,6 +1505,16 @@
         });
       }
     } else if (data.type === "ROOM_SYNC") {
+      if (madeRoom && madeRoom === currentRoom && gameState.hostId === clientId && gameState.status === "lobby" &&
+          data.state && data.state.status === "lobby") {
+        // Someone stood in while our phone was asleep: in the lobby the room's creator carries on hosting
+        Object.keys(data.roster || {}).forEach(id => {
+          if (id !== clientId && !roomRoster[id]) { roomRoster[id] = data.roster[id]; markSeen(id); }
+        });
+        publishMessage({ type: "ROOM_SYNC", roster: roomRoster, state: gameState });
+        renderRosterUI();
+        return;
+      }
       // Accept sync only from the host (or adopt host if we don't know one yet)
       if (gameState.hostId && !isFromHost(data) && !(data.state && data.state.hostId === data.senderId)) return;
       if (data.roster) {
@@ -1665,6 +1624,8 @@
       if (data.roster) Object.assign(roomRoster, data.roster);
       startMissionLocally();
     } else if (data.type === "NEXT_SPEAKER") {
+      const order = gameState.speakerOrder || [];
+      if (!order.length || (order[data.from % order.length] !== data.senderId && !isFromHost(data))) return;
       gameState.speakerIndex = data.speakerIndex;
       updateSpeakerUI();
     } else if (data.type === "START_VOTING") {
@@ -1735,6 +1696,7 @@
       isHost: true
     };
     gameState.hostId = clientId;
+    madeRoom = code;
 
     document.getElementById("entry-box").style.display = "none";
     document.getElementById("room-dashboard").style.display = "block";
@@ -1801,7 +1763,7 @@
   }
 
   function renderRosterUI() {
-    const players = Object.values(roomRoster).filter(p => isPlayerActive(p.id));
+    const players = Object.values(roomRoster).filter(p => isInLobby(p.id));
     const grid = document.getElementById("roster-grid");
     if (!grid) return;
     grid.innerHTML = "";
@@ -1827,7 +1789,7 @@
       div.innerHTML = `
         <div class="player-avatar">${escapeHTML(p.avatar)}</div>
         <div class="player-tile-name">${escapeHTML(p.name)}</div>
-        <div class="player-tile-tag">${isHost ? '👑 Host' : (isMe ? 'You' : 'Player')}</div>
+        <div class="player-tile-tag">${isHost ? '👑 Host' : (isMe ? 'You' : 'Player')}${isPlayerActive(p.id) ? '' : ' • 💤 Away'}</div>
       `;
       grid.appendChild(div);
     });
@@ -1907,6 +1869,7 @@
   function requestStartGame() {
     initAudio();
     if (!isCurrentUserHost()) return; // host-only
+    if (gameState.status === "lobby" && !confirmSleepers()) return;
     const players = Object.values(roomRoster).filter(p => isPlayerActive(p.id));
     if (players.length < MIN_PLAYERS) {
       alert(`At least ${MIN_PLAYERS} players are required to start (currently ${players.length}).`);
@@ -2214,17 +2177,32 @@
     const speaker = roomRoster[speakerId];
     const nameEl = document.getElementById("current-speaker-name");
 
+    // Only the person whose turn it is can pass it on
+    const myTurn = speakerId === clientId;
+    const btn = document.getElementById("next-speaker-btn");
+    const wait = document.getElementById("next-speaker-wait");
+    if (btn) btn.style.display = myTurn ? "" : "none";
+    if (wait) wait.innerText = myTurn || !speaker ? "" : `Waiting for ${speaker.name} to finish`;
+
     if (speaker) {
       const isMe = speaker.id === clientId;
       nameEl.innerHTML = `${escapeHTML(speaker.avatar)} ${escapeHTML(speaker.name)} ${isMe ? '<span style="color:#0a84ff;">(YOU)</span>' : ''}`;
     }
   }
 
+  function finishMyTurn() {
+    const order = gameState.speakerOrder;
+    if (gameState.status !== "discussion" || !order.length || order[gameState.speakerIndex % order.length] !== clientId) return;
+    advanceSpeaker();
+  }
+
+  // Called by the speaker's own button, or by the host when the speaker has left
   function advanceSpeaker() {
     const len = gameState.speakerOrder.length;
     if (!len) return;
     // Skip departed players
-    let next = gameState.speakerIndex;
+    const from = gameState.speakerIndex;
+    let next = from;
     for (let i = 0; i < len; i++) {
       next = (next + 1) % len;
       if (isPlayerActive(gameState.speakerOrder[next])) break;
@@ -2232,6 +2210,7 @@
     gameState.speakerIndex = next;
     publishMessage({
       type: "NEXT_SPEAKER",
+      from,
       speakerIndex: gameState.speakerIndex
     });
     updateSpeakerUI();
@@ -2847,6 +2826,8 @@
         });
       }
     });
+
+    rejoinRoom("party_imposter_room", joinRoomByInput);
   });
 </script>
 </body>

@@ -159,7 +159,64 @@
     if (el) el.classList.remove('active');
   }
 
+  // 5. Keep the screen on while a game is open, so phones don't lock themselves mid-game
+  let wakeLock = null, wakeAsking = false;
+  function keepScreenOn() {
+    if (wakeLock || wakeAsking || document.visibilityState !== 'visible') return;
+    if (!('wakeLock' in navigator)) return;
+    wakeAsking = true;
+    navigator.wakeLock.request('screen').then(lock => {
+      wakeLock = lock;
+      lock.addEventListener('release', () => { wakeLock = null; });
+    }).catch(() => {}).then(() => { wakeAsking = false; });   // refused (e.g. low battery): try again on the next tap
+  }
+  if (typeof document !== 'undefined' && !/(\/|index\.html)$/.test(global.location ? global.location.pathname : '/')) {
+    ['pointerup', 'touchend', 'click'].forEach(ev => document.addEventListener(ev, keepScreenOn, { passive: true }));
+    document.addEventListener('visibilitychange', keepScreenOn);
+  }
+
+  // 6. Notice that this device was asleep (locked phone, frozen tab). While asleep we heard nobody, so
+  //    onWake must not conclude that everyone else left. Returns a check to run before trusting old timestamps.
+  function watchSleep(onWake) {
+    let last = Date.now();
+    const check = () => {
+      const now = Date.now(), gap = now - last;
+      last = now;
+      if (gap > 9000) onWake(gap);
+    };
+    setInterval(check, 2000);
+    return check;
+  }
+
+  // 7. Phones often reload a page after being locked: walk straight back into the room we were in.
+  //    Not after leaving through the hub link, and not when an invite link names another room.
+  function rejoinRoom(roomKey, join) {
+    const leftKey = roomKey + '_left', nameKey = roomKey.replace(/_room$/, '_name');
+    let code = '', left = false, name = '';
+    try {
+      code = sessionStorage.getItem(roomKey) || '';
+      name = sessionStorage.getItem(nameKey) || '';
+      left = sessionStorage.getItem(leftKey) === '1';
+      sessionStorage.removeItem(leftKey);
+    } catch (e) {}
+    document.addEventListener('click', e => {
+      if (e.target.closest && e.target.closest('a[href="index.html"]')) {
+        try { sessionStorage.setItem(leftKey, '1'); } catch (err) {}
+      }
+    });
+    const asked = (new URLSearchParams(global.location.search).get('room') || '').trim().toUpperCase();
+    if (!code || !name || left || (asked && asked !== code)) return false;
+    const nameInput = document.getElementById('player-name-input');
+    const codeInput = document.getElementById('room-code-input');
+    if (nameInput) nameInput.value = name;
+    if (codeInput) codeInput.value = code;
+    join();
+    return true;
+  }
+
   // Bind to global window
+  global.watchSleep = watchSleep;
+  global.rejoinRoom = rejoinRoom;
   global.showToast = showToast;
   global.copyRoomLink = copyRoomLink;
   global.copyInviteLink = copyRoomLink;
