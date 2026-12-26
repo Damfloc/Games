@@ -1801,6 +1801,7 @@
       return;
     }
     if (asleep.length && !confirm(`${asleep.map(p => p.name).join(", ")} ${asleep.length > 1 ? "are" : "is"} away (phone locked?) and won't be in this game. Start anyway?`)) return;
+    checkSlept();   // we heard nobody while the question was open; settle that now, before the game starts
     asleep.forEach(p => { delete roomRoster[p.id]; });
 
     const assignedRoles = getRolesForPlayerCount(players.length);

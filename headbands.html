@@ -1763,6 +1763,7 @@
   function publishMessage(payload) {
     if (!client || !isConnected) return;
     if (payload.type === "REQUEST_SYNC" && !gameState.hostId) payload.fresh = true; // we know nothing about this room yet
+    if (payload.type === "ROOM_SYNC") payload.maker = !!madeRoom && madeRoom === currentRoom;
     const msgId = clientId + "_" + Date.now() + "_" + Math.random().toString(36).substring(2, 6);
     payload.senderId = clientId;
     payload.msgId = msgId;
@@ -1830,6 +1831,8 @@
         });
       }
     } else if (data.type === "ROOM_SYNC") {
+      // Two rooms were created with the same code: lowest id keeps hosting, or both would answer each other forever
+      if (data.maker && data.senderId < clientId) madeRoom = null;
       if (madeRoom && madeRoom === currentRoom && gameState.hostId === clientId && gameState.status === "lobby" &&
           data.state && data.state.status === "lobby") {
         // Someone stood in while our phone was asleep: in the lobby the room's creator carries on hosting
@@ -2322,8 +2325,10 @@
   function requestStartAssignment() {
     initAudio();
     if (!isCurrentUserHost()) return; // host-only
-    if (gameState.status === "lobby" && !confirmSleepers()) return;
+    // Who is here is decided before asking: while the question is open we hear nobody, and everyone would seem gone
     const players = Object.values(roomRoster).filter(p => isPlayerActive(p.id));
+    if (gameState.status === "lobby" && !confirmSleepers()) return;
+    checkSlept();
     if (players.length < 2 && !confirm("Recommended at least 2 players. Continue for testing?")) {
       return;
     }

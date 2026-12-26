@@ -694,10 +694,10 @@
   });
   window.addEventListener("focus", checkAndRestoreConnection);
   window.addEventListener("pageshow", checkAndRestoreConnection);
-  // Only a real unload says goodbye; a merely backgrounded page (mobile pagehide) relies on the heartbeat timeout.
-  window.addEventListener("beforeunload", () => {
-    doPersist();
-    if (isConnected && joined) publishMessage({ type: "PLAYER_LEAVE", playerId: clientId });
+  window.addEventListener("beforeunload", doPersist);
+  // Say goodbye on pagehide: iPhones often skip beforeunload. A page that is only put aside (persisted) counts as away.
+  window.addEventListener("pagehide", (e) => {
+    if (isConnected && joined) publishMessage({ type: "PLAYER_LEAVE", playerId: clientId, away: !!(e && e.persisted) });
   });
 
   // Heartbeat + stale-player pruning
@@ -1374,8 +1374,10 @@
           takeHostBack();
           return;
         }
-        if (isHost() && madeThisRoom()) { broadcastState(null); return; }
-        if (isHost() && data.maker) { applyHostState(data); return; }
+        // Two rooms were created with the same code: lowest id keeps hosting, or both would answer each other forever
+        const outranked = data.maker && data.hostId < clientId;
+        if (isHost() && madeThisRoom() && !outranked) { broadcastState(null); return; }
+        if (isHost() && data.maker) { madeRoom = null; applyHostState(data); return; }
       }
       if (isHost() && data.hostId !== clientId) {
         // Two hosts (e.g. after a split): lowest id wins

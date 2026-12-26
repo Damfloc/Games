@@ -198,6 +198,7 @@
       name = sessionStorage.getItem(nameKey) || '';
       left = sessionStorage.getItem(leftKey) === '1';
       sessionStorage.removeItem(leftKey);
+      if (left) sessionStorage.removeItem(roomKey);   // or a later refresh would walk back into it
     } catch (e) {}
     document.addEventListener('click', e => {
       if (e.target.closest && e.target.closest('a[href="index.html"]')) {
