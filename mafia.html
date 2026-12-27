@@ -2,35 +2,39 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Mafia - Real-Time Social Deduction Game</title>
-<meta name="description" content="Play the classic Mafia party game online with friends! Real-time secret night actions, role balancing from 4 to 16+ players, and live daytime voting.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mafia - Online Party Game</title>
+<meta name="description" content="Mafia for four or more people, each on their own phone. The mafia strikes at night. By day, vote out who you suspect.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="manifest" href="site.webmanifest">
-<meta name="theme-color" content="#0a0a0e">
+<meta name="theme-color" content="#5c1020">
 
 <!-- Open Graph / Social Previews -->
 <meta property="og:type" content="website">
-<meta property="og:title" content="Mafia - Join Room">
-<meta property="og:description" content="You've been invited to play Mafia! Can Town eliminate the Mafia, or will the Syndicate take over?">
+<meta property="og:title" content="Mafia - Join the room">
+<meta property="og:description" content="Your friends are waiting. The mafia strikes at night. By day, vote out who you suspect.">
 <meta property="og:image" content="favicon.svg">
 
 <!-- Twitter Card -->
 <meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="Mafia - Join Room">
-<meta name="twitter:description" content="Play Mafia in real-time with friends on phone & desktop!">
+<meta name="twitter:title" content="Mafia - Join the room">
+<meta name="twitter:description" content="The mafia strikes at night. By day, vote out who you suspect.">
 <meta name="twitter:image" content="favicon.svg">
 
 <!-- iOS Mobile Web App -->
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Mafia">
 
 <!-- Paho MQTT WebSocket Client for Zero-Backend Free Real-Time Multiplayer -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
 
-<!-- Shared Design System -->
-<link rel="stylesheet" href="css/common.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..800&family=Limelight&display=swap">
+
+<!-- Shared look -->
+<link rel="stylesheet" href="css/box.css">
 
 <!-- Shared Modular Libraries -->
 <script src="js/shared/ui.js"></script>
@@ -38,929 +42,402 @@
 <script src="js/shared/network.js"></script>
 
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-
+  /* Mafia: the oxblood box. Everyone in the room is a window on one street: lit while you're in the game,
+     dark once you're out. The sky over the street tells you whether it is night or day. */
   :root {
-    --bg-dark: #090a0f;
-    --card-bg: #13151f;
-    --card-border: rgba(255, 255, 255, 0.1);
-    --mafia-red: #ff3b30;
-    --mafia-glow: rgba(255, 59, 48, 0.35);
-    --town-blue: #0a84ff;
-    --town-glow: rgba(10, 132, 255, 0.35);
-    --doctor-green: #30d158;
-    --detective-yellow: #ffd60a;
-    --neutral-purple: #bf5af2;
-    --sk-orange: #ff9f0a;
-    --text-primary: #f5f5f7;
-    --text-secondary: #8e8e93;
-  }
+    --lid: #5c1020;
+    --print: #f8e6d8;
+    --print-soft: #ecc9c2;
+    --card: #f6dda6;            /* panels are lamplight */
+    --ink: #2a0a12;
+    --ink-soft: #65342a;
+    --base: #1f0b10;
+    --accent: #f3d9a4;
+    --on-accent: #2a0a12;
+    --lettering: Limelight;
 
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    background: var(--bg-dark);
-    background-image:
-      radial-gradient(circle at 15% 15%, rgba(255, 59, 48, 0.12) 0%, transparent 45%),
-      radial-gradient(circle at 85% 85%, rgba(10, 132, 255, 0.10) 0%, transparent 45%);
-    color: var(--text-primary);
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-start;
-    padding: 16px;
-    overflow-x: hidden;
+    --house-0: #3a0d19;
+    --house-1: #2d0913;
+    --house-2: #430f1d;
+    --glass: #f4c65c;
+    --unlit: #1a060c;
+    --trim: #8b3a42;            /* sills and roof edges */
+    --pave: #1f0b10;
   }
+  body.sky-night {
+    --page: #1c0a10; --soft: #dcb9b3;
+    --house-0: #5c1020; --house-1: #4a0c19; --house-2: #6b1a28;
+    --unlit: #26070e; --trim: #97434a; --pave: #38161e;
+  }
+  body.sky-day {
+    --page: #cbe1ea; --on-page: #2a0a12; --soft: #58252f;
+    --house-0: #8e2536; --house-1: #a3413a; --house-2: #751a2b;
+    --glass: #ffe8ad; --unlit: #3d0f1a; --trim: #f0d3b4; --pave: #b3c1c4;
+  }
+  html { scroll-padding: 70px 0 150px; }
+  body, .top-navbar { transition: background-color .6s; }
 
-  /* Top Navigation Strip */
-  .top-navbar {
-    width: 100%;
-    max-width: 900px;
-    height: 56px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0 16px;
-    margin-bottom: 20px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    background: rgba(10, 11, 16, 0.85);
-    backdrop-filter: blur(12px);
+  .title { font-size: clamp(4.4rem, 26vw, 8rem); }
+  .big { font: 400 clamp(2.3rem, 11.5vw, 3.6rem)/1 var(--lettering), Gabarito, sans-serif; letter-spacing: 0; }
+
+  /* ---------- Opening screen ---------- */
+  .hero { display: block; width: 100%; margin-top: 4px; }
+  .entry-form { border-radius: 0 0 3px 3px; }
+
+  /* ---------- The street ---------- */
+  .street { display: flex; align-items: flex-end; margin: 0 -16px; }
+  .house { flex: 1 1 0; min-width: 0; }
+  .roof { display: block; width: 100%; height: 34px; overflow: visible; }
+  .house ul { list-style: none; padding: 8px 2px 10px; }
+  .h0, .h0 .roof { --wall: var(--house-0); }
+  .h1, .h1 .roof { --wall: var(--house-1); }
+  .h2, .h2 .roof { --wall: var(--house-2); }
+  .house ul { background: var(--wall); }
+  .h1 ul { padding-top: 20px; }
+  .roof .wall { fill: var(--wall); }
+  .roof .edge { fill: var(--trim); }
+
+  .pane { display: block; width: 100%; padding: 6px 2px 2px; text-align: center; color: #fff3e2; background: none; border: 0; border-radius: 6px; }
+  .pane:disabled { cursor: default; }
+  .pane:focus-visible { outline-color: #fff3e2; outline-offset: -3px; }
+  .frame-box { position: relative; display: block; width: 72px; margin: 0 auto 9px; border-radius: 3px; }
+  .win { display: block; width: 100%; height: auto; }
+  .win .glass { fill: var(--glass); }
+  .win .sash { fill: none; stroke: #14050a; stroke-width: 4; }
+  .win .ledge { fill: var(--trim); }
+  .win .person { fill: #14050a; }
+  .unlit .glass { fill: var(--unlit); }
+  .street.crowded .frame-box { width: 60px; }
+  .name { display: block; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+  .note { display: block; min-height: 1.3em; font-size: .9375rem; line-height: 1.3; }
+  .unlit .name { font-weight: 500; }
+  /* Hung over the sill */
+  .tag { position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); padding: 1px 7px; font-size: .9375rem; font-weight: 700; line-height: 1.25; white-space: nowrap; color: #2a0a12; background: #fff3e2; }
+
+  /* The one you picked: the same for every role, on every screen */
+  .pane[aria-pressed="true"] .frame-box { outline: 5px solid #fff3e2; }
+  .pane[aria-pressed="true"] .name { width: fit-content; max-width: 100%; margin: 0 auto; padding: 0 6px; color: #2a0a12; background: #fff3e2; }
+  @media (hover: hover) { .pane:hover:not(:disabled) .frame-box { outline: 3px solid #fff3e2; } .pane[aria-pressed="true"]:hover .frame-box { outline-width: 5px; } }
+  .lights-on .glass { animation: lights-on .5s steps(1); }
+  @keyframes lights-on { 0% { fill: var(--unlit); } 45% { fill: var(--glass); } 60% { fill: var(--unlit); } 100% { fill: var(--glass); } }
+
+  /* ---------- Night, day and the end: sky, street, pavement ---------- */
+  #night-screen.active, #day-screen.active, #game-over-screen.active { display: flex; flex-direction: column; min-height: calc(100vh - 56px); min-height: calc(100dvh - 56px); padding-bottom: 0; }
+  .sky { display: flex; justify-content: space-between; gap: 12px; }
+  .sky > div:first-child { min-width: 0; }
+  .orb { position: relative; flex: none; width: 112px; height: 112px; margin: -6px -4px 0 0; color: #2a0a12; }
+  .orb svg { display: block; width: 100%; height: 100%; }
+  .orb span { position: absolute; inset: 0; display: grid; place-items: center; font: 400 2.6rem/1 var(--lettering), Gabarito, sans-serif; }
+  .say { min-height: 5.1rem; margin: 6px 0 16px; font-size: 1.1875rem; font-weight: 600; line-height: 1.35; text-wrap: pretty; overflow-wrap: anywhere; }
+  .news { margin: 6px 0 18px; }
+  .news h2 { font-size: 1.5rem; font-weight: 800; }
+  .news p { margin-top: 4px; }
+  .news .ask { color: var(--soft); }
+  #night-screen .street, #day-screen .street, #game-over-screen .street { margin-top: auto; }
+  .curb {
+    --page: var(--pave);
     position: sticky;
-    top: 0;
-    z-index: 200;
-  }
-
-  .nav-brand {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-weight: 800;
-    font-size: 1.15rem;
-    letter-spacing: -0.02em;
-    color: #fff;
-    text-decoration: none;
-  }
-
-  .nav-controls {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .nav-pill-btn, .back-btn {
-    padding: 6px 12px;
-    font-size: 0.8rem;
-    font-weight: 600;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.08);
-    color: #a1a1a6;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    cursor: pointer;
-    text-decoration: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    transition: all 0.2s;
-  }
-  .nav-pill-btn:hover, .back-btn:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
-
-  .network-status-dot, .network-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    display: inline-block;
-    background: #ff453a;
-    box-shadow: 0 0 8px #ff453a;
-  }
-  .network-status-dot.connected, .network-dot.connected {
-    background: #32d74b;
-    box-shadow: 0 0 8px #32d74b;
-  }
-
-  /* Room Code Box in Lobby */
-  .room-code-display {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    background: rgba(255, 69, 58, 0.1);
-    border: 1px dashed rgba(255, 69, 58, 0.4);
-    border-radius: 14px;
-    padding: 14px 20px;
-    margin-bottom: 20px;
-    width: 100%;
-  }
-  .room-code-val {
-    font-size: 1.8rem;
-    font-weight: 800;
-    letter-spacing: 0.1em;
-    color: #fff;
-    font-family: monospace;
-  }
-
-  /* Screens Wrapper */
-  .screen {
-    display: none;
-    flex-direction: column;
-    align-items: center;
-    width: 100%;
-    max-width: 840px;
-    animation: fadeIn 0.3s ease;
-  }
-  .screen.active { display: flex; }
-
-  @keyframes fadeIn {
-    from { opacity: 0; transform: translateY(6px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-
-  /* Title & Subtitles */
-  h1 {
-    font-size: clamp(2.2rem, 5vw, 3rem);
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    margin-bottom: 8px;
-    text-align: center;
-    background: linear-gradient(180deg, #ffffff 0%, #b0b0b8 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-  }
-  .subtitle {
-    font-size: 1.05rem;
-    color: var(--text-secondary);
-    text-align: center;
-    line-height: 1.5;
-    margin-bottom: 24px;
-    max-width: 580px;
-  }
-
-  /* Glass Card Box */
-  .card-box {
-    background: var(--card-bg);
-    border: 1px solid var(--card-border);
-    border-radius: 24px;
-    padding: 28px 24px;
-    width: 100%;
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
-    margin-bottom: 20px;
-  }
-
-  /* Buttons */
-  .btn-primary {
-    background: linear-gradient(135deg, #ff3b30 0%, #e02820 100%);
-    color: #fff;
-    border: none;
-    border-radius: 16px;
-    padding: 16px 24px;
-    font-size: 1.1rem;
-    font-weight: 700;
-    cursor: pointer;
-    box-shadow: 0 8px 24px rgba(255, 59, 48, 0.35);
-    transition: transform 0.15s, box-shadow 0.2s, filter 0.2s;
-    width: 100%;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-  }
-  .btn-primary:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 12px 28px rgba(255, 59, 48, 0.5);
-    filter: brightness(1.05);
-  }
-  .btn-primary:active { transform: translateY(0); }
-
-  .btn-secondary {
-    background: rgba(255, 255, 255, 0.08);
-    color: #fff;
-    border: 1px solid var(--card-border);
-    border-radius: 14px;
-    padding: 12px 20px;
-    font-size: 0.98rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background 0.2s, color 0.2s;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-  }
-  .btn-secondary:hover { background: rgba(255, 255, 255, 0.16); }
-
-  .btn-town {
-    background: linear-gradient(135deg, #0a84ff 0%, #0070e0 100%);
-    color: #fff;
-    border: none;
-    border-radius: 16px;
-    padding: 16px 24px;
-    font-size: 1.1rem;
-    font-weight: 700;
-    cursor: pointer;
-    box-shadow: 0 8px 24px rgba(10, 132, 255, 0.35);
-    width: 100%;
-  }
-
-  /* Form Inputs */
-  .text-input {
-    width: 100%;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 14px;
-    padding: 14px 18px;
-    font-size: 1.1rem;
-    color: #fff;
-    margin-bottom: 16px;
-    outline: none;
-    transition: border-color 0.2s, background 0.2s;
+    bottom: 0;
+    z-index: 5;
+    margin: 0 -16px;
+    padding: 12px 16px max(14px, env(safe-area-inset-bottom));
+    background: var(--pave);
+    box-shadow: 0 0 0 100vmax var(--pave);
+    clip-path: inset(0 -100vmax);
     text-align: center;
   }
-  .text-input:focus {
-    border-color: #0A84FF;
-    background: rgba(255, 255, 255, 0.08);
-  }
+  .slot { display: grid; place-items: center; min-height: 48px; line-height: 1.25; color: var(--on-page); overflow-wrap: anywhere; }
+  .slot .btn-text { min-height: 48px; }
+  .vote-row { display: flex; gap: 10px; }
+  .vote-row .btn-primary { flex: 1; min-width: 0; min-height: 58px; padding-inline: 10px; }
+  .skip-vote-btn { flex: none; flex-direction: column; gap: 0; width: 104px; min-height: 58px; padding: 4px; }
+  .skip-vote-btn small { font-size: .9375rem; font-weight: 600; }
+  .skip-vote-btn[aria-pressed="true"] { color: var(--pave); background: var(--on-page); }
+  .curb p { font-weight: 600; }
 
-  /* Lobby Room Header */
-  .room-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding-bottom: 18px;
-    border-bottom: 1px solid var(--card-border);
-    margin-bottom: 20px;
-    flex-wrap: wrap;
-    gap: 12px;
-  }
-  .room-code-tag {
-    font-size: 1.8rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    color: var(--detective-yellow);
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-  }
+  /* ---------- Room ---------- */
+  .room-code-val { font-size: clamp(2.1rem, 11vw, 3.4rem); }
+  #lobby-screen .street { margin-top: 6px; }
+  #watch-street:not(:empty) { margin-top: 24px; border-bottom: 10px solid var(--base); }
+  .ground { height: 10px; margin: 0 -16px 20px; background: var(--base); }
+  #lobby-screen .hint { margin-top: 10px; text-align: center; }
+  #guest-waiting-msg { text-align: center; font-weight: 700; }
+  .roles { margin: 32px 0 0; }
+  .roles-list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin-top: 14px; list-style: none; }
+  .roles-list li { display: flex; align-items: center; gap: 10px; min-width: 0; font-weight: 600; line-height: 1.15; }
+  .roles-list .win { flex: none; width: 44px; }
+  .rules summary { width: fit-content; margin-top: 10px; padding: 10px 0; font-weight: 700; cursor: pointer; }
+  .rules dt { font-weight: 700; }
+  .rules dd { margin-bottom: 10px; text-wrap: pretty; }
+  .rules p { margin-bottom: 12px; }
 
-  /* Player Grid in Lobby */
-  .roster-grid {
+  /* ---------- Your role: a shuttered window. Same for every role, so a glance across the table gives nothing away ---------- */
+  .shutters {
+    position: relative;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
-    gap: 12px;
-    margin-bottom: 24px;
-  }
-  .roster-tile {
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid var(--card-border);
-    border-radius: 16px;
-    padding: 16px 10px;
-    text-align: center;
-    position: relative;
-    transition: transform 0.2s, border-color 0.2s;
-  }
-  .roster-tile.is-host {
-    border-color: rgba(255, 214, 10, 0.45);
-    background: rgba(255, 214, 10, 0.06);
-  }
-  .roster-tile.is-me {
-    border-color: rgba(10, 132, 255, 0.5);
-    background: rgba(10, 132, 255, 0.08);
-  }
-  .roster-avatar { font-size: 2.2rem; margin-bottom: 6px; }
-  .roster-name { font-size: 0.95rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .roster-tag {
-    font-size: 0.72rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    color: var(--text-secondary);
-    margin-top: 4px;
-  }
-
-  /* Role Distribution Preview */
-  .roles-preview-box {
-    background: rgba(0, 0, 0, 0.35);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 16px;
-    padding: 16px;
-    margin-bottom: 24px;
-  }
-  .roles-preview-title {
-    font-size: 0.85rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--text-secondary);
-    margin-bottom: 10px;
-    display: flex;
-    justify-content: space-between;
-  }
-  .roles-badge-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .role-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 12px;
-    border-radius: 999px;
-    font-size: 0.8rem;
-    font-weight: 600;
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid var(--card-border);
-  }
-  .role-badge.mafia { background: rgba(255, 59, 48, 0.15); border-color: rgba(255, 59, 48, 0.35); color: #ff3b30; }
-  .role-badge.doctor { background: rgba(48, 209, 88, 0.15); border-color: rgba(48, 209, 88, 0.35); color: #30d158; }
-  .role-badge.detective { background: rgba(255, 214, 10, 0.15); border-color: rgba(255, 214, 10, 0.35); color: #ffd60a; }
-  .role-badge.town { background: rgba(10, 132, 255, 0.15); border-color: rgba(10, 132, 255, 0.35); color: #0a84ff; }
-  .role-badge.neutral { background: rgba(191, 90, 242, 0.15); border-color: rgba(191, 90, 242, 0.35); color: #bf5af2; }
-  .role-badge.sk { background: rgba(255, 159, 10, 0.15); border-color: rgba(255, 159, 10, 0.35); color: #ff9f0a; }
-
-  /* =========================================================================
-     ROLE REVEAL SCREEN
-     ========================================================================= */
-  .role-card-display {
     width: 100%;
-    max-width: 440px;
-    border-radius: 24px;
-    padding: 36px 28px;
-    text-align: center;
-    position: relative;
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
-    border: 2px solid rgba(255, 255, 255, 0.15);
-    background: #141620;
-    margin-bottom: 24px;
+    min-height: 403px;
+    margin: 18px 0 0;
+    padding: 0;
+    overflow: hidden;
+    color: var(--ink);
+    background: var(--card);
+    border: 8px solid var(--base);
+    border-radius: 6px 6px 0 0;
   }
-  .role-card-display.mafia {
-    border-color: var(--mafia-red);
-    box-shadow: 0 0 40px var(--mafia-glow);
-  }
-  .role-card-display.town {
-    border-color: var(--town-blue);
-    box-shadow: 0 0 40px var(--town-glow);
-  }
-  .role-card-display.neutral {
-    border-color: var(--neutral-purple);
-    box-shadow: 0 0 40px rgba(191, 90, 242, 0.35);
-  }
-  .role-icon-large { font-size: 5rem; margin-bottom: 12px; }
-  .role-name-large { font-size: 2.2rem; font-weight: 800; margin-bottom: 6px; }
-  .role-alignment-tag {
-    display: inline-block;
-    padding: 4px 14px;
-    border-radius: 999px;
-    font-size: 0.85rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    margin-bottom: 16px;
-  }
-  .role-desc-text {
-    font-size: 1rem;
-    color: #c7c7cc;
-    line-height: 1.5;
-    margin-bottom: 18px;
-  }
-  .role-secret-partners {
-    background: rgba(255, 59, 48, 0.12);
-    border: 1px solid rgba(255, 59, 48, 0.3);
-    border-radius: 12px;
-    padding: 12px;
-    font-size: 0.95rem;
-    color: #ff8b85;
-    margin-top: 12px;
-  }
+  .sill { height: 14px; margin: 0 -8px 22px; background: var(--trim); }
+  .leaf { position: absolute; top: 0; bottom: 0; width: 50%; transition: transform .35s cubic-bezier(.4, 0, .2, 1); }
+  .leaf svg { display: block; width: 100%; height: 100%; }
+  .leaf.l { left: 0; transform-origin: left; }
+  .leaf.r { right: 0; transform-origin: right; }
+  .shutters[aria-expanded="true"] .leaf { transform: scaleX(.06); }
+  .tap { position: absolute; inset: 50% auto auto 50%; transform: translate(-50%, -50%); width: max-content; padding: 10px 18px; font-size: 1.25rem; font-weight: 700; background: var(--card); border: 3px solid var(--base); }
+  .shutters[aria-expanded="true"] .tap { display: none; }
+  .inside { padding: 14px 24px 12px; text-align: center; visibility: hidden; }
+  .shutters[aria-expanded="true"] .inside { visibility: visible; }
+  .role-text > * { display: block; }
+  .role-text .fig { width: 62px; height: 54px; margin: 0 auto 6px; fill: var(--ink); }
+  .role-name { font: 400 1.75rem/1.1 var(--lettering), Gabarito, sans-serif; }
+  .role-side { margin-top: 2px; font-weight: 700; }
+  .role-desc { min-height: 5.6em; margin-top: 12px; text-wrap: pretty; }
+  .role-known { min-height: calc(var(--lines, 4) * 1.4em); margin-top: 10px; text-wrap: pretty; overflow-wrap: anywhere; }
+  .shut { display: block; margin-top: 8px; font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+  #reveal-countdown-msg { margin-bottom: 12px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
 
-  /* =========================================================================
-     NIGHT PHASE SCREEN
-     ========================================================================= */
-  .night-container {
-    width: 100%;
-    max-width: 620px;
-    background: #0b0d14;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 28px;
-    padding: 32px 24px;
-    text-align: center;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8);
-  }
-  .phase-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 16px;
-    border-radius: 999px;
-    font-size: 0.85rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    margin-bottom: 14px;
-  }
-  .phase-badge.night { background: rgba(94, 92, 230, 0.2); color: #5E5CE6; border: 1px solid rgba(94, 92, 230, 0.4); }
-  .phase-badge.day { background: rgba(255, 214, 10, 0.2); color: #FFD60A; border: 1px solid rgba(255, 214, 10, 0.4); }
+  #role-modal .modal-card { text-align: center; }
+  #role-modal .slot { margin: 6px 0 10px; }
 
-  .phase-timer {
-    font-size: 2.8rem;
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    margin-bottom: 16px;
-    color: #fff;
-  }
+  /* ---------- Questions and the verdict ---------- */
+  .modal-card h2 { font-size: 1.5rem; }
+  #start-ask-body { margin: 8px 0 20px; }
+  .two { display: flex; gap: 10px; }
+  .two button { padding-inline: 8px; }
+  .verdict { padding: 26px 20px 24px; text-align: center; color: #fff3e2; background: #5c1020; border-radius: 6px 6px 3px 3px; box-shadow: 0 8px 0 var(--base); --glass: #f4c65c; --unlit: #26070e; --trim: #97434a; }
+  .verdict .win { width: 148px; margin: 0 auto 20px; }
+  .verdict:focus { outline: none; }   /* focused only so it is read out loud */
+  .verdict .all-lit { display: flex; justify-content: center; gap: 12px; }
+  .verdict .all-lit .win { width: 74px; margin: 0 0 20px; }
+  .verdict h2 { font: 400 2rem/1.05 var(--lettering), Gabarito, sans-serif; letter-spacing: 0; }
+  .verdict #verdict-modal-body { min-height: 4.2em; margin-top: 10px; font-size: 1.125rem; }
+  .verdict #verdict-modal-countdown { font-weight: 700; font-variant-numeric: tabular-nums; }
+  /* The one big moment: their light goes out */
+  .goes-out .glass { animation: goes-out 2s forwards; }
+  @keyframes goes-out { 0%, 62% { fill: var(--glass); } 66% { fill: #8a5a33; } 72% { fill: var(--glass); } 80%, 100% { fill: #6e4636; } }
 
-  .night-instruction {
-    font-size: 1.15rem;
-    font-weight: 600;
-    margin-bottom: 24px;
-    color: #e5e5ea;
-  }
+  /* ---------- The end: everyone at their window as who they really were ---------- */
+  #game-over-screen .news { font-size: 1.125rem; }
+  #game-over-screen .was-out .glass { fill: #a97f68; }
+  .sky-day #game-over-screen .was-out .glass { fill: #c79f86; }
+  #game-over-screen .note { font-size: 1rem; }
 
-  /* Action Targets Grid */
-  .target-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
-    gap: 12px;
-    margin-bottom: 24px;
+  @media (min-width: 560px) {
+    .street { margin-inline: 0; }
+    .ground { margin-inline: -16px; }
+    .frame-box { width: 84px; }
+    .roof { height: 44px; }
   }
-  .target-card {
-    background: rgba(255, 255, 255, 0.05);
-    border: 2px solid rgba(255, 255, 255, 0.1);
-    border-radius: 16px;
-    padding: 14px 8px;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    text-align: center;
-    position: relative;
-  }
-  .target-card:hover {
-    background: rgba(255, 255, 255, 0.1);
-    transform: translateY(-2px);
-  }
-  .target-card.selected {
-    border-color: #0A84FF;
-    background: rgba(10, 132, 255, 0.2);
-    box-shadow: 0 0 16px rgba(10, 132, 255, 0.4);
-  }
-  .target-card.selected.mafia-target {
-    border-color: #FF3B30;
-    background: rgba(255, 59, 48, 0.25);
-    box-shadow: 0 0 16px rgba(255, 59, 48, 0.45);
-  }
-  .target-card.disabled {
-    opacity: 0.35;
-    pointer-events: none;
-  }
-  .target-avatar { font-size: 2rem; margin-bottom: 4px; }
-  .target-name { font-size: 0.95rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-  /* Detective & Consigliere Result Banners */
-  .investigation-banner {
-    display: none;
-    margin-top: 16px;
-    padding: 16px;
-    border-radius: 16px;
-    font-size: 1.1rem;
-    font-weight: 700;
-    text-align: center;
-    animation: fadeIn 0.3s ease;
-  }
-  .investigation-banner.guilty {
-    background: rgba(255, 59, 48, 0.22);
-    border: 2px solid #FF3B30;
-    color: #ff453a;
-    box-shadow: 0 0 16px rgba(255, 59, 48, 0.35);
-  }
-  .investigation-banner.innocent {
-    background: rgba(50, 215, 75, 0.22);
-    border: 2px solid #32D74B;
-    color: #32d74b;
-    box-shadow: 0 0 16px rgba(50, 215, 75, 0.3);
-  }
-  .investigation-banner.neutral {
-    background: rgba(191, 90, 242, 0.22);
-    border: 2px solid #BF5AF2;
-    color: #bf5af2;
-    box-shadow: 0 0 16px rgba(191, 90, 242, 0.3);
-  }
-  .investigation-banner.mafia-intel {
-    background: rgba(255, 214, 10, 0.22);
-    border: 2px solid #FFD60A;
-    color: #ffd60a;
-    box-shadow: 0 0 16px rgba(255, 214, 10, 0.3);
-  }
-
-  .target-partner-badge {
-    position: absolute;
-    top: 6px;
-    right: 6px;
-    background: rgba(255, 59, 48, 0.95);
-    color: #fff;
-    font-size: 0.65rem;
-    font-weight: 800;
-    padding: 2px 7px;
-    border-radius: 999px;
-    border: 1px solid rgba(255,255,255,0.4);
-    box-shadow: 0 2px 6px rgba(0,0,0,0.5);
-    pointer-events: none;
-    letter-spacing: 0.03em;
-  }
-  .target-card.partner-targeted {
-    border-color: #ffd60a !important;
-    box-shadow: 0 0 14px rgba(255, 214, 10, 0.45) !important;
-  }
-
-  /* Synchronized Day Verdict Modal */
-  .modal-overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100vw;
-    height: 100vh;
-    background: rgba(0, 0, 0, 0.85);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    display: none;
-    align-items: center;
-    justify-content: center;
-    z-index: 9999;
-    padding: 20px;
-    animation: fadeIn 0.25s ease;
-  }
-  .modal-overlay.active {
-    display: flex;
-  }
-  .modal-card {
-    background: #141622;
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    border-radius: 24px;
-    padding: 32px 24px;
-    max-width: 460px;
-    width: 100%;
-    text-align: center;
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
-  }
-  .modal-gavel-icon {
-    font-size: 3.5rem;
-    margin-bottom: 12px;
-  }
-  .modal-title {
-    font-size: 1.6rem;
-    font-weight: 800;
-    margin-bottom: 12px;
-    color: #fff;
-  }
-  .modal-body {
-    font-size: 1.05rem;
-    line-height: 1.5;
-    color: #e5e5ea;
-    margin-bottom: 18px;
-  }
-  .modal-countdown {
-    font-size: 0.88rem;
-    font-weight: 700;
-    color: #ffd60a;
-  }
-
-  /* =========================================================================
-     DAY DISCUSSION & VOTING SCREEN
-     ========================================================================= */
-  .morning-report-card {
-    background: #191c28;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 20px;
-    padding: 24px;
-    width: 100%;
-    margin-bottom: 20px;
-    text-align: center;
-  }
-  .newspaper-header {
-    font-size: 0.85rem;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    color: #a1a1a6;
-    margin-bottom: 8px;
-  }
-  .newspaper-headline {
-    font-size: 1.5rem;
-    font-weight: 800;
-    margin-bottom: 12px;
-    color: #fff;
-  }
-  .newspaper-body {
-    font-size: 1rem;
-    color: #c7c7cc;
-    line-height: 1.5;
-  }
-
-  /* Voting Grid */
-  .vote-badge-counter {
-    position: absolute;
-    top: -8px;
-    right: -8px;
-    background: #FF3B30;
-    color: #fff;
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    font-size: 0.8rem;
-    font-weight: 800;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: 0 0 8px rgba(255, 59, 48, 0.6);
-  }
-
-  .skip-vote-btn {
-    width: 100%;
-    padding: 14px 20px;
-    border-radius: 14px;
-    border: 1px dashed rgba(255, 255, 255, 0.25);
-    background: rgba(255, 255, 255, 0.04);
-    color: #8E8E93;
-    font-size: 1rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    margin-bottom: 20px;
-  }
-  .skip-vote-btn:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
-  .skip-vote-btn.selected {
-    border-color: #ffd60a;
-    background: rgba(255, 214, 10, 0.15);
-    color: #ffd60a;
-  }
-
-  /* Ghost Overlay Indicator */
-  .ghost-banner {
-    display: none;
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    border-radius: 14px;
-    padding: 12px 18px;
-    font-size: 0.95rem;
-    font-weight: 600;
-    color: #a1a1a6;
-    margin-bottom: 16px;
-    text-align: center;
-  }
-
-  /* Game Over Modal */
-  #game-over-screen {
-    text-align: center;
-  }
-  .winner-banner {
-    font-size: 2.8rem;
-    font-weight: 800;
-    margin-bottom: 8px;
-  }
-  .winner-sub {
-    font-size: 1.15rem;
-    color: #c7c7cc;
-    margin-bottom: 24px;
-  }
-
-  /* Final Role Reveal List */
-  .final-role-list {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    width: 100%;
-    max-width: 500px;
-    margin: 0 auto 24px;
-  }
-  .final-role-item {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 12px 16px;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid var(--card-border);
-    border-radius: 12px;
+  @media (max-width: 359px) {
+    .name { font-size: 1rem; letter-spacing: -.01em; }
+    .pane { padding-inline: 0; }
+    .orb { width: 92px; height: 92px; }
+    .orb span { font-size: 2.1rem; }
+    .inside { padding-inline: 18px; }
+    .room-code-val { font-size: 2.2rem; }
   }
 </style>
 </head>
 <body>
 
-<!-- Top Navbar Strip -->
 <nav class="top-navbar">
-  <a href="index.html" class="nav-brand">
-    <span>🕵️</span>
-    <span>MAFIA</span>
-  </a>
-
+  <a href="index.html" class="wordmark nav-brand" aria-label="Mafia, back to all games">Mafia</a>
   <div class="nav-controls">
-    <div style="display: flex; align-items: center; gap: 6px; font-size: 0.78rem; color: #8e8e93;">
-      <span class="network-status-dot" id="network-dot"></span>
-      <span id="network-label">Connecting...</span>
+    <div class="nav-room">
+      <span class="network-status-dot disconnected" id="network-dot"></span>
+      <span id="network-label" translate="no">No room yet</span>
     </div>
-    <a href="index.html" class="nav-pill-btn">← Hub</a>
+    <button type="button" class="nav-btn sound-btn" onclick="toggleSound()" id="sound-btn" aria-label="Sound" aria-pressed="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 19V5L7.500 9.500z"/><path class="on" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="off" d="m16 9.500 5 5m0-5-5 5"/></svg>
+    </button>
+    <a href="index.html" class="nav-btn">All games</a>
   </div>
 </nav>
 
-<!-- ==========================================================================
-     SCREEN 1: LANDING & ROOM CREATION
-     ========================================================================== -->
-<div id="landing-screen" class="screen active">
-  <span style="font-size: 3.5rem; margin-bottom: 8px;">🕵️‍♂️</span>
-  <h1>Mafia</h1>
-  <p class="subtitle">The legendary social deduction party game. Find the Mafia before the Syndicate eliminates the Town!</p>
+<main>
 
-  <div class="card-box" style="max-width: 440px;">
-    <input type="text" class="text-input" id="player-name-input" maxlength="15" placeholder="Enter your player name" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false">
+<!-- SCREEN 1: OPENING SCREEN -->
+<div id="landing-screen" class="screen opening active">
+  <h1 class="wordmark title">Mafia</h1>
+  <p class="subtitle">Some of you are in the mafia, and only they know who. They strike at night. By day, everyone votes someone out.</p>
+  <div id="hero" aria-hidden="true"></div>
 
-    <button class="btn-primary" onclick="createRoom()" style="margin-bottom: 14px;">
-      <span>👑 Create New Room</span>
-    </button>
-
-    <div style="display: flex; align-items: center; gap: 12px; margin: 10px 0;">
-      <div style="flex: 1; height: 1px; background: rgba(255,255,255,0.1);"></div>
-      <span style="font-size: 0.85rem; color: #777; text-transform: uppercase;">or join room</span>
-      <div style="flex: 1; height: 1px; background: rgba(255,255,255,0.1);"></div>
+  <div class="panel entry-form" id="entry-form">
+    <div>
+      <label class="input-label" for="player-name-input">Your name</label>
+      <input type="text" class="text-input" id="player-name-input" name="player-name" maxlength="15" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false">
     </div>
-
-    <input type="text" class="text-input" id="room-code-input" maxlength="8" placeholder="ENTER ROOM CODE" style="text-transform: uppercase; letter-spacing: 0.1em; font-weight: 700;">
-
-    <button class="btn-secondary" onclick="joinRoomByInput()" style="width: 100%;">
-      <span>Enter Room →</span>
-    </button>
+    <button type="button" class="btn-primary create" id="create-btn" onclick="createRoom()">Make a room</button>
+    <div class="or" id="or-text">or join your friends</div>
+    <div class="join">
+      <div>
+        <label class="input-label" for="room-code-input">Room code</label>
+        <input type="text" class="text-input code-input" id="room-code-input" name="room-code" maxlength="8" placeholder="Like MAF-123…" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+      </div>
+      <button type="button" class="btn-secondary" id="join-btn" onclick="joinRoomByInput()">Join</button>
+    </div>
   </div>
 </div>
 
-<!-- ==========================================================================
-     SCREEN 2: WAITING LOBBY
-     ========================================================================== -->
+<!-- SCREEN 2: ROOM -->
 <div id="lobby-screen" class="screen">
-  <div class="card-box">
-    <div class="room-code-display">
-      <div>
-        <div style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-red, #ff453a); font-weight: 800;">Room Code</div>
-        <div class="room-code-val" id="lobby-code-display">MAF-101</div>
-      </div>
-      <button class="btn-secondary" onclick="copyInviteLink()" style="background: rgba(255, 69, 58, 0.15); border-color: rgba(255, 69, 58, 0.35); color: #fff; padding: 10px 16px; border-radius: 12px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
-        <span>🔗 Share Link</span>
-      </button>
+  <div class="room-code-display">
+    <div>
+      <p>Room code</p>
+      <div class="room-code-val" id="lobby-code-display" translate="no">MAF-101</div>
     </div>
-
-    <!-- Live Players Grid -->
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-      <span style="font-size: 0.95rem; font-weight: 700;">Players in Lobby (<span id="player-count-num">1</span>)</span>
-      <span style="font-size: 0.85rem; color: #888;">Min 4 players • Scales to 16+</span>
-    </div>
-    <div class="roster-grid" id="roster-grid"></div>
-
-    <!-- Automatic Role Distribution Preview based on Player Count -->
-    <div class="roles-preview-box">
-      <div class="roles-preview-title">
-        <span>Automatic Roles for This Match</span>
-        <span id="role-scale-count">1 Mafia, 1 Cop, 1 Doc, Town</span>
-      </div>
-      <div class="roles-badge-list" id="roles-badge-list"></div>
-    </div>
-
-    <!-- Host Start Control -->
-    <div id="host-action-box" style="display: none;">
-      <button class="btn-primary" id="start-game-btn" onclick="requestStartGame()">
-        <span>🚀 Start Game</span>
-      </button>
-    </div>
-    <div id="guest-waiting-msg" style="text-align: center; color: #888; font-size: 0.95rem; padding: 12px;">
-      Waiting for room host to start the game...
-    </div>
+    <button type="button" class="btn-secondary" onclick="copyInviteLink()">Copy invite link</button>
   </div>
+
+  <div class="row">
+    <h2>Who’s in</h2>
+    <span id="player-count-num">1 player</span>
+  </div>
+  <div class="street" id="roster-grid"></div>
+  <div class="ground"></div>
+
+  <div id="host-action-box" style="display: none;">
+    <button type="button" class="btn-primary" id="start-game-btn" onclick="requestStartGame()">Start game</button>
+  </div>
+  <p id="guest-waiting-msg">Waiting for the host to start…</p>
+  <p class="hint" id="min-players-hint"></p>
+
+  <section class="panel roles">
+    <div class="row">
+      <h2>Roles in this game</h2>
+      <span id="role-scale-count"></span>
+    </div>
+    <ul class="roles-list" id="roles-badge-list"></ul>
+    <details class="rules">
+      <summary>How it works</summary>
+      <p>Everyone gets a secret role. At night the mafia picks a victim, and some others use their power. In the morning you see who died, talk it over and vote.</p>
+      <p>The town wins when every killer is out. The mafia wins once there are as many of them as everyone else.</p>
+      <dl id="roles-explained"></dl>
+    </details>
+  </section>
 </div>
 
-<!-- ==========================================================================
-     SCREEN 3: SECRET ROLE REVEAL
-     ========================================================================== -->
+<!-- SCREEN 3: YOUR SECRET ROLE. Same look for everyone -->
 <div id="role-reveal-screen" class="screen">
-  <span style="font-size: 0.9rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #888; margin-bottom: 8px;">Keep this confidential</span>
-  <h2 style="font-size: 1.8rem; margin-bottom: 20px;">Your Secret Identity</h2>
+  <h1 class="big" id="reveal-title">Your role</h1>
+  <p class="subtitle" id="reveal-intro">Keep your screen to yourself.</p>
+  <div class="street" id="watch-street"></div>
 
-  <div class="role-card-display" id="my-role-card">
-    <div class="role-icon-large" id="role-card-icon">🕵️‍♂️</div>
-    <div class="role-name-large" id="role-card-name">Mafia</div>
-    <div class="role-alignment-tag" id="role-card-alignment">Mafia Syndicate</div>
-    <div class="role-desc-text" id="role-card-desc">Eliminate the Town members until the Mafia controls the city.</div>
-    <div class="role-secret-partners" id="role-card-partners" style="display: none;"></div>
-  </div>
-
-  <div style="font-size: 0.95rem; color: #888; margin-bottom: 18px;" id="reveal-countdown-msg">Night falls in 8s...</div>
-  <button class="btn-secondary" id="reveal-ready-btn" onclick="markReadyForNight()">
-    <span>✓ I Understand My Role</span>
+  <button type="button" class="shutters" id="my-role-card" aria-expanded="false" onclick="toggleRoleCard()">
+    <span class="inside">
+      <span class="role-text" id="role-card-text"></span>
+      <span class="shut">Close the shutters</span>
+    </span>
+    <span class="leaf l" aria-hidden="true"></span>
+    <span class="leaf r" aria-hidden="true"></span>
+    <span class="tap">Tap to open</span>
   </button>
+  <div class="sill" id="role-card-sill"></div>
+
+  <p id="reveal-countdown-msg"></p>
+  <button type="button" class="btn-primary" id="reveal-ready-btn" onclick="markReadyForNight()">I know my role</button>
 </div>
 
-<!-- ==========================================================================
-     SCREEN 4: NIGHT PHASE (Secret Actions)
-     ========================================================================== -->
+<!-- SCREEN 4: NIGHT. Same look for everyone still in the game, also for those with nothing to do -->
 <div id="night-screen" class="screen">
-  <div class="night-container">
-    <div class="phase-badge night">🌙 Night Phase <span id="night-number-text">1</span></div>
-    <div class="phase-timer" id="night-timer">25</div>
-
-    <div class="ghost-banner" id="ghost-banner-night">
-      👻 You were eliminated. You are observing from the shadows.
+  <div class="sky">
+    <div>
+      <h1 class="big">Night <span id="night-number-text">1</span></h1>
+      <button type="button" class="btn-text my-card-btn" onclick="openRoleModal(this)">See my role</button>
     </div>
-
-    <div class="night-instruction" id="night-instruction-text">
-      The town is sleeping. Choose a player to eliminate.
-    </div>
-
-    <!-- Secret Targets Grid -->
-    <div class="target-grid" id="night-target-grid"></div>
-
-    <div class="investigation-banner" id="investigation-result-banner"></div>
-
-    <button class="btn-primary" id="confirm-night-action-btn" onclick="submitNightAction()" style="margin-top: 12px; display: none;">
-      <span>Confirm Action</span>
-    </button>
+    <div class="orb" role="timer" aria-label="Seconds left"><svg viewBox="0 0 112 112" aria-hidden="true"><circle cx="56" cy="56" r="52" fill="#f3d9a4"/><g fill="#e0bd82"><circle cx="31" cy="24" r="8"/><circle cx="84" cy="88" r="10"/><circle cx="90" cy="30" r="4.500"/><circle cx="24" cy="84" r="5"/></g></svg><span id="night-timer">25</span></div>
+  </div>
+  <p class="say" id="night-instruction-text" aria-live="polite"></p>
+  <div class="street" id="night-target-grid"></div>
+  <div class="curb">
+    <div class="slot" id="night-slot"></div>
+    <button type="button" class="btn-primary" id="confirm-night-action-btn" onclick="submitNightAction()" disabled>Pick a window</button>
   </div>
 </div>
 
-<!-- ==========================================================================
-     SCREEN 5: DAY PHASE (Sunrise, Discussion & Voting)
-     ========================================================================== -->
+<!-- SCREEN 5: DAY -->
 <div id="day-screen" class="screen">
-  <div class="phase-badge day">☀️ Day Phase <span id="day-number-text">1</span></div>
-
-  <!-- Sunrise Newspaper Card -->
-  <div class="morning-report-card">
-    <div class="newspaper-header">📰 The Daily Chronicle</div>
-    <div class="newspaper-headline" id="morning-headline">Sunrise in Town</div>
-    <div class="newspaper-body" id="morning-body">Last night was peaceful. Nobody died.</div>
-  </div>
-
-  <div class="ghost-banner" id="ghost-banner-day">
-    👻 You are deceased. You may watch discussions and voting, but your vote cannot be counted.
-  </div>
-
-  <div class="card-box">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-      <div>
-        <h3 style="font-size: 1.3rem;">Town Discussion & Voting</h3>
-        <p style="font-size: 0.85rem; color: #888;">Vote to eliminate who you believe is Mafia, or choose Skip.</p>
-      </div>
-      <div class="phase-timer" id="day-timer" style="font-size: 2rem; margin: 0; color: #ffd60a;">60</div>
+  <div class="sky">
+    <div>
+      <h1 class="big">Day <span id="day-number-text">1</span></h1>
+      <button type="button" class="btn-text my-card-btn" onclick="openRoleModal(this)">See my role</button>
     </div>
-
-    <button class="skip-vote-btn" id="skip-vote-btn" onclick="selectVoteTarget('SKIP')">
-      🕊️ Vote to Skip / No Elimination Today
-    </button>
-
-    <div class="target-grid" id="day-voting-grid"></div>
-
-    <button class="btn-primary" id="cast-vote-btn" onclick="submitDayVote()" style="display: none;">
-      <span>Cast Vote</span>
-    </button>
-
-    <div id="host-end-vote-box" style="display: none; margin-top: 14px;">
-      <button class="btn-secondary" onclick="forceEndVotingEarly()" style="width: 100%;">
-        <span>⏱️ End Discussion Early (Host)</span>
-      </button>
+    <div class="orb" role="timer" aria-label="Seconds left"><svg viewBox="0 0 112 112" aria-hidden="true"><path fill="#e8892b" d="M56.0 1.0L62.9 13.5 49.1 13.5zM83.5 8.4L83.2 22.7 71.3 15.8zM103.6 28.5L96.2 40.7 89.3 28.8zM111.0 56.0L98.5 62.9 98.5 49.1zM103.6 83.5L89.3 83.2 96.2 71.3zM83.5 103.6L71.3 96.2 83.2 89.3zM56.0 111.0L49.1 98.5 62.9 98.5zM28.5 103.6L28.8 89.3 40.7 96.2zM8.4 83.5L15.8 71.3 22.7 83.2zM1.0 56.0L13.5 49.1 13.5 62.9zM8.4 28.5L22.7 28.8 15.8 40.7zM28.5 8.4L40.7 15.8 28.8 22.7z"/><circle cx="56" cy="56" r="40" fill="#ffd24a"/></svg><span id="day-timer">60</span></div>
+  </div>
+  <div class="news" aria-live="polite">
+    <h2 id="morning-headline"></h2>
+    <p id="morning-body"></p>
+    <p class="ask">Talk it over, then vote someone out or skip.</p>
+  </div>
+  <div class="street" id="day-voting-grid"></div>
+  <div class="curb">
+    <div class="vote-row" id="vote-row">
+      <button type="button" class="btn-secondary skip-vote-btn" id="skip-vote-btn" onclick="selectVoteTarget('SKIP')" aria-pressed="false">Skip</button>
+      <button type="button" class="btn-primary" id="cast-vote-btn" onclick="submitDayVote()" disabled>Pick someone</button>
+    </div>
+    <p id="day-out-note" style="display: none;"></p>
+    <div id="host-end-vote-box" style="display: none;">
+      <button type="button" class="btn-text" onclick="forceEndVotingEarly()">End the vote now</button>
     </div>
   </div>
 </div>
 
-<!-- ==========================================================================
-     SCREEN 6: GAME OVER SUMMARY
-     ========================================================================== -->
+<!-- SCREEN 6: THE END -->
 <div id="game-over-screen" class="screen">
-  <div class="card-box" style="max-width: 540px;">
-    <div class="winner-banner" id="game-over-winner-title">Town Wins!</div>
-    <div class="winner-sub" id="game-over-winner-desc">The Mafia has been eliminated and peace is restored.</div>
-
-    <h4 style="font-size: 1rem; text-transform: uppercase; letter-spacing: 0.08em; color: #888; margin-bottom: 12px;">True Roles Revealed</h4>
-    <div class="final-role-list" id="final-role-list"></div>
-
+  <div aria-live="polite">
+    <h1 class="big" id="game-over-winner-title"></h1>
+    <div class="news">
+      <p id="game-over-winner-desc"></p>
+      <p id="game-over-mafia"></p>
+    </div>
+  </div>
+  <div class="street" id="final-role-list"></div>
+  <div class="curb">
     <div id="rematch-host-box" style="display: none;">
-      <button class="btn-primary" onclick="requestRematch()">
-        <span>🔄 Play Again (New Roles)</span>
-      </button>
+      <button type="button" class="btn-primary" onclick="requestRematch()">Play again with new roles</button>
     </div>
-    <div id="rematch-guest-msg" style="color: #888; font-size: 0.95rem; margin-top: 12px;">
-      Waiting for host to start a rematch...
-    </div>
+    <p id="rematch-guest-msg">Waiting for the host to start again…</p>
+  </div>
+</div>
+
+</main>
+
+<!-- Your role again, during the game -->
+<div id="role-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-label="Your role">
+  <div class="modal-card panel">
+    <div class="role-text" id="role-modal-text"></div>
+    <div class="slot" id="role-modal-slot"></div>
+    <button type="button" class="btn-primary" id="role-modal-close" onclick="closeRoleModal()">Hide my role</button>
   </div>
 </div>
 
 <!-- Someone is away: start without them? Not the browser's own pop-up, which would freeze this phone's connection -->
 <div id="start-ask-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="start-ask-title">
-  <div class="modal-card">
-    <div class="modal-gavel-icon">💤</div>
-    <div class="modal-title" id="start-ask-title">Start without them?</div>
-    <div class="modal-body" id="start-ask-body"></div>
-    <div style="display: flex; gap: 10px;">
-      <button class="btn-secondary" id="start-ask-wait" style="flex: 1;" onclick="closeStartQuestion()">Wait</button>
-      <button class="btn-primary" id="start-ask-go" style="flex: 1;" onclick="requestStartGame(true)">Start anyway</button>
+  <div class="modal-card panel">
+    <h2 id="start-ask-title">Start without them?</h2>
+    <p id="start-ask-body"></p>
+    <div class="two">
+      <button type="button" class="btn-secondary" id="start-ask-wait" onclick="closeStartQuestion()">Wait</button>
+      <button type="button" class="btn-primary" id="start-ask-go" onclick="requestStartGame(true)">Start anyway</button>
     </div>
   </div>
 </div>
 
-<!-- Synchronized Day Verdict Modal -->
-<div id="verdict-modal" class="modal-overlay">
-  <div class="modal-card">
-    <div class="modal-gavel-icon">⚖️</div>
-    <div class="modal-title" id="verdict-modal-title">Town Hall Verdict</div>
-    <div class="modal-body" id="verdict-modal-body"></div>
-    <div class="modal-countdown" id="verdict-modal-countdown">Night falls in 4 seconds...</div>
+<!-- The town has voted -->
+<div id="verdict-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="verdict-modal-title" aria-describedby="verdict-modal-body">
+  <div class="modal-card verdict" id="verdict-card" tabindex="-1">
+    <div id="verdict-window" aria-hidden="true"></div>
+    <h2 id="verdict-modal-title"></h2>
+    <p id="verdict-modal-body"></p>
+    <p id="verdict-modal-countdown"></p>
   </div>
 </div>
 
@@ -972,103 +449,79 @@
     GODFATHER: {
       name: "Godfather",
       team: "mafia",
-      icon: "🎩",
-      badgeClass: "mafia",
-      desc: "Leader of the Mafia Syndicate. You choose who to eliminate each night with your Syndicate.",
-      nightPrompt: "Select a player for the Syndicate to whack:",
+      desc: "You lead the mafia. Each night, choose who gets killed. Your choice counts before anyone else’s.",
+      nightPrompt: "Choose who the mafia kills tonight.",
       hasNightAction: true
     },
     MAFIOSO: {
       name: "Mafioso",
       team: "mafia",
-      icon: "🔫",
-      badgeClass: "mafia",
-      desc: "Member of the Mafia Syndicate. Work with the Godfather to choose victims and eliminate the Town.",
-      nightPrompt: "Confer with the Mafia and select a victim to eliminate:",
+      desc: "Choose a victim each night together with the godfather. Your choice counts if the godfather doesn’t make one.",
+      nightPrompt: "Choose who the mafia kills tonight. The godfather’s choice counts first.",
       hasNightAction: true
     },
     CONSIGLIERE: {
       name: "Consigliere",
       team: "mafia",
-      icon: "💼",
-      badgeClass: "mafia",
-      desc: "Mafia Advisor. Each night, investigate a player to discover their exact role for the Syndicate.",
-      nightPrompt: "Select a player to uncover their exact secret role:",
+      desc: "You look things up for the mafia. Each night, choose one player and learn exactly which role they have.",
+      nightPrompt: "Choose someone to look up. You’ll learn their exact role.",
       hasNightAction: true
     },
     DETECTIVE: {
       name: "Detective",
       team: "town",
-      icon: "🔍",
-      badgeClass: "detective",
-      desc: "Town Investigator. Each night, investigate 1 suspect to learn if they are Suspicious (Mafia) or Innocent.",
-      nightPrompt: "Select 1 suspect to investigate their alignment:",
+      desc: "Each night, check one player. You learn whether they are with the town, the mafia or on their own.",
+      nightPrompt: "Choose someone to check. You’ll learn which side they’re on.",
       hasNightAction: true
     },
     DOCTOR: {
       name: "Doctor",
       team: "town",
-      icon: "💉",
-      badgeClass: "doctor",
-      desc: "Town Medic. Each night, choose 1 player to protect from death. You cannot heal yourself two nights in a row.",
-      nightPrompt: "Select 1 player to protect from harm tonight:",
+      desc: "Each night, protect one player from being killed. You can choose yourself, but not two nights in a row.",
+      nightPrompt: "Choose someone to protect tonight.",
       hasNightAction: true
     },
     VIGILANTE: {
       name: "Vigilante",
       team: "town",
-      icon: "🎯",
-      badgeClass: "town",
-      desc: "Rogue Gunslinger. You take justice into your own hands. You may take 1 shot at night if you suspect someone.",
-      nightPrompt: "Take a secret shot at someone, or hold your fire:",
+      desc: "You have one bullet for the whole game. Shoot someone at night if you’re sure about them, or keep it.",
+      nightPrompt: "Choose someone to shoot, or keep your one bullet.",
       hasNightAction: true
     },
     BODYGUARD: {
       name: "Bodyguard",
       team: "town",
-      icon: "🛡️",
-      badgeClass: "town",
-      desc: "Town Protector. Guard 1 player. If your target is attacked, you and the attacker both die, saving your target.",
-      nightPrompt: "Select 1 player to guard tonight:",
+      desc: "Each night, guard one player. If the mafia or a serial killer attacks them, you and the attacker die instead.",
+      nightPrompt: "Choose someone to guard tonight.",
       hasNightAction: true
     },
     MAYOR: {
       name: "Mayor",
       team: "town",
-      icon: "🏛️",
-      badgeClass: "town",
-      desc: "Town Leader. During the day you may publicly reveal yourself as Mayor. Once revealed, everyone knows your role and your vote counts as 2.",
-      nightPrompt: "You have no night action. Rest up for tomorrow's debates.",
+      desc: "By day you can tell everyone you’re the mayor. From then on your vote counts twice. Tap “See my role” to do it.",
       hasNightAction: false
     },
     TOWNIE: {
       name: "Citizen",
       team: "town",
-      icon: "🏘️",
-      badgeClass: "town",
-      desc: "Loyal Town Citizen. You have no special night action. Use your keen observation during daytime debates to find the Mafia!",
-      nightPrompt: "You are sleeping peacefully in bed. Listen closely for any noises...",
+      desc: "You have no special power at night. Listen closely during the day, and vote out whoever seems to be mafia.",
       hasNightAction: false
     },
     JESTER: {
       name: "Jester",
       team: "neutral",
-      icon: "🃏",
-      badgeClass: "neutral",
-      desc: "Chaotic Neutral. Your only goal is to act suspicious and convince the Town to vote you out! You win if executed during day voting.",
-      nightPrompt: "You have no night action. Plan your suspicious act for tomorrow!",
+      desc: "You want to be voted out. Act suspicious. If the others vote you out during the day, you win the game.",
       hasNightAction: false
     },
     SERIAL_KILLER: {
-      name: "Serial Killer",
+      name: "Serial killer",
       team: "serial_killer",
-      icon: "🔪",
-      badgeClass: "sk",
-      desc: "Solo Killer. You kill 1 person every night. You win if you are the last person standing!",
-      nightPrompt: "Select your target for tonight's kill:",
+      desc: "You kill one player every night, alone. You win when there is only one other player left in the game.",
+      nightPrompt: "Choose who you kill tonight.",
       hasNightAction: true
     }
   };
+  const THE_ROLE = key => (key === "MAFIOSO" || key === "TOWNIE" || !ROLES[key] ? "a " : "the ") + `<strong>${(ROLES[key] || ROLES.TOWNIE).name.toLowerCase()}</strong>`;
 
   /**
    * Generates the optimal balanced role list based on player count (4 to 16+)
@@ -1108,6 +561,104 @@
   }
 
   /* ==========================================================================
+     1b. THE STREET: every player is a window
+     ========================================================================== */
+  // What tells people apart: the same person gets the same outline on every phone (drawn around the head)
+  const OUTLINES = [
+    '<circle cx="21.500" cy="38" r="3"/><circle cx="42.500" cy="38" r="3"/>',
+    '<circle cx="32" cy="20" r="6.500"/><path d="M20 37a12 13 0 0 1 24 0z"/>',
+    '<circle cx="23" cy="29" r="6.500"/><circle cx="32" cy="24" r="7.500"/><circle cx="41" cy="29" r="6.500"/><circle cx="20" cy="38" r="5.500"/><circle cx="44" cy="38" r="5.500"/>',
+    '<path d="M18 55c-2-13-1-32 14-32s16 19 14 32z"/>',
+    '<path d="M20 36c-2-8 2-13 9-13 5-6 13-5 16-1-3 1-3 3-2 5 1 3 1 6 0 9z"/>',
+    '<path d="M20 37a12 13 0 0 1 23-6c9-4 13 3 11 10-1 5 1 8 3 9-8 2-12-4-11-10-3-3-4-3-5-3z"/>',
+    '<path d="M20 37a12 13 0 0 1 24 0z"/><circle cx="16" cy="34" r="6"/><circle cx="48" cy="34" r="6"/><circle cx="14" cy="43" r="4"/><circle cx="50" cy="43" r="4"/>',
+    '<path d="m20 36-4-9 7 2 1-9 6 5 4-7 3 7 7-4-1 8 6-1-5 9z"/>',
+    '<path d="M18 47V36c0-9 6-14 14-14s14 5 14 14v11z"/>'
+  ];
+  const BUST = '<path d="M11 69c0-12 8-17 21-17s21 5 21 17z"/><path d="M27 42h10v13H27z"/><ellipse cx="32" cy="37" rx="10" ry="11"/>';
+  const FEDORA = band => `<g transform="translate(8.800 5) scale(.4)"><path d="M26 52C28 28 34 14 44 15c6 .6 8 4 14 4s9-4 15-3c9 1.500 14 16 16 36z"/><path d="M26 43h62l1.500 11H25z" fill="${band}"/><path d="M4 52c14 5 30 4 54 4s40 1 54-5c0 12-22 21-54 21S4 64 4 52z"/></g>`;
+  // Shown only once a role is public: at the end, in a verdict, and in the list of roles in the lobby
+  const ROLE_FIGURES = {
+    GODFATHER: BUST + FEDORA("#d23a3a") + '<path d="m26 54 6 14 6-14z" fill="#fff3e2"/><path d="m30.500 55-1 9 2.500 4 2.500-4-1-9z" fill="#d23a3a"/>',
+    MAFIOSO: BUST + '<path d="M18 32c0-9 7-12 15-11 8 0 12 4 13 9l6 4H18z"/><path d="M22 32h26" stroke="#d23a3a" stroke-width="2.500"/><path d="m26 54 6 14 6-14z" fill="#d23a3a"/>',
+    CONSIGLIERE: BUST + FEDORA("#fff3e2") + '<g fill="none" stroke="#fff3e2" stroke-width="2"><circle cx="27" cy="39" r="4"/><circle cx="37" cy="39" r="4"/></g>',
+    DETECTIVE: BUST + '<path d="M20 30c0-9 5-14 12-14s12 5 12 14z"/><path d="M11 34c3-6 9-6 21-6s18 0 21 6c-6-2-11-1-21-1s-15-1-21 1z"/><path d="m43 62-6 7" stroke="#d23a3a" stroke-width="4"/><circle cx="48" cy="55" r="7" fill="#fff3e2" stroke="#d23a3a" stroke-width="3"/>',
+    DOCTOR: '<path d="M11 69c0-12 8-17 21-17s21 5 21 17z" fill="#fffaf0"/><path d="M27 42h10v13H27z"/><ellipse cx="32" cy="37" rx="10" ry="11"/><path d="M21 34a11 11 0 0 1 22 0z"/><circle cx="32" cy="29" r="4.500" fill="#fffaf0"/><path d="M41 57h4v3h3v4h-3v3h-4v-3h-3v-4h3z" fill="#d23a3a"/>',
+    VIGILANTE: BUST + '<path d="M8 28c5 4 10 3 12 1 1-9 4-14 8-14 2 0 2 2 4 2s2-2 4-2c4 0 7 5 8 14 2 2 7 3 12-1-3 8-12 9-24 9S11 36 8 28z"/><path d="M22 41h20c0 7-4 11-10 14-6-3-10-7-10-14z" fill="#d23a3a"/>',
+    BODYGUARD: '<path d="M5 69c0-15 9-20 27-20s27 5 27 20z"/><path d="M26 42h12v10H26z"/><ellipse cx="32" cy="36" rx="10" ry="11"/><path d="M23 33h18v3c0 4-7 4-8 0h-2c-1 4-8 4-8 0z" fill="#fff3e2"/><path d="m32 54 8 2c0 7-3 10-8 12-5-2-8-5-8-12z" fill="#d23a3a" stroke="#fff3e2" stroke-width="2"/>',
+    MAYOR: BUST + '<path d="M22 11h20v18H22zM14 27h36v4.500H14z"/><path d="M22 22h20v5H22z" fill="#d23a3a"/><path d="M20 54q12 14 24 0" fill="none" stroke="#fff3e2" stroke-width="3"/><circle cx="32" cy="63" r="4.500" fill="#fff3e2"/>',
+    JESTER: BUST + '<path d="M20 35C18 25 12 22 6 27c0-9 10-14 18-8 1-8 5-11 8-13 3 2 7 5 8 13 8-6 18-1 18 8-6-5-12-2-14 8z"/><g fill="#d23a3a"><circle cx="6" cy="28" r="3.500"/><circle cx="58" cy="28" r="3.500"/><circle cx="32" cy="7" r="3.500"/><path d="m16 54 6 10 5-8 5 9 5-9 5 8 6-10z"/></g>',
+    SERIAL_KILLER: '<path d="M12 69c0-20 2-49 20-53 18 4 20 33 20 53z"/><path d="m25 37 6 3-6 1zM39 37l-6 3 6 1z" fill="#fff3e2"/><path d="M46 55V34c7 4 8 14 6 21z" fill="#fff3e2"/><path d="M45 55h8v12h-8z" fill="#d23a3a"/>'
+  };
+
+  function outlineOf(id) {
+    let hash = 0;
+    for (const c of String(id || "")) hash = (hash * 31 + c.charCodeAt(0)) >>> 0;
+    return BUST + OUTLINES[hash % OUTLINES.length];
+  }
+  const roleFigure = (roleKey, id) => ROLE_FIGURES[roleKey] || outlineOf(id);
+
+  // One window: person = drawing or "" for nobody there. shape 0-2 = one kind per house
+  function windowSVG(person, shape = 0, attrs = "") {
+    const glass = ["M5 5h54v64H5z", "M5 30a27 25 0 0 1 54 0v39H5z", "M5 15q27-14 54 0v54H5z"][shape];
+    return `<svg class="win" viewBox="0 0 64 76" aria-hidden="true" ${attrs}><path class="glass" d="${glass}"/><path class="sash" d="M32 6v62M6 34h52"/>` +
+      `<g class="person">${person}</g><path class="sash" d="${glass}"/><path class="ledge" d="M0 69h64v7H0z"/></svg>`;
+  }
+
+  const ROOFS = [
+    '<path class="wall" d="M84 2h14v28H84z"/><path class="wall" d="M0 36 60 3l60 33z"/>',
+    '<path class="wall" d="M14 6h9v20h-9zM27 6h9v20h-9zM.6 22h118.800v14H.6z"/><path class="edge" d="M-3 18h126v7H-3z"/>',
+    '<path class="wall" d="M22 0h13v20H22zM0 36 13 10h94l13 26z"/><path class="edge" d="M11 7h98v5H11z"/>'
+  ];
+
+  /* The street: three houses, one window per player, filled from the ground up (first player on the ground floor in the middle).
+     cell = { id, name, person, note, tag, cls, pick: true for a window you can tap (false: can't pick this one), pressed } */
+  function renderStreet(el, cells, onPick) {
+    const active = document.activeElement, focused = active && active.dataset && el.contains(active) ? active.dataset.id : null;
+    const houses = [[], [], []];
+    cells.forEach((c, i) => houses[[1, 0, 2][i % 3]].unshift(c));
+    el.classList.toggle("crowded", cells.length > 6);
+    if (!cells.length) { el.innerHTML = ""; return; }
+    el.innerHTML = houses.map((cellsHere, h) => `<div class="house h${h}">
+      <svg class="roof" viewBox="0 0 120 36" preserveAspectRatio="none" aria-hidden="true">${ROOFS[h]}</svg>
+      <ul role="list">${cellsHere.map(c => {
+        const inside = `<span class="frame-box">${windowSVG(c.person, h)}${c.tag ? `<span class="tag">${escapeHTML(c.tag)}</span>` : ""}</span>
+          <span class="name">${escapeHTML(c.name)}</span><span class="note">${escapeHTML(c.note)}</span>`;
+        return `<li class="${c.cls || ""}">${c.pick === undefined ? `<div class="pane">${inside}</div>`
+          : `<button type="button" class="pane" data-id="${escapeHTML(c.id)}" aria-pressed="${!!c.pressed}" ${c.pick ? "" : "disabled"}>${inside}</button>`}</li>`;
+      }).join("")}</ul></div>`).join("");
+    el.querySelectorAll("button.pane").forEach(b => {
+      b.onclick = () => onPick(b.dataset.id);
+      if (focused && b.dataset.id === focused) b.focus({ preventScroll: true });
+    });
+  }
+
+  // The street on the opening screen: a lit window or two too many hats
+  function drawHero() {
+    const win = (x, y, w, shape, person, lit = true) => `<g class="${lit ? "" : "unlit"}">${windowSVG(person, shape, `x="${x}" y="${y}" width="${w}" height="${w * 76 / 64}"`)}</g>`;
+    document.getElementById("hero").innerHTML = `<svg class="hero" viewBox="0 0 360 214">
+      <circle cx="252" cy="62" r="56" fill="#f3d9a4"/><g fill="#e0bd82"><circle cx="232" cy="34" r="8"/><circle cx="276" cy="46" r="11"/><circle cx="225" cy="66" r="5"/></g>
+      <path d="M60 46h13v40H60zM0 92 47 44l47 48v122H0z" fill="var(--house-0)"/>
+      <path d="M94 26h92v188H94z" fill="var(--house-2)"/><path d="M90 20h100v8H90z" fill="var(--trim)"/><path d="M104 4h9v16h-9zM118 4h9v16h-9z" fill="var(--house-2)"/>
+      <path d="M186 120h86v94h-86z" fill="var(--house-0)"/><path d="M182 114h94v8h-94z" fill="var(--trim)"/>
+      <path d="M330 48h13v34h-13zM272 98l14-28h60l14 28v116h-88z" fill="var(--house-1)"/>
+      ${win(8, 98, 37, 0, "", false)}${win(50, 98, 37, 0, BUST + OUTLINES[1])}${win(8, 156, 37, 0, BUST + OUTLINES[5])}${win(50, 156, 37, 0, BUST + OUTLINES[7])}
+      ${win(101, 38, 37, 1, BUST + OUTLINES[3])}${win(143, 38, 37, 1, BUST + OUTLINES[4])}${win(101, 96, 37, 1, "", false)}${win(143, 96, 37, 1, BUST + OUTLINES[2])}${win(101, 154, 37, 1, BUST + OUTLINES[0])}${win(143, 154, 37, 1, BUST + OUTLINES[8])}
+      ${win(198, 131, 62, 0, ROLE_FIGURES.GODFATHER)}
+      ${win(279, 100, 34, 2, BUST + OUTLINES[6])}${win(319, 100, 34, 2, "", false)}${win(279, 156, 34, 2, BUST + OUTLINES[4])}${win(319, 156, 34, 2, BUST + OUTLINES[1])}
+    </svg>`;
+  }
+
+  // The shutters in front of your role
+  function drawShutters() {
+    let slats = "";
+    for (let y = 8; y < 192; y += 12.4) slats += `<path d="M12 ${y.toFixed(1)}h76v8H12z" fill="#701a29"/>`;
+    document.querySelectorAll(".leaf").forEach(l => {
+      l.innerHTML = `<svg viewBox="0 0 100 200" preserveAspectRatio="none"><path d="M0 0h100v200H0z" fill="#8e2536"/><path d="M0 0h1.500v200H0zM98.500 0h1.500v200h-1.500z" fill="#1f0b10"/>${slats}</svg>`;
+    });
+  }
+
+  /* ==========================================================================
      2. AUDIO SYNTHESIZER (Native Web Audio API)
      ========================================================================== */
   let audioCtx = null;
@@ -1121,7 +672,16 @@
     }
   }
 
+  let soundOn = true;
+  function toggleSound() {
+    soundOn = !soundOn;
+    const btn = document.getElementById("sound-btn");
+    btn.classList.toggle("muted", !soundOn);
+    btn.setAttribute("aria-pressed", String(soundOn));
+  }
+
   function playTone(freq, duration, type = 'sine', gainVal = 0.15) {
+    if (!soundOn) return;
     try {
       if (!audioCtx) return;
       const osc = audioCtx.createOscillator();
@@ -1193,6 +753,7 @@
   let mafiaPartnerSelections = {}; // senderName -> targetId
   let verdictTimerInterval = null;
 
+  // Not shown any more, but phones that still have the old page open expect one in our messages
   const AVATARS = ["🕵️", "🕶️", "💼", "🎩", "🧥", "🍷", "🥃", "🪓", "🚬", "🎲", "🪙", "🌹", "📜", "🎻", "🕯️", "🐺"];
   function getPlayerAvatar(name) {
     let hash = 0;
@@ -1642,8 +1203,8 @@
     const dot = document.getElementById("network-dot");
     const label = document.getElementById("network-label");
     if (!dot || !label) return;
-    dot.className = `network-dot ${status === 'connected' ? 'connected' : ''}`;
-    label.innerText = status === 'connected' ? 'Live Room' : (status === 'connecting' ? 'Connecting...' : 'Offline');
+    dot.className = `network-status-dot ${status}`;
+    label.innerText = status === 'connected' ? currentRoom : (status === 'connecting' ? 'Joining…' : 'Offline');
   }
 
   /* ==========================================================================
@@ -1653,7 +1214,7 @@
     const nameInput = document.getElementById("player-name-input");
     let nameVal = nameInput ? nameInput.value.trim() : "";
     if (!nameVal) {
-      nameVal = "Agent " + Math.floor(100 + Math.random() * 900);
+      nameVal = "Player " + Math.floor(100 + Math.random() * 900);
       if (nameInput) nameInput.value = nameVal;
     }
     playerName = nameVal;
@@ -1686,7 +1247,7 @@
     const nameInput = document.getElementById("player-name-input");
     let nameVal = nameInput ? nameInput.value.trim() : "";
     if (!nameVal) {
-      nameVal = "Agent " + Math.floor(100 + Math.random() * 900);
+      nameVal = "Player " + Math.floor(100 + Math.random() * 900);
       if (nameInput) nameInput.value = nameVal;
     }
     playerName = nameVal;
@@ -1694,7 +1255,7 @@
     const codeInput = document.getElementById("room-code-input");
     const code = codeInput ? codeInput.value.trim().toUpperCase() : "";
     if (!code || code.length < 3) {
-      alert("Please enter a valid room code!");
+      showToast("Type the room code your friends have");
       if (codeInput) codeInput.focus();
       return;
     }
@@ -1708,7 +1269,7 @@
     roomRoster[clientId] = {
       ...existing,
       id: clientId,
-      name: playerName || existing.name || "Agent",
+      name: playerName || existing.name || "Player",
       avatar: existing.avatar || getPlayerAvatar(playerName),
       isHost: existing.isHost !== undefined ? existing.isHost : false,
       isAlive: existing.isAlive !== undefined ? existing.isAlive : true,
@@ -1728,7 +1289,7 @@
     const url = `${window.location.origin}${window.location.pathname}?room=${currentRoom}`;
     if (navigator.clipboard) {
       navigator.clipboard.writeText(url).then(() => {
-        alert(`Invite link copied to clipboard!\n\nSend this link to friends:\n${url}`);
+        showToast("Invite link copied. Send it to your friends.");
       }).catch(() => prompt("Copy this invite link:", url));
     } else {
       prompt("Copy this invite link:", url);
@@ -1736,47 +1297,41 @@
   }
   window.copyRoomLink = copyInviteLink;
 
+  const windowsSeen = new Set();   // a newcomer's light flickers on once
   function renderLobbyRoster() {
     const grid = document.getElementById("roster-grid");
     if (!grid) return;
-    grid.innerHTML = "";
 
     const players = Object.values(roomRoster);
     const countEl = document.getElementById("player-count-num");
-    if (countEl) countEl.innerText = players.length;
+    if (countEl) countEl.innerText = players.length === 1 ? "1 player" : `${players.length} players`;
 
-    players.forEach(p => {
-      const isHost = p.id === gameState.hostId;
-      const isMe = p.id === clientId;
-      const tile = document.createElement("div");
-      tile.className = `roster-tile ${isHost ? 'is-host' : ''} ${isMe ? 'is-me' : ''}`;
-      tile.innerHTML = `
-        <div class="roster-avatar">${p.avatar}</div>
-        <div class="roster-name">${escapeHTML(p.name)}</div>
-        <div class="roster-tag">${isHost ? '👑 Host' : (isMe ? 'You' : 'Player')}${isPresent(p.id) ? '' : ' • 💤 Away'}</div>
-      `;
-      grid.appendChild(tile);
+    const cells = players.map(p => {
+      const isMe = p.id === clientId, isHost = p.id === gameState.hostId, here = isPresent(p.id);
+      const isNew = !windowsSeen.has(p.id);
+      windowsSeen.add(p.id);
+      return { id: p.id, name: p.name, person: here ? outlineOf(p.id) : "", cls: isNew ? "lights-on" : "",
+        note: !here ? "Away" : (isMe ? (isHost ? "You, host" : "You") : (isHost ? "Host" : "")) };
     });
+    while (cells.length < 4) cells.push({ id: "", name: "Free", person: "", note: "", cls: "unlit free" });
+    renderStreet(grid, cells);
 
-    // Update dynamic role preview
+    // Which roles this many players get
     const roleKeys = getRolesForPlayerCount(Math.max(4, players.length));
     const badgeList = document.getElementById("roles-badge-list");
     const scaleCountText = document.getElementById("role-scale-count");
+    const kinds = [...new Set(roleKeys)].filter(rk => ROLES[rk]);
     if (badgeList) {
-      badgeList.innerHTML = "";
-      roleKeys.forEach(rk => {
-        const role = ROLES[rk];
-        if (role) {
-          const badge = document.createElement("span");
-          badge.className = `role-badge ${role.badgeClass}`;
-          badge.innerHTML = `${role.icon} ${role.name}`;
-          badgeList.appendChild(badge);
-        }
-      });
+      badgeList.innerHTML = kinds.map(rk => {
+        const n = roleKeys.filter(r => r === rk).length;
+        return `<li>${windowSVG(roleFigure(rk, "citizen"))}<span>${n > 1 ? `${n} ${ROLES[rk].name === "Mafioso" ? "mafiosi" : ROLES[rk].name.toLowerCase() + "s"}` : ROLES[rk].name}</span></li>`;
+      }).join("");
     }
+    const explained = document.getElementById("roles-explained");
+    if (explained) explained.innerHTML = kinds.map(rk => `<dt>${ROLES[rk].name}</dt><dd>${ROLES[rk].desc}</dd>`).join("");
     if (scaleCountText) {
-      const mafiaCount = roleKeys.filter(r => r.includes("MAFI") || r === "GODFATHER").length;
-      scaleCountText.innerText = `${mafiaCount} Mafia • ${roleKeys.length - mafiaCount} Town/Neutral`;
+      const mafiaCount = roleKeys.filter(r => ROLES[r] && ROLES[r].team === "mafia").length;
+      scaleCountText.innerText = `${mafiaCount} mafia, ${roleKeys.length - mafiaCount} others`;
     }
 
     // Host controls
@@ -1784,20 +1339,15 @@
     const hostBox = document.getElementById("host-action-box");
     const guestMsg = document.getElementById("guest-waiting-msg");
     const startBtn = document.getElementById("start-game-btn");
+    const hint = document.getElementById("min-players-hint");
 
     if (hostBox) hostBox.style.display = isMeHost ? "block" : "none";
     if (guestMsg) guestMsg.style.display = isMeHost ? "none" : "block";
-
-    if (startBtn) {
-      if (players.length < 4) {
-        startBtn.innerHTML = `<span>⏳ Need ${4 - players.length} More Player(s)</span>`;
-        startBtn.style.opacity = "0.6";
-        startBtn.disabled = true;
-      } else {
-        startBtn.innerHTML = `<span>🚀 Start Game (${players.length} Players)</span>`;
-        startBtn.style.opacity = "1";
-        startBtn.disabled = false;
-      }
+    if (startBtn) startBtn.disabled = players.length < 4;
+    if (hint) {
+      const missing = 4 - players.length;
+      hint.innerText = missing > 0 ? `You need ${missing} more ${missing === 1 ? "player" : "players"} to start.` : "";
+      hint.style.display = missing > 0 ? "block" : "none";
     }
   }
 
@@ -1815,8 +1365,9 @@
     askedAbout.clear();
     asleep.forEach(p => askedAbout.add(p.id));
     document.getElementById("start-ask-body").textContent =
-      `${asleep.map(p => p.name).join(", ")} ${asleep.length > 1 ? "are" : "is"} away (phone locked?) and won't be in this game.`;
+      `${listNames(asleep)} ${asleep.length > 1 ? "are" : "is"} away, maybe with a locked phone, and won’t be in this game.`;
     document.getElementById("start-ask-modal").classList.add("active");
+    document.getElementById("start-ask-wait").focus();
   }
 
   // Someone named in the question is back: they can play after all
@@ -1837,7 +1388,7 @@
     const players = Object.values(roomRoster).filter(p => !isAsleep(p));
     if (players.length < 4) {
       closeStartQuestion();
-      alert("At least 4 players are required to start Mafia!" + (asleep.length ? ` (${asleep.map(p => p.name).join(", ")} away)` : ""));
+      showToast("You need at least 4 players." + (asleep.length ? ` Away: ${asleep.map(p => p.name).join(", ")}.` : ""));
       return;
     }
     if (asleep.some(p => !askedAbout.has(p.id))) { askToStartWithout(asleep); return; }
@@ -1887,66 +1438,37 @@
     lastDoctorSelfHealNight = null; // reset per game (rematch)
     if (revealTimerInterval) { clearInterval(revealTimerInterval); revealTimerInterval = null; }
     const me = roomRoster[clientId];
-    if (!me || !me.role) {
-      const nameEl0 = document.getElementById("role-card-name");
-      const descEl0 = document.getElementById("role-card-desc");
-      if (nameEl0) nameEl0.innerText = "Spectator";
-      if (descEl0) descEl0.innerText = "You joined mid-game. Watch this round; you'll be dealt in on the rematch.";
-      return;
-    }
+    const hasRole = !!(me && me.role);
+    const cdMsg = document.getElementById("reveal-countdown-msg");
+    const readyBtn = document.getElementById("reveal-ready-btn");
+    ["my-role-card", "role-card-sill", "reveal-ready-btn"].forEach(id => { document.getElementById(id).style.display = hasRole ? "" : "none"; });
+    document.getElementById("reveal-title").innerText = hasRole ? "Your role" : "You’re watching";
+    document.getElementById("reveal-intro").innerText = hasRole
+      ? "Keep your screen to yourself."
+      : "This game has already started. You’ll get a role in the next one.";
+    renderStreet(document.getElementById("watch-street"), hasRole ? [] : Object.values(roomRoster).filter(p => p.role)
+      .map(p => ({ id: p.id, name: p.name, person: p.isAlive ? outlineOf(p.id) : "", note: p.isAlive ? "" : "Out", cls: p.isAlive ? "" : "unlit" })));
+    if (cdMsg) cdMsg.innerText = "";
+    if (!hasRole) return;
 
-    const roleInfo = ROLES[me.role];
-    const cardEl = document.getElementById("my-role-card");
-    const iconEl = document.getElementById("role-card-icon");
-    const nameEl = document.getElementById("role-card-name");
-    const alignEl = document.getElementById("role-card-alignment");
-    const descEl = document.getElementById("role-card-desc");
-    const partnersEl = document.getElementById("role-card-partners");
-
-    if (iconEl) iconEl.innerText = roleInfo.icon;
-    if (nameEl) nameEl.innerText = roleInfo.name;
-    if (descEl) descEl.innerText = roleInfo.desc;
-
-    if (cardEl) {
-      cardEl.className = `role-card-display ${roleInfo.team}`;
-    }
-
-    if (alignEl) {
-      alignEl.innerText = roleInfo.team === "mafia" ? "Mafia Syndicate" : (roleInfo.team === "town" ? "Town Citizen" : "Neutral");
-      alignEl.style.background = roleInfo.team === "mafia" ? "rgba(255, 59, 48, 0.2)" : (roleInfo.team === "town" ? "rgba(10, 132, 255, 0.2)" : "rgba(191, 90, 242, 0.2)");
-      alignEl.style.color = roleInfo.team === "mafia" ? "#ff453a" : (roleInfo.team === "town" ? "#0A84FF" : "#bf5af2");
-    }
-
-    // If Mafia, show fellow Mafia members
-    if (roleInfo.team === "mafia" && partnersEl) {
-      const fellowMafia = Object.values(roomRoster)
-        .filter(p => p.id !== clientId && ROLES[p.role] && ROLES[p.role].team === "mafia")
-        .map(p => `${p.avatar} ${escapeHTML(p.name)} (${ROLES[p.role].name})`);
-
-      if (fellowMafia.length > 0) {
-        partnersEl.style.display = "block";
-        partnersEl.innerHTML = `<strong>Your Syndicate Partners:</strong><br>${fellowMafia.join("<br>")}`;
-      } else {
-        partnersEl.style.display = "block";
-        partnersEl.innerHTML = `You are the sole Mafia operative in this city. Tread carefully!`;
-      }
-    } else if (partnersEl) {
-      partnersEl.style.display = "none";
-    }
+    openRoleCard(false);
+    document.getElementById("role-card-text").innerHTML = roleTextHTML(me);
 
     // 10s auto-advance or button click
     const endsAt = gameState.phaseEndsAt || (Date.now() + 10000);
-    const cdMsg = document.getElementById("reveal-countdown-msg");
-    const readyBtn = document.getElementById("reveal-ready-btn");
     if (readyBtn) {
-      readyBtn.style.display = "inline-flex";
+      readyBtn.innerText = "I know my role";
       readyBtn.disabled = false;
     }
+    const showTimeLeft = () => {
+      const timeLeft = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+      if (cdMsg) cdMsg.innerText = `Night falls in ${timeLeft} ${timeLeft === 1 ? "second" : "seconds"}`;
+      return timeLeft;
+    };
+    showTimeLeft();
 
     revealTimerInterval = setInterval(() => {
-      const timeLeft = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
-      if (cdMsg) cdMsg.innerText = `Night falls in ${timeLeft}s...`;
-      if (timeLeft <= 0) {
+      if (showTimeLeft() <= 0) {
         clearInterval(revealTimerInterval);
         revealTimerInterval = null;
         if (isCurrentUserHost()) advanceToNightPhase();
@@ -1954,10 +1476,60 @@
     }, 1000);
   }
 
+  /* What your role card says. The same parts, sizes and colors for every role, and the drawing is only you:
+     nobody across the table may learn anything from a glance at the screen */
+  function roleTextHTML(me) {
+    const role = ROLES[me.role] || ROLES.TOWNIE;
+    const partners = Object.values(roomRoster)
+      .filter(p => p.id !== clientId && ROLES[p.role] && ROLES[p.role].team === "mafia")
+      .map(p => `${escapeHTML(p.name)} (${ROLES[p.role].name.toLowerCase()})`);
+    const known = role.team !== "mafia" ? "You don’t know anyone else’s role. The mafia know each other, so watch who sticks up for whom."
+      : partners.length ? `In the mafia with you: ${partners.join(", ")}.${partners.length < 2 ? " Nobody else knows about any of you." : ""}`
+      : "You’re the only one in the mafia, and nobody else knows that. Look innocent, and watch who suspects you.";
+    // Room for the longest text any role could get in this game, worked out from what everyone knows (never from the roles)
+    const roster = Object.values(roomRoster);
+    const others = getRolesForPlayerCount(roster.length).filter(r => ROLES[r].team === "mafia").length - 1;
+    const longest = roster.map(p => String(p.name).length).sort((a, b) => b - a).slice(0, others).reduce((sum, n) => sum + n + 15, 24);
+    const lines = Math.max(4, Math.ceil(longest / 27));
+    return `<svg class="fig" viewBox="6 13 52 56" aria-hidden="true">${outlineOf(me.id)}</svg>
+      <span class="role-name">${role.name}</span>
+      <span class="role-side">${role.team === "mafia" ? "You’re in the mafia" : (role.team === "town" ? "You’re with the town" : "You’re on your own")}</span>
+      <span class="role-desc">${role.desc}</span>
+      <span class="role-known" style="--lines: ${lines}">${known}</span>`;
+  }
+
+  function openRoleCard(open) {
+    document.getElementById("my-role-card").setAttribute("aria-expanded", String(open));
+  }
+  function toggleRoleCard() {
+    openRoleCard(document.getElementById("my-role-card").getAttribute("aria-expanded") !== "true");
+  }
+
+  // Look at your role again during the game. Everyone has this button, and it is also where the mayor steps forward:
+  // a mayor button on the day screen itself would give the mayor away
+  let roleModalOpener = null;
+  function openRoleModal(btn) {
+    const me = roomRoster[clientId];
+    if (!me || !me.role) return;
+    roleModalOpener = btn;
+    document.getElementById("role-modal-text").innerHTML = roleTextHTML(me);
+    const canReveal = gameState.status === "day" && me.isAlive && me.role === "MAYOR" && !me.mayorRevealed;
+    document.getElementById("role-modal-slot").innerHTML = canReveal
+      ? '<button type="button" class="btn-text" id="mayor-reveal-btn" onclick="revealMayor()">Tell everyone I’m the mayor</button>'
+      : "<span>Only you can see this</span>";
+    document.getElementById("role-modal").classList.add("active");
+    document.getElementById("role-modal-close").focus();
+  }
+  function closeRoleModal() {
+    document.getElementById("role-modal").classList.remove("active");
+    if (roleModalOpener) roleModalOpener.focus();
+    roleModalOpener = null;
+  }
+
   function markReadyForNight() {
     const readyBtn = document.getElementById("reveal-ready-btn");
     if (readyBtn) {
-      readyBtn.innerText = "Waiting for other players...";
+      readyBtn.innerText = "Waiting for the night…";
       readyBtn.disabled = true;
     }
     if (isCurrentUserHost()) {
@@ -2008,39 +1580,11 @@
     if (nightNumText) nightNumText.innerText = gameState.nightCount;
 
     const me = roomRoster[clientId];
-    const isAlive = me && me.isAlive;
     const role = me ? ROLES[me.role] : null;
-
-    const ghostBanner = document.getElementById("ghost-banner-night");
-    if (ghostBanner) ghostBanner.style.display = isAlive ? "none" : "block";
-
-    const instText = document.getElementById("night-instruction-text");
-    const confirmBtn = document.getElementById("confirm-night-action-btn");
-    const invBanner = document.getElementById("investigation-result-banner");
-    
-    if (invBanner) {
-      invBanner.style.display = "none";
-      invBanner.innerHTML = "";
-      invBanner.className = "investigation-banner";
-    }
-
-    if (confirmBtn) {
-      confirmBtn.disabled = nightLocked;
-      confirmBtn.innerText = nightLocked ? "✓ Action Locked In" : "Confirm Action";
-      confirmBtn.style.display = nightLocked ? "inline-flex" : "none";
-    }
-
-    if (isAlive && role && role.hasNightAction) {
-      if (instText) instText.innerText = role.nightPrompt;
-      renderNightTargetGrid(role);
-    } else {
-      if (instText) {
-        instText.innerText = isAlive 
-          ? "You are sleeping peacefully in bed. Listen closely for any noises in the street..."
-          : "You are deceased. You watch silently from above as the night unfolds.";
-      }
-      renderNightTargetGrid(null); // empty / disabled
-    }
+    document.querySelectorAll(".my-card-btn").forEach(b => { b.hidden = !role; });
+    sayAtNight(nightLocked ? doneText(role) : nightPromptFor(me, role));
+    renderNightTargetGrid(role);
+    updateNightButton();
 
     // Start night countdown
     if (nightCountdownInterval) clearInterval(nightCountdownInterval);
@@ -2059,101 +1603,86 @@
     }, 1000);
   }
 
+  /* Everyone still in the game gets the same screen at night: a line of text, the whole street to tap, one line under it
+     and one button. Those with nothing to do can pick a window too, which does nothing, so nobody can tell */
+  function sayAtNight(text) {
+    const el = document.getElementById("night-instruction-text");
+    if (el) el.textContent = text;
+  }
+
+  function nightPromptFor(me, role) {
+    if (!me || !role || me.spectator) return "You’re watching this game. You’ll get a role in the next one.";
+    if (!me.isAlive) return "You’re out of the game. Watch the night go by, but don’t tell anyone what you know.";
+    if (!role.hasNightAction) return "Nothing for you to do tonight. Pick any window anyway, so nobody can tell.";
+    if (role === ROLES.VIGILANTE && (me.shotsUsed || 0) >= 1) return "You’ve used your one bullet. Tap “Don’t shoot tonight” and then the button.";
+    if (role === ROLES.DOCTOR && lastDoctorSelfHealNight === (gameState.nightCount - 1)) return "Choose someone to protect tonight. Not yourself again: that was last night.";
+    return role.nightPrompt;
+  }
+
+  // After the choice is made (the detective and consigliere read their answer here instead)
+  function doneText(role) {
+    if (!role || !role.hasNightAction) return "Done. It changes nothing, but it looked real. Wait for the morning.";
+    if (selectedNightTargetId === "HOLD") return "Done. You keep your bullet tonight. Wait for the morning.";
+    const p = roomRoster[selectedNightTargetId];
+    return `Done. You chose ${p ? p.name : "a player"}. Wait for the morning.`;
+  }
+
+  function updateNightButton() {
+    const btn = document.getElementById("confirm-night-action-btn");
+    const me = roomRoster[clientId];
+    if (!btn) return;
+    btn.style.display = me && me.isAlive ? "" : "none";
+    btn.disabled = nightLocked || !selectedNightTargetId;
+    const p = roomRoster[selectedNightTargetId];
+    btn.innerText = nightLocked ? "Done" : (!selectedNightTargetId ? "Pick a window" : (selectedNightTargetId === "HOLD" ? "Don’t shoot" : `Choose ${p ? p.name : "this player"}`));
+  }
+
   function renderNightTargetGrid(role) {
     const grid = document.getElementById("night-target-grid");
     if (!grid) return;
-    grid.innerHTML = "";
+    const me = roomRoster[clientId];
+    const playing = !!(me && me.isAlive);
+    const isMafia = !!role && role.team === "mafia";
 
-    if (!role || !role.hasNightAction) {
-      grid.innerHTML = `<div style="grid-column: 1/-1; padding: 24px; color: #777;">🌙 Rest peacefully until sunrise...</div>`;
+    const cells = Object.values(roomRoster).map(p => {
+      if (!p.isAlive) return { id: p.id, name: p.name, person: "", note: p.spectator ? "Watching" : "Out", cls: "unlit" };
+      const isSelf = p.id === clientId;
+      const isMafiaPartner = isMafia && !isSelf && !!ROLES[p.role] && ROLES[p.role].team === "mafia";
+
+      let isInvalidTarget = false;
+      if (isMafia) {
+        isInvalidTarget = isSelf || isMafiaPartner;
+      } else if (role === ROLES.DETECTIVE || role === ROLES.BODYGUARD) {
+        isInvalidTarget = isSelf;
+      } else if (role === ROLES.DOCTOR) {
+        isInvalidTarget = isSelf && lastDoctorSelfHealNight === (gameState.nightCount - 1);
+      } else if (role === ROLES.VIGILANTE) {
+        isInvalidTarget = isSelf || (me.shotsUsed || 0) >= 1;
+      }
+
+      const isSelected = selectedNightTargetId === p.id;
+      const isPartnerPick = isMafia && playing && Object.values(mafiaPartnerSelections).includes(p.id);
+      return {
+        id: p.id, name: p.name, person: outlineOf(p.id),
+        note: isSelected ? "Your pick" : (isPartnerPick ? "Picked" : (isSelf ? "You" : (isMafiaPartner && playing ? "Mafia" : ""))),
+        pick: playing ? !isInvalidTarget && !nightLocked : undefined, // locked after confirming
+        pressed: isSelected
+      };
+    });
+    renderStreet(grid, cells, id => selectNightTarget(id, role));
+
+    // The line under the street: same place and size for everyone
+    const slot = document.getElementById("night-slot");
+    if (!slot) return;
+    slot.style.display = playing ? "" : "none";
+    if (playing && role === ROLES.VIGILANTE && !nightLocked) {
+      slot.innerHTML = '<button type="button" class="btn-text" onclick="holdVigilanteShot()">Don’t shoot tonight</button>';
       return;
     }
-
-    const livingPlayers = Object.values(roomRoster).filter(p => p.isAlive);
-
-    livingPlayers.forEach(p => {
-      const isSelf = p.id === clientId;
-      const isMafiaPartner = role.team === "mafia" && roomRoster[p.id] && ROLES[roomRoster[p.id].role] && ROLES[roomRoster[p.id].role].team === "mafia";
-      
-      let isInvalidTarget = false;
-      let disabledReason = "";
-
-      if (role.team === "mafia") {
-        if (isSelf || isMafiaPartner) {
-          isInvalidTarget = true;
-          disabledReason = isSelf ? "(You)" : "(Mafia Partner)";
-        }
-      } else if (role === ROLES.DETECTIVE) {
-        if (isSelf) {
-          isInvalidTarget = true;
-          disabledReason = "(You)";
-        }
-      } else if (role === ROLES.BODYGUARD) {
-        if (isSelf) {
-          isInvalidTarget = true;
-          disabledReason = "(Cannot guard self)";
-        }
-      } else if (role === ROLES.DOCTOR) {
-        if (isSelf && lastDoctorSelfHealNight === (gameState.nightCount - 1)) {
-          isInvalidTarget = true;
-          disabledReason = "(No self-heal 2 nights in a row)";
-        }
-      } else if (role === ROLES.VIGILANTE) {
-        const meV = roomRoster[clientId];
-        if (isSelf) {
-          isInvalidTarget = true;
-          disabledReason = "(You)";
-        } else if (meV && (meV.shotsUsed || 0) >= 1) {
-          isInvalidTarget = true;
-          disabledReason = "(Shot already used)";
-        }
-      }
-      if (nightLocked && !isInvalidTarget) {
-        isInvalidTarget = true; // selection locked after confirm
-      }
-
-      const isPartnerPick = role.team === "mafia" && Object.values(mafiaPartnerSelections).includes(p.id);
-      const isSelected = selectedNightTargetId === p.id;
-
-      const card = document.createElement("div");
-      card.className = `target-card ${isInvalidTarget ? 'disabled' : ''} ${isPartnerPick ? 'partner-targeted' : ''} ${isSelected ? 'selected ' + (role.team === 'mafia' ? 'mafia-target' : '') : ''}`;
-
-      let partnerBadge = "";
-      if (isPartnerPick) {
-        const partnerName = Object.keys(mafiaPartnerSelections).find(k => mafiaPartnerSelections[k] === p.id) || "Partner";
-        partnerBadge = `<div class="target-partner-badge">${escapeHTML(partnerName)}'s pick</div>`;
-      }
-
-      card.innerHTML = `
-        ${partnerBadge}
-        <div class="target-avatar">${p.avatar}</div>
-        <div class="target-name">${escapeHTML(p.name)}</div>
-        ${disabledReason ? `<div style="font-size: 0.72rem; color: #8e8e93; margin-top: 2px;">${disabledReason}</div>` : ''}
-      `;
-
-      if (!isInvalidTarget) {
-        card.onclick = () => selectNightTarget(p.id, role);
-      }
-      grid.appendChild(card);
-    });
-
-    // If Vigilante, provide Hold Fire option
-    if (role === ROLES.VIGILANTE) {
-      const isHolding = selectedNightTargetId === "HOLD";
-      const holdBtn = document.createElement("button");
-      holdBtn.type = "button";
-      holdBtn.className = `btn-secondary`;
-      holdBtn.style.gridColumn = "1/-1";
-      holdBtn.style.marginTop = "10px";
-      holdBtn.style.border = isHolding ? "2px solid #32d74b" : "1px solid rgba(255,255,255,0.15)";
-      holdBtn.style.color = isHolding ? "#32d74b" : "#fff";
-      holdBtn.innerHTML = isHolding 
-        ? "<span>✓ Holding Fire Tonight (Saved Shot)</span>" 
-        : "<span>🎯 Hold Fire / Do Not Shoot Tonight</span>";
-      holdBtn.disabled = nightLocked;
-      holdBtn.onclick = () => holdVigilanteShot();
-      grid.appendChild(holdBtn);
-    }
+    const pickers = isMafia ? Object.keys(mafiaPartnerSelections).filter(n => roomRoster[mafiaPartnerSelections[n]]) : [];
+    slot.textContent = !pickers.length ? "Keep your screen to yourself"
+      : pickers.length > 2 ? `${pickers.length} of your partners have picked someone` // more names would make this line taller than other people’s
+      : pickers.map(n => `${n} picked ${roomRoster[mafiaPartnerSelections[n]].name}`).join(", ");
   }
 
   function holdVigilanteShot() {
@@ -2162,13 +1691,7 @@
     const me = roomRoster[clientId];
     const role = me ? ROLES[me.role] : ROLES.VIGILANTE;
     renderNightTargetGrid(role);
-
-    const confirmBtn = document.getElementById("confirm-night-action-btn");
-    if (confirmBtn) {
-      confirmBtn.disabled = false;
-      confirmBtn.style.display = "inline-flex";
-      confirmBtn.innerHTML = `<span>Confirm: Hold Fire Tonight</span>`;
-    }
+    updateNightButton();
   }
 
   function selectNightTarget(targetId, role) {
@@ -2176,16 +1699,7 @@
     selectedNightTargetId = targetId;
     renderNightTargetGrid(role);
 
-    const confirmBtn = document.getElementById("confirm-night-action-btn");
-    if (confirmBtn) {
-      confirmBtn.disabled = false;
-      confirmBtn.style.display = "inline-flex";
-      if (targetId === "HOLD") {
-        confirmBtn.innerHTML = `<span>Confirm: Hold Fire Tonight</span>`;
-      } else {
-        confirmBtn.innerHTML = `<span>Confirm Action on ${escapeHTML(roomRoster[targetId]?.name || 'Player')}</span>`;
-      }
-    }
+    updateNightButton();
 
     // If Mafia, broadcast preview of pick to fellow Mafia members
     if (role && role.team === "mafia" && targetId !== "HOLD") {
@@ -2204,55 +1718,37 @@
     const role = me ? ROLES[me.role] : null;
 
     nightLocked = true;
+    if (!role || !role.hasNightAction) {
+      // Only for show: nothing is sent, nobody waits for it
+      renderNightTargetGrid(role);
+      updateNightButton();
+      sayAtNight(doneText(role));
+      return;
+    }
     if (!gameState.nightActions) gameState.nightActions = {};
     gameState.nightActions[clientId] = selectedNightTargetId;
-    if (role) renderNightTargetGrid(role);
+    renderNightTargetGrid(role);
+    updateNightButton();
 
-    // If Detective: Check good vs bad alignment accurately
-    if (role === ROLES.DETECTIVE && selectedNightTargetId !== "HOLD") {
-      const target = roomRoster[selectedNightTargetId];
-      const targetRole = target ? ROLES[target.role] : null;
-      const banner = document.getElementById("investigation-result-banner");
-      if (banner && target) {
-        banner.style.display = "block";
-        if (targetRole && (targetRole.team === "mafia" || targetRole.team === "serial_killer")) {
-          // Bad Guys -> GUILTY (RED)
-          banner.className = "investigation-banner guilty";
-          const threat = targetRole.team === "mafia" ? "MAFIA SYNDICATE" : "SERIAL KILLER";
-          banner.innerHTML = `🔍 Result: <strong>${escapeHTML(target.name)}</strong> is <strong>SUSPICIOUS / GUILTY (${threat})!</strong>`;
-        } else if (target.role === "JESTER") {
-          // Neutral -> NEUTRAL (PURPLE)
-          banner.className = "investigation-banner neutral";
-          banner.innerHTML = `🔍 Result: <strong>${escapeHTML(target.name)}</strong> is <strong>NEUTRAL (JESTER)!</strong>`;
-        } else {
-          // Good Guys (Town) -> INNOCENT (GREEN)
-          banner.className = "investigation-banner innocent";
-          banner.innerHTML = `🔍 Result: <strong>${escapeHTML(target.name)}</strong> is <strong>INNOCENT (TOWN CITIZEN)!</strong>`;
-        }
-      }
+    // The answer for the detective and the consigliere: plain text in the line everyone has, no color, no extra box
+    const target = roomRoster[selectedNightTargetId];
+    const targetRole = target ? ROLES[target.role] : null;
+    let text = doneText(role);
+    if (role === ROLES.DETECTIVE && target) {
+      if (targetRole && targetRole.team === "mafia") text = `${target.name} is in the mafia.`;
+      else if (targetRole && targetRole.team === "serial_killer") text = `${target.name} is the serial killer.`;
+      else if (target.role === "JESTER") text = `${target.name} is the jester, on nobody’s side.`;
+      else text = `${target.name} is with the town.`;
+      text += " Wait for the morning.";
+    } else if (me.role === "CONSIGLIERE" && target) {
+      const side = !targetRole || targetRole.team === "town" ? "with the town" : (targetRole.team === "mafia" ? "in the mafia" : "on their own");
+      text = `${target.name}’s role: ${targetRole ? targetRole.name.toLowerCase() : "unknown"}, ${side}. Wait for the morning.`;
     }
-
-    // If Consigliere: Provide exact role reveal in syndicate gold banner
-    if (me && me.role === "CONSIGLIERE" && selectedNightTargetId !== "HOLD") {
-      const target = roomRoster[selectedNightTargetId];
-      const targetRole = target ? ROLES[target.role] : null;
-      const banner = document.getElementById("investigation-result-banner");
-      if (banner && target) {
-        banner.style.display = "block";
-        banner.className = "investigation-banner mafia-intel";
-        banner.innerHTML = `💼 Syndicate Intel: <strong>${escapeHTML(target.name)}</strong>'s true role is <strong>${escapeHTML(targetRole ? targetRole.name : 'Unknown')}</strong> (${escapeHTML(targetRole ? targetRole.team.toUpperCase() : 'TOWN')})!`;
-      }
-    }
+    sayAtNight(text);
 
     // If Doctor heals self: track consecutive round rule
     if (me && me.role === "DOCTOR" && selectedNightTargetId === clientId) {
       lastDoctorSelfHealNight = gameState.nightCount;
-    }
-
-    const confirmBtn = document.getElementById("confirm-night-action-btn");
-    if (confirmBtn) {
-      confirmBtn.innerText = "✓ Action Locked In";
-      confirmBtn.disabled = true;
     }
 
     publishMessage({
@@ -2398,24 +1894,24 @@
     });
 
     // Generate morning news headline and body
-    let headline = "Peaceful Sunrise in Town";
-    let body = "The sun rises over the city. Miraculously, nobody was killed last night!";
+    let headline = "Nobody died last night";
+    let body = "Every light on the street came through the night.";
     if (doctorSavedSomeone && deadThisNight.length === 0) {
-      body += " The Town Medic successfully saved a citizen's life from mortal injury!";
+      body = "Someone was attacked, but the doctor saved them.";
     }
     if (bodyguardHeroicFight) {
-      body += " A heroic Bodyguard engaged an assassin in the shadows and sacrificed themselves to protect their target!";
+      body += " The bodyguard died protecting someone, and took the attacker with them.";
     }
 
     if (deadThisNight.length > 0) {
       const deadNames = deadThisNight.map(id => {
         const p = roomRoster[id];
-        return p ? `<strong>${escapeHTML(p.name)}</strong> (${ROLES[p.role]?.name || 'Citizen'})` : 'A Citizen';
+        return p ? `<strong>${escapeHTML(p.name)}</strong> was ${THE_ROLE(p.role)}` : 'One was a citizen';
       });
-      headline = deadThisNight.length === 1 ? "Tragedy in the Night!" : "Deadly Night Shakes the Town!";
-      body = `As morning broke, the town discovered the body of ${deadNames.join(" and ")}!`;
+      headline = deadThisNight.length === 1 ? `${roomRoster[deadThisNight[0]]?.name || "Someone"} died last night` : `${deadThisNight.length} people died last night`;
+      body = deadThisNight.length === 1 ? `They were ${THE_ROLE(roomRoster[deadThisNight[0]]?.role)}.` : `${deadNames.join(", ")}.`;
       if (doctorSavedSomeone) {
-        body += " The Town Medic managed to save another victim from death!";
+        body += " The doctor saved someone else.";
       }
     }
 
@@ -2457,6 +1953,8 @@
 
   let dayCountdownInterval = null;
   let selectedDayVoteTargetId = null;
+  let dayVoteLocked = false;       // our vote is in
+  let aliveThisDay = new Set();    // who had a light on this morning, to show whose goes out
 
   function startDayPhaseLocally() {
     switchScreen("day-screen");
@@ -2464,6 +1962,8 @@
     localPhaseKey = phaseKey(gameState);
 
     selectedDayVoteTargetId = (gameState.dayVotes || {})[clientId] || null;
+    dayVoteLocked = false;
+    aliveThisDay = new Set(Object.values(roomRoster).filter(p => p.isAlive).map(p => p.id));
     const dayNumText = document.getElementById("day-number-text");
     if (dayNumText) dayNumText.innerText = gameState.roundNumber;
 
@@ -2471,45 +1971,24 @@
     const report = gameState.lastNightReport || {};
     const headlineEl = document.getElementById("morning-headline");
     const bodyEl = document.getElementById("morning-body");
-    if (headlineEl) headlineEl.innerText = report.headline || "Sunrise in Town";
+    if (headlineEl) headlineEl.innerText = report.headline || "Good morning";
     if (bodyEl) bodyEl.innerHTML = report.message || "Nobody died last night.";
 
     const me = roomRoster[clientId];
     const isAlive = me && me.isAlive;
-    const ghostBanner = document.getElementById("ghost-banner-day");
-    if (ghostBanner) ghostBanner.style.display = isAlive ? "none" : "block";
+    document.querySelectorAll(".my-card-btn").forEach(b => { b.hidden = !(me && me.role); });
 
-    const skipBtn = document.getElementById("skip-vote-btn");
-    const castBtn = document.getElementById("cast-vote-btn");
+    // Those who are out get a line of text instead of the vote buttons
+    const voteRow = document.getElementById("vote-row");
+    const outNote = document.getElementById("day-out-note");
     const hostEndBox = document.getElementById("host-end-vote-box");
-
-    if (skipBtn) {
-      skipBtn.className = "skip-vote-btn";
-      skipBtn.disabled = !isAlive;
-    }
-    if (castBtn) {
-      castBtn.style.display = "none";
-      castBtn.disabled = false;
-      castBtn.innerText = "Cast Vote";
+    if (voteRow) voteRow.style.display = isAlive ? "" : "none";
+    if (outNote) {
+      outNote.style.display = isAlive ? "none" : "";
+      outNote.innerText = me && me.role ? "You’re out, so you can’t vote. Don’t tell them what you know." : "You’re watching this game. You’ll get a role in the next one.";
     }
     if (hostEndBox) {
       hostEndBox.style.display = isCurrentUserHost() ? "block" : "none";
-    }
-
-    // Mayor reveal button (public reveal -> double vote)
-    let mayorBtn = document.getElementById("mayor-reveal-btn");
-    if (!mayorBtn && castBtn && castBtn.parentNode) {
-      mayorBtn = document.createElement("button");
-      mayorBtn.type = "button";
-      mayorBtn.id = "mayor-reveal-btn";
-      mayorBtn.className = "btn-secondary";
-      mayorBtn.style.marginTop = "10px";
-      mayorBtn.innerHTML = "<span>🏛️ Reveal Myself as Mayor (Vote x2)</span>";
-      mayorBtn.onclick = revealMayor;
-      castBtn.parentNode.insertBefore(mayorBtn, castBtn.nextSibling);
-    }
-    if (mayorBtn) {
-      mayorBtn.style.display = (isAlive && me.role === "MAYOR" && !me.mayorRevealed) ? "inline-flex" : "none";
     }
 
     renderDayVotingGrid();
@@ -2534,56 +2013,46 @@
   function renderDayVotingGrid() {
     const grid = document.getElementById("day-voting-grid");
     if (!grid) return;
-    grid.innerHTML = "";
-
-    const livingPlayers = Object.values(roomRoster).filter(p => p.isAlive);
-    const votes = gameState.dayVotes || {};
 
     // Count votes per target (same weighting as resolution)
-    const voteCounts = tallyVotes(votes);
+    const voteCounts = tallyVotes(gameState.dayVotes || {});
+    const votesText = n => n ? `${n} ${n === 1 ? "vote" : "votes"}` : "";
 
     const me = roomRoster[clientId];
-    const isAlive = me && me.isAlive;
+    const isAlive = !!(me && me.isAlive);
 
-    livingPlayers.forEach(p => {
-      const isSelected = selectedDayVoteTargetId === p.id;
-      const count = voteCounts[p.id] || 0;
-
-      const card = document.createElement("div");
-      card.className = `target-card ${isSelected ? 'selected' : ''} ${!isAlive ? 'disabled' : ''}`;
-      card.innerHTML = `
-        <div class="target-avatar">${p.avatar}</div>
-        <div class="target-name">${escapeHTML(p.name)}</div>
-        ${p.role === "MAYOR" && p.mayorRevealed ? `<div style="font-size: 0.72rem; color: #ffd60a; margin-top: 2px;">🏛️ Mayor (x2)</div>` : ''}
-        ${count > 0 ? `<div class="vote-badge-counter">${count}</div>` : ''}
-      `;
-
-      if (isAlive) {
-        card.onclick = () => selectVoteTarget(p.id);
-      }
-      grid.appendChild(card);
+    const cells = Object.values(roomRoster).map(p => {
+      if (!p.isAlive) return { id: p.id, name: p.name, person: "", note: p.spectator ? "Watching" : "Out", cls: "unlit" };
+      const isMayor = p.role === "MAYOR" && p.mayorRevealed;
+      return {
+        id: p.id, name: p.name, person: isMayor ? ROLE_FIGURES.MAYOR : outlineOf(p.id),
+        note: isMayor ? "Mayor" : (p.id === clientId ? "You" : ""),
+        tag: votesText(voteCounts[p.id]),
+        pick: isAlive ? !dayVoteLocked : undefined,
+        pressed: selectedDayVoteTargetId === p.id
+      };
     });
+    renderStreet(grid, cells, selectVoteTarget);
 
-    // Update skip vote button state
     const skipBtn = document.getElementById("skip-vote-btn");
-    const skipCount = voteCounts["SKIP"] || 0;
     if (skipBtn) {
-      skipBtn.className = `skip-vote-btn ${selectedDayVoteTargetId === 'SKIP' ? 'selected' : ''}`;
-      skipBtn.innerHTML = `🕊️ Vote to Skip / No Elimination Today ${skipCount > 0 ? `(${skipCount} votes)` : ''}`;
+      skipBtn.setAttribute("aria-pressed", String(selectedDayVoteTargetId === "SKIP"));
+      skipBtn.innerHTML = `<span>Skip</span><small>${votesText(voteCounts.SKIP) || "No votes"}</small>`;
+      skipBtn.disabled = !isAlive || dayVoteLocked;
+    }
+    const castBtn = document.getElementById("cast-vote-btn");
+    if (castBtn) {
+      const target = selectedDayVoteTargetId;
+      const who = target === "SKIP" ? "skip" : `${roomRoster[target]?.name || "this player"}`;
+      castBtn.disabled = dayVoteLocked || !target;
+      castBtn.innerText = !target ? "Pick someone" : (dayVoteLocked ? (target === "SKIP" ? "You voted to skip" : `You voted for ${who}`) : (target === "SKIP" ? "Vote to skip" : `Vote for ${who}`));
     }
   }
 
   function selectVoteTarget(targetId) {
+    if (dayVoteLocked) return; // the vote is in, and it can't be changed
     selectedDayVoteTargetId = targetId;
     renderDayVotingGrid();
-
-    const castBtn = document.getElementById("cast-vote-btn");
-    if (castBtn) {
-      castBtn.style.display = "inline-flex";
-      castBtn.innerHTML = targetId === "SKIP"
-        ? `<span>Cast Vote: Skip Elimination</span>`
-        : `<span>Cast Vote to Eliminate ${escapeHTML(roomRoster[targetId]?.name || 'Player')}</span>`;
-    }
   }
 
   function submitDayVote() {
@@ -2592,12 +2061,7 @@
     if (!gameState.dayVotes) gameState.dayVotes = {};
     gameState.dayVotes[clientId] = selectedDayVoteTargetId;
 
-    const castBtn = document.getElementById("cast-vote-btn");
-    if (castBtn) {
-      castBtn.innerText = "✓ Vote Registered";
-      castBtn.disabled = true;
-    }
-
+    dayVoteLocked = true;
     renderDayVotingGrid();
 
     publishMessage({
@@ -2612,11 +2076,10 @@
   function revealMayor() {
     const me = roomRoster[clientId];
     if (!me || me.role !== "MAYOR" || !me.isAlive || me.mayorRevealed) return;
-    if (!confirm("Publicly reveal yourself as Mayor? Everyone will know your role, and your vote will count as 2.")) return;
+    if (!confirm("Tell everyone you’re the mayor? From then on your vote counts twice.")) return;
     me.mayorRevealed = true;
     publishMessage({ type: "MAYOR_REVEAL" });
-    const btn = document.getElementById("mayor-reveal-btn");
-    if (btn) btn.style.display = "none";
+    closeRoleModal();
     renderDayVotingGrid();
   }
 
@@ -2638,7 +2101,7 @@
 
   function forceEndVotingEarly() {
     if (!isCurrentUserHost()) return;
-    if (confirm("End daytime voting now and tally the results?")) {
+    if (confirm("End the vote now and count what’s in?")) {
       if (dayCountdownInterval) clearInterval(dayCountdownInterval);
       resolveDayVotesAndAdvance();
     }
@@ -2681,22 +2144,22 @@
 
     if (!highestTarget || isTie || highestTarget === "SKIP") {
       eliminationMessage = isTie 
-        ? "The vote resulted in a tie! The town could not reach a verdict. Nobody was eliminated."
+        ? "The vote was a tie."
         : (highestTarget === "SKIP"
-          ? "Skipping received the most votes (plurality). Nobody was executed today."
-          : "No votes were cast. Nobody was executed today.");
+          ? "Skipping got the most votes."
+          : "Nobody voted.");
     } else {
       eliminatedPlayer = roomRoster[highestTarget];
       if (eliminatedPlayer) {
         eliminatedPlayer.isAlive = false;
-        eliminationMessage = `With the most votes (plurality), <strong>${escapeHTML(eliminatedPlayer.name)}</strong> has been executed! They were <strong>${ROLES[eliminatedPlayer.role]?.name || 'Citizen'}</strong>!`;
+eliminationMessage = `They were ${THE_ROLE(eliminatedPlayer.role)}.`;
 
         // Check if JESTER won!
         if (eliminatedPlayer.role === "JESTER") {
           gameState.status = "over";
           gameState.winner = "jester";
-          const modalTitle = "🃏 The Jester Has Tricked the Town!";
-          eliminationMessage += "<br><br><span style='color: #bf5af2; font-weight: 800;'>The Jester wanted to be voted out and has WON THE GAME!</span>";
+          const modalTitle = `${eliminatedPlayer.name} fooled you all`;
+          eliminationMessage += " They wanted to be voted out, so they win the game.";
           publishMessage({
             type: "DAY_VERDICT",
             title: modalTitle,
@@ -2714,7 +2177,7 @@
     // Check Win Condition
     const win = checkWinCondition();
     const isGameOver = !!win;
-    const modalTitle = eliminatedPlayer ? "⚖️ Town Execution Verdict" : "🕊️ No Execution Today";
+    const modalTitle = eliminatedPlayer ? `${eliminatedPlayer.name} is voted out` : "Nobody is voted out";
 
     if (isGameOver) {
       gameState.status = "over";
@@ -2744,18 +2207,28 @@
     if (titleEl) titleEl.innerText = title;
     if (bodyEl) bodyEl.innerHTML = message;
 
+    // Whose light goes out? Their role is public now, so they are shown as what they were
+    const out = Object.values(roomRoster).find(p => aliveThisDay.has(p.id) && !p.isAlive);
+    const drawing = document.getElementById("verdict-window");
+    if (drawing) {
+      drawing.className = !out ? "all-lit" : (out.role !== "JESTER" ? "goes-out" : "");
+      drawing.innerHTML = out ? windowSVG(roleFigure(out.role, out.id))
+        : Object.values(roomRoster).filter(p => p.isAlive).slice(0, 3).map(p => windowSVG(outlineOf(p.id))).join("");
+    }
+
     modal.classList.add("active");
+    document.getElementById("verdict-card").focus();
 
     let seconds = 5;
     if (countdownEl) {
-      countdownEl.innerText = isGameOver ? "Concluding game..." : `Night falls in ${seconds}s...`;
+      countdownEl.innerText = isGameOver ? "The game is over" : `Night falls in ${seconds} ${seconds === 1 ? "second" : "seconds"}`;
     }
 
     if (verdictTimerInterval) clearInterval(verdictTimerInterval);
     verdictTimerInterval = setInterval(() => {
       seconds--;
       if (countdownEl) {
-        countdownEl.innerText = isGameOver ? "Concluding game..." : `Night falls in ${seconds}s...`;
+        countdownEl.innerText = isGameOver ? "The game is over" : `Night falls in ${seconds} ${seconds === 1 ? "second" : "seconds"}`;
       }
       if (seconds <= 0) {
         clearInterval(verdictTimerInterval);
@@ -2803,45 +2276,26 @@
     switchScreen("game-over-screen");
     localPhaseKey = phaseKey(gameState);
     const win = gameState.winner || "town";
-    const titleEl = document.getElementById("game-over-winner-title");
-    const descEl = document.getElementById("game-over-winner-desc");
+    const [title, text] = {
+      town: ["The town wins", "Every killer is out, and the street can sleep."],
+      mafia: ["The mafia wins", "There are now as many mafia as everyone else together."],
+      jester: ["The jester wins", "You voted them out, which is just what they wanted."],
+      serial_killer: ["The serial killer wins", "There was nobody left to stop them."]
+    }[win] || ["The game is over", ""];
+    document.getElementById("game-over-winner-title").innerText = title;
+    document.getElementById("game-over-winner-desc").innerText = text;
 
-    if (win === "town") {
-      titleEl.innerText = "🏆 Town Victory!";
-      titleEl.style.color = "#0A84FF";
-      descEl.innerText = "The Town citizens have successfully discovered and eliminated all Mafia!";
-    } else if (win === "mafia") {
-      titleEl.innerText = "🎩 Mafia Victory!";
-      titleEl.style.color = "#FF3B30";
-      descEl.innerText = "The Syndicate has overtaken the city! The Mafia controls the town.";
-    } else if (win === "jester") {
-      titleEl.innerText = "🃏 The Jester Wins!";
-      titleEl.style.color = "#BF5AF2";
-      descEl.innerText = "The Jester tricked the entire town into voting them out! Chaos reigns.";
-    } else if (win === "serial_killer") {
-      titleEl.innerText = "🔪 Serial Killer Wins!";
-      titleEl.style.color = "#FF9F0A";
-      descEl.innerText = "The Serial Killer was the last survivor standing in the shadows.";
-    }
+    const players = Object.values(roomRoster);
+    const mafia = players.filter(p => ROLES[p.role] && ROLES[p.role].team === "mafia");
+    document.getElementById("game-over-mafia").innerText = !mafia.length ? ""
+      : `The mafia ${mafia.length > 1 ? "were" : "was"} ${listNames(mafia)}.`;
 
-    // Populate role reveals
+    // Everyone at their window as who they really were
     const list = document.getElementById("final-role-list");
     if (list) {
-      list.innerHTML = "";
-      Object.values(roomRoster).forEach(p => {
-        const role = ROLES[p.role] || ROLES.TOWNIE;
-        const row = document.createElement("div");
-        row.className = "final-role-item";
-        row.innerHTML = `
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <span>${p.avatar}</span>
-            <span style="font-weight: 700;">${escapeHTML(p.name)}</span>
-            ${!p.role ? '<span style="color: #777; font-size: 0.8rem;">(Spectator)</span>' : (!p.isAlive ? '<span style="color: #777; font-size: 0.8rem;">(Dead)</span>' : '')}
-          </div>
-          ${p.role ? `<span class="role-badge ${role.badgeClass}">${role.icon} ${role.name}</span>` : ''}
-        `;
-        list.appendChild(row);
-      });
+      renderStreet(list, players.map(p => p.role
+        ? { id: p.id, name: p.name, person: roleFigure(p.role, p.id), note: (ROLES[p.role] || ROLES.TOWNIE).name, tag: p.isAlive ? "" : "Out", cls: p.isAlive ? "" : "was-out" }
+        : { id: p.id, name: p.name, person: "", note: "Watched", cls: "unlit free" }));
     }
 
     const rematchBox = document.getElementById("rematch-host-box");
@@ -2870,10 +2324,23 @@
   /* ==========================================================================
      9. SCREEN SWITCHER & UTILITIES
      ========================================================================== */
+  // "Ana, Ben and Mia" (plain text: escape it before using it as HTML)
+  function listNames(people) {
+    const names = people.map(p => p.name);
+    return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : (names[0] || "");
+  }
+
   function switchScreen(id) {
     document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
     const t = document.getElementById(id);
     if (t) t.classList.add("active");
+    closeRoleModal();
+    // Night and day have their own sky. The end is bright, unless the killers won
+    const sky = { "night-screen": "night", "day-screen": "day" }[id]
+      || (id === "game-over-screen" ? (gameState.winner === "mafia" || gameState.winner === "serial_killer" ? "night" : "day") : "");
+    document.body.className = sky ? `sky-${sky}` : "";
+    const bar = document.querySelector('meta[name="theme-color"]');
+    if (bar) bar.setAttribute("content", { night: "#1c0a10", day: "#cbe1ea" }[sky] || "#5c1020");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -2886,6 +2353,14 @@
   window.addEventListener("DOMContentLoaded", () => {
     const nameInput = document.getElementById("player-name-input");
     const codeInput = document.getElementById("room-code-input");
+    drawHero();
+    drawShutters();
+    document.addEventListener("keydown", e => {
+      if (e.key !== "Escape") return;
+      if (document.getElementById("role-modal").classList.contains("active")) closeRoleModal();
+      closeStartQuestion();
+      document.getElementById("verdict-modal").classList.remove("active"); // the countdown behind it goes on
+    });
 
     try {
       const savedName = localStorage.getItem("party_games_player_name");
@@ -2903,6 +2378,12 @@
     if (roomParam) {
       const cleanCode = roomParam.trim().toUpperCase();
       if (codeInput) codeInput.value = cleanCode;
+      // They came by a link: joining is the main thing to do
+      document.querySelector("#landing-screen .subtitle").innerHTML = `Your friends are waiting in room <strong translate="no">${escapeHTML(cleanCode)}</strong>. Type your name to join them.`;
+      document.getElementById("entry-form").classList.add("invited");
+      document.getElementById("or-text").innerText = "or start your own";
+      document.getElementById("join-btn").className = "btn-primary";
+      document.getElementById("create-btn").className = "btn-secondary create";
       if (nameInput) setTimeout(() => nameInput.focus(), 250);
     }
 

@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Fibbage - Online Bluffing Trivia Game for 3-8 Players</title>
 <meta name="description" content="Play Fibbage online with friends! Write fake answers to obscure trivia, fool your friends, and spot the real answer. Free bluffing party game for 3 to 8 players.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="manifest" href="site.webmanifest">
-<meta name="theme-color" content="#0f1015">
+<meta name="theme-color" content="#3d2f8f">
 
 <!-- Open Graph / Social Previews -->
 <meta property="og:type" content="website">
@@ -23,14 +23,16 @@
 
 <!-- iOS Mobile Web App -->
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Fibbage">
 
 <!-- Paho MQTT for Serverless Real-Time WebSockets on GitHub Pages -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
 
-<!-- Shared Design System -->
-<link rel="stylesheet" href="css/common.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..800&family=Luckiest+Guy&display=swap">
+<link rel="stylesheet" href="css/box.css">
 
 <!-- Shared Modular Libraries -->
 <script src="js/shared/ui.js"></script>
@@ -38,344 +40,273 @@
 <script src="js/shared/network.js"></script>
 <script src="js/fibbage-data.js"></script>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
-
+  /* Fibbage: the indigo box from the home page, opened. Every player is the lime face, and the nose grows with
+     the points: the scoreboard is a row of noses. A fake answer gets pinned on its liar's nose; lime is the truth. */
   :root {
-    --bg-dark: #0f1015;
-    --card-bg: #181a22;
-    --card-border: rgba(255, 255, 255, 0.08);
-    --accent: #bf5af2;
-    --accent-dim: rgba(191, 90, 242, 0.18);
-    --cyan: #00f2fe;
-    --gold: #FFD60A;
-    --green: #30d158;
-    --red: #ff453a;
-  }
-
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    background: var(--bg-dark);
-    color: #f5f5f7;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    position: relative;
-    overflow-x: hidden;
+    --lid: #3d2f8f;
+    --print: #f4f1ff;
+    --print-soft: #d6cffa;
+    --card: #f4f1ff;
+    --ink: #231a5c;
+    --ink-soft: #5a5190;
+    --base: #c5e04c;
+    --accent: #c5e04c;
+    --on-accent: #231a5c;
+    --lettering: "Luckiest Guy";
+    --nose: #e9774a;
   }
   html, body { overflow-anchor: none; }
+  /* This lettering sits high on its line */
+  .title { padding-top: .16em; }
+  .nav-brand { padding: 15px 0 9px; }
+  .nav-controls { gap: 12px; }
+  .hint { min-height: 1.4em; }
+  .leave { display: block; margin: 26px auto 0; }
 
-  /* Top Navigation Strip */
-  .top-navbar {
-    width: 100%; max-width: 1100px; height: 56px;
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 0 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    background: rgba(10, 11, 16, 0.85); backdrop-filter: blur(12px);
-    position: sticky; top: 0; z-index: 200;
-  }
-  .nav-brand {
-    display: flex; align-items: center; gap: 8px;
-    font-weight: 800; font-size: 1.1rem; letter-spacing: -0.02em;
-    color: #fff; text-decoration: none;
-  }
-  .nav-controls { display: flex; align-items: center; gap: 8px; }
-  .nav-pill-btn {
-    padding: 6px 12px; font-size: 0.8rem; font-weight: 600; border-radius: 999px;
-    background: rgba(255, 255, 255, 0.08); color: #a1a1a6;
-    border: 1px solid rgba(255, 255, 255, 0.12); cursor: pointer; text-decoration: none;
-    display: inline-flex; align-items: center; gap: 5px; transition: all 0.2s;
-  }
-  .nav-pill-btn:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
-  .network-status-dot {
-    width: 8px; height: 8px; border-radius: 50%; display: inline-block;
-    background: #32d74b; box-shadow: 0 0 8px #32d74b;
-  }
-  .network-status-dot.disconnected { background: #ff453a; box-shadow: 0 0 8px #ff453a; }
+  /* ---------- A face and its nose ---------- */
+  .face { display: block; overflow: visible; }
+  .face .skin { fill: #c5e04c; }
+  .face .ink { fill: #231a5c; }
+  .face .line { fill: none; stroke: #231a5c; stroke-width: 4; stroke-linecap: round; }
+  .nose { position: absolute; background: var(--nose); }
 
-  /* Screens */
-  .screen {
-    display: none; flex-direction: column; align-items: center;
-    width: 100%; max-width: 1080px; padding: 10px 16px 40px;
-    animation: fadeIn 0.2s ease-out;
-  }
-  .screen.active { display: flex; }
-  @media (max-width: 600px) { .screen { padding: 6px 8px 24px; } }
-  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  /* The noses: one row per player, in the room, during the game and at the end */
+  .noses { list-style: none; }
+  .noses li { --face: 48px; position: relative; min-height: 62px; padding: 5px 0 0 62px; }
+  .noses .face { position: absolute; left: 0; bottom: 0; width: var(--face); height: var(--face); }
+  .noses .nose { left: 31px; bottom: 14px; height: 12px; width: calc(38px + (100% - 69px - var(--tip, 0px)) * var(--n, 0)); border-radius: 0 7px 7px 0; transition: width .9s cubic-bezier(.3, 1.2, .5, 1); }
+  .noses .line1 { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; line-height: 1.3; }
+  .noses b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+  .noses .note { flex: none; color: var(--soft); font-variant-numeric: tabular-nums; }
+  /* The score sits at the tip of the nose */
+  .scored { --tip: 60px; }
+  .noses .score { position: absolute; left: calc(100% + 8px); top: 50%; transform: translateY(-50%); font-weight: 800; font-variant-numeric: tabular-nums; }
+  .noses .is-away .skin { opacity: .55; }
+  /* In the room every nose is still short: the note goes next to it */
+  #lobby-roster .line1 { display: block; }
+  #lobby-roster b { display: block; }
+  #lobby-roster .note { display: block; margin-left: 18px; line-height: 1.15; }
+  .noses-head { margin: 30px 0 6px; }
 
-  /* Landing */
-  .lobby-card {
-    background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 24px;
-    padding: 36px 28px; max-width: 480px; width: 100%; text-align: center;
-    box-shadow: 0 20px 48px rgba(0,0,0,0.5); margin-top: 20px;
-  }
-  @media (max-width: 400px) { .lobby-card { padding: 28px 18px; } }
-  .lobby-title { font-size: 2.2rem; font-weight: 800; margin-bottom: 8px; }
-  .lobby-subtitle { color: #8e8e93; font-size: 0.95rem; margin-bottom: 28px; line-height: 1.5; }
-  .input-group { display: flex; flex-direction: column; gap: 8px; text-align: left; margin-bottom: 18px; }
-  .input-label { font-size: 0.85rem; font-weight: 700; color: #a1a1a6; text-transform: uppercase; letter-spacing: 0.05em; }
-  .text-input {
-    background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 12px; padding: 14px 16px; color: #fff; font-size: 1.05rem; font-weight: 600;
-    outline: none; transition: border-color 0.2s; width: 100%; user-select: text; -webkit-user-select: text;
-  }
-  .text-input:focus { border-color: var(--accent); }
-  .btn-primary {
-    width: 100%; padding: 15px; font-size: 1.1rem; font-weight: 700;
-    background: var(--accent); color: white; border: none; border-radius: 14px; cursor: pointer;
-    box-shadow: 0 8px 24px rgba(191, 90, 242, 0.3); transition: all 0.2s;
-    display: flex; align-items: center; justify-content: center; gap: 8px;
-  }
-  .btn-primary:hover { background: #a843dd; transform: translateY(-2px); }
-  .btn-primary:active { transform: scale(0.98); }
-  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
-  .btn-sec {
-    padding: 11px 16px; font-size: 0.92rem; font-weight: 700; color: #fff;
-    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14);
-    border-radius: 12px; cursor: pointer; transition: all 0.2s;
-    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  }
-  .btn-sec:hover { background: rgba(255,255,255,0.16); }
-  .btn-sec:disabled { opacity: 0.4; cursor: not-allowed; }
-  .divider { display: flex; align-items: center; text-align: center; margin: 20px 0; color: #555; font-size: 0.85rem; font-weight: 600; }
-  .divider::before, .divider::after { content: ''; flex: 1; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
-  .divider span { padding: 0 12px; }
+  /* ---------- Opening screen ---------- */
+  .liar { position: relative; height: 172px; margin-top: 14px; }
+  .liar .face { position: absolute; left: 4px; bottom: -14px; width: 150px; height: 150px; }
+  .liar .nose { left: 92px; bottom: 43px; width: 100vw; height: 24px; }
+  .slip { position: relative; padding: 14px 18px 12px; font-weight: 700; line-height: 1.15; text-align: center; color: var(--ink); background: #fff; border-radius: 3px; }
+  .slip::before { content: ""; position: absolute; left: 50%; top: -9px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: #231a5c; }
+  .liar .slip { position: absolute; left: 178px; bottom: -7px; z-index: 1; transform: rotate(-3deg); transform-origin: 50% 0; font-size: 1.125rem; }
+  .opening .panel { position: relative; }
 
-  /* Cards / panels */
-  .panel {
-    background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 18px;
-    padding: 14px; width: 100%;
-  }
-  .panel-title { font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #8e8e93; margin-bottom: 10px; }
-  .stack { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 640px; }
-  .center { text-align: center; }
+  /* ---------- Room ---------- */
+  .room-code-val { white-space: nowrap; font-size: clamp(1.75rem, 9.4vw, 3.4rem); padding-top: .2em; }
+  #lobby-settings { margin: 28px 0 30px; }
+  #lobby-settings h2 { margin-bottom: 14px; }
+  #lobby-settings .pill-group:last-child { margin-bottom: 0; }
+  #lobby-actions .hint { margin-top: 10px; min-height: 2.8em; text-align: center; }
 
-  /* Lobby */
-  .room-code-display {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    background: var(--accent-dim); border: 1px dashed rgba(191, 90, 242, 0.5);
-    border-radius: 14px; padding: 12px 16px; width: 100%;
-  }
-  .room-code-val { font-size: 1.7rem; font-weight: 800; letter-spacing: 0.1em; color: #fff; font-family: monospace; }
-  .pill-row { display: flex; gap: 8px; flex-wrap: wrap; }
-  .pill {
-    padding: 9px 14px; border-radius: 999px; font-size: 0.88rem; font-weight: 700; cursor: pointer;
-    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); color: #c7c7cc;
-  }
-  .pill.on { background: var(--accent-dim); border-color: var(--accent); color: #fff; }
-  .pill.ro { cursor: default; }
-  .setting-row { margin-bottom: 12px; }
-  .setting-label { font-size: 0.8rem; font-weight: 700; color: #a1a1a6; margin-bottom: 6px; }
-  .roster-row {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
-    padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,0.04);
-    border: 1px solid rgba(255,255,255,0.06); margin-bottom: 8px;
-  }
-  .rname { font-weight: 700; overflow-wrap: anywhere; min-width: 0; }
-  .tag { font-size: 0.68rem; font-weight: 800; padding: 2px 7px; border-radius: 999px; margin-left: 6px; text-transform: uppercase; letter-spacing: 0.04em; }
-  .tag.host { background: rgba(255,214,10,0.18); color: var(--gold); }
-  .tag.you { background: rgba(0,242,254,0.15); color: var(--cyan); }
-  .tag.off { background: rgba(255,69,58,0.18); color: #ff6961; }
-  .tag.spec { background: rgba(255,255,255,0.1); color: #c7c7cc; }
-  .hint { color: #8e8e93; font-size: 0.85rem; line-height: 1.45; }
-  .hint.warn { color: var(--gold); }
+  /* ---------- Playing ---------- */
+  #g-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; }
+  #g-banner p { min-width: 0; font-weight: 600; line-height: 1.25; }
+  #g-banner .double { display: inline-block; margin-top: 2px; padding: 1px 8px; border-radius: 4px; color: var(--ink); background: var(--base); font-weight: 700; }
+  .clock { display: flex; align-items: center; gap: 10px; flex: none; }
+  .timer { min-width: 1.45em; padding: .16em .12em 0; border-radius: 6px; font: 400 2.6rem/1.1 var(--lettering), Gabarito, sans-serif; text-align: right; font-variant-numeric: tabular-nums; }
+  .timer:empty { visibility: hidden; }
+  .timer.urgent { text-align: center; color: var(--ink); background: var(--base); }
+  #g-question { display: flex; flex-direction: column; justify-content: center; min-height: 116px; padding: 4px 0 16px; }
+  #g-question h1 { font-size: clamp(1.45rem, 6.4vw, 2rem); font-weight: 700; line-height: 1.16; }
+  #g-question p { margin-top: 8px; color: var(--soft); }
 
-  /* Game: fixed-height regions so nothing jumps */
-  .banner {
-    width: 100%; text-align: center; padding: 10px 14px; border-radius: 16px; font-weight: 800; font-size: 1.05rem;
-    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
-    min-height: 76px; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  }
-  .banner.todo { background: rgba(48,209,88,0.12); border-color: rgba(48,209,88,0.5); animation: glow 1.8s ease-in-out infinite; }
-  @keyframes glow { 50% { box-shadow: 0 0 18px rgba(48,209,88,0.35); } }
-  .banner.dbl { background: linear-gradient(135deg, rgba(255,214,10,0.14), rgba(255,149,0,0.08)); border-color: rgba(255,214,10,0.55); }
-  .banner .sub { font-size: 0.82rem; font-weight: 600; color: #a1a1a6; margin-top: 4px; min-height: 1.2em; }
-  .timer { color: var(--gold); font-variant-numeric: tabular-nums; margin-left: 8px; display: inline-block; min-width: 2.4em; text-align: left; }
-  .dbl-tag { color: var(--gold); font-weight: 900; }
+  /* Writing: your own face looks over the edge of the panel, and its nose grows while you type */
+  .writer { position: relative; height: 92px; }
+  .writer .face { position: absolute; left: 14px; bottom: -8px; width: 92px; height: 92px; }
+  .writer .nose { left: 66px; bottom: 26px; height: 15px; width: calc(26px + (100% - 110px) * var(--n, 0)); border-radius: 0 8px 8px 0; transition: width .25s ease-out; }
+  .write { position: relative; }
+  .write .btn-primary { margin-top: 12px; }
+  .write .hint { margin-top: 12px; min-height: 2.8em; }
+  .write .hint.err { color: #a3260f; font-weight: 700; }
+  .watch { padding: 28px 20px; text-align: center; }
 
-  .qpanel { min-height: 118px; display: flex; flex-direction: column; justify-content: center; text-align: center; }
-  .q-round { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-bottom: 8px; }
-  .q-text { font-size: 1.2rem; font-weight: 800; line-height: 1.35; overflow-wrap: anywhere; }
-  @media (max-width: 400px) { .q-text { font-size: 1.05rem; } }
-
-  .mainpanel { min-height: 350px; }
-  .actions { min-height: 56px; width: 100%; display: flex; align-items: center; justify-content: center; }
-  .actions .btn-primary { max-width: 340px; }
-
-  .write { display: flex; flex-direction: column; gap: 12px; }
-  .write .hint { min-height: 2.6em; }
-  .write .hint.err { color: #ff6961; font-weight: 700; }
-  .write .hint.ok { color: var(--green); font-weight: 700; }
-  .watch { display: flex; align-items: center; justify-content: center; min-height: 200px; text-align: center; }
-
-  .opt {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%;
-    padding: 13px 14px; margin-bottom: 9px; border-radius: 14px; text-align: left; cursor: pointer;
-    background: rgba(255,255,255,0.05); border: 2px solid rgba(255,255,255,0.1);
-    color: #f5f5f7; font-size: 1rem; font-weight: 700; min-height: 50px; overflow-wrap: anywhere;
-    transition: background 0.15s, border-color 0.15s;
-  }
-  .opt:hover:not(:disabled) { background: rgba(255,255,255,0.1); }
-  .opt.sel { border-color: var(--accent); background: var(--accent-dim); }
-  .opt.mine { opacity: 0.5; cursor: not-allowed; border-style: dashed; }
+  /* Voting: every answer is a slip of paper. Your own looks like the rest, so nobody can spot it from across the table */
+  #g-main h2 { margin-bottom: 12px; }
+  .opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 58px; margin-bottom: 10px; padding: 10px 16px; border: 0; border-radius: 4px; text-align: left; font-size: 1.1875rem; font-weight: 700; line-height: 1.2; color: var(--ink); background: var(--card); }
+  .opt > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+  .opt .otag { flex: none; font-size: 1rem; font-weight: 500; color: var(--ink-soft); }
+  .opt.sel { box-shadow: inset 0 0 0 4px var(--ink), 0 0 0 3px var(--print); }
+  .opt.sel .otag { color: var(--ink); font-weight: 700; }
   .opt:disabled { cursor: default; }
-  .opt .otag { font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent); white-space: nowrap; }
-  .opt.mine .otag { color: #a1a1a6; }
+  @media (hover: hover) { .opt:hover:not(:disabled) { background: #fff; } }
 
-  /* Reveal cards */
-  .rcard {
-    padding: 11px 14px; margin-bottom: 9px; border-radius: 14px; min-height: 92px;
-    background: rgba(255,255,255,0.04); border: 2px solid rgba(255,255,255,0.08);
-    transition: background 0.3s, border-color 0.3s, opacity 0.3s;
-  }
-  .rcard .rtext { font-size: 1.02rem; font-weight: 800; overflow-wrap: anywhere; }
-  .rcard .rdet { margin-top: 6px; font-size: 0.82rem; line-height: 1.4; color: #c7c7cc; min-height: 2.8em; }
-  .rcard .rdet b { color: #fff; }
-  .rcard.hid { opacity: 0.55; }
-  .rcard.fake { background: rgba(255,69,58,0.1); border-color: rgba(255,69,58,0.4); opacity: 1; }
-  .rcard.truth { background: rgba(48,209,88,0.14); border-color: rgba(48,209,88,0.8); opacity: 1; }
-  .rcard.cur { animation: popin 0.5s cubic-bezier(.3,1.6,.5,1); }
-  .rcard.truth.cur { box-shadow: 0 0 26px rgba(48,209,88,0.45); }
-  @keyframes popin { 0% { transform: scale(0.94); } 100% { transform: scale(1); } }
+  /* The reveal: one answer at a time on a stage that never changes height */
+  .stage { display: flex; flex-direction: column; min-height: 304px; }
+  .pinned { position: relative; min-height: 176px; padding: 78px 0 0 74px; }
+  .pinned .authors { position: absolute; left: 0; top: 14px; display: flex; }
+  .pinned .face { width: 104px; height: 104px; }
+  .pinned .face + .face { margin-left: -58px; }
+  .pinned .face + .face .skin { stroke: var(--lid); stroke-width: 4; }
+  .pinned .nose { left: var(--from, 64px); width: 100vw; top: 62px; height: 17px; }
+  .pinned .slip { width: fit-content; min-width: 150px; max-width: calc(100% - 44px); margin: 10px 0 0 auto; padding: 18px 18px 16px; font-size: 1.5rem; font-weight: 800; overflow-wrap: anywhere; transform: rotate(-2deg); transform-origin: 50% 0; }
+  .pinned .slip.long { font-size: 1.1875rem; }
+  .stage .who { margin-top: 18px; font-size: 1.25rem; line-height: 1.3; overflow-wrap: anywhere; }
+  .stage .who + p { margin-top: 2px; color: var(--soft); overflow-wrap: anywhere; }
+  .stage .who + p b { color: var(--print); }
+  .stage.truth { justify-content: center; padding: 20px; border-radius: 6px 6px 3px 3px; text-align: center; color: var(--ink); background: var(--base); --soft: #231a5c; --print: #231a5c; }
+  .stage.truth .big { padding-top: .16em; font: 400 clamp(2rem, 10.5vw, 3.2rem)/1.02 var(--lettering), Gabarito, sans-serif; overflow-wrap: anywhere; }
+  .stage.truth .big.long { font-size: clamp(1.6rem, 8vw, 2.4rem); }
+  .stage.truth .is { font-size: 1.25rem; font-weight: 700; margin-bottom: 6px; }
+  .stage.truth .who { margin-top: 14px; }
+  .suspects { display: flex; justify-content: center; gap: 6px; margin: auto 0 0; padding-top: 24px; }
+  .suspects .face { flex: 0 1 92px; min-width: 0; height: auto; aspect-ratio: 1; }
+  .stage .ask { margin: 26px 0 auto; text-align: center; font-size: 1.5rem; font-weight: 700; }
+  .stage.swing .slip { animation: swing .7s cubic-bezier(.3, 1.4, .5, 1); }
+  .stage.swing.truth { animation: land .45s cubic-bezier(.3, 1.5, .5, 1); }
+  @keyframes swing { from { transform: rotate(16deg); } 45% { transform: rotate(-9deg); } }
+  @keyframes land { from { transform: scale(.93); } }
 
-  /* Player chips */
-  .chips { display: flex; flex-wrap: wrap; gap: 8px; min-height: 96px; align-content: flex-start; }
-  .chip {
-    display: flex; flex-direction: column; gap: 2px; padding: 7px 11px; border-radius: 12px; min-width: 96px; max-width: 48%; flex: 1 1 96px;
-    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); height: 56px; justify-content: center;
-  }
-  .chip.me { border-color: var(--cyan); }
-  .chip.done { background: rgba(48,209,88,0.1); border-color: rgba(48,209,88,0.45); }
-  .chip.away { opacity: 0.4; }
-  .chip .cn { font-size: 0.84rem; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .chip .cs { font-size: 0.74rem; font-weight: 700; color: #a1a1a6; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .chip .cs .gain { color: var(--green); }
+  .actions { display: flex; align-items: center; justify-content: center; min-height: 52px; margin-top: 18px; }
+  .actions:empty { display: none; }
 
-  /* Results */
-  .podium-row {
-    display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; margin-bottom: 8px;
-    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08);
-  }
-  .podium-row.first { background: linear-gradient(135deg, rgba(255,214,10,0.18), rgba(255,149,0,0.1)); border-color: rgba(255,214,10,0.6); }
-  .podium-row .pr { font-size: 1.4rem; width: 2em; text-align: center; }
-  .podium-row .pn { flex: 1; font-weight: 800; overflow-wrap: anywhere; min-width: 0; }
-  .podium-row .ps { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--gold); }
-  .winner-banner { font-size: 1.4rem; padding: 18px 14px; }
+  .answers { list-style: none; margin-top: 8px; }
+  .answers li { min-height: 68px; padding: 10px 0; border-top: 2px solid rgba(244, 241, 255, .25); line-height: 1.3; }
+  .answers li > b { display: block; font-size: 1.125rem; overflow-wrap: anywhere; }
+  .answers span { color: var(--soft); overflow-wrap: anywhere; }
+  .answers .truth { margin: 0 -12px; padding: 10px 12px; border: 0; border-radius: 4px; color: var(--ink); background: var(--base); --soft: #231a5c; }
+  .answers .truth + li { border-top: 0; }
 
-  #confetti-canvas { position: fixed; inset: 0; pointer-events: none; z-index: 999; }
+  /* ---------- The end ---------- */
+  .champ { position: relative; height: 176px; margin-bottom: 8px; }
+  .champ .face { position: absolute; left: 0; bottom: 0; width: 150px; height: 150px; }
+  .champ .nose { left: 88px; bottom: 57px; width: 100vw; height: 24px; }
+  .champ.small { height: 104px; }
+  .champ.small .face { width: 88px; height: 88px; }
+  .champ.small .nose { left: 52px; bottom: 33px; height: 14px; }
+  #r-banner h1 { padding-top: .16em; font: 400 3.8rem/1 var(--lettering), Gabarito, sans-serif; font-size: clamp(1rem, min(11.5vw, (100vw - 32px) / var(--letters) / .97), 3.8rem); letter-spacing: 0; }
+  #r-actions { display: grid; gap: 12px; margin-top: 30px; }
+
+  /* Called out when the round starts and when voting opens */
   .toast-pop {
-    position: fixed; top: 40%; left: 50%; transform: translate(-50%, -50%) scale(0.6); z-index: 410; pointer-events: none;
-    padding: 14px 26px; border-radius: 20px; text-align: center; font-weight: 900; font-size: 1.5rem; letter-spacing: 0.06em;
-    background: rgba(30, 14, 40, 0.94); border: 2px solid var(--accent); box-shadow: 0 0 40px rgba(191,90,242,0.5); color: #e5b8fb;
-    opacity: 0; transition: opacity 0.25s, transform 0.35s cubic-bezier(.3,1.6,.5,1);
+    position: fixed; top: 42%; left: 50%; z-index: 410; pointer-events: none;
+    width: max-content; max-width: calc(100vw - 32px); padding: .5em .7em .3em; border-radius: 6px;
+    font: 400 clamp(1.8rem, 9vw, 3rem)/1.05 var(--lettering), Gabarito, sans-serif; text-align: center;
+    color: var(--ink); background: var(--base);
+    opacity: 0; visibility: hidden; transform: translate(-50%, -50%) scale(.8);
+    transition: opacity .2s, visibility .2s, transform .3s cubic-bezier(.3, 1.6, .5, 1);
   }
-  .toast-pop.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  .toast-pop.show { opacity: 1; visibility: visible; transform: translate(-50%, -50%) rotate(-2deg); }
 
-  @media (prefers-reduced-motion: reduce) {
-    .banner.todo, .rcard.cur { animation: none !important; }
-    .toast-pop { transition: opacity 0.2s; }
+  @media (max-width: 420px) { body:not(:has(.opening.active)) .nav-controls { gap: 10px; } .nav-brand { font-size: 1.1rem; } }
+  @media (max-width: 359px) {
+    body:not(:has(.opening.active)) .nav-brand { display: none; }
+    .liar .slip { left: 166px; }
+    .noses li { padding-left: 56px; }
+    .noses b { font-size: .9375rem; }
+    .noses .note { font-size: .875rem; }
+    .noses .line1 { gap: 6px; }
+    .room-code-display { gap: 10px; }
+    .room-code-display button { padding-inline: 10px; }
   }
 </style>
 </head>
 <body>
 
-<canvas id="confetti-canvas"></canvas>
+<canvas id="confetti-canvas" aria-hidden="true"></canvas>
 <div id="toast-pop" class="toast-pop" aria-live="polite"></div>
 
-<!-- Top Navbar Strip -->
 <nav class="top-navbar">
-  <a href="index.html" class="nav-brand">
-    <span>🎭</span>
-    <span>FIBBAGE</span>
-  </a>
+  <a href="index.html" class="wordmark nav-brand" aria-label="Fibbage, back to all games">Fibbage</a>
   <div class="nav-controls">
-    <div style="display: flex; align-items: center; gap: 6px; font-size: 0.78rem; color: #8e8e93; cursor: pointer;" onclick="shareLink(event)" title="Click to copy invite link">
+    <button type="button" class="nav-room nav-btn" onclick="shareLink({})" aria-label="Copy invite link">
       <span class="network-status-dot disconnected" id="hud-status-dot"></span>
-      <span id="hud-room-code-text">No Room</span>
-    </div>
-    <button class="nav-pill-btn" onclick="toggleMute()" id="sound-btn">🔊</button>
-    <a href="index.html" class="nav-pill-btn">← Hub</a>
+      <span id="hud-room-code-text" translate="no">No room yet</span>
+    </button>
+    <button type="button" class="nav-btn sound-btn" onclick="toggleMute()" id="sound-btn" aria-label="Sound" aria-pressed="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 19V5L7.500 9.500z"/><path class="on" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="off" d="m16 9.500 5 5m0-5-5 5"/></svg>
+    </button>
+    <a href="index.html" class="nav-btn">All games</a>
   </div>
 </nav>
 
-<!-- SCREEN 1: LANDING -->
-<div id="landing-screen" class="screen active">
-  <div class="lobby-card">
-    <span style="font-size: 3.5rem; margin-bottom: 8px; display: block;">🎭</span>
-    <h1 class="lobby-title">Fibbage</h1>
-    <p class="lobby-subtitle">
-      Everyone writes a believable fake answer to an obscure question. Then everyone hunts for the truth. Fool your friends to score! 3 to 8 players.
-    </p>
+<main>
 
-    <div class="input-group">
-      <label class="input-label">Your Name</label>
-      <input type="text" class="text-input" id="player-name-input" placeholder="Enter your name" maxlength="16" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false">
+<!-- SCREEN 1: OPENING -->
+<div id="landing-screen" class="screen opening active">
+  <h1 class="wordmark title">Fibbage</h1>
+  <p class="subtitle">Everyone makes up a believable answer to an odd question. Then you all try to spot the real one. For 3 to 8 players.</p>
+
+  <div class="liar" aria-hidden="true">
+    <svg class="face" viewBox="0 0 64 64"><circle class="skin" cx="32" cy="34" r="29"/><circle class="ink" cx="28" cy="25" r="3.600"/><circle class="ink" cx="45" cy="23" r="3.600"/><path class="line" d="M23 49q11 8 22 1"/></svg>
+    <span class="nose"></span>
+    <div class="slip">I never lie</div>
+  </div>
+
+  <div class="panel entry-form" id="entry-form">
+    <div>
+      <label class="input-label" for="player-name-input">Your name</label>
+      <input type="text" class="text-input" id="player-name-input" name="player-name" maxlength="16" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false">
     </div>
-
-    <button class="btn-primary" onclick="createRoom()"><span>Create New Room</span></button>
-
-    <div class="divider"><span>OR JOIN AN EXISTING ROOM</span></div>
-
-    <div class="input-group">
-      <label class="input-label">Room Code</label>
-      <input type="text" class="text-input" id="room-code-input" placeholder="ROOM CODE" maxlength="12" style="text-transform: uppercase;" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+    <button type="button" class="btn-primary create" id="create-btn" onclick="createRoom()">Make a room</button>
+    <div class="or" id="or-text">or join your friends</div>
+    <div class="join">
+      <div>
+        <label class="input-label" for="room-code-input">Room code</label>
+        <input type="text" class="text-input code-input" id="room-code-input" name="room-code" maxlength="12" placeholder="FIB-…" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+      </div>
+      <button type="button" class="btn-secondary" id="join-btn" onclick="joinEnteredRoom()">Join</button>
     </div>
-
-    <button class="btn-primary" style="background: rgba(255,255,255,0.12); box-shadow: none;" onclick="joinEnteredRoom()"><span>Enter Room →</span></button>
   </div>
 </div>
 
-<!-- SCREEN 2: LOBBY -->
+<!-- SCREEN 2: ROOM -->
 <div id="lobby-screen" class="screen">
-  <div class="stack">
-    <div class="room-code-display">
-      <div>
-        <div style="font-size: 0.72rem; text-transform: uppercase; color: var(--accent); font-weight: 800; letter-spacing: 0.06em;">Room Code</div>
-        <div class="room-code-val" id="lobby-room-code-display">----</div>
-      </div>
-      <button class="btn-sec" onclick="shareLink(event)"><span>🔗 Share Link</span></button>
+  <div class="room-code-display">
+    <div>
+      <p>Room code</p>
+      <div class="room-code-val" id="lobby-room-code-display" translate="no">----</div>
     </div>
-    <div class="panel" id="lobby-settings"></div>
-    <div class="panel">
-      <div class="panel-title" id="lobby-count-title">Players</div>
-      <div id="lobby-roster"></div>
-    </div>
-    <div id="lobby-actions"></div>
-    <div class="center"><button class="btn-sec" onclick="leaveRoom()">Leave Room</button></div>
+    <button type="button" class="btn-secondary" onclick="shareLink(event)">Copy invite link</button>
   </div>
+  <div class="row">
+    <h2>Who’s in</h2>
+    <span id="lobby-count-title"></span>
+  </div>
+  <ul class="noses" id="lobby-roster"></ul>
+  <div class="panel" id="lobby-settings"></div>
+  <div id="lobby-actions"></div>
+  <button type="button" class="btn-text leave" onclick="leaveRoom()">Leave room</button>
 </div>
 
 <!-- SCREEN 3: GAME -->
 <div id="game-screen" class="screen">
-  <div class="stack">
-    <div class="banner" id="g-banner"></div>
-    <div class="panel qpanel" id="g-question"></div>
-    <div class="panel mainpanel" id="g-main"></div>
-    <div class="actions" id="g-actions"></div>
-    <div class="panel">
-      <div class="panel-title">Scores</div>
-      <div class="chips" id="g-players"></div>
-    </div>
-    <div class="center"><button class="btn-sec" onclick="leaveRoom()">Leave Room</button></div>
+  <div id="g-banner"></div>
+  <div id="g-question"></div>
+  <div id="g-main"></div>
+  <div class="actions" id="g-actions"></div>
+  <div class="row noses-head">
+    <h2>Noses</h2>
+    <span id="g-count"></span>
   </div>
+  <ol class="noses scored" id="g-players"></ol>
+  <div id="g-answers"></div>
+  <button type="button" class="btn-text leave" onclick="leaveRoom()">Leave room</button>
 </div>
 
 <!-- SCREEN 4: RESULTS -->
 <div id="results-screen" class="screen">
-  <div class="stack">
-    <div class="banner over winner-banner" id="r-banner"></div>
-    <div class="panel">
-      <div class="panel-title">Final Standings</div>
-      <div id="r-board"></div>
-    </div>
-    <div id="r-actions"></div>
-    <div class="center"><button class="btn-sec" onclick="leaveRoom()">Leave Room</button></div>
+  <div id="r-banner" aria-live="polite"></div>
+  <div class="row noses-head">
+    <h2>Final scores</h2>
   </div>
+  <ol class="noses scored" id="r-board"></ol>
+  <div id="r-actions"></div>
+  <button type="button" class="btn-text leave" onclick="leaveRoom()">Leave room</button>
 </div>
+
+</main>
 
 <script>
   /* ==========================================================================
      1. CONSTANTS & HELPERS
      ========================================================================== */
+  window.CONFETTI_COLORS = ["#c5e04c", "#e9774a", "#f4f1ff", "#f58fb0", "#7cc7f0"];
   const HEARTBEAT_MS = 5000;
   const STALE_MS = 17000;        // presence timeout: a silent player is dropped from the roster
   const DROPPED_MS = 8000;       // same, once their connection is known to have dropped
@@ -405,7 +336,9 @@
 
   function toggleMute() {
     const muted = toggleAudioMuted();
-    document.getElementById("sound-btn").innerText = muted ? "🔇" : "🔊";
+    const btn = document.getElementById("sound-btn");
+    btn.classList.toggle("muted", muted);
+    btn.setAttribute("aria-pressed", String(!muted));
   }
 
   function makeRandomId(prefix) {
@@ -604,7 +537,7 @@
     teardownClient();
     currentRoom = newRoom;
     gameState.room = currentRoom;
-    document.getElementById("hud-room-code-text").innerText = `ROOM: ${currentRoom}`;
+    document.getElementById("hud-room-code-text").innerText = currentRoom;
     document.getElementById("lobby-room-code-display").innerText = currentRoom;
     setStatusDot(false);
 
@@ -760,7 +693,6 @@
 
   function silence(id) { return id === clientId ? 0 : Date.now() - (lastSeen[id] || 0); }
   function isQuiet(id) { return silence(id) > (dropped[id] ? DROPPED_MS : STALE_MS); }
-  function awayTag(id) { return isQuiet(id) ? `<span class="tag" style="background:rgba(255,255,255,.12);color:#c7c7cc">💤 Away</span>` : ""; }
   function hostMissing() {
     if (!hostId || !roomRoster[hostId]) return true;
     return gameState.status === "lobby" && silence(hostId) > LOBBY_HOST_MS;
@@ -1142,7 +1074,7 @@
       // A new host after a failover has no secrets: restart this round with a fresh question
       if (!priv || priv.key !== st.qKey) {
         beginRound(false);
-        st.notice = "Host changed, so here is a new question!";
+        st.notice = "The host changed, so here is a new question.";
         commit(null);
         return;
       }
@@ -1186,7 +1118,7 @@
       if (!fromHost) return;
       if (action.kind === "START_GAME" && st.status !== "lobby") return;
       if (action.kind === "NEW_GAME" && st.status !== "over") return;
-      if (Object.keys(roomRoster).length < MIN_PLAYERS) { showToast(`Need at least ${MIN_PLAYERS} players.`); return; }
+      if (Object.keys(roomRoster).length < MIN_PLAYERS) { showToast(`You need at least ${MIN_PLAYERS} players.`); return; }
       startGame();
       commit({ kind: action.kind });
       return;
@@ -1204,7 +1136,7 @@
       if (!text || !n) { rejectFake(senderId, "Type an answer first."); return; }
       if (priv.fakes[senderId] === text) { ackFake(senderId, text); return; }   // a resend we already hold
       if (priv.fakes[senderId] !== undefined) {
-        if ((priv.changes[senderId] || 0) >= MAX_FAKE_CHANGES) { rejectFake(senderId, "You've changed your answer too many times."); return; }
+        if ((priv.changes[senderId] || 0) >= MAX_FAKE_CHANGES) { rejectFake(senderId, "You’ve changed your answer too many times."); return; }
         priv.changes[senderId] = (priv.changes[senderId] || 0) + 1;
       }
       // A fake that is too close to the truth is accepted like any other; it is quietly treated as the truth when the round closes
@@ -1315,8 +1247,8 @@
     if (s === lastStatus) return;
     const prev = lastStatus;
     lastStatus = s;
-    if (s === "write" && prev !== "write") { playTone(520, 0.12, "triangle", 0.15); setTimeout(() => playTone(660, 0.18, "triangle", 0.15), 110); popText("✍️ WRITE A FAKE", "lobby"); }
-    else if (s === "vote") { playTone(440, 0.12, "triangle", 0.15); setTimeout(() => playTone(550, 0.12, "triangle", 0.15), 100); setTimeout(() => playTone(660, 0.18, "triangle", 0.15), 200); popText("🗳️ FIND THE TRUTH", "vote"); }
+    if (s === "write" && prev !== "write") { playTone(520, 0.12, "triangle", 0.15); setTimeout(() => playTone(660, 0.18, "triangle", 0.15), 110); popText("Write a fake"); }
+    else if (s === "vote") { playTone(440, 0.12, "triangle", 0.15); setTimeout(() => playTone(550, 0.12, "triangle", 0.15), 100); setTimeout(() => playTone(660, 0.18, "triangle", 0.15), 200); popText("Find the truth"); }
     else if (s === "over" && prev !== "over") {
       const me = gameState.players[clientId];
       if (me && gameState.winners.includes(clientId)) { playVictoryFanfare(); }
@@ -1449,14 +1381,78 @@
     return r ? r.name : "Player";
   }
   function nameList(ids) {
-    return ids.map(id => `<b>${escapeHTML(pname(id))}</b>`).join(", ");
+    const n = ids.map(id => `<b>${escapeHTML(pname(id))}</b>`);
+    return n.length < 2 ? n.join("") : n.slice(0, -1).join(", ") + " and " + n[n.length - 1];
   }
+  function pts(n) { return Number(n).toLocaleString("en"); }
 
   // Stable: only touch the DOM when the markup actually changed (keeps scroll, hover and animations steady)
   function setHTML(el, html) {
     if (!el || el._h === html) return;
     el._h = html;
     el.innerHTML = html;
+  }
+
+  /* ---------- Faces ---------- */
+  // What each player wears, so eight lime faces stay apart. Drawn over the head; none of it hides eyes or nose
+  const EXTRAS = [
+    `<path d="M22 9C18 2 22-3 24-6c1 5 3 7 6 9 0-5 2-9 6-12-1 6 1 9 3 11 2-3 4-4 8-4-4 3-4 7-6 12z" fill="#e9774a"/>`,
+    `<g fill="#f4f1ff" stroke="#231a5c" stroke-width="3"><circle cx="26" cy="25" r="8"/><circle cx="46" cy="23" r="8"/></g><path class="line" d="M18 24 5 27"/>`,
+    `<path d="M5 20C6 2 24-6 38-1c10 3 15 10 16 15l12 3c1 4-2 5-5 5z" fill="#7cc7f0"/>`,
+    `<g fill="#f58fb0"><circle cx="9" cy="17" r="8"/><circle cx="18" cy="7" r="9"/><circle cx="31" cy="2" r="9"/><circle cx="44" cy="5" r="8"/><circle cx="4" cy="29" r="7"/></g>`,
+    `<path d="M13 12 11-4l9 7 3-13 9 10 7-11 4 13 9-5-3 14C38 3 24 4 13 12z" fill="#f4f1ff"/>`,
+    `<path d="M4 32C2 6 18-1 32-1s28 9 28 27" fill="none" stroke="#f4f1ff" stroke-width="5"/><rect x="-3" y="25" width="13" height="21" rx="5" fill="#7cc7f0"/>`,
+    `<g transform="translate(14 7)"><g fill="#f4f1ff"><circle cx="0" cy="-8" r="5.500"/><circle cx="8" cy="-2" r="5.500"/><circle cx="5" cy="7" r="5.500"/><circle cx="-5" cy="7" r="5.500"/><circle cx="-8" cy="-2" r="5.500"/></g><circle r="5" fill="#e9774a"/></g>`,
+    `<path d="M30-2 13-10c-4 4-4 13 0 18zM34-2l17-8c4 4 4 13 0 18z" fill="#f58fb0"/><circle cx="32" cy="-1" r="5" fill="#c9446f"/>`
+  ];
+  // Everyone gets their own: start from a hash of the id, take the next free one
+  function extraOf(id) {
+    const ids = gameState.order.length ? gameState.order : orderedRosterIds();
+    const taken = {};
+    for (const x of ids) {
+      let k = hashStr(x) % EXTRAS.length;
+      if (Object.keys(taken).length < EXTRAS.length) while (taken[k]) k = (k + 1) % EXTRAS.length;
+      if (x === id) return k;
+      taken[k] = true;
+    }
+    return hashStr(String(id)) % EXTRAS.length;
+  }
+  const MOUTHS = {
+    calm: `<path class="line" d="M25 51h17"/>`,
+    grin: `<path class="line" d="M23 49q11 8 22 1"/>`,
+    sly: `<path class="line" d="M24 53q14 2 21-7"/>`
+  };
+  // mood: calm, grin, sly (caught lying) or away (eyes shut)
+  function face(id, mood) {
+    const eyes = mood === "away" ? `<path class="line" d="M23 26h9M41 24h9"/>`
+      : `<circle class="ink" cx="28" cy="25" r="3.600"/><circle class="ink" cx="45" cy="23" r="3.600"/>` + (mood === "sly" ? `<path class="line" d="m21 14 11 4M40 17l9-4"/>` : "");
+    const k = extraOf(id);
+    return `<svg class="face" viewBox="0 0 64 64" aria-hidden="true"><circle class="skin" cx="32" cy="34" r="29"/>` +
+      (k === 1 ? EXTRAS[k] + eyes : eyes + EXTRAS[k]) + (MOUTHS[mood] || MOUTHS.calm) + `</svg>`;
+  }
+
+  // One player's row: face, name, a note on the right, and the nose
+  function noseRow(id, name, note, mood, away, score) {
+    return `<li class="${away ? "is-away" : ""}">${face(id, away ? "away" : mood)}<span class="nose" data-p="${escapeHTML(id)}">${score === undefined ? "" : `<span class="score">${pts(score)}</span>`}</span>` +
+      `<div class="line1"><b>${escapeHTML(name)}</b><span class="note">${note}</span></div></li>`;
+  }
+  // Noses grow from the length they last had, also when the rows were redrawn or changed places
+  const noseWas = {};
+  function setNoses(listId, scoreOf) {
+    const st = gameState;
+    const top = Math.max(600 * st.rounds, ...st.order.map(id => st.players[id] ? st.players[id].score : 0));
+    document.querySelectorAll("#" + listId + " .nose").forEach(el => {
+      const id = el.dataset.p;
+      const n = Math.max(0, scoreOf(id)) / top;
+      if (!el.style.getPropertyValue("--n")) {
+        el.style.transition = "none";
+        el.style.setProperty("--n", noseWas[id] === undefined ? n : noseWas[id]);
+        void el.offsetWidth;
+        el.style.transition = "";
+      }
+      el.style.setProperty("--n", n);
+      noseWas[id] = n;
+    });
   }
 
   function renderAll() {
@@ -1468,9 +1464,9 @@
   }
 
   /* ---------- Lobby ---------- */
-  function pillRow(vals, cur, fnName, suffix, host) {
-    return `<div class="pill-row">` + vals.map(v =>
-      `<div class="pill${v === cur ? " on" : ""}${host ? "" : " ro"}" ${host ? `onclick="${fnName}(${v})"` : ""}>${v}${suffix}</div>`).join("") + `</div>`;
+  function pillRow(label, vals, cur, fnName, unit, host) {
+    return `<p class="input-label" id="${fnName}-label">${label}</p><div class="pill-group" role="group" aria-labelledby="${fnName}-label">` + vals.map(v =>
+      `<button type="button" class="pill-option${v === cur ? " selected" : ""}" aria-pressed="${v === cur}" ${host ? `onclick="${fnName}(${v})"` : "disabled"}>${v}${unit}</button>`).join("") + `</div>`;
   }
 
   function renderLobby() {
@@ -1478,27 +1474,26 @@
     const host = isHost();
     const list = orderedRosterIds().map(id => roomRoster[id]);
 
-    let s = `<div class="panel-title">Game Settings</div>`;
-    s += `<div class="setting-row"><div class="setting-label">Rounds (the last one is worth double)</div>${pillRow(ROUND_CHOICES, st.rounds, "setRounds", "", host)}</div>`;
-    s += `<div class="setting-row"><div class="setting-label">Time to write a fake</div>${pillRow(WRITE_CHOICES, st.writeSecs, "setWrite", "s", host)}</div>`;
-    s += `<div class="setting-row" style="margin-bottom:0"><div class="setting-label">Time to vote</div>${pillRow(VOTE_CHOICES, st.voteSecs, "setVote", "s", host)}</div>`;
-    setHTML(document.getElementById("lobby-settings"), s);
+    setHTML(document.getElementById("lobby-settings"),
+      `<div class="row"><h2>Settings</h2><span>${host ? "" : "The host picks these"}</span></div>` +
+      pillRow("Questions (the last one counts double)", ROUND_CHOICES, st.rounds, "setRounds", "", host) +
+      pillRow("Time to write", WRITE_CHOICES, st.writeSecs, "setWrite", "&nbsp;sec", host) +
+      pillRow("Time to vote", VOTE_CHOICES, st.voteSecs, "setVote", "&nbsp;sec", host));
 
-    document.getElementById("lobby-count-title").textContent = `Players (${list.length}/${MAX_PLAYERS})`;
-    setHTML(document.getElementById("lobby-roster"), list.map((p, i) =>
-      `<div class="roster-row"><div class="rname">${escapeHTML(p.name)}` +
-      (p.id === hostId ? `<span class="tag host">Host</span>` : "") +
-      (p.id === clientId ? `<span class="tag you">You</span>` : "") +
-      (i >= MAX_PLAYERS ? `<span class="tag spec">Watching</span>` : "") + awayTag(p.id) +
-      `</div></div>`).join(""));
+    document.getElementById("lobby-count-title").textContent = `${list.length} of ${MAX_PLAYERS} players`;
+    setHTML(document.getElementById("lobby-roster"), list.map((p, i) => {
+      const away = isQuiet(p.id);
+      const note = [p.id === clientId ? "You" : "", p.id === hostId ? "Host" : "", i >= MAX_PLAYERS ? "Watching" : "", away ? "Away" : ""].filter(Boolean).join(", ");
+      return noseRow(p.id, p.name, note, "grin", away);
+    }).join(""));
 
+    const missing = MIN_PLAYERS - list.length;
     let a = "";
     if (host) {
-      const ok = list.length >= MIN_PLAYERS;
-      a = `<button class="btn-primary" onclick="requestStart()" ${ok ? "" : "disabled"}><span>Start Game</span></button>` +
-          `<div class="hint center" style="margin-top:10px;min-height:2.6em">${ok ? "Everyone ready? Share the room code until all friends have joined." : `Waiting for players. You need at least ${MIN_PLAYERS} (${list.length} here).`}</div>`;
+      a = `<button type="button" class="btn-primary" onclick="requestStart()" ${missing > 0 ? "disabled" : ""}>Start game</button>` +
+          `<p class="hint">${missing > 0 ? `You need ${missing} more ${missing > 1 ? "players" : "player"} to start.` : "Start when everyone is in."}</p>`;
     } else {
-      a = `<div class="hint center" style="min-height:3.4em">Waiting for the host to start the game...</div>`;
+      a = `<p class="hint">Waiting for the host to start…</p>`;
     }
     setHTML(document.getElementById("lobby-actions"), a);
   }
@@ -1507,7 +1502,7 @@
   function setWrite(v) { sendAction({ kind: "SETTINGS", writeSecs: v }); }
   function setVote(v) { sendAction({ kind: "SETTINGS", voteSecs: v }); }
   function requestStart() {
-    if (Object.keys(roomRoster).length < MIN_PLAYERS) { showToast(`Need at least ${MIN_PLAYERS} players.`); return; }
+    if (Object.keys(roomRoster).length < MIN_PLAYERS) { showToast(`You need at least ${MIN_PLAYERS} players.`); return; }
     sendAction({ kind: "START_GAME" });
   }
 
@@ -1531,8 +1526,8 @@
     const el = document.getElementById("g-timer");
     if (!el) return;
     if (st.paused) el.textContent = "";
-    else if (st.status === "write" || st.status === "vote") el.textContent = `${Math.max(0, Math.ceil((loc(st.phaseEnds) - Date.now()) / 1000))}s`;
-    else if (st.status === "reveal") el.textContent = `${Math.max(0, Math.ceil((loc(st.nextAt) - Date.now()) / 1000))}s`;
+    else if (st.status === "write" || st.status === "vote") el.textContent = `${Math.max(0, Math.ceil((loc(st.phaseEnds) - Date.now()) / 1000))}`;
+    else if (st.status === "reveal") el.textContent = `${Math.max(0, Math.ceil((loc(st.nextAt) - Date.now()) / 1000))}`;
   }
 
   function renderGame() {
@@ -1542,86 +1537,78 @@
     const step = revealStep();
     const done = revealDone();
 
-    // Banner
-    let title = "", sub = "", cls = "banner";
-    const roundTxt = `Round ${st.round} of ${st.rounds}` + (dbl ? ` · <span class="dbl-tag">DOUBLE POINTS</span>` : "");
-    if (st.status === "write") {
-      title = `✍️ Write a believable fake<span class="timer" id="g-timer"></span>`;
-      sub = st.notice ? escapeHTML(st.notice) : "Fool the others with a convincing wrong answer";
-      if (me && !st.submitted[clientId]) cls += " todo";
-    } else if (st.status === "vote") {
-      title = `🗳️ Which one is the truth?<span class="timer" id="g-timer"></span>`;
-      sub = "You can't vote for your own answer";
-      if (me && !st.voted[clientId]) cls += " todo";
-    } else {
-      title = step < 1 ? `🥁 Drumroll...` : done ? `📊 Round complete` : `🎭 The reveal`;
-      sub = done ? (st.round >= st.rounds ? "Final results coming up" : "Next question in") + `<span class="timer" id="g-timer" style="font-size:0.82rem;min-width:2.2em"></span>` : (st.notice ? escapeHTML(st.notice) : "Who wrote what, and who fell for it?");
-    }
-    if (st.paused) { title = `⏸ Waiting for players…<span class="timer" id="g-timer"></span>`; sub = "The round continues when enough players are back"; }
-    if (dbl) cls += " dbl";
-    setHTML(document.getElementById("g-banner"), `<div>${title}</div><div class="sub">${sub}</div>`);
-    document.getElementById("g-banner").className = cls;
+    // Round and clock. During the reveal the clock waits until the last answer is out
+    const last = st.round >= st.rounds;
+    const clock = st.status !== "reveal" || done
+      ? `<div class="clock">${done ? `<span>${last ? "Final scores in" : "Next question in"}</span>` : ""}<span class="timer" id="g-timer" role="timer"></span></div>` : "";
+    setHTML(document.getElementById("g-banner"),
+      `<p>Question ${st.round} of ${st.rounds}${dbl ? `<br><span class="double">Double points</span>` : ""}</p>${clock}`);
 
     // Question
+    const notice = st.paused ? "Waiting for players… The game goes on when enough of you are back." : st.notice;
     setHTML(document.getElementById("g-question"),
-      `<div class="q-round">${roundTxt}</div><div class="q-text">${escapeHTML(st.q)}</div>`);
+      `<h1>${escapeHTML(st.q)}</h1>${notice ? `<p>${escapeHTML(notice)}</p>` : ""}`);
 
-    // Main panel + actions
-    let main = "", act = "";
+    // Main part + actions
+    let main = "", act = "", answers = "";
     if (st.status === "write") {
-      if (!me) main = `<div class="watch hint">You joined after the game began, so you're watching this one.</div>`;
+      if (!me) main = `<div class="panel watch">This game started before you came in, so you’re watching this one.</div>`;
       else {
         const sub2 = st.submitted[clientId];
-        main = `<div class="write">` +
-          `<div class="panel-title" style="margin-bottom:0">Your fake answer</div>` +
-          `<input type="text" class="text-input" id="fake-input" maxlength="${MAX_FAKE_LEN}" placeholder="Type something believable..." value="${escapeHTML(pendingFake || myFake)}" autocomplete="off" autocorrect="off" spellcheck="false">` +
-          `<button class="btn-primary" onclick="submitFake()"><span>${sub2 ? "Update my answer" : "Lock it in"}</span></button>` +
-          `<div class="hint${fakeMsgKind ? " " + fakeMsgKind : ""}">${fakeMsg ? escapeHTML(fakeMsg) : sub2 ? "✅ Answer locked in. You can still change it until everyone is in or time is up." : "Short and plausible works best."}</div>` +
+        main = `<div class="writer">${face(clientId, sub2 ? "grin" : "calm")}<span class="nose" id="my-nose" style="--n:${sub2 ? 1 : 0}"></span></div>` +
+          `<div class="panel write">` +
+          `<label class="input-label" for="fake-input">Your fake answer</label>` +
+          `<input type="text" class="text-input" id="fake-input" name="fake" maxlength="${MAX_FAKE_LEN}" placeholder="Something they’ll believe…" value="${escapeHTML(pendingFake || myFake)}" autocomplete="off" autocorrect="off" spellcheck="false">` +
+          `<button type="button" class="btn-primary" onclick="submitFake()">${sub2 ? "Change my answer" : "Lock it in"}</button>` +
+          `<p class="hint${fakeMsgKind ? " " + fakeMsgKind : ""}" aria-live="polite">${fakeMsg ? escapeHTML(fakeMsg) : sub2 ? "It’s in. You can still change it until everyone is done or time runs out." : "Short and believable works best."}</p>` +
           `</div>`;
       }
     } else if (st.status === "vote") {
-      main = `<div class="panel-title">Tap the answer you think is true</div>` +
+      main = `<h2>Tap the answer you think is true</h2>` +
         st.options.map(o => {
           const mine = myOptIds.includes(o.id);
           const sel = myVote === o.id;
           const dis = !me || mine;
-          return `<button class="opt${sel ? " sel" : ""}${mine ? " mine" : ""}" ${dis ? "disabled" : ""} onclick="castVote('${o.id}')">` +
+          return `<button type="button" class="opt${sel ? " sel" : ""}" aria-pressed="${sel}" ${dis ? "disabled" : ""} onclick="castVote('${o.id}')">` +
             `<span>${escapeHTML(o.text)}</span>` +
             (mine ? `<span class="otag">Yours</span>` : sel ? `<span class="otag">Your vote</span>` : "") +
             `</button>`;
         }).join("") +
-        `<div class="hint center" style="min-height:2.6em">${!me ? "Spectating." : st.voted[clientId] ? (myVote ? "✅ Vote locked in. You can change it until everyone has voted or time is up." : "✅ You've voted.") : "Choose carefully."}</div>`;
+        `<p class="hint" style="min-height:2.8em">${!me ? "You’re watching this one." : st.voted[clientId] ? "Your vote is in. You can change it until everyone has voted or time runs out." : "You can’t vote for your own."}</p>`;
     } else if (st.status === "reveal" && st.rev) {
       const rev = st.rev;
-      main = st.options.map(op => {
+      const told = o => {
+        const got = pts((o.truth ? PTS_TRUTH : PTS_FOOL * o.voters.length) * st.mult);
+        if (o.truth) return ["The truth", o.voters.length ? `${nameList(o.voters)} found it: ${got} points${o.voters.length > 1 ? " each" : ""}.` : "Nobody found it."];
+        return [`${nameList(o.authors)} made this up.`, o.voters.length ? `Fooled ${nameList(o.voters)}: ${got} points${o.authors.length > 1 ? " each" : ""}.` : "Nobody fell for it."];
+      };
+      const cur = step ? rev.opts.find(x => x.id === rev.order[step - 1]) : null;
+      if (!cur) {
+        main = `<div class="stage"><div class="suspects">${st.order.map(id => face(id, "calm")).join("")}</div><p class="ask">Who made up what?</p></div>`;
+      } else {
+        const [a, b] = told(cur);
+        const long = cur.text.length > 16 ? " long" : "";
+        main = cur.truth
+          ? `<div class="stage truth swing"><p class="is">The truth is</p><p class="big${long}">${escapeHTML(cur.text)}</p><p class="who">${b}</p></div>`
+          : `<div class="stage swing"><div class="pinned" style="--from:${64 + 46 * (Math.min(cur.authors.length, 4) - 1)}px"><div class="authors">${cur.authors.slice(0, 4).map(id => face(id, "sly")).join("")}</div>` +
+            `<span class="nose"></span><div class="slip${long}">${escapeHTML(cur.text)}</div></div><p class="who">${a}</p><p>${b}</p></div>`;
+      }
+      answers = `<div class="row noses-head"><h2>All the answers</h2></div><ul class="answers">` + st.options.map(op => {
         const o = rev.opts.find(x => x.id === op.id) || { authors: [], voters: [], truth: false };
-        const k = rev.order.indexOf(op.id);
-        const shown = k < step;
-        const cur = k === step - 1 && !done;
-        let l1 = "&nbsp;", l2 = "&nbsp;";
-        if (shown) {
-          if (o.truth) {
-            l1 = `✅ <b>THE TRUTH!</b>`;
-            l2 = o.voters.length ? `Found by ${nameList(o.voters)} (+${PTS_TRUTH * st.mult} each)` : `Nobody found it!`;
-          } else {
-            l1 = `🎭 Written by ${nameList(o.authors)}`;
-            l2 = o.voters.length ? `Fooled ${nameList(o.voters)} (+${PTS_FOOL * st.mult * o.voters.length} each for the author${o.authors.length > 1 ? "s" : ""})` : `Nobody fell for it.`;
-          }
-        }
-        return `<div class="rcard ${shown ? (o.truth ? "truth" : "fake") : "hid"}${cur ? " cur" : ""}">` +
-          `<div class="rtext">${escapeHTML(op.text)}</div>` +
-          `<div class="rdet"><div>${l1}</div><div>${l2}</div></div></div>`;
-      }).join("");
+        const shown = rev.order.indexOf(op.id) < step;
+        const [a, b] = shown ? told(o) : ["&nbsp;", ""];
+        return `<li class="${shown && o.truth ? "truth" : ""}"><b>${escapeHTML(op.text)}</b><span>${a}${o.truth && shown ? "." : ""} ${b}</span></li>`;
+      }).join("") + `</ul>`;
     }
     setHTML(document.getElementById("g-main"), main);
+    setHTML(document.getElementById("g-answers"), answers);
 
-    if (st.status === "reveal") {
-      if (isHost()) act = `<button class="btn-primary" onclick="nextRound()" ${done ? "" : "disabled"}><span>${st.round >= st.rounds ? "See final results →" : "Next question →"}</span></button>`;
-      else act = `<div class="hint">${done ? "Waiting for the next question..." : "&nbsp;"}</div>`;
-    } else act = `<div class="hint">&nbsp;</div>`;
+    if (st.status === "reveal" && isHost()) {
+      act = `<button type="button" class="btn-primary" onclick="nextRound()" ${done ? "" : "disabled"}>${last ? "See the final scores" : "Next question"}</button>`;
+    } else if (st.status === "reveal") act = `<p class="hint">${done ? "The host can go on, or just wait." : "&nbsp;"}</p>`;
     setHTML(document.getElementById("g-actions"), act);
 
-    // Scores / status chips
+    // The noses: scores, and who is still busy
     const ids = st.order.slice();
     const gains = (st.status === "reveal" && st.rev) ? st.rev.gains : {};
     const shownScore = id => {
@@ -1633,16 +1620,16 @@
     setHTML(document.getElementById("g-players"), ids.map(id => {
       const p = st.players[id];
       const away = !roomRoster[id];
-      let flag = "";
-      let doneCls = "";
-      if (st.status === "write") { if (st.submitted[id]) { flag = "✓ ready"; doneCls = " done"; } else flag = away ? "away" : "writing..."; }
-      else if (st.status === "vote") { if (st.voted[id]) { flag = "✓ voted"; doneCls = " done"; } else flag = away ? "away" : "thinking..."; }
+      const ready = st.status === "write" ? st.submitted[id] : st.status === "vote" ? st.voted[id] : false;
       const g = gains[id] || 0;
-      const sc = `${shownScore(id)}` + (done && g ? ` <span class="gain">+${g}</span>` : "");
-      return `<div class="chip${id === clientId ? " me" : ""}${doneCls}${away ? " away" : ""}">` +
-        `<div class="cn">${escapeHTML(p.name)}</div>` +
-        `<div class="cs">${flag ? flag : sc}</div></div>`;
+      const note = away ? "Away" : ready ? (st.status === "write" ? "Done" : "Voted") : done && g ? `+${pts(g)}` : "";
+      return noseRow(id, p.name, note, ready || (done && g) ? "grin" : "calm", away, shownScore(id));
     }).join(""));
+    const here = ids.filter(id => roomRoster[id]);
+    const busy = st.status === "write" ? st.submitted : st.voted;
+    document.getElementById("g-count").textContent = st.status === "reveal" ? "Longest nose is in the lead"
+      : `${here.filter(id => busy[id]).length} of ${here.length} ${st.status === "write" ? "done" : "voted"}`;
+    setNoses("g-players", shownScore);
     updateTimer();
   }
 
@@ -1661,9 +1648,16 @@
     if (e.key === "Enter" && e.target && e.target.id === "fake-input") submitFake();
   });
 
+  // A few keys and the nose is at full length, so it says nothing about how long the answer is
+  document.addEventListener("input", (e) => {
+    if (!e.target || e.target.id !== "fake-input") return;
+    const nose = document.getElementById("my-nose");
+    if (nose) nose.style.setProperty("--n", Math.min(1, (parseFloat(nose.style.getPropertyValue("--n")) || 0) + 0.2));
+  });
+
   function castVote(optId) {
     if (gameState.status !== "vote" || myOptIds.includes(optId)) return;
-    if (myOptsKey !== gameState.qKey) { showToast("One moment..."); sendAction({ kind: "REQUEST_MINE" }); return; }
+    if (myOptsKey !== gameState.qKey) { showToast("One moment…"); sendAction({ kind: "REQUEST_MINE" }); return; }
     myVote = optId;
     lastVoteSend = Date.now();
     sendAction({ kind: "VOTE", opt: optId, key: gameState.qKey });
@@ -1679,26 +1673,24 @@
     const ids = st.order.slice().sort((a, b) => st.players[b].score - st.players[a].score);
     const winners = st.winners || [];
     const iWon = winners.includes(clientId);
-    const wn = winners.map(id => escapeHTML(pname(id))).join(" & ");
     setHTML(document.getElementById("r-banner"),
-      `<div>🏆 ${wn || "Nobody"} ${winners.length > 1 ? "tie" : "wins"}!</div>` +
-      `<div class="sub">${st.notice ? escapeHTML(st.notice) : iWon ? "Master bluffer, nicely done." : "Great bluffing, everyone."}</div>`);
-    const medals = ["🥇", "🥈", "🥉"];
+      winners.map(id => `<div class="champ${winners.length > 1 ? " small" : ""}">${face(id, "grin")}<span class="nose"></span></div>`).join("") +
+      `<h1 style="--letters:${Math.max(6, ...winners.map(id => pname(id).length))}">${winners.length ? winners.map(id => escapeHTML(pname(id))).join(" and ") : "Nobody"} ${winners.length > 1 ? "tie" : "wins"}</h1>` +
+      `<p class="subtitle">${st.notice ? escapeHTML(st.notice) : winners.length > 1 ? "Noses of exactly the same length." : iWon ? "Longest nose in the room. Well lied." : "Longest nose in the room."}</p>`);
     let rank = 0, lastScore = null;
     setHTML(document.getElementById("r-board"), ids.map((id, i) => {
       const sc = st.players[id].score;
       if (sc !== lastScore) { rank = i; lastScore = sc; }
-      return `<div class="podium-row${rank === 0 ? " first" : ""}"><div class="pr">${medals[rank] || (rank + 1)}</div>` +
-        `<div class="pn">${escapeHTML(st.players[id].name)}${id === clientId ? `<span class="tag you">You</span>` : ""}${!roomRoster[id] ? `<span class="tag off">Left</span>` : ""}</div>` +
-        `<div class="ps">${sc}</div></div>`;
+      const away = !roomRoster[id];
+      return noseRow(id, `${rank + 1}. ${st.players[id].name}`, away ? "Left" : id === clientId ? "You" : "", rank === 0 ? "grin" : "calm", away, sc);
     }).join(""));
+    setNoses("r-board", id => st.players[id].score);
     let a;
     if (isHost()) {
-      a = `<div style="display:flex;flex-direction:column;gap:10px">` +
-        `<button class="btn-primary" onclick="sendAction({kind:'NEW_GAME'})"><span>Play Again</span></button>` +
-        `<button class="btn-sec" onclick="sendAction({kind:'RETURN_TO_LOBBY'})">Back to Lobby</button></div>`;
+      a = `<button type="button" class="btn-primary" onclick="sendAction({kind:'NEW_GAME'})">Play again</button>` +
+        `<button type="button" class="btn-secondary" onclick="sendAction({kind:'RETURN_TO_LOBBY'})">Back to the lobby</button>`;
     } else {
-      a = `<div class="hint center">Waiting for the host to start another game...</div>`;
+      a = `<p class="hint center">Waiting for the host to start another game…</p>`;
     }
     setHTML(document.getElementById("r-actions"), a);
     if (confettiFor !== st.gameId) {
@@ -1714,6 +1706,8 @@
     updateTimer();
     if (st.status === "write" || st.status === "vote") {
       const left = Math.max(0, Math.ceil((loc(st.phaseEnds) - Date.now()) / 1000));
+      const clock = document.getElementById("g-timer");
+      if (clock) clock.classList.toggle("urgent", left <= 5 && !st.paused);
       if (left <= 5 && left > 0 && left !== lastTickSec) { lastTickSec = left; playTone(880, 0.06, "square", 0.08); }
       // The host acknowledges actions through STATE (submitted / voted): resend if it never got ours
       if (Date.now() - (st.status === "write" ? lastFakeSend : lastVoteSend) > 3000 && st.players[clientId] && !isHost()) {
@@ -1771,7 +1765,7 @@
     syncWaitMs = creator ? 1500 : 4000;   // a creator listens briefly for an existing host (code clash) before hosting
     myRosterEntry();
     document.getElementById("lobby-room-code-display").innerText = code;
-    document.getElementById("hud-room-code-text").innerText = `ROOM: ${code}`;
+    document.getElementById("hud-room-code-text").innerText = code;
     renderAll();
     connectToRoom(code);
   }
@@ -1805,7 +1799,7 @@
     const codeInput = document.getElementById("room-code-input");
     const code = codeInput ? codeInput.value.trim().toUpperCase() : "";
     if (!code) {
-      showToast("Please enter a room code.");
+      showToast("Type a room code first.");
       if (codeInput) codeInput.focus();
       return;
     }
@@ -1825,7 +1819,7 @@
     priv = null;
     resetLocalRound();
     try { sessionStorage.removeItem("fibbage_session"); } catch (e) {}
-    document.getElementById("hud-room-code-text").innerText = "No Room";
+    document.getElementById("hud-room-code-text").innerText = "No room yet";
     setStatusDot(false);
     renderAll();
   }
@@ -1864,10 +1858,14 @@
     if (roomParam) {
       const formatted = roomParam.trim().toUpperCase();
       if (codeInput) codeInput.value = formatted;
-      const subtitle = document.querySelector("#landing-screen .lobby-subtitle");
+      const subtitle = document.querySelector("#landing-screen .subtitle");
       if (subtitle) {
-        subtitle.innerHTML = `You've been invited to join room <strong style="color: #FFD60A; font-size: 1.15rem; letter-spacing: 0.05em;">${escapeHTML(formatted)}</strong>!<br>Enter your name below to join.`;
+        subtitle.innerHTML = `You’re invited to room <b translate="no">${escapeHTML(formatted)}</b>. Make up answers, fool your friends, find the real one.`;
       }
+      document.getElementById("entry-form").classList.add("invited");
+      document.getElementById("join-btn").className = "btn-primary";
+      document.getElementById("create-btn").className = "btn-secondary create";
+      document.getElementById("or-text").textContent = "or start your own";
       if (nameInput) setTimeout(() => nameInput.focus(), 250);
     }
   });

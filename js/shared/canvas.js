@@ -340,7 +340,7 @@
       PALETTE.forEach((hex, i) => {
         const b = document.createElement("button");
         b.type = "button"; b.className = "dc-sw"; b.style.background = hex;
-        b.setAttribute("aria-label", "Colour " + (i + 1));
+        b.setAttribute("aria-label", ["Black", "Gray", "Red", "Orange", "Yellow", "Green", "Teal", "Blue", "Indigo", "Purple", "Pink", "Brown"][i] || "Color " + (i + 1));
         b.addEventListener("click", () => { color = i; eraser = false; refreshTools(); });
         colors.appendChild(b);
       });

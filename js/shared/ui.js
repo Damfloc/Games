@@ -56,13 +56,13 @@
     function applySuccess() {
       if (btn && origHtml && !btn.dataset.copied) {
         btn.dataset.copied = 'true';
-        btn.innerHTML = '<span>✓ Link Copied!</span>';
+        btn.innerHTML = '<span>Link copied</span>';
         setTimeout(() => {
           btn.innerHTML = origHtml;
           delete btn.dataset.copied;
         }, 2200);
       }
-      showToast('Invite link copied to clipboard! 🔗');
+      showToast('Invite link copied. Send it to your friends.');
     }
 
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -93,7 +93,9 @@
   }
 
   // 3. Confetti Celebration Effect
+  // A page can set window.CONFETTI_COLORS to match its box
   function launchConfetti(durationMs = 3000) {
+    if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     let canvas = document.getElementById('confetti-canvas');
     if (!canvas) {
       canvas = document.createElement('canvas');
@@ -105,7 +107,7 @@
     canvas.height = window.innerHeight;
 
     const pieces = [];
-    const colors = ['#00f2fe', '#0a84ff', '#ffd60a', '#ff3b30', '#30d158', '#bf5af2', '#ff9f0a', '#f59e0b'];
+    const colors = global.CONFETTI_COLORS || ['#00f2fe', '#0a84ff', '#ffd60a', '#ff3b30', '#30d158', '#bf5af2', '#ff9f0a', '#f59e0b'];
 
     for (let i = 0; i < 90; i++) {
       pieces.push({

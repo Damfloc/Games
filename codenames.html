@@ -2,1225 +2,418 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Codenames - Real-Time Room Multiplayer</title>
-<meta name="description" content="Play Codenames in real-time with friends! Spymasters give one-word clues to help their team uncover secret agents while dodging the assassin.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Codenames - Word Guessing Game for Two Teams</title>
+<meta name="description" content="Play Codenames with friends, everyone on their own phone. One-word clues point your team at the right cards. Stay away from the assassin.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="manifest" href="site.webmanifest">
-<meta name="theme-color" content="#0f1015">
+<meta name="theme-color" content="#b92a26">
 
 <!-- Open Graph / Social Previews -->
 <meta property="og:type" content="website">
-<meta property="og:title" content="Codenames - Join Room">
-<meta property="og:description" content="You've been invited to play Codenames! Join the secret agent room and compete Red vs Blue.">
+<meta property="og:title" content="Codenames - Room Invite">
+<meta property="og:description" content="You’re invited to a game of Codenames, red against blue. Open the link to join the room.">
 <meta property="og:image" content="favicon.svg">
 
 <!-- Twitter Card -->
 <meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="Codenames - Join Room">
-<meta name="twitter:description" content="Play Codenames in real-time with friends on any phone or desktop!">
+<meta name="twitter:title" content="Codenames - Room Invite">
+<meta name="twitter:description" content="You’re invited to a game of Codenames, red against blue. Open the link to join the room.">
 <meta name="twitter:image" content="favicon.svg">
 
 <!-- iOS Mobile Web App -->
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Codenames">
 
 <!-- Paho MQTT for Serverless Real-Time WebSockets on GitHub Pages -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
 
-<!-- Shared Design System -->
-<link rel="stylesheet" href="css/common.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..800&family=Saira+Stencil+One&display=swap">
+<!-- The words on the cards: a stretchy cousin of the box lettering, so long words get narrower instead of smaller -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wdth,wght@50..125,700&display=swap">
+<link rel="stylesheet" href="css/box.css">
 
 <!-- Shared Modular Libraries -->
 <script src="js/shared/ui.js"></script>
 <script src="js/shared/audio.js"></script>
 <script src="js/shared/network.js"></script>
+
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
-
+  /* Codenames: the red and blue box from the home page. The page is the color of the team whose turn it is;
+     before the game it is split between them. Beige word cards get covered by a team's card, as on the table. */
   :root {
-    --bg-dark: #0f1015;
-    --card-bg: #181a22;
-    --card-border: rgba(255, 255, 255, 0.08);
-    --red-team: #FF3B30;
-    --red-team-dim: rgba(255, 59, 48, 0.16);
-    --blue-team: #0A84FF;
-    --blue-team-dim: rgba(10, 132, 255, 0.16);
-    --neutral-card: #C7B299;
-    --neutral-card-dim: rgba(199, 178, 153, 0.16);
-    --assassin-card: #1c1d24;
-    --gold: #FFD60A;
-  }
+    --red: #b92a26;
+    --blue: #1c4a97;
+    --sand: #bf9f62;
+    --black: #17131c;
+    --beige: #f3e6c8;
+    --beige-edge: #cdb27a;
 
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    background: var(--bg-dark);
-    color: #f5f5f7;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
+    --lid: #17131c;            /* text on the white buttons while the page is split */
+    --print: #ffffff;
+    --print-soft: #ffe9e2;
+    --card: #fff9ec;
+    --ink: #17131c;
+    --ink-soft: #574d5c;
+    --base: #ecdcba;
+    --accent: #ffd84d;
+    --on-accent: #17131c;
+    --lettering: "Saira Stencil One";
+  }
+  body { transition: background-color .35s; }
+  body.split-box { background: linear-gradient(104deg, var(--red) 0 50%, var(--blue) calc(50% + 1px)); }
+  body.split-teams { background: linear-gradient(90deg, var(--red) 50%, var(--blue) 50%); }
+  body.turn-red { --page: var(--red); --soft: #ffe3d8; }
+  body.turn-blue { --page: var(--blue); --soft: #dbe7ff; }
+  .top-navbar { transition: background-color .35s; }
+  .split-box .top-navbar, .split-teams .top-navbar { position: relative; background: none; }
+  .nav-room { min-height: 44px; cursor: pointer; }
+  .nav-room:disabled { cursor: default; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  /* A team is always a color and a shape: red diamond, blue dot, black cross; a dash is nobody's */
+  .mark { display: inline-block; flex: none; width: .8em; height: .8em; fill: currentColor; stroke: none; vertical-align: -.02em; }
+  .marks { position: absolute; width: 0; height: 0; }
+
+  /* ---------- Cards ---------- */
+  .code-card {
     position: relative;
-    overflow-x: hidden;
-  }
-
-  /* Top Navigation Strip */
-  .top-navbar {
-    width: 100%;
-    max-width: 1100px;
-    height: 56px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0 16px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    background: rgba(10, 11, 16, 0.85);
-    backdrop-filter: blur(12px);
-    position: sticky;
-    top: 0;
-    z-index: 200;
-  }
-
-  .nav-brand {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-weight: 800;
-    font-size: 1.15rem;
-    letter-spacing: -0.02em;
-    color: #fff;
-    text-decoration: none;
-  }
-
-  .nav-controls {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .nav-pill-btn, .nav-btn {
-    padding: 6px 12px;
-    font-size: 0.8rem;
-    font-weight: 600;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.08);
-    color: #a1a1a6;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    cursor: pointer;
-    text-decoration: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    transition: all 0.2s;
-  }
-  .nav-pill-btn:hover, .nav-btn:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
-
-  /* Room & Network Badge */
-  .network-status-dot, .status-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    display: inline-block;
-    background: #32d74b;
-    box-shadow: 0 0 8px #32d74b;
-  }
-  .network-status-dot.disconnected, .status-dot.disconnected {
-    background: #ff453a;
-    box-shadow: 0 0 8px #ff453a;
-  }
-  .network-status-dot.connecting, .status-dot.connecting {
-    background: #ffd60a;
-    box-shadow: 0 0 8px #ffd60a;
-  }
-
-  /* Room Code Box in Lobby */
-  .room-code-display {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    background: rgba(10, 132, 255, 0.1);
-    border: 1px dashed rgba(10, 132, 255, 0.4);
-    border-radius: 14px;
-    padding: 14px 20px;
-    margin-bottom: 20px;
-    width: 100%;
-  }
-  .room-code-val {
-    font-size: 1.8rem;
-    font-weight: 800;
-    letter-spacing: 0.12em;
-    color: #fff;
-    font-family: monospace;
-  }
-
-  /* Screens */
-  .screen {
-    display: none;
-    flex-direction: column;
-    align-items: center;
-    width: 100%;
-    max-width: 1080px;
-    padding: 10px 16px 40px;
-    animation: fadeIn 0.2s ease-out;
-  }
-  @media (max-width: 600px) {
-    .screen {
-      padding: 4px 6px 20px;
-    }
-  }
-  .screen.active { display: flex; }
-
-  @keyframes fadeIn {
-    from { opacity: 0; transform: translateY(6px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-
-  /* SCREEN 1: LANDING / ENTER ROOM */
-  .lobby-card {
-    background: var(--card-bg);
-    border: 1px solid var(--card-border);
-    border-radius: 24px;
-    padding: 36px 28px;
-    max-width: 480px;
-    width: 100%;
-    text-align: center;
-    box-shadow: 0 20px 48px rgba(0,0,0,0.5);
-    margin-top: 20px;
-  }
-  .lobby-title { font-size: 2.2rem; font-weight: 800; margin-bottom: 8px; }
-  .lobby-subtitle { color: #8e8e93; font-size: 0.95rem; margin-bottom: 28px; line-height: 1.5; }
-
-  .input-group {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    text-align: left;
-    margin-bottom: 18px;
-  }
-  .input-label { font-size: 0.85rem; font-weight: 700; color: #a1a1a6; text-transform: uppercase; letter-spacing: 0.05em; }
-  .text-input {
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 12px;
-    padding: 14px 16px;
-    color: #fff;
-    font-size: 1.05rem;
-    font-weight: 600;
-    outline: none;
-    transition: border-color 0.2s;
-  }
-  .text-input:focus { border-color: var(--blue-team); }
-
-  .btn-primary {
-    width: 100%;
-    padding: 15px;
-    font-size: 1.1rem;
-    font-weight: 700;
-    background: var(--blue-team);
-    color: white;
-    border: none;
-    border-radius: 14px;
-    cursor: pointer;
-    box-shadow: 0 8px 24px rgba(10, 132, 255, 0.3);
-    transition: all 0.2s;
+    z-index: 0;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    min-width: 0;
+    padding: 0 2px;
+    color: var(--ink);
+    background: var(--beige);
+    border: 0;
+    border-radius: 5px;
+    box-shadow: 0 3px 0 var(--beige-edge);
+    user-select: none;
+    -webkit-user-select: none;
   }
-  .btn-primary:hover { background: #0071e3; transform: translateY(-2px); }
-  .btn-primary:active { transform: scale(0.98); }
+  .card-word { font: 700 1rem/1 Saira, "Arial Narrow", Gabarito, sans-serif; text-align: center; white-space: nowrap; }
+  .card-word > span { display: block; }
+  .code-card.two.marked .card-word { transform: translateY(-5px); }   /* two lines: make room for the mark */
+  .code-card .mark { position: absolute; left: 50%; bottom: 5px; width: 11px; height: 11px; margin-left: -5.5px; }
 
-  .divider {
-    display: flex;
-    align-items: center;
-    text-align: center;
-    margin: 20px 0;
-    color: #555;
-    font-size: 0.85rem;
-    font-weight: 600;
-  }
-  .divider::before, .divider::after { content: ''; flex: 1; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
-  .divider span { padding: 0 12px; }
+  /* The key, for spymasters: ink on a beige card, so the phone looks the same from across the table */
+  .code-card.type-red { color: #a81f1b; }
+  .code-card.type-blue { color: var(--blue); }
+  .code-card.type-neutral { color: #6b5836; }
 
-  /* SCREEN 2: WAITING ROOM / TEAM SELECTION LOBBY */
-  .waiting-room-header {
-    text-align: center;
-    margin-bottom: 24px;
-    width: 100%;
-    max-width: 800px;
-  }
-  .room-banner {
-    display: inline-flex;
-    align-items: center;
-    gap: 12px;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    padding: 10px 20px;
-    border-radius: 999px;
-    font-size: 1.1rem;
-    font-weight: 800;
-    margin-bottom: 12px;
-  }
-  .copy-btn {
-    background: var(--blue-team);
-    color: white;
-    border: none;
-    padding: 6px 14px;
-    border-radius: 999px;
-    font-size: 0.85rem;
-    font-weight: 700;
-    cursor: pointer;
-    transition: background 0.2s;
-  }
-  .copy-btn:hover { background: #0071e3; }
+  /* Covered: a team's card lies on top, a little crooked, with the beige one sticking out */
+  .code-card.revealed { box-shadow: none; cursor: default; }
+  .code-card.revealed::before { content: ""; position: absolute; inset: 2px; z-index: -1; border-radius: 4px; background: var(--cover); transform: rotate(var(--tilt, 0deg)); }
+  .code-card.revealed.type-red { --cover: var(--red); color: #fff; }
+  .code-card.revealed.type-blue { --cover: var(--blue); color: #fff; }
+  .code-card.revealed.type-neutral { --cover: var(--sand); color: var(--ink); }
+  .code-card.revealed.type-assassin { --cover: var(--black); color: #fff; }
+  .code-card.drop { z-index: 1; }
+  .code-card.drop::before { animation: drop .28s cubic-bezier(.3, .1, .3, 1); }
+  .code-card.drop.type-assassin::before { animation-duration: .5s; }
+  @keyframes drop { from { opacity: 0; transform: translateY(-26px) rotate(calc(var(--tilt, 0deg) * 4)) scale(1.35); } }
 
-  /* Teams Columns Grid */
-  .teams-selection-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 20px;
-    width: 100%;
-    max-width: 860px;
-    margin-bottom: 24px;
-  }
-  @media (max-width: 680px) {
-    .teams-selection-grid { grid-template-columns: 1fr; }
-  }
-
-  .team-lobby-card {
-    background: var(--card-bg);
-    border: 2px solid rgba(255, 255, 255, 0.08);
-    border-radius: 20px;
-    padding: 24px;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    position: relative;
-    overflow: hidden;
-  }
-  .team-lobby-card.red {
-    border-color: rgba(255, 59, 48, 0.35);
-    background: linear-gradient(180deg, rgba(255, 59, 48, 0.08) 0%, var(--card-bg) 100%);
-  }
-  .team-lobby-card.blue {
-    border-color: rgba(10, 132, 255, 0.35);
-    background: linear-gradient(180deg, rgba(10, 132, 255, 0.08) 0%, var(--card-bg) 100%);
-  }
-
-  .team-lobby-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 1.4rem;
-    font-weight: 800;
-  }
-  .team-lobby-header.red { color: var(--red-team); }
-  .team-lobby-header.blue { color: var(--blue-team); }
-
-  .role-box {
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.06);
-    border-radius: 14px;
-    padding: 14px;
-  }
-  .role-box-title {
-    font-size: 0.85rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: #8E8E93;
-    margin-bottom: 8px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-
-  .player-pill {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 8px 12px;
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.06);
-    font-size: 0.95rem;
-    font-weight: 700;
-    margin-bottom: 6px;
-  }
-  .player-pill.is-me {
-    border: 1px solid var(--gold);
-    color: var(--gold);
-  }
-
-  .join-slot-btn {
-    width: 100%;
-    padding: 10px;
-    font-size: 0.9rem;
-    font-weight: 700;
-    border-radius: 10px;
-    border: 1px dashed rgba(255, 255, 255, 0.2);
-    background: rgba(255, 255, 255, 0.04);
-    color: #a1a1a6;
-    cursor: pointer;
-    transition: all 0.2s;
-  }
-  .join-slot-btn:hover {
-    background: rgba(255, 255, 255, 0.1);
-    color: #fff;
-    border-style: solid;
-  }
-  .join-slot-btn.joined {
-    background: rgba(50, 215, 75, 0.15);
-    border: 1px solid rgba(50, 215, 75, 0.4);
-    color: #32D74B;
-  }
-
-  /* Spectators / Unassigned Area */
-  .unassigned-card {
-    width: 100%;
-    max-width: 860px;
-    background: var(--card-bg);
-    border: 1px solid var(--card-border);
-    border-radius: 16px;
-    padding: 16px 20px;
-    margin-bottom: 24px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 12px;
-  }
-  .spectator-pills {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-
-  .start-game-box {
-    width: 100%;
-    max-width: 860px;
-    text-align: center;
-  }
-
-  /* SCREEN 3: GAMEPLAY LAYOUT */
-  .game-hud {
-    width: 100%;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    background: var(--card-bg);
-    border: 1px solid var(--card-border);
-    border-radius: 20px;
-    padding: 14px 18px;
-    margin-bottom: 12px;
-    flex-wrap: wrap;
-  }
-  @media (max-width: 600px) {
-    .game-hud {
-      padding: 6px 10px;
-      gap: 6px;
-      border-radius: 12px;
-      margin-bottom: 8px;
-    }
-  }
-
-  .team-score-badge {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 6px 14px;
-    border-radius: 12px;
-  }
-  @media (max-width: 600px) {
-    .team-score-badge {
-      padding: 4px 8px;
-      gap: 5px;
-      border-radius: 8px;
-    }
-  }
-  .team-score-badge.red {
-    background: var(--red-team-dim);
-    border: 1px solid rgba(255, 59, 48, 0.35);
-    color: var(--red-team);
-  }
-  .team-score-badge.blue {
-    background: var(--blue-team-dim);
-    border: 1px solid rgba(10, 132, 255, 0.35);
-    color: var(--blue-team);
-  }
-  .score-number { font-size: 1.6rem; font-weight: 800; font-variant-numeric: tabular-nums; }
-  .score-label { font-size: 0.8rem; font-weight: 700; text-transform: uppercase; }
-  @media (max-width: 600px) {
-    .score-number { font-size: 1.25rem; }
-    .score-label { font-size: 0.65rem; }
-  }
-
-  .turn-announcer {
-    text-align: center;
-    flex: 1;
-    min-width: 160px;
-  }
-  @media (max-width: 600px) {
-    .turn-announcer { min-width: 120px; }
-  }
-  .turn-badge {
-    display: inline-block;
-    padding: 5px 12px;
-    border-radius: 999px;
-    font-weight: 800;
-    font-size: 0.9rem;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
-  @media (max-width: 600px) {
-    .turn-badge {
-      font-size: 0.76rem;
-      padding: 3px 8px;
-    }
-  }
-  .turn-badge.red-turn { background: var(--red-team); color: #fff; box-shadow: 0 0 16px rgba(255, 59, 48, 0.4); }
-  .turn-badge.blue-turn { background: var(--blue-team); color: #fff; box-shadow: 0 0 16px rgba(10, 132, 255, 0.4); }
-
-  .clue-banner {
-    font-size: 1rem;
-    font-weight: 700;
-    color: #f5f5f7;
-    margin-top: 4px;
-  }
-  @media (max-width: 600px) {
-    .clue-banner {
-      font-size: 0.82rem;
-      margin-top: 2px;
-    }
-  }
-
-  /* Player Identity Strip in Game */
-  .in-game-player-bar {
-    width: 100%;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 12px;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  @media (max-width: 600px) {
-    .in-game-player-bar {
-      margin-bottom: 6px;
-      gap: 4px;
-    }
-  }
-  .my-role-badge {
-    padding: 5px 12px;
-    border-radius: 999px;
-    font-size: 0.85rem;
-    font-weight: 800;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-  @media (max-width: 600px) {
-    .my-role-badge {
-      font-size: 0.72rem;
-      padding: 3px 8px;
-    }
-  }
-  .my-role-badge.red { background: rgba(255, 59, 48, 0.2); color: var(--red-team); border: 1px solid var(--red-team); }
-  .my-role-badge.blue { background: rgba(10, 132, 255, 0.2); color: var(--blue-team); border: 1px solid var(--blue-team); }
-  .my-role-badge.spectator { background: rgba(255, 255, 255, 0.1); color: #8e8e93; }
-
-  /* 5x5 BOARD GRID - Mobile Optimized */
   .board-grid {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 8px;
-    width: 100%;
-    max-width: 900px;
-    margin-bottom: 16px;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-auto-rows: clamp(54px, 17.5vw, 74px);
+    grid-auto-rows: clamp(54px, min(17.5vw, (100svh - 326px) / 5), 74px);   /* short phones: lower cards, so more fits on the screen */
+    gap: 7px 4px;
+    margin: 0 -10px;           /* the board gets the full width of a phone */
   }
-  @media (max-width: 600px) {
-    .board-grid {
-      gap: 4px;
-      margin-bottom: 10px;
-    }
-  }
+  .board-grid .code-card:focus-visible { outline-offset: 1px; z-index: 2; }
+  .board-grid.can-guess .code-card:not(.revealed):active { transform: translateY(3px); box-shadow: none; }
+  @media (hover: hover) { .board-grid.can-guess .code-card:not(.revealed):hover { background: #fffaf0; } }
+  .board-grid:not(.can-guess) .code-card { cursor: default; }
 
-  /* The Card */
-  .code-card {
-    background: #232530;
-    border: 2px solid rgba(255, 255, 255, 0.09);
-    border-radius: 12px;
-    aspect-ratio: 1.35;
-    min-height: 52px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 6px 4px;
-    cursor: pointer;
-    position: relative;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-    transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.16s, border-color 0.16s, background-color 0.2s;
-    overflow: hidden;
-    touch-action: manipulation;
-  }
-  @media (max-width: 600px) {
-    .code-card {
-      border-radius: 8px;
-      aspect-ratio: 1.25;
-      min-height: 46px;
-      padding: 3px 2px;
-      border-width: 1.5px;
-    }
-  }
-  .code-card:hover:not(.revealed):not(.disabled-hover) {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
-    border-color: rgba(255, 255, 255, 0.25);
-  }
-  .code-card:active:not(.revealed) { transform: scale(0.97); }
+  /* A small card in a line of text */
+  .mini { display: inline-flex; align-items: center; gap: .4em; padding: 1px 8px; font-weight: 700; line-height: 1.35; color: #fff; background: var(--cover); border: 2px solid var(--beige); border-radius: 4px; }
+  .mini.type-red { --cover: var(--red); }
+  .mini.type-blue { --cover: var(--blue); }
+  .mini.type-neutral { --cover: var(--sand); color: var(--ink); }
+  .mini.type-assassin { --cover: var(--black); }
 
-  /* Adaptive Card Typography: Auto-scales so words never get cut off or overlap */
-  .card-word {
-    font-weight: 800;
-    text-transform: uppercase;
-    text-align: center;
-    white-space: nowrap;
-    word-break: keep-all;
-    overflow-wrap: normal;
-    hyphens: none;
-    -webkit-hyphens: none;
-    line-height: 1.1;
-    z-index: 2;
-    color: #e5e5ea;
-    width: 100%;
-    max-width: 100%;
-    padding: 0 4px;
-    box-sizing: border-box;
-    display: inline-block;
-  }
-  .card-word.multi-word {
-    white-space: normal;
-    word-break: normal;
-  }
-  .word-lg { font-size: clamp(0.74rem, 2.7vw, 1.15rem); letter-spacing: 0.03em; }
-  .word-md { font-size: clamp(0.64rem, 2.3vw, 0.98rem); letter-spacing: 0.01em; }
-  .word-sm { font-size: clamp(0.57rem, 2.0vw, 0.88rem); letter-spacing: 0; }
-  .word-xs { font-size: clamp(0.50rem, 1.7vw, 0.76rem); letter-spacing: -0.02em; }
+  /* ---------- Opening screen ---------- */
+  #landing-screen .subtitle strong { font-size: 1.15em; }
+  .hero { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 9px; margin: 24px 4px -4px; }
+  .hero .code-card { height: clamp(62px, 20vw, 96px); transform: rotate(var(--lean, 0deg)); }
+  .hero .card-word { font-size: clamp(1.45rem, 7.4vw, 2.3rem); }
+  .hero .code-card .mark { bottom: 7px; width: 13px; height: 13px; margin-left: -6.5px; }
+  .hero .code-card.revealed::before { inset: 3px; }
+  .hero + .panel { position: relative; }
 
-  /* REVEALED CARD STYLES */
-  .code-card.revealed {
-    cursor: default;
-    box-shadow: inset 0 2px 6px rgba(0,0,0,0.4);
-  }
-  .code-card.revealed.type-red {
-    background: var(--red-team) !important;
-    border-color: #ff6961 !important;
-  }
-  .code-card.revealed.type-red .card-word { color: #fff; }
+  /* ---------- Lobby: red half, blue half ---------- */
+  .room-code-val { font-size: clamp(2rem, 11.5vw, 3.8rem); }
+  .lobby-intro { margin-bottom: 22px; text-wrap: pretty; }
+  .teams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; }
+  .team { min-width: 0; --page: var(--red); --soft: #ffe3d8; }
+  .team.blue { --page: var(--blue); --soft: #dbe7ff; }
+  .team h2 { display: flex; align-items: center; gap: 8px; font-size: 1.5rem; font-weight: 800; }
+  .team h2 .mark { width: 18px; height: 18px; }
+  .team .count { color: var(--soft); }
+  .team h3 { margin: 18px 0 8px; }
+  .slot { display: grid; gap: 9px; }
+  .slot + .join-slot-btn { margin-top: 9px; }
+  .slot:empty + .join-slot-btn { margin-top: 0; }
+  .join-slot-btn { display: block; width: 100%; min-height: 60px; padding: 8px 10px; font-weight: 700; line-height: 1.2; color: inherit; background: none; border: 2px dashed currentColor; border-radius: 5px; }
+  @media (hover: hover) { .join-slot-btn:hover { color: var(--page); background: #fff; border-style: solid; border-color: #fff; } }
+  .player { display: flex; flex-direction: column; justify-content: center; min-height: 60px; padding: 8px 12px; color: var(--ink); background: var(--beige); border-radius: 5px; box-shadow: 0 3px 0 var(--beige-edge); font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+  .player small { font-size: 1rem; font-weight: 500; color: #5a4c33; }
+  .player .btn-text { align-self: flex-start; min-width: 44px; margin-bottom: -6px; text-align: left; }
+  .no-team { min-height: 92px; margin-top: 30px; }
+  .no-team ul { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 10px; list-style: none; }
+  .no-team .player { min-height: 44px; padding: 6px 12px; }
+  .start-game-box { margin-top: 26px; text-align: center; }
+  #guest-waiting-msg { font-size: 1.25rem; font-weight: 700; overflow-wrap: anywhere; }
+  #start-hint { min-height: 1.4em; margin-top: 10px; }
 
-  .code-card.revealed.type-blue {
-    background: var(--blue-team) !important;
-    border-color: #5ac8fa !important;
-  }
-  .code-card.revealed.type-blue .card-word { color: #fff; }
+  /* ---------- Game ---------- */
+  #game-screen.active { display: flex; flex-direction: column; }
+  .scores { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; }
+  .scores h1 { font-size: clamp(1.25rem, 6vw, 1.75rem); text-align: center; }
+  .score { flex: none; padding: 3px 9px; }
+  .score b { font-size: 1.35rem; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .score span { font-weight: 600; }
 
-  .code-card.revealed.type-neutral {
-    background: #8a7a68 !important;
-    border-color: #a39380 !important;
-  }
-  .code-card.revealed.type-neutral .card-word { color: rgba(255,255,255,0.7); }
+  /* One place, always the same height, for: whose clue we wait for, the clue, the clue form, and the winner */
+  .status { display: grid; align-items: center; height: 116px; padding: 4px 0 8px; text-align: center; }
+  .status > * { grid-area: 1 / 1; min-width: 0; }
+  .status-line { font-size: 1.25rem; font-weight: 700; line-height: 1.2; text-wrap: balance; overflow-wrap: anywhere; }
+  .status-sub { color: var(--soft); line-height: 1.25; text-wrap: balance; overflow-wrap: anywhere; }
+  .clue { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 6px; font: 400 min(2.7rem, calc((100vw - 100px) / var(--n, 8) / .62))/1.1 var(--lettering), Gabarito, sans-serif; }
+  .clue-num { flex: none; min-width: 42px; padding: 1px 9px; font: 800 1.9rem/1.3 Gabarito, sans-serif; color: var(--ink); background: var(--beige); border-radius: 5px; box-shadow: 0 3px 0 var(--beige-edge); }
+  .clue-form { display: flex; align-items: flex-end; gap: 8px; text-align: left; }
+  .clue-form > div:first-child { flex: 1; min-width: 0; }
+  .clue-form .text-input { height: 52px; border-color: #fff; }
+  #clue-word-input { font-weight: 700; text-transform: uppercase; }
+  #clue-word-input::placeholder { text-transform: none; font-weight: 500; }
+  #clue-num-select { width: 66px; padding: 0 0 0 12px; font-weight: 700; }
+  .clue-form .btn-primary { flex: none; width: auto; padding: 10px 14px; }
+  #victory-modal { display: none; }
+  #victory-modal.active { display: block; }
+  .victory-team-text { font: 400 clamp(2.9rem, 15.5vw, 4.4rem)/1 var(--lettering), Gabarito, sans-serif; letter-spacing: 0; }
+  .victory-reason { margin-top: 4px; color: var(--soft); line-height: 1.25; text-wrap: balance; }
 
-  .code-card.revealed.type-assassin {
-    background: #000000 !important;
-    border-color: #ff453a !important;
-    animation: flashAssassin 0.6s ease-out;
-  }
-  .code-card.revealed.type-assassin .card-word { color: #ff453a; }
+  .under-board { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 76px; padding-top: 12px; }
+  .under-board .btn-primary { flex: none; width: auto; }
+  .key-note { margin-top: 6px; color: var(--soft); line-height: 1.3; text-wrap: pretty; }
+  .key-note span { white-space: nowrap; }
+  .key-note .mark { margin-right: .3em; }
+  .log-title { margin: 14px 0 8px; }
+  .log-panel { height: 172px; padding: 6px 14px; overflow-y: auto; overscroll-behavior: contain; font-size: 1rem; line-height: 1.35; }
+  .log-entry { padding: 8px 0; overflow-wrap: anywhere; }
+  .log-entry + .log-entry { border-top: 2px solid var(--base); }
+  .log-entry .mark { margin-right: .25em; }
+  .log-entry.red > .mark { color: var(--red); }
+  .log-entry.blue > .mark { color: var(--blue); }
+  .log-entry .mini { gap: 0; margin: 0 2px; padding: 0 6px; border: 0; }
+  .host-actions { display: flex; gap: 10px; margin-top: 26px; }
+  .host-actions > * { flex: 1 1 0; padding-inline: 8px; }
+  .after-game { display: none; margin-top: 16px; text-align: center; font-weight: 700; }
+  /* When it's over, what to do next moves up to right under the board */
+  .is-over .after-game { display: block; }
+  .is-over .host-actions, .is-over .after-game { order: 1; }
+  .is-over .host-actions { margin-top: 12px; }
+  .is-over .log-title { order: 2; margin-top: 26px; }
+  .is-over .log-panel { order: 3; }
 
-  @keyframes flashAssassin {
-    0% { transform: scale(1.12); box-shadow: 0 0 26px #ff453a; }
-    100% { transform: scale(1); }
+  @media (max-width: 359px) {
+    .teams { gap: 28px; }
+    .team h2 { font-size: 1.3rem; }
+    .player, .join-slot-btn { padding-inline: 9px; }
+    .split-teams .nav-brand, .turn-red .nav-brand, .turn-blue .nav-brand { display: none; }   /* the room code needs the space */
+    .score { padding-inline: 6px; }
+    #clue-word-input { padding-inline: 7px; }
+    .clue-form .btn-primary { padding-inline: 11px; font-size: 1.0625rem; }
   }
-
-  /* SPYMASTER VIEW STYLES - Clean Colors Without Redundant Text */
-  body.spymaster-mode .code-card:not(.revealed).type-red {
-    border: 2px solid var(--red-team);
-    background: rgba(255, 59, 48, 0.32);
+  @media (max-height: 640px) and (max-width: 699px) {
+    .status { height: 104px; padding: 0 0 4px; }
+    .under-board { min-height: 68px; padding-top: 8px; }
   }
-  body.spymaster-mode .code-card:not(.revealed).type-red .card-word {
-    color: #ffb8b3;
-    font-weight: 800;
-  }
-
-  body.spymaster-mode .code-card:not(.revealed).type-blue {
-    border: 2px solid var(--blue-team);
-    background: rgba(10, 132, 255, 0.32);
-  }
-  body.spymaster-mode .code-card:not(.revealed).type-blue .card-word {
-    color: #add6ff;
-    font-weight: 800;
-  }
-
-  body.spymaster-mode .code-card:not(.revealed).type-neutral {
-    border: 1.5px dashed rgba(199, 178, 153, 0.35);
-    background: rgba(199, 178, 153, 0.08);
-  }
-  body.spymaster-mode .code-card:not(.revealed).type-neutral .card-word {
-    color: #C7B299;
-    opacity: 0.85;
-  }
-
-  body.spymaster-mode .code-card:not(.revealed).type-assassin {
-    border: 2px solid #FF453A;
-    background: #0a0a0c;
-    box-shadow: inset 0 0 14px rgba(255, 69, 58, 0.5);
-  }
-  body.spymaster-mode .code-card:not(.revealed).type-assassin .card-word {
-    color: #FF453A;
-    font-weight: 800;
-  }
-
-  /* Assassin Skull Indicator */
-  .assassin-icon {
-    display: none;
-    position: absolute;
-    top: 2px;
-    right: 3px;
-    font-size: 0.75rem;
-    line-height: 1;
-    pointer-events: none;
-  }
-  body.spymaster-mode .code-card:not(.revealed).type-assassin .assassin-icon,
-  .code-card.revealed.type-assassin .assassin-icon {
-    display: block;
-  }
-
-  /* Clue Input Bar (For Active Spymaster) */
-  .clue-input-bar {
-    width: 100%;
-    max-width: 900px;
-    background: var(--card-bg);
-    border: 1px solid var(--card-border);
-    border-radius: 16px;
-    padding: 16px;
-    display: flex;
-    gap: 12px;
-    align-items: center;
-    margin-bottom: 20px;
-    flex-wrap: wrap;
-  }
-  .clue-input {
-    flex: 2;
-    min-width: 160px;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 10px;
-    padding: 12px 14px;
-    color: #fff;
-    font-size: 1rem;
-    font-weight: 700;
-    outline: none;
-    text-transform: uppercase;
-  }
-  .clue-number-select {
-    flex: 1;
-    min-width: 80px;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 10px;
-    padding: 12px;
-    color: #fff;
-    font-size: 1rem;
-    font-weight: 700;
-    outline: none;
-  }
-  .clue-number-select option { background: #17181e; color: #fff; }
-
-  /* End Turn Button */
-  .end-turn-btn {
-    padding: 10px 20px;
-    font-size: 0.95rem;
-    font-weight: 700;
-    border-radius: 12px;
-    border: none;
-    background: rgba(255, 255, 255, 0.1);
-    color: #fff;
-    cursor: pointer;
-    transition: all 0.2s;
-  }
-  .end-turn-btn:hover { background: rgba(255, 255, 255, 0.2); transform: scale(1.02); }
-
-  /* Game Log & Mission Feed - High Contrast & Color Coded */
-  .log-panel {
-    width: 100%;
-    max-width: 900px;
-    background: #14151c;
-    border: 1px solid var(--card-border);
-    border-radius: 16px;
-    padding: 12px 14px;
-    max-height: 150px;
-    overflow-y: auto;
-    font-size: 0.9rem;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.4);
-  }
-  @media (max-width: 600px) {
-    .log-panel {
-      max-height: 110px;
-      padding: 8px 10px;
-      font-size: 0.8rem;
-      gap: 6px;
-    }
-  }
-
-  .log-entry {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 12px;
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.03);
-    border-left: 3px solid #555;
-    line-height: 1.35;
-    flex-wrap: wrap;
-    color: #e5e5ea;
-  }
-  .log-entry.red {
-    background: rgba(255, 59, 48, 0.1);
-    border-left: 4px solid var(--red-team);
-  }
-  .log-entry.blue {
-    background: rgba(10, 132, 255, 0.1);
-    border-left: 4px solid var(--blue-team);
-  }
-  .log-entry.neutral {
-    background: rgba(199, 178, 153, 0.08);
-    border-left: 4px solid var(--neutral-card);
-  }
-  .log-entry.assassin {
-    background: rgba(255, 69, 58, 0.18);
-    border-left: 4px solid #FF453A;
-  }
-
-  .log-badge {
-    padding: 3px 8px;
-    border-radius: 6px;
-    font-size: 0.72rem;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    flex-shrink: 0;
-  }
-  .log-badge.red { background: var(--red-team); color: #fff; }
-  .log-badge.blue { background: var(--blue-team); color: #fff; }
-  .log-badge.neutral { background: var(--neutral-card); color: #111; }
-  .log-badge.assassin { background: #000; border: 1px solid #FF453A; color: #FF453A; }
-  .log-badge.system { background: rgba(255, 255, 255, 0.12); color: #a1a1a6; }
-
-  .log-clue-highlight {
-    font-size: 1.05rem;
-    font-weight: 900;
-    letter-spacing: 0.05em;
-    color: #FFD60A;
-    background: rgba(255, 214, 10, 0.16);
-    border: 1px solid rgba(255, 214, 10, 0.35);
-    padding: 2px 8px;
-    border-radius: 6px;
-  }
-  .log-clue-count {
-    font-weight: 800;
-    color: #fff;
-    padding: 2px 6px;
-    background: rgba(255, 255, 255, 0.1);
-    border-radius: 6px;
-    font-size: 0.85rem;
-  }
-
-  /* HUD Clue Display Card at Top */
-  .hud-clue-card {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 14px;
-    border-radius: 12px;
-    margin-top: 4px;
-    flex-wrap: wrap;
-    justify-content: center;
-  }
-  .hud-clue-card.red {
-    background: rgba(255, 59, 48, 0.16);
-    border: 1px solid rgba(255, 59, 48, 0.4);
-  }
-  .hud-clue-card.blue {
-    background: rgba(10, 132, 255, 0.16);
-    border: 1px solid rgba(10, 132, 255, 0.4);
-  }
-  .hud-team-tag {
-    font-weight: 800;
-    font-size: 0.85rem;
-    text-transform: uppercase;
-  }
-  .hud-clue-card.red .hud-team-tag { color: var(--red-team); }
-  .hud-clue-card.blue .hud-team-tag { color: var(--blue-team); }
-
-  .hud-clue-word {
-    font-size: 1.25rem;
-    font-weight: 900;
-    letter-spacing: 0.06em;
-    color: #FFD60A;
-    background: rgba(255, 214, 10, 0.2);
-    border: 1px solid rgba(255, 214, 10, 0.4);
-    padding: 2px 10px;
-    border-radius: 8px;
-    box-shadow: 0 0 12px rgba(255, 214, 10, 0.2);
-  }
-  .hud-clue-count {
-    font-weight: 800;
-    font-size: 0.95rem;
-    color: #fff;
-  }
-  .hud-guesses-left {
-    font-size: 0.82rem;
-    color: #a1a1a6;
-    font-weight: 600;
-  }
-  @media (max-width: 600px) {
-    .hud-clue-card {
-      padding: 4px 8px;
-      gap: 5px;
-    }
-    .hud-clue-word {
-      font-size: 1.05rem;
-      padding: 1px 6px;
-    }
-    .hud-team-tag {
-      font-size: 0.75rem;
-    }
-  }
-
-  .action-needed-prompt {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 0.92rem;
-    font-weight: 700;
-    color: #f5f5f7;
-    margin-top: 4px;
-    animation: gentlePulse 2s infinite alternate;
-    flex-wrap: wrap;
-    justify-content: center;
-  }
-  @keyframes gentlePulse {
-    from { opacity: 0.9; transform: scale(1); }
-    to { opacity: 1; transform: scale(1.02); }
-  }
-  .pulse-icon {
-    font-size: 1.1rem;
-    display: inline-block;
-  }
-  .active-player-name {
-    padding: 2px 8px;
-    border-radius: 6px;
-    background: rgba(255, 255, 255, 0.08);
-    font-weight: 800;
-  }
-  .active-player-name.red {
-    color: var(--red-team);
-    background: rgba(255, 59, 48, 0.15);
-    border: 1px solid rgba(255, 59, 48, 0.3);
-  }
-  .active-player-name.blue {
-    color: var(--blue-team);
-    background: rgba(10, 132, 255, 0.15);
-    border: 1px solid rgba(10, 132, 255, 0.3);
-  }
-  .active-player-name.is-you {
-    border-color: #FFD60A !important;
-    box-shadow: 0 0 10px rgba(255, 214, 10, 0.4);
-    transform: scale(1.04);
-    display: inline-block;
-  }
-  @media (max-width: 600px) {
-    .action-needed-prompt {
-      font-size: 0.8rem;
-      gap: 4px;
-      margin-top: 2px;
-    }
-  }
-
-  /* Victory Modal Overlay */
-  #victory-modal {
-    position: fixed;
-    top: 0; left: 0; right: 0; bottom: 0;
-    background: rgba(15, 16, 21, 0.94);
-    backdrop-filter: blur(12px);
-    display: none;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    z-index: 1000;
-    padding: 20px;
-    text-align: center;
-  }
-  #victory-modal.active { display: flex; }
-  .victory-trophy { font-size: 4.5rem; margin-bottom: 8px; }
-  .victory-team-text { font-size: 2.8rem; font-weight: 900; margin-bottom: 12px; }
-  .victory-reason { font-size: 1.15rem; color: #a1a1a6; margin-bottom: 28px; }
-
-  /* Canvas Confetti */
-  #confetti-canvas {
-    position: fixed;
-    top: 0; left: 0; width: 100vw; height: 100vh;
-    pointer-events: none;
-    z-index: 999;
+  @media (min-width: 700px) {
+    .turn-red, .turn-blue { --width: 860px; }
+    .board-grid { grid-auto-rows: clamp(62px, calc((100vh - 330px) / 5), 104px); gap: 11px 8px; margin: 0; }
+    .code-card { border-radius: 7px; }
+    .code-card.revealed::before { inset: 3px; border-radius: 5px; }
+    .board-grid .code-card .mark { bottom: 9px; width: 15px; height: 15px; margin-left: -7.5px; }
+    .code-card.two.marked .card-word { transform: translateY(-9px); }
+    .clue-form { max-width: 560px; width: 100%; margin: 0 auto; }
+    .host-actions { max-width: 560px; }
+    .is-over .host-actions { width: 100%; margin-inline: auto; }
   }
 </style>
 </head>
-<body>
+<body class="split-box">
 
-<canvas id="confetti-canvas"></canvas>
+<canvas id="confetti-canvas" aria-hidden="true"></canvas>
 
-<!-- Top Navbar Strip -->
+<svg class="marks" aria-hidden="true">
+  <symbol id="m-red" viewBox="0 0 12 12"><path d="m6 0 6 6-6 6-6-6z"/></symbol>
+  <symbol id="m-blue" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5.4"/></symbol>
+  <symbol id="m-neutral" viewBox="0 0 12 12"><path d="M1 4.8h10v2.4H1z"/></symbol>
+  <symbol id="m-assassin" viewBox="0 0 12 12"><path d="M2.7.6 6 3.9 9.3.6l2.1 2.1L8.1 6l3.3 3.3-2.1 2.1L6 8.1l-3.3 3.3L.6 9.3 3.9 6 .6 2.7z"/></symbol>
+</svg>
+
 <nav class="top-navbar">
-  <a href="index.html" class="nav-brand">
-    <span>🕵️‍♂️</span>
-    <span>CODENAMES</span>
-  </a>
-
+  <a href="index.html" class="wordmark nav-brand" aria-label="Codenames, back to all games">Codenames</a>
   <div class="nav-controls">
-    <div style="display: flex; align-items: center; gap: 6px; font-size: 0.78rem; color: #8e8e93; cursor: pointer;" onclick="copyInviteLink()" title="Click to copy invite link">
+    <button type="button" class="nav-room" id="nav-room-btn" onclick="copyInviteLink()" title="Copy invite link" disabled>
       <span class="network-status-dot disconnected" id="hud-status-dot"></span>
-      <span id="hud-room-code-text">No Room</span>
-    </div>
-    <button class="nav-pill-btn" onclick="toggleMute()" id="sound-btn">🔊</button>
-    <a href="index.html" class="nav-pill-btn">← Hub</a>
+      <span id="hud-room-code-text" translate="no">No room yet</span>
+    </button>
+    <button type="button" class="nav-btn sound-btn" onclick="toggleMute()" id="sound-btn" aria-label="Sound" aria-pressed="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z"/><path class="on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="off" d="m16 9.5 5 5m0-5-5 5"/></svg>
+    </button>
+    <a href="index.html" class="nav-btn">All games</a>
   </div>
 </nav>
 
-<!-- SCREEN 1: LANDING / CREATE OR JOIN ROOM -->
-<div id="landing-screen" class="screen active">
-  <div class="lobby-card">
-    <span style="font-size: 3.5rem; margin-bottom: 8px; display: block;">🕵️‍♂️</span>
-    <h1 class="lobby-title">Codenames</h1>
-    <p class="lobby-subtitle">
-      Two rival teams (Red vs Blue). Choose your teams and roles in the room before the secret grid is revealed!
-    </p>
+<main>
 
-    <div class="input-group">
-      <label class="input-label">Your Spy Codename</label>
-      <input type="text" class="text-input" id="player-name-input" placeholder="Enter your name" maxlength="16" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false">
-    </div>
+<!-- SCREEN 1: OPENING SCREEN -->
+<div id="landing-screen" class="screen opening active">
+  <h1 class="wordmark title">Codenames</h1>
+  <p class="subtitle">One word has to point your team at several cards: say “ocean” for whale and beach. Just don’t lead them to the black one.</p>
 
-    <button class="btn-primary" onclick="createRoom()">
-      <span>Create New Room</span>
-    </button>
-
-    <div class="divider"><span>OR JOIN AN EXISTING ROOM</span></div>
-
-    <div class="input-group">
-      <label class="input-label">Room Code</label>
-      <input type="text" class="text-input" id="room-code-input" placeholder="ROOM CODE" maxlength="12" style="text-transform: uppercase;" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
-    </div>
-
-    <button class="btn-primary" style="background: rgba(255,255,255,0.12);" onclick="joinEnteredRoom()">
-      <span>Enter Room →</span>
-    </button>
-  </div>
-</div>
-
-<!-- SCREEN 2: WAITING ROOM / TEAM SELECTION LOBBY -->
-<div id="lobby-screen" class="screen">
-  <div class="waiting-room-header">
-    <div class="room-code-display">
-      <div>
-        <div style="font-size: 0.75rem; text-transform: uppercase; color: var(--blue-team, #0a84ff); font-weight: 800; letter-spacing: 0.06em;">Room Code</div>
-        <div class="room-code-val" id="lobby-room-code-display">----</div>
-      </div>
-      <button class="btn-secondary" onclick="copyInviteLink()" style="background: rgba(10, 132, 255, 0.2); border-color: rgba(10, 132, 255, 0.4); color: #fff; padding: 10px 16px; border-radius: 12px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
-        <span>🔗 Share Link</span>
-      </button>
-    </div>
-    <p style="color: #8E8E93; font-size: 0.95rem;">
-      Pick your team and role below. The cards will remain hidden until everyone is ready!
-    </p>
+  <div class="hero" aria-hidden="true">
+    <div class="code-card revealed type-red" style="--lean: -2deg; --tilt: 1.5deg"><span class="card-word">WHALE</span><svg class="mark"><use href="#m-red"/></svg></div>
+    <div class="code-card" style="--lean: 1deg"><span class="card-word">PIANO</span></div>
+    <div class="code-card revealed type-blue" style="--lean: 2.5deg; --tilt: -2deg"><span class="card-word">ROBOT</span><svg class="mark"><use href="#m-blue"/></svg></div>
+    <div class="code-card revealed type-assassin" style="--lean: 1.5deg; --tilt: -2.5deg"><span class="card-word">SHARK</span><svg class="mark"><use href="#m-assassin"/></svg></div>
+    <div class="code-card revealed type-red" style="--lean: -1.5deg; --tilt: 2deg"><span class="card-word">BEACH</span><svg class="mark"><use href="#m-red"/></svg></div>
+    <div class="code-card" style="--lean: 1.5deg"><span class="card-word">LEMON</span></div>
   </div>
 
-  <!-- Red vs Blue Team Columns -->
-  <div class="teams-selection-grid">
-    <!-- RED TEAM COLUMN -->
-    <div class="team-lobby-card red">
-      <div class="team-lobby-header red">
-        <span>🔴 Red Team</span>
-        <span style="font-size: 0.9rem; font-weight: 700; color: #8E8E93;" id="red-players-count">0 Players</span>
-      </div>
-
-      <!-- Red Spymaster Slot -->
-      <div class="role-box">
-        <div class="role-box-title">
-          <span>👁️ Spymaster (1 Slot)</span>
-        </div>
-        <div id="red-spymaster-slot">
-          <button class="join-slot-btn" onclick="claimSlot('red', 'spymaster')">+ Become Red Spymaster</button>
-        </div>
-      </div>
-
-      <!-- Red Operatives List -->
-      <div class="role-box" style="flex: 1;">
-        <div class="role-box-title">
-          <span>👥 Operatives (Field Agents)</span>
-        </div>
-        <div id="red-operatives-list" style="margin-bottom: 10px;">
-          <!-- Red operative player pills -->
-        </div>
-        <button class="join-slot-btn" id="join-red-op-btn" onclick="claimSlot('red', 'operative')">+ Join Red Operatives</button>
-      </div>
-    </div>
-
-    <!-- BLUE TEAM COLUMN -->
-    <div class="team-lobby-card blue">
-      <div class="team-lobby-header blue">
-        <span>🔵 Blue Team</span>
-        <span style="font-size: 0.9rem; font-weight: 700; color: #8E8E93;" id="blue-players-count">0 Players</span>
-      </div>
-
-      <!-- Blue Spymaster Slot -->
-      <div class="role-box">
-        <div class="role-box-title">
-          <span>👁️ Spymaster (1 Slot)</span>
-        </div>
-        <div id="blue-spymaster-slot">
-          <button class="join-slot-btn" onclick="claimSlot('blue', 'spymaster')">+ Become Blue Spymaster</button>
-        </div>
-      </div>
-
-      <!-- Blue Operatives List -->
-      <div class="role-box" style="flex: 1;">
-        <div class="role-box-title">
-          <span>👥 Operatives (Field Agents)</span>
-        </div>
-        <div id="blue-operatives-list" style="margin-bottom: 10px;">
-          <!-- Blue operative player pills -->
-        </div>
-        <button class="join-slot-btn" id="join-blue-op-btn" onclick="claimSlot('blue', 'operative')">+ Join Blue Operatives</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Spectators / Unassigned -->
-  <div class="unassigned-card">
+  <div class="panel entry-form" id="entry-form">
     <div>
-      <span style="font-weight: 700; font-size: 0.95rem; color: #8E8E93;">Waiting in Room:</span>
-      <div class="spectator-pills" id="spectators-list" style="margin-top: 6px;">
-        <!-- unassigned players -->
-      </div>
+      <label class="input-label" for="player-name-input">Your name</label>
+      <input type="text" class="text-input" id="player-name-input" name="player-name" maxlength="16" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false">
     </div>
-    <button class="nav-btn" onclick="claimSlot('unassigned', 'spectator')">Spectate / Leave Team</button>
+    <button type="button" class="btn-primary create" id="create-btn" onclick="createRoom()">Make a room</button>
+    <div class="or" id="or-text">or join your friends</div>
+    <div class="join">
+      <div>
+        <label class="input-label" for="room-code-input">Room code</label>
+        <input type="text" class="text-input code-input" id="room-code-input" name="room-code" placeholder="Like SPY-123…" maxlength="12" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+      </div>
+      <button type="button" class="btn-secondary" id="join-btn" onclick="joinEnteredRoom()">Join</button>
+    </div>
+  </div>
+</div>
+
+<!-- SCREEN 2: LOBBY, PICK A TEAM -->
+<div id="lobby-screen" class="screen">
+  <div class="room-code-display">
+    <div>
+      <p>Room code</p>
+      <div class="room-code-val" id="lobby-room-code-display" translate="no">----</div>
+    </div>
+    <button type="button" class="btn-secondary" onclick="copyInviteLink()">Copy invite link</button>
+  </div>
+  <p class="lobby-intro">Pick a side. Each team’s spymaster sees which cards are theirs and gives the clues. Everyone else guesses.</p>
+
+  <div class="teams">
+    <section class="team red" aria-labelledby="red-title">
+      <h2 id="red-title"><svg class="mark" aria-hidden="true"><use href="#m-red"/></svg>Red team</h2>
+      <p class="count" id="red-players-count">0 players</p>
+      <h3>Spymaster</h3>
+      <div class="slot" id="red-spymaster-slot"></div>
+      <h3>Guessers</h3>
+      <div class="slot" id="red-operatives-list"></div>
+      <button type="button" class="join-slot-btn" id="join-red-op-btn" onclick="claimSlot('red', 'operative')">Guess for red</button>
+    </section>
+    <section class="team blue" aria-labelledby="blue-title">
+      <h2 id="blue-title"><svg class="mark" aria-hidden="true"><use href="#m-blue"/></svg>Blue team</h2>
+      <p class="count" id="blue-players-count">0 players</p>
+      <h3>Spymaster</h3>
+      <div class="slot" id="blue-spymaster-slot"></div>
+      <h3>Guessers</h3>
+      <div class="slot" id="blue-operatives-list"></div>
+      <button type="button" class="join-slot-btn" id="join-blue-op-btn" onclick="claimSlot('blue', 'operative')">Guess for blue</button>
+    </section>
   </div>
 
-  <!-- Launch Game Button -->
+  <div class="no-team">
+    <h3 id="spectators-title">No team yet</h3>
+    <ul id="spectators-list"></ul>
+  </div>
+
   <div class="start-game-box">
-    <button class="btn-primary" style="font-size: 1.25rem; padding: 18px 36px;" onclick="requestStartGame()">
-      <span>Start Mission (Reveal Cards) 🚀</span>
-    </button>
-    <p style="color: #666; font-size: 0.85rem; margin-top: 10px;">
-      Once started, Spymasters will see the secret color key, and Operatives will see the word cards!
-    </p>
+    <button type="button" class="btn-primary" id="start-game-btn" onclick="requestStartGame()">Start game</button>
+    <p id="guest-waiting-msg" style="display: none;"></p>
+    <p class="hint" id="start-hint" aria-live="polite"></p>
   </div>
 </div>
 
-<!-- SCREEN 3: ACTIVE GAME BOARD -->
+<!-- SCREEN 3: THE BOARD -->
 <div id="game-screen" class="screen">
-  
-  <!-- Game HUD: Scores, Turn, Current Clue -->
-  <div class="game-hud">
-    <!-- Red Score -->
-    <div class="team-score-badge red">
-      <div class="score-number" id="red-score-count">9</div>
+  <div class="scores">
+    <div class="score mini type-red"><svg class="mark" aria-hidden="true"><use href="#m-red"/></svg><span class="vh">Red:</span><b id="red-score-count">9</b><span>left</span></div>
+    <h1 id="turn-badge" aria-live="polite">Red’s turn</h1>
+    <div class="score mini type-blue"><svg class="mark" aria-hidden="true"><use href="#m-blue"/></svg><span class="vh">Blue:</span><b id="blue-score-count">8</b><span>left</span></div>
+  </div>
+
+  <div class="status">
+    <div id="current-clue-display" aria-live="polite"></div>
+
+    <!-- Only for the spymaster whose turn it is -->
+    <div class="clue-form" id="spymaster-input-bar" style="display: none;">
       <div>
-        <div class="score-label">Red Team</div>
-        <div style="font-size: 0.75rem; opacity: 0.8;">Agents Left</div>
+        <label class="input-label" for="clue-word-input">Your clue</label>
+        <input type="text" class="text-input" id="clue-word-input" name="clue" placeholder="One word…" maxlength="15" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
       </div>
-    </div>
-
-    <!-- Turn Indicator & Clue Display -->
-    <div class="turn-announcer">
-      <span class="turn-badge red-turn" id="turn-badge">Red Team's Turn</span>
-      <div class="clue-banner" id="current-clue-display">Waiting for Spymaster's Clue...</div>
-    </div>
-
-    <!-- Blue Score -->
-    <div class="team-score-badge blue">
-      <div class="score-number" id="blue-score-count">8</div>
       <div>
-        <div class="score-label">Blue Team</div>
-        <div style="font-size: 0.75rem; opacity: 0.8;">Agents Left</div>
+        <label class="input-label" for="clue-num-select">Cards</label>
+        <select class="text-input" id="clue-num-select" name="clue-number">
+          <option value="1">1</option>
+          <option value="2">2</option>
+          <option value="3">3</option>
+          <option value="4">4</option>
+          <option value="5">5</option>
+          <option value="6">6</option>
+          <option value="7">7</option>
+          <option value="8">8</option>
+          <option value="9">9</option>
+          <option value="0">0</option>
+          <option value="∞">∞</option>
+        </select>
       </div>
+      <button type="button" class="btn-primary" onclick="submitClue()">Give clue</button>
+    </div>
+
+    <!-- The result. It takes the clue's place, so the finished board stays in view -->
+    <div id="victory-modal" role="status">
+      <h2 class="victory-team-text" id="victory-winner-text"></h2>
+      <p class="victory-reason" id="victory-reason-text"></p>
     </div>
   </div>
 
-  <!-- In-Game Identity & Controls Strip -->
-  <div class="in-game-player-bar">
-    <div class="my-role-badge red" id="in-game-role-badge">
-      <span>● My Role: Red Operative</span>
-    </div>
+  <div class="board-grid" id="board-grid" role="group" aria-label="Word cards"></div>
 
-    <div style="display: flex; gap: 8px;">
-      <button class="end-turn-btn" id="end-turn-btn" onclick="handleEndTurnClick()">End Turn →</button>
-      <button class="nav-btn" onclick="returnToLobby()">Teams Lobby 👥</button>
-      <button class="nav-btn" onclick="promptNewGame()">Reshuffle ↺</button>
-    </div>
+  <div class="under-board">
+    <div id="in-game-role-badge"></div>
+    <button type="button" class="btn-primary" id="end-turn-btn" onclick="handleEndTurnClick()" style="display: none;">End turn</button>
   </div>
 
-  <!-- Spymaster Clue Input Bar (Visible when it's your turn as Spymaster) -->
-  <div class="clue-input-bar" id="spymaster-input-bar" style="display: none;">
-    <span style="font-weight: 800; font-size: 0.9rem; color: #FFD60A;">Spymaster Clue:</span>
-    <input type="text" class="clue-input" id="clue-word-input" placeholder="ONE-WORD CLUE" maxlength="15" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
-    <select class="clue-number-select" id="clue-num-select">
-      <option value="1">1</option>
-      <option value="2">2</option>
-      <option value="3">3</option>
-      <option value="4">4</option>
-      <option value="5">5</option>
-      <option value="6">6</option>
-      <option value="7">7</option>
-      <option value="8">8</option>
-      <option value="9">9</option>
-      <option value="0">0 (Zero)</option>
-      <option value="∞">∞</option>
-    </select>
-    <button class="btn-primary" style="flex: 1; padding: 12px 18px;" onclick="submitClue()">Give Clue →</button>
-  </div>
+  <h2 class="log-title" id="log-title">What happened</h2>
+  <div class="panel log-panel" id="log-panel" role="region" aria-labelledby="log-title" tabindex="0"></div>
 
-  <!-- 5x5 BOARD GRID -->
-  <div class="board-grid" id="board-grid">
-    <!-- 25 cards generated dynamically -->
-  </div>
-
-  <!-- Mission Activity Log -->
-  <div class="log-panel" id="log-panel">
-    <div class="log-entry">Mission initialized. Awaiting Spymaster orders.</div>
+  <p class="after-game" id="after-game-msg"></p>
+  <div class="host-actions" id="host-actions" style="display: none;">
+    <button type="button" class="btn-secondary" id="new-cards-btn" onclick="promptNewGame()">New cards</button>
+    <button type="button" class="btn-secondary" onclick="returnToLobby()">Back to the lobby</button>
   </div>
 </div>
 
-<!-- VICTORY MODAL OVERLAY -->
-<div id="victory-modal">
-  <div class="victory-trophy">🏆</div>
-  <div class="victory-team-text" id="victory-winner-text">Red Team Wins!</div>
-  <p class="victory-reason" id="victory-reason-text">All secret agents were successfully contacted!</p>
-  <div style="display: flex; gap: 12px;">
-    <button class="btn-primary" onclick="returnToLobby()">Return to Lobby 👥</button>
-    <button class="btn-primary" style="background: rgba(255,255,255,0.15);" onclick="promptNewGame()">New Cards ↺</button>
-  </div>
-</div>
+</main>
 
 <script>
   /* ==========================================================================
-     1. MASTER WORD LIST (300+ Dual-Meaning Codenames Words)
+     1. MASTER WORD LIST (300+ words)
      ========================================================================== */
   const CODENAMES_WORDS = [
     "AFRICA", "AGENT", "AIR", "ALIEN", "ALPS", "AMAZON", "AMBULANCE", "AMERICA",
@@ -1323,7 +516,9 @@
 
   function toggleMute() {
     isMuted = !isMuted;
-    document.getElementById("sound-btn").innerText = isMuted ? "🔇" : "🔊";
+    const btn = document.getElementById("sound-btn");
+    btn.classList.toggle("muted", isMuted);
+    btn.setAttribute("aria-pressed", String(!isMuted));
   }
 
   /* ==========================================================================
@@ -1439,10 +634,11 @@
     currentRoom = newRoom;
     gameState.room = currentRoom;
 
-    document.getElementById("hud-room-code-text").innerText = `ROOM: ${currentRoom}`;
+    document.getElementById("hud-room-code-text").innerText = currentRoom;
+    document.getElementById("nav-room-btn").disabled = false;
     document.getElementById("lobby-room-code-display").innerText = currentRoom;
     const statusDot = document.getElementById("hud-status-dot");
-    statusDot.className = "status-dot disconnected";
+    statusDot.className = "network-status-dot disconnected";
 
     const host = "broker.hivemq.com"; // not broker.emqx.io: its two regions often fail to pass messages to each other
     const port = 8884;
@@ -1503,7 +699,7 @@
   function onConnectSuccess() {
     isConnected = true;
     const statusDot = document.getElementById("hud-status-dot");
-    if (statusDot) statusDot.className = "status-dot";
+    if (statusDot) statusDot.className = "network-status-dot";
 
     subscribedTopic = roomTopic();
     client.subscribe(subscribedTopic, { qos: 1 });
@@ -1548,7 +744,7 @@
   function onConnectFailure(err) {
     isConnected = false;
     const statusDot = document.getElementById("hud-status-dot");
-    if (statusDot) statusDot.className = "status-dot disconnected";
+    if (statusDot) statusDot.className = "network-status-dot disconnected";
     scheduleReconnect(2000);
   }
 
@@ -1556,7 +752,7 @@
     isConnected = false;
     subscribedTopic = null;
     const statusDot = document.getElementById("hud-status-dot");
-    if (statusDot) statusDot.className = "status-dot disconnected";
+    if (statusDot) statusDot.className = "network-status-dot disconnected";
     scheduleReconnect(1200);
   }
 
@@ -1603,7 +799,6 @@
 
   function silence(id) { return id === clientId ? 0 : Date.now() - (lastSeen[id] || 0); }
   function isQuiet(id) { return silence(id) > (dropped[id] ? DROPPED_MS : STALE_MS); }
-  function awayTag(id) { return isQuiet(id) ? `<span class="tag" style="background:rgba(255,255,255,.12);color:#c7c7cc">💤 Away</span>` : ""; }
   function hostMissing() {
     if (!hostId || !roomRoster[hostId]) return true;
     return gameState.status === "lobby" && silence(hostId) > LOBBY_HOST_MS;
@@ -1764,7 +959,7 @@
       initNewMission(false);
       gameState.status = "playing";
       if (action.kind === "START_GAME") startGameLocally();
-      else addLog(`<span class="log-badge system">RESHUFFLE</span> <strong>${escapeHtml(playerName)}</strong> reshuffled with 25 new cards.`, "system");
+      else addLog(`${escapeHtml(playerName)} dealt 25 new cards.`);
       broadcastState({ kind: action.kind, playerName: sender.name });
       return;
     }
@@ -1827,7 +1022,7 @@
       Object.keys(data.roster).forEach(id => {
         const p = data.roster[id];
         if (!p || id === clientId) return;
-        next[id] = { id, name: String(p.name || "Agent"), team: p.team, role: p.role };
+        next[id] = { id, name: String(p.name || "Player"), team: p.team, role: p.role };
         if (!lastSeen[id]) lastSeen[id] = now;
       });
       if (hostMine) { mine.team = hostMine.team; mine.role = hostMine.role; }
@@ -1861,7 +1056,7 @@
       if (!sameGame || prevStatus === "lobby") {
         document.getElementById("victory-modal").classList.remove("active");
         if (action && action.kind === "NEW_GAME" && prevStatus !== "lobby") {
-          addLog(`<span class="log-badge system">RESHUFFLE</span> <strong>${escapeHtml(action.playerName)}</strong> reshuffled with 25 new cards.`, "system");
+          addLog(`${escapeHtml(action.playerName)} dealt 25 new cards.`);
           switchScreen("game-screen");
           renderBoard();
           renderHUD();
@@ -1906,7 +1101,7 @@
     const upsertPeer = (p) => {
       if (!p || !p.id || p.id === clientId || p.id !== data.senderId) return false;
       const existing = roomRoster[p.id];
-      const entry = { id: p.id, name: String(p.name || "Agent"), team: p.team, role: p.role };
+      const entry = { id: p.id, name: String(p.name || "Player"), team: p.team, role: p.role };
       if (isHost() && entry.role === "spymaster") {
         const other = Object.values(roomRoster).find(o => o.team === entry.team && o.role === "spymaster" && o.id !== entry.id);
         if (other) entry.role = "operative";
@@ -1980,7 +1175,7 @@
     if (role === "spymaster") {
       const currentSpy = Object.values(roomRoster).find(p => p.team === team && p.role === "spymaster" && p.id !== clientId);
       if (currentSpy) {
-        alert(`${currentSpy.name} is already the ${team.toUpperCase()} Spymaster!`);
+        showToast(`${currentSpy.name} is already ${team}’s spymaster.`);
         return;
       }
     }
@@ -2008,100 +1203,70 @@
     renderHUD();
   }
 
-  function leaveBtnHtml() {
-    return '<button onclick="claimSlot(\'unassigned\', \'spectator\')" style="background:none;border:none;color:#ff453a;cursor:pointer;font-weight:700;">Leave</button>';
+  // Only touch the page when something changed, so taps and screen readers aren't interrupted
+  function setHtml(el, html) {
+    if (!el || el._html === html) return;
+    el._html = html;
+    el.innerHTML = html;
   }
 
-  function pillLabel(p, icon) {
-    const crown = p.id === hostId ? ' 👑' : '';
-    return `<span>${icon} ${escapeHtml(p.name)}${crown} ${p.id === clientId ? '(You)' : ''}${isQuiet(p.id) ? ' 💤' : ''}</span>`;
+  function mark(type) { return `<svg class="mark" aria-hidden="true"><use href="#m-${type}"/></svg>`; }
+  function teamName(team) { return team === "red" ? "Red" : "Blue"; }
+
+  function playerCard(p, tag = "div") {
+    const notes = [];
+    if (p.id === clientId) notes.push("you");
+    if (p.id === hostId) notes.push("host");
+    if (isQuiet(p.id)) notes.push("away");
+    const note = notes.join(", ");
+    return `<${tag} class="player">
+      <span>${escapeHtml(p.name)}</span>
+      ${note ? `<small>${note[0].toUpperCase() + note.slice(1)}</small>` : ""}
+      ${p.id === clientId && p.team !== "unassigned" ? `<button type="button" class="btn-text" onclick="claimSlot('unassigned', 'spectator')">Leave</button>` : ""}
+    </${tag}>`;
   }
 
   function renderRosterUI() {
     const players = Object.values(roomRoster);
+    const missing = [], alone = [];
 
-    // Filter by team and role
-    const redSpymaster = players.find(p => p.team === "red" && p.role === "spymaster");
-    const redOperatives = players.filter(p => p.team === "red" && p.role === "operative");
-    const blueSpymaster = players.find(p => p.team === "blue" && p.role === "spymaster");
-    const blueOperatives = players.filter(p => p.team === "blue" && p.role === "operative");
+    ["red", "blue"].forEach(team => {
+      const spymaster = players.find(p => p.team === team && p.role === "spymaster");
+      const guessers = players.filter(p => p.team === team && p.role === "operative");
+      const count = (spymaster ? 1 : 0) + guessers.length;
+      if (!spymaster) missing.push(teamName(team));
+      if (!guessers.length) alone.push(teamName(team));
+
+      document.getElementById(`${team}-players-count`).innerText = `${count} player${count === 1 ? "" : "s"}`;
+      setHtml(document.getElementById(`${team}-spymaster-slot`), spymaster
+        ? playerCard(spymaster)
+        : `<button type="button" class="join-slot-btn" onclick="claimSlot('${team}', 'spymaster')">Be the spymaster</button>`);
+      setHtml(document.getElementById(`${team}-operatives-list`), guessers.map(p => playerCard(p)).join(""));
+      document.getElementById(`join-${team}-op-btn`).style.display = guessers.some(p => p.id === clientId) ? "none" : "";
+    });
+
+    // People without a team can still watch
     const spectators = players.filter(p => p.team === "unassigned" || p.role === "spectator");
+    setHtml(document.getElementById("spectators-list"), spectators.map(p => playerCard(p, "li")).join(""));
+    setText(document.getElementById("spectators-title"), spectators.length ? "No team yet" : "Everyone’s on a team.");
 
-    // Red Team Count
-    document.getElementById("red-players-count").innerText = `${(redSpymaster ? 1 : 0) + redOperatives.length} Players`;
-    // Blue Team Count
-    document.getElementById("blue-players-count").innerText = `${(blueSpymaster ? 1 : 0) + blueOperatives.length} Players`;
-
-    // Red Spymaster Slot
-    const redSpyEl = document.getElementById("red-spymaster-slot");
-    if (redSpymaster) {
-      redSpyEl.innerHTML = `
-        <div class="player-pill ${redSpymaster.id === clientId ? 'is-me' : ''}">
-          ${pillLabel(redSpymaster, '👁️')}
-          ${redSpymaster.id === clientId ? leaveBtnHtml() : ''}
-        </div>
-      `;
-    } else {
-      redSpyEl.innerHTML = `<button class="join-slot-btn" onclick="claimSlot('red', 'spymaster')">+ Become Red Spymaster</button>`;
-    }
-
-    // Red Operatives List
-    const redOpList = document.getElementById("red-operatives-list");
-    redOpList.innerHTML = "";
-    redOperatives.forEach(p => {
-      const div = document.createElement("div");
-      div.className = `player-pill ${p.id === clientId ? 'is-me' : ''}`;
-      div.innerHTML = `
-        ${pillLabel(p, '👥')}
-        ${p.id === clientId ? leaveBtnHtml() : ''}
-      `;
-      redOpList.appendChild(div);
-    });
-
-    // Blue Spymaster Slot
-    const blueSpyEl = document.getElementById("blue-spymaster-slot");
-    if (blueSpymaster) {
-      blueSpyEl.innerHTML = `
-        <div class="player-pill ${blueSpymaster.id === clientId ? 'is-me' : ''}">
-          ${pillLabel(blueSpymaster, '👁️')}
-          ${blueSpymaster.id === clientId ? leaveBtnHtml() : ''}
-        </div>
-      `;
-    } else {
-      blueSpyEl.innerHTML = `<button class="join-slot-btn" onclick="claimSlot('blue', 'spymaster')">+ Become Blue Spymaster</button>`;
-    }
-
-    // Blue Operatives List
-    const blueOpList = document.getElementById("blue-operatives-list");
-    blueOpList.innerHTML = "";
-    blueOperatives.forEach(p => {
-      const div = document.createElement("div");
-      div.className = `player-pill ${p.id === clientId ? 'is-me' : ''}`;
-      div.innerHTML = `
-        ${pillLabel(p, '👥')}
-        ${p.id === clientId ? leaveBtnHtml() : ''}
-      `;
-      blueOpList.appendChild(div);
-    });
-
-    // Spectators / Unassigned List
-    const specList = document.getElementById("spectators-list");
-    specList.innerHTML = "";
-    if (spectators.length === 0) {
-      specList.innerHTML = `<span style="font-size: 0.85rem; color: #666;">Everyone has chosen a team!</span>`;
-    } else {
-      spectators.forEach(p => {
-        const span = document.createElement("span");
-        span.style.padding = "4px 10px";
-        span.style.borderRadius = "999px";
-        span.style.background = "rgba(255,255,255,0.08)";
-        span.style.fontSize = "0.85rem";
-        span.style.fontWeight = "600";
-        span.innerText = `${p.name}${p.id === hostId ? ' 👑' : ''} ${p.id === clientId ? '(You)' : ''}${isQuiet(p.id) ? ' 💤' : ''}`;
-        specList.appendChild(span);
-      });
-    }
+    // Who starts, and what is still missing
+    const host = roomRoster[hostId];
+    const startBtn = document.getElementById("start-game-btn");
+    startBtn.style.display = isHost() ? "" : "none";
+    startBtn.disabled = missing.length > 0;
+    const waiting = document.getElementById("guest-waiting-msg");
+    waiting.style.display = isHost() ? "none" : "";
+    setText(waiting, host ? `Waiting for ${host.name} to start…` : "Looking for the room…");
+    setText(document.getElementById("start-hint"),
+      missing.length === 2 ? "Both teams still need a spymaster."
+      : missing.length ? `${missing[0]} still needs a spymaster.`
+      : alone.length === 2 ? "Both teams still need someone to guess."
+      : alone.length ? `${alone[0]} still needs someone to guess.`
+      : "Both teams are ready.");
   }
+
+  function setText(el, text) { if (el && el.textContent !== text) el.textContent = text; }
 
   /* ==========================================================================
      6. GAME LAUNCH & BOARD REVEAL
@@ -2109,28 +1274,30 @@
   function requestStartGame() {
     initAudio();
     if (!isHost()) {
-      alert("Only the room host (👑) can start the mission.");
+      showToast("Only the host can start the game.");
       return;
     }
     const players = Object.values(roomRoster);
     const hasRedSpy = players.some(p => p.team === "red" && p.role === "spymaster");
     const hasBlueSpy = players.some(p => p.team === "blue" && p.role === "spymaster");
     if (!hasRedSpy || !hasBlueSpy) {
-      alert("Both teams need a Spymaster before the mission can start!");
+      showToast("Both teams need a spymaster first.");
       return;
     }
     sendAction({ kind: "START_GAME" });
   }
 
   function updateRoleBadge() {
-    const roleBadge = document.getElementById("in-game-role-badge");
-    roleBadge.className = `my-role-badge ${myTeam}`;
-    if (myRole === "spymaster") {
-      roleBadge.innerHTML = `<span>👤 <strong>${escapeHTML(playerName)}</strong> • 👁️ ${myTeam.toUpperCase()} SPYMASTER</span>`;
+    const badge = document.getElementById("in-game-role-badge");
+    if (gameState.winner) {
+      setHtml(badge, `<p class="key-note">What was left: <span>${mark("red")}red,</span> <span>${mark("blue")}blue,</span> <span>${mark("assassin")}the assassin.</span></p>`);
+    } else if (myRole === "spymaster") {
+      setHtml(badge, `<span class="mini type-${myTeam === "red" ? "red" : "blue"}">${mark(myTeam)}${teamName(myTeam)}’s spymaster</span>
+        <p class="key-note">Only spymasters see the key: <span>${mark("red")}red,</span> <span>${mark("blue")}blue,</span> <span>${mark("assassin")}the assassin.</span></p>`);
     } else if (myRole === "operative") {
-      roleBadge.innerHTML = `<span>👤 <strong>${escapeHTML(playerName)}</strong> • 👥 ${myTeam.toUpperCase()} OPERATIVE</span>`;
+      setHtml(badge, `<span class="mini type-${myTeam === "red" ? "red" : "blue"}">${mark(myTeam)}${teamName(myTeam)} guesser</span>`);
     } else {
-      roleBadge.innerHTML = `<span>👤 <strong>${escapeHTML(playerName)}</strong> • 👀 SPECTATING</span>`;
+      setHtml(badge, "You’re watching this one.");
     }
   }
 
@@ -2145,7 +1312,7 @@
     renderBoard();
     renderHUD();
     playSuccessTone();
-    addLog(`Mission launched! The 25 cards have been dealt.`);
+    addLog("The cards are on the table.");
   }
 
   function applyReturnToLobby() {
@@ -2153,12 +1320,12 @@
     switchScreen("lobby-screen");
     document.getElementById("victory-modal").classList.remove("active");
     renderRosterUI();
-    addLog(`<span class="log-badge system">LOBBY</span> Teams returned to waiting room.`, "system");
+    addLog("Back to the lobby.");
   }
 
   function returnToLobby() {
     if (!isHost()) {
-      alert("Only the room host (👑) can return everyone to the lobby.");
+      showToast("Only the host can take everyone back to the lobby.");
       return;
     }
     sendAction({ kind: "RETURN_TO_LOBBY" });
@@ -2206,25 +1373,24 @@
     // Broadcasting is done by the host via broadcastState(); `broadcast` kept for compatibility.
   }
 
+  /* Every word on the board has the same height. Long ones are set narrower, never smaller or broken;
+     only if the stretchy font didn't load does a long word shrink. */
   function autoAdjustCardWords() {
     requestAnimationFrame(() => {
-      const cards = document.querySelectorAll("#board-grid .code-card");
-      cards.forEach(card => {
-        const span = card.querySelector(".card-word");
-        if (!span) return;
-        const maxW = card.clientWidth - 8;
-        const maxH = card.clientHeight - 8;
-        if (maxW <= 0 || maxH <= 0) return;
-
-        // Reset to initial font size based on card dimensions
-        let size = Math.min(18, Math.floor(card.clientHeight * 0.28));
-        span.style.fontSize = size + "px";
-
-        // Iteratively downscale until it fits cleanly inside card without overflow or weird wrapping
-        while (size > 7.5 && (span.scrollWidth > maxW || span.scrollHeight > maxH)) {
-          size -= 0.5;
-          span.style.fontSize = size + "px";
-        }
+      const words = [...document.querySelectorAll("#board-grid .card-word")];
+      if (!words.length) return;
+      const room = words[0].parentElement.clientWidth - 6;
+      if (room <= 0) return;
+      const size = Math.min(34, Math.floor(room * .282 * 2) / 2);
+      const widths = stretch => {
+        words.forEach(w => { w.style.fontSize = size + "px"; w.style.fontStretch = stretch + "%"; });
+        return words.map(w => w.getBoundingClientRect().width);
+      };
+      const wide = widths(100), narrow = widths(50);
+      words.forEach((w, i) => {
+        if (wide[i] <= room) w.style.fontStretch = "100%";
+        else if (narrow[i] <= room) w.style.fontStretch = Math.floor(50 + 50 * (room - narrow[i]) / (wide[i] - narrow[i])) + "%";
+        else w.style.fontSize = Math.floor(size * room / narrow[i] * 10) / 10 + "px";
       });
     });
   }
@@ -2233,35 +1399,51 @@
   window.addEventListener("orientationchange", autoAdjustCardWords);
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(autoAdjustCardWords);
+    if (document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", autoAdjustCardWords);
   }
 
   function renderBoard() {
     const grid = document.getElementById("board-grid");
-    grid.innerHTML = "";
-
-    gameState.cards.forEach(card => {
-      const cardEl = document.createElement("div");
-      const word = card.word;
-      const isMultiWord = word.includes(" ");
-
-      const showType = canSeeCardType(card);
-      cardEl.className = `code-card ${showType ? 'type-' + card.type : ''} ${card.revealed ? 'revealed' : ''}`;
-      cardEl.id = `card-${card.id}`;
-
-      // Assassin icon only (No "RED" or "BLUE" text on cards!)
-      const assassinIcon = (showType && card.type === 'assassin') ? '<span class="assassin-icon">☠️</span>' : '';
-
-      cardEl.innerHTML = `
-        ${assassinIcon}
-        <span class="card-word ${isMultiWord ? 'multi-word' : ''}">${escapeHTML(word)}</span>
-      `;
-
-      cardEl.onclick = () => onCardClicked(card.id);
-      grid.appendChild(cardEl);
-    });
-
+    const key = `${gameState.gameId}/${gameState.cards.length}`;
+    if (grid.dataset.game !== key) {
+      grid.dataset.game = key;
+      grid.innerHTML = "";
+      gameState.cards.forEach(card => {
+        const cardEl = document.createElement("button");
+        cardEl.type = "button";
+        cardEl.id = `card-${card.id}`;
+        cardEl.style.setProperty("--tilt", [-2, 1.4, -1, 2, -1.6, 1][card.id % 6] + "deg");
+        cardEl.onclick = () => onCardClicked(card.id);
+        paintCard(cardEl, card);
+        grid.appendChild(cardEl);
+      });
+    } else {
+      gameState.cards.forEach(card => paintCard(document.getElementById(`card-${card.id}`), card));
+    }
     updateRoleView();
+    updateRoleBadge();
     autoAdjustCardWords();
+  }
+
+  const TYPE_WORDS = { red: "red", blue: "blue", neutral: "nobody’s", assassin: "the assassin" };
+
+  // A card on the table: just its word, plus its mark if this player may know it, plus a cover once it's guessed
+  function paintCard(cardEl, card) {
+    if (!cardEl) return;
+    const showType = canSeeCardType(card);
+    const look = [card.word, showType ? card.type : "", card.revealed ? "revealed" : ""].join("/");
+    const before = cardEl.dataset.look;
+    if (before === look) return;
+    cardEl.dataset.look = look;
+    // A covered card always has its mark. In the key, no mark means nobody's card.
+    const markHtml = showType && (card.revealed || card.type !== "neutral") ? mark(card.type) : "";
+    const justCovered = before && card.revealed && !before.endsWith("/revealed");
+    cardEl.className = `code-card ${showType ? "type-" + card.type : ""} ${card.revealed ? "revealed" : ""} ${justCovered ? "drop" : ""} ${card.word.includes(" ") ? "two" : ""} ${markHtml ? "marked" : ""}`;
+    cardEl.setAttribute("aria-label", card.word + (showType ? `, ${TYPE_WORDS[card.type]}` : "") + (card.revealed ? ", covered" : ""));
+    if (!before) cardEl.innerHTML = `<span class="card-word">${card.word.split(" ").map(w => `<span>${escapeHTML(w)}</span>`).join("")}</span>`;
+    const old = cardEl.querySelector(".mark");
+    if (old) old.remove();
+    cardEl.insertAdjacentHTML("beforeend", markHtml);
   }
 
   function canSeeCardType(card) {
@@ -2285,97 +1467,39 @@
     const turnBadge = document.getElementById("turn-badge");
     const clueDisplay = document.getElementById("current-clue-display");
     const currentTeam = gameState.currentTurn;
-    const isRed = currentTeam === "red";
-    const teamLabel = isRed ? "RED" : "BLUE";
-    const teamIcon = isRed ? "🔴" : "🔵";
+    const team = teamName(currentTeam);
 
     // Team players lookup from room roster
     const players = Object.values(roomRoster);
     const teamPlayers = players.filter(p => p.team === currentTeam);
     const spymaster = teamPlayers.find(p => p.role === "spymaster");
     const operatives = teamPlayers.filter(p => p.role === "operative");
+    const isMeOperative = operatives.some(p => p.id === clientId);
 
-    turnBadge.className = `turn-badge ${currentTeam}-turn`;
+    setText(turnBadge, gameState.winner ? "Game over" : `${team}’s turn`);
 
     if (gameState.winner) {
-      turnBadge.innerText = `🏆 ${gameState.winner.toUpperCase()} TEAM WINS!`;
-      clueDisplay.innerHTML = `
-        <div class="action-needed-prompt" style="color: #FFD60A;">
-          <span class="pulse-icon">🎉</span>
-          <strong>${gameState.winner.toUpperCase()} TEAM</strong> won the mission!
-        </div>
-      `;
+      setHtml(clueDisplay, "");   // the result is shown in its place
     } else if (!gameState.currentClue) {
-      // ----------------------------------------------------------------------
-      // PHASE 1: Waiting for Spymaster Clue
-      // ----------------------------------------------------------------------
-      if (spymaster) {
-        const isMeSpymaster = spymaster.id === clientId;
-        if (isMeSpymaster) {
-          turnBadge.innerText = `${teamIcon} ${teamLabel} • YOUR CLUE!`;
-          clueDisplay.innerHTML = `
-            <div class="action-needed-prompt">
-              <span class="pulse-icon">🎯</span>
-              <span class="active-player-name ${currentTeam} is-you">${escapeHTML(spymaster.name)} (YOU)</span>, it's your turn to submit a clue below!
-            </div>
-          `;
-        } else {
-          turnBadge.innerText = `${teamIcon} ${teamLabel} • ${spymaster.name}'s Clue`;
-          clueDisplay.innerHTML = `
-            <div class="action-needed-prompt">
-              <span class="pulse-icon">⏳</span>
-              Waiting for Spymaster <span class="active-player-name ${currentTeam}">${escapeHTML(spymaster.name)}</span> to give a clue...
-            </div>
-          `;
-        }
-      } else {
-        turnBadge.innerText = `${teamIcon} ${teamLabel} Team's Turn`;
-        clueDisplay.innerHTML = `
-          <div class="action-needed-prompt">
-            <span class="pulse-icon">⏳</span>
-            Waiting for a <span class="active-player-name ${currentTeam}">${teamLabel} Spymaster</span> to join...
-          </div>
-        `;
-      }
+      // Waiting for a clue (the spymaster whose turn it is sees the clue form here)
+      if (spymaster && spymaster.id === clientId) setHtml(clueDisplay, "");
+      else if (spymaster) setHtml(clueDisplay, `
+        <p class="status-line">Waiting for ${escapeHTML(spymaster.name)}’s clue…</p>
+        ${isMeOperative ? '<p class="status-sub">Then it’s your turn to guess.</p>' : ""}`);
+      else setHtml(clueDisplay, `
+        <p class="status-line">${team} has no spymaster right now.</p>
+        <p class="status-sub">Waiting for them to come back…</p>`);
     } else {
-      // ----------------------------------------------------------------------
-      // PHASE 2: Clue is Active, Operatives Guessing
-      // ----------------------------------------------------------------------
-      const isMeOperative = operatives.some(p => p.id === clientId);
-
-      let opsHtml = "";
-      if (operatives.length > 0) {
-        opsHtml = operatives.map(p => {
-          const isMe = p.id === clientId;
-          return `<span class="active-player-name ${currentTeam}${isMe ? ' is-you' : ''}">${escapeHTML(p.name)}${isMe ? ' (YOU)' : ''}</span>`;
-        }).join(" ");
-      } else {
-        opsHtml = `<span class="active-player-name ${currentTeam}">${teamLabel} Operative</span>`;
-      }
-
-      if (isMeOperative) {
-        turnBadge.innerText = `${teamIcon} ${teamLabel} • YOUR TURN TO GUESS!`;
-      } else {
-        const opNameShort = operatives.length === 1 ? operatives[0].name : `${teamLabel} Operatives`;
-        turnBadge.innerText = `${teamIcon} ${teamLabel} • ${opNameShort} Guessing`;
-      }
-
-      const promptHtml = isMeOperative
-        ? `👉 ${opsHtml}, tap a card on the board to guess!`
-        : `🕵️ Waiting for guess from: ${opsHtml}`;
-
-      clueDisplay.innerHTML = `
-        <div class="hud-clue-card ${currentTeam}">
-          <span class="hud-team-tag">${teamIcon} ${teamLabel} CLUE:</span>
-          <span class="hud-clue-word">"${escapeHTML(gameState.currentClue.word)}"</span>
-          <span class="hud-clue-count">(${escapeHTML(gameState.currentClue.number)} Cards)</span>
-          <span class="hud-guesses-left">• ${gameState.guessesLeft === null ? 'unlimited guesses' : `${gameState.guessesLeft} guess${gameState.guessesLeft === 1 ? '' : 'es'} left`}</span>
-        </div>
-        <div class="action-needed-prompt" style="${isMeOperative ? 'color: #30d158;' : ''}">
-          <span class="pulse-icon">${isMeOperative ? '👉' : '🕵️'}</span>
-          ${promptHtml}
-        </div>
-      `;
+      // A clue is out: that team is guessing
+      const word = String(gameState.currentClue.word);
+      const left = gameState.guessesLeft === null ? "No limit on guesses." : `${gameState.guessesLeft} guess${gameState.guessesLeft === 1 ? "" : "es"} left.`;
+      const who = isMeOperative ? "Tap a card."
+        : operatives.length === 1 ? `${escapeHTML(operatives[0].name)} is guessing.`
+        : operatives.length ? `${team}’s guessers are choosing.`
+        : `${team} has nobody to guess right now.`;
+      setHtml(clueDisplay, `
+        <p class="clue" style="--n: ${Math.max(6, word.length)}"><span translate="no">${escapeHTML(word)}</span><span class="clue-num"><span class="vh">for </span>${escapeHTML(gameState.currentClue.number)}</span></p>
+        <p class="status-sub">${who} ${left}</p>`);
     }
 
     // A Spymaster can only give a clue if:
@@ -2403,8 +1527,16 @@
         gameState.currentClue &&
         !gameState.winner
       );
-      endTurnBtn.style.display = isMyTurnToGuess ? "inline-block" : "none";
+      endTurnBtn.style.display = isMyTurnToGuess ? "" : "none";
+      document.getElementById("board-grid").classList.toggle("can-guess", !!isMyTurnToGuess);
     }
+
+    // Only the host can deal again or go back; after a game the others see who they are waiting for
+    const host = roomRoster[hostId];
+    document.getElementById("host-actions").style.display = isHost() ? "" : "none";
+    document.getElementById("new-cards-btn").className = gameState.winner ? "btn-primary" : "btn-secondary";
+    setText(document.getElementById("after-game-msg"), isHost() ? "" : `Waiting for ${host ? host.name : "the host"} to deal new cards…`);
+    paintPage();
   }
 
   function updateRoleView() {
@@ -2415,6 +1547,18 @@
     }
   }
 
+  // The page is the color of the team whose turn it is (or that won). Before the game it is split between them.
+  function paintPage() {
+    const screen = ["landing", "lobby", "game"].find(n => document.getElementById(`${n}-screen`).classList.contains("active"));
+    const team = screen === "game" ? (gameState.winner || gameState.currentTurn) : null;
+    const on = {
+      "split-box": screen === "landing", "split-teams": screen === "lobby",
+      "turn-red": team === "red", "turn-blue": team === "blue", "is-over": screen === "game" && !!gameState.winner
+    };
+    Object.keys(on).forEach(c => document.body.classList.toggle(c, on[c]));
+    document.querySelector('meta[name="theme-color"]').content = team === "blue" ? "#1c4a97" : "#b92a26";
+  }
+
   /* ==========================================================================
      8. TURNS, GUESSES & WINNER LOGIC
      ========================================================================== */
@@ -2423,15 +1567,15 @@
     if (!card || card.revealed || gameState.winner) return;
 
     if (myRole === "spymaster") {
-      addLog("<span class='log-badge system'>WARNING</span> Spymasters cannot tap cards! Only Operatives guess.", "system");
+      showToast("Spymasters don’t guess. Your team taps the cards.");
       return;
     }
     if (myTeam !== gameState.currentTurn) {
-      addLog("<span class='log-badge system'>WAIT</span> It is not your team's turn to guess.", "system");
+      showToast(myRole === "operative" ? `It’s ${gameState.currentTurn}’s turn.` : "You’re watching this one.");
       return;
     }
     if (!gameState.currentClue) {
-      addLog("<span class='log-badge system'>WAIT</span> Wait for your Spymaster to give a clue before guessing!", "system");
+      showToast("Wait for your spymaster’s clue.");
       return;
     }
 
@@ -2444,82 +1588,58 @@
     if (!card || card.revealed || gameState.winner) return;
 
     card.revealed = true;
-    const cardEl = document.getElementById(`card-${cardId}`);
-    if (cardEl) {
-      cardEl.classList.add("revealed", `type-${card.type}`);
-      if (card.type === "assassin" && !cardEl.querySelector(".assassin-icon")) {
-        cardEl.insertAdjacentHTML("afterbegin", '<span class="assassin-icon">☠️</span>');
-      }
-    }
+    paintCard(document.getElementById(`card-${cardId}`), card);
 
     const currentTurn = gameState.currentTurn;
+    const picked = `${mark(currentTurn)}<strong>${escapeHTML(guesserName || "Someone")}</strong> picked <span class="mini type-${card.type}">${escapeHTML(card.word)}</span>.`;
 
     if (card.type === currentTurn) {
       playSuccessTone();
       if (currentTurn === "red") gameState.redLeft = Math.max(0, gameState.redLeft - 1);
       else gameState.blueLeft = Math.max(0, gameState.blueLeft - 1);
 
-      const teamBadge = currentTurn === "red" ? '<span class="log-badge red">🔴 RED GUESS</span>' : '<span class="log-badge blue">🔵 BLUE GUESS</span>';
-      addLog(`
-        ${teamBadge}
-        <span><strong class="active-player-name ${currentTurn}">${escapeHTML(guesserName || 'Operative')}</strong> picked <strong style="color: #fff; font-size: 0.95rem;">"${escapeHTML(card.word)}"</strong></span>
-        <span style="color: #32D74B; font-weight: 800;">✓ Correct Agent!</span>
-      `, currentTurn);
+      addLog(`${picked} It’s one of theirs.`, currentTurn);
 
       if (gameState.redLeft === 0) {
-        handleGameOver("red", "Red Team successfully located all their secret agents!");
+        handleGameOver("red", "They found all their cards.");
         return;
       }
       if (gameState.blueLeft === 0) {
-        handleGameOver("blue", "Blue Team successfully located all their secret agents!");
+        handleGameOver("blue", "They found all their cards.");
         return;
       }
 
       if (typeof gameState.guessesLeft === 'number') {
         gameState.guessesLeft--;
         if (gameState.guessesLeft <= 0) {
-          addLog(`<span class="log-badge system">PASS</span> ${currentTurn === 'red' ? 'Red' : 'Blue'} Team used all allowed guesses.`, currentTurn);
+          addLog(`${mark(currentTurn)}${teamName(currentTurn)} used all their guesses.`, currentTurn);
           switchTurn();
         }
       }
     } else if (card.type === "assassin") {
       playAssassinTone();
       const winningTeam = currentTurn === "red" ? "blue" : "red";
-      addLog(`
-        <span class="log-badge assassin">☠️ ASSASSIN</span>
-        <span><strong class="active-player-name ${currentTurn}">${escapeHTML(guesserName || 'Operative')}</strong> touched the ASSASSIN (<strong style="color: #FF453A;">"${escapeHTML(card.word)}"</strong>)!</span>
-        <span style="color: #FF453A; font-weight: 800;">Instant Defeat!</span>
-      `, "assassin");
-      handleGameOver(winningTeam, `${currentTurn === 'red' ? 'Red' : 'Blue'} Team touched the Assassin! Instant loss!`);
+      addLog(`${picked} That’s the assassin.`, currentTurn);
+      handleGameOver(winningTeam, `${teamName(currentTurn)} picked the assassin.`);
       return;
     } else if (card.type === "neutral") {
       playNeutralTone();
-      const teamBadge = currentTurn === "red" ? '<span class="log-badge red">🔴 RED GUESS</span>' : '<span class="log-badge blue">🔵 BLUE GUESS</span>';
-      addLog(`
-        ${teamBadge}
-        <span><strong class="active-player-name ${currentTurn}">${escapeHTML(guesserName || 'Operative')}</strong> picked <strong style="color: #fff;">"${escapeHTML(card.word)}"</strong></span>
-        <span style="color: #C7B299; font-weight: 700;">⚪ Neutral Bystander! Turn ended.</span>
-      `, "neutral");
+      addLog(`${picked} It’s nobody’s, so the turn ends.`, currentTurn);
       switchTurn();
     } else {
       playNeutralTone();
       const otherTeam = currentTurn === "red" ? "blue" : "red";
-      const teamBadge = currentTurn === "red" ? '<span class="log-badge red">🔴 RED GUESS</span>' : '<span class="log-badge blue">🔵 BLUE GUESS</span>';
       if (otherTeam === "red") gameState.redLeft = Math.max(0, gameState.redLeft - 1);
       else gameState.blueLeft = Math.max(0, gameState.blueLeft - 1);
 
-      addLog(`
-        ${teamBadge}
-        <span><strong class="active-player-name ${currentTurn}">${escapeHTML(guesserName || 'Operative')}</strong> picked <strong style="color: #fff;">"${escapeHTML(card.word)}"</strong></span>
-        <span style="color: #FF453A; font-weight: 700;">— ${otherTeam.toUpperCase()} Agent! Turn ended.</span>
-      `, otherTeam);
+      addLog(`${picked} It’s ${otherTeam}’s, so the turn ends.`, currentTurn);
 
       if (gameState.redLeft === 0) {
-        handleGameOver("red", "Red Team won because the opponent revealed their final agent!");
+        handleGameOver("red", "Blue found red’s last card for them.");
         return;
       }
       if (gameState.blueLeft === 0) {
-        handleGameOver("blue", "Blue Team won because the opponent revealed their final agent!");
+        handleGameOver("blue", "Red found blue’s last card for them.");
         return;
       }
 
@@ -2532,19 +1652,19 @@
   function submitClue() {
     // Check if it's my team's turn
     if (myTeam !== gameState.currentTurn) {
-      alert(`It is ${gameState.currentTurn.toUpperCase()} Team's turn right now!`);
+      showToast(`It’s ${gameState.currentTurn}’s turn.`);
       return;
     }
 
     // Check if clue is already active
     if (gameState.currentClue) {
-      alert("A clue has already been submitted for this turn! Operatives must guess or pass.");
+      showToast("You already gave a clue this turn.");
       return;
     }
 
     // Check if this same team gave the last clue (cannot make clues in a row!)
     if (gameState.lastClueTeam === gameState.currentTurn) {
-      alert(`The other team's Spymaster must take their turn before you can give another clue!`);
+      showToast("The other team goes first now.");
       return;
     }
 
@@ -2554,11 +1674,12 @@
     const num = numSelect.value;
 
     if (!word) {
-      alert("Please enter a one-word clue.");
+      showToast("Type a one-word clue first.");
+      wordInput.focus();
       return;
     }
     if (word.includes(" ")) {
-      alert("Clues must be exactly ONE word!");
+      showToast("A clue is one word, without spaces.");
       return;
     }
 
@@ -2577,28 +1698,22 @@
     const n = parseInt(clue.number, 10);
     gameState.guessesLeft = (clue.number === "∞" || clue.number === "unlimited" || n === 0 || isNaN(n)) ? null : n + 1;
 
-    const teamBadge = team === 'red' ? '<span class="log-badge red">🔴 RED CLUE</span>' : '<span class="log-badge blue">🔵 BLUE CLUE</span>';
-    addLog(`
-      ${teamBadge}
-      <span class="log-clue-highlight">"${escapeHTML(clue.word)}"</span>
-      <span class="log-clue-count">(${escapeHTML(clue.number)} cards)</span>
-      <span style="color: #a1a1a6; font-size: 0.82rem;">from <strong class="active-player-name ${team}">${escapeHTML(spymasterName || 'Spymaster')}</strong></span>
-    `, team);
+    addLog(`${mark(team)}<strong>${escapeHTML(spymasterName || "The spymaster")}</strong> gave the clue <strong>${escapeHTML(clue.word)}, ${escapeHTML(clue.number)}</strong>.`, team);
 
     renderHUD();
   }
 
   function handleEndTurnClick() {
     if (myRole === "spymaster") {
-      addLog("<span class='log-badge system'>WAIT</span> Spymasters cannot pass! Only Operatives make guesses.", "system");
+      showToast("Only guessers can end the turn.");
       return;
     }
     if (gameState.currentTurn !== myTeam) {
-      addLog("<span class='log-badge system'>WAIT</span> You can only pass when it is your team's turn.", "system");
+      showToast(`It’s ${gameState.currentTurn}’s turn.`);
       return;
     }
     if (!gameState.currentClue) {
-      addLog("<span class='log-badge system'>WAIT</span> Wait for your Spymaster to give a clue first.", "system");
+      showToast("Wait for your spymaster’s clue.");
       return;
     }
     sendAction({ kind: "END_TURN", team: gameState.currentTurn });
@@ -2607,11 +1722,7 @@
   function executeEndTurn(team, pName) {
     // Idempotent: only pass if it is still that team's turn
     if (gameState.currentTurn !== team || gameState.winner) return;
-    const teamBadge = team === 'red' ? '<span class="log-badge red">🔴 RED PASS</span>' : '<span class="log-badge blue">🔵 BLUE PASS</span>';
-    addLog(`
-      ${teamBadge}
-      <span><strong class="active-player-name ${team}">${escapeHTML(pName || 'Team')}</strong> passed their guessing turn.</span>
-    `, team);
+    addLog(`${mark(team)}<strong>${escapeHTML(pName || "Someone")}</strong> ended ${team}’s turn.`, team);
     switchTurn();
   }
 
@@ -2620,17 +1731,6 @@
     gameState.currentTurn = nextTurn;
     gameState.currentClue = null;
     gameState.guessesLeft = 0;
-
-    const nextTeamBadge = nextTurn === "red" ? '<span class="log-badge red">🔴 RED TURN</span>' : '<span class="log-badge blue">🔵 BLUE TURN</span>';
-    const nextSpy = Object.values(roomRoster).find(p => p.team === nextTurn && p.role === "spymaster");
-    const nextSpyHtml = nextSpy
-      ? `Waiting for <strong class="active-player-name ${nextTurn}">${escapeHTML(nextSpy.name)}</strong> to give a clue!`
-      : `Now <strong>${nextTurn === 'red' ? 'Red' : 'Blue'} Team</strong>'s turn!`;
-
-    addLog(`
-      ${nextTeamBadge}
-      <span>Turn ended. ${nextSpyHtml}</span>
-    `, nextTurn);
 
     renderHUD();
   }
@@ -2646,21 +1746,20 @@
 
   function showVictoryModal(winnerTeam, reason) {
     playVictoryFanfare();
-    fireConfetti();
+    window.CONFETTI_COLORS = ["#ffffff", "#f3e6c8", "#ffd84d", winnerTeam === "red" ? "#ff8a73" : "#7fb2ff"];
+    launchConfetti();
 
-    const winnerText = document.getElementById("victory-winner-text");
-    winnerText.innerText = `${winnerTeam.toUpperCase()} TEAM WINS!`;
-    winnerText.style.color = winnerTeam === "red" ? "var(--red-team)" : "var(--blue-team)";
+    document.getElementById("victory-winner-text").innerText = `${teamName(winnerTeam)} wins!`;
     document.getElementById("victory-reason-text").innerText = reason;
     document.getElementById("victory-modal").classList.add("active");
   }
 
   function promptNewGame() {
     if (!isHost()) {
-      alert("Only the room host (👑) can reshuffle the cards.");
+      showToast("Only the host can deal new cards.");
       return;
     }
-    if (confirm("Start a new Codenames mission with 25 fresh cards?")) {
+    if (confirm("Deal 25 new cards and start over?")) {
       sendAction({ kind: "NEW_GAME" });
     }
   }
@@ -2672,7 +1771,8 @@
     document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
     const target = document.getElementById(screenId);
     if (target) target.classList.add("active");
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo(0, 0);
+    paintPage();
   }
 
   function createRoom() {
@@ -2680,7 +1780,7 @@
     const nameInput = document.getElementById("player-name-input");
     let nameVal = nameInput ? nameInput.value.trim() : "";
     if (!nameVal) {
-      nameVal = "Agent " + Math.floor(100 + Math.random() * 900);
+      nameVal = "Player " + Math.floor(100 + Math.random() * 900);
       if (nameInput) nameInput.value = nameVal;
     }
     playerName = nameVal;
@@ -2696,7 +1796,7 @@
     const lobbyDisplay = document.getElementById("lobby-room-code-display");
     if (lobbyDisplay) lobbyDisplay.innerText = currentRoom;
     const hudDisplay = document.getElementById("hud-room-code-text");
-    if (hudDisplay) hudDisplay.innerText = `ROOM: ${currentRoom}`;
+    if (hudDisplay) hudDisplay.innerText = currentRoom;
 
     // Creator is the host (game-state authority)
     hostId = clientId;
@@ -2721,7 +1821,7 @@
     const nameInput = document.getElementById("player-name-input");
     let nameVal = nameInput ? nameInput.value.trim() : "";
     if (!nameVal) {
-      nameVal = "Agent " + Math.floor(100 + Math.random() * 900);
+      nameVal = "Player " + Math.floor(100 + Math.random() * 900);
       if (nameInput) nameInput.value = nameVal;
     }
     playerName = nameVal;
@@ -2730,7 +1830,7 @@
     const codeInput = document.getElementById("room-code-input");
     const code = codeInput ? codeInput.value.trim().toUpperCase() : "";
     if (!code) {
-      alert("Please enter a room code.");
+      showToast("Type the room code first.");
       if (codeInput) codeInput.focus();
       return;
     }
@@ -2742,7 +1842,7 @@
     const lobbyDisplay = document.getElementById("lobby-room-code-display");
     if (lobbyDisplay) lobbyDisplay.innerText = currentRoom;
     const hudDisplay = document.getElementById("hud-room-code-text");
-    if (hudDisplay) hudDisplay.innerText = `ROOM: ${currentRoom}`;
+    if (hudDisplay) hudDisplay.innerText = currentRoom;
 
     if (code !== currentRoomBeforeJoin) {
       hostId = null;
@@ -2773,7 +1873,7 @@
     const url = `${window.location.origin}${window.location.pathname}?room=${currentRoom}`;
     if (navigator.clipboard) {
       navigator.clipboard.writeText(url).then(() => {
-        alert(`Room link copied! Send it to your friends: ${url}`);
+        showToast("Invite link copied. Send it to your friends.");
       }).catch(() => {
         prompt("Copy this invite link:", url);
       });
@@ -2809,11 +1909,15 @@
       const formattedCode = roomParam.trim().toUpperCase();
       if (codeInput) codeInput.value = formattedCode;
 
-      // Update subtitle to inform the player they were invited to this room
-      const subtitle = document.querySelector("#landing-screen .lobby-subtitle");
+      // Came by an invite link: joining is the main thing to do
+      const subtitle = document.querySelector("#landing-screen .subtitle");
       if (subtitle) {
-        subtitle.innerHTML = `You've been invited to join room <strong style="color: #FFD60A; font-size: 1.15rem; letter-spacing: 0.05em;">${escapeHTML(formattedCode)}</strong>!<br>Enter your spy codename below to join the mission.`;
+        subtitle.innerHTML = `Your friends are waiting in room <strong translate="no">${escapeHTML(formattedCode)}</strong>. Type your name to join them.`;
       }
+      document.getElementById("entry-form").classList.add("invited");
+      document.getElementById("or-text").innerText = "or start your own";
+      document.getElementById("join-btn").className = "btn-primary";
+      document.getElementById("create-btn").className = "btn-secondary create";
 
       // Pre-focus the name input so they can type immediately
       if (nameInput) {
@@ -2846,58 +1950,6 @@
     });
   });
 
-  /* ==========================================================================
-     10. CELEBRATORY CANVAS CONFETTI
-     ========================================================================== */
-  function fireConfetti() {
-    const canvas = document.getElementById("confetti-canvas");
-    const ctx = canvas.getContext("2d");
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
-
-    const particles = [];
-    const colors = ["#FF3B30", "#0A84FF", "#FFD60A", "#32D74B", "#ffffff"];
-
-    for (let i = 0; i < 140; i++) {
-      particles.push({
-        x: canvas.width / 2,
-        y: canvas.height / 2,
-        vx: (Math.random() - 0.5) * 18,
-        vy: (Math.random() - 0.5) * 18 - 6,
-        size: Math.random() * 8 + 4,
-        color: colors[Math.floor(Math.random() * colors.length)],
-        rotation: Math.random() * 360,
-        rSpeed: (Math.random() - 0.5) * 12,
-        life: 150
-      });
-    }
-
-    function render() {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      let alive = false;
-      particles.forEach(p => {
-        if (p.life > 0) {
-          alive = true;
-          p.x += p.vx;
-          p.y += p.vy;
-          p.vy += 0.22;
-          p.rotation += p.rSpeed;
-          p.life--;
-
-          ctx.save();
-          ctx.translate(p.x, p.y);
-          ctx.rotate((p.rotation * Math.PI) / 180);
-          ctx.fillStyle = p.color;
-          ctx.globalAlpha = p.life / 150;
-          ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
-          ctx.restore();
-        }
-      });
-      if (alive) requestAnimationFrame(render);
-      else ctx.clearRect(0, 0, canvas.width, canvas.height);
-    }
-    requestAnimationFrame(render);
-  }
 </script>
 </body>
 </html>

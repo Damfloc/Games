@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Battleships - Real-Time Naval Grid Game for 2-6 Players</title>
 <meta name="description" content="Play Battleships online with friends! Hide your fleet on a 10x10 grid and hunt down rival ships in free-for-all or Red vs Blue team rooms for 2 to 6 players.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="manifest" href="site.webmanifest">
-<meta name="theme-color" content="#0f1015">
+<meta name="theme-color" content="#12315a">
 
 <!-- Open Graph / Social Previews -->
 <meta property="og:type" content="website">
@@ -23,487 +23,452 @@
 
 <!-- iOS Mobile Web App -->
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Battleships">
 
 <!-- Paho MQTT for Serverless Real-Time WebSockets on GitHub Pages -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
 
-<!-- Shared Design System -->
-<link rel="stylesheet" href="css/common.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Gabarito:wght@400..800&display=swap">
+<link rel="stylesheet" href="css/box.css">
 
 <!-- Shared Modular Libraries -->
 <script src="js/shared/ui.js"></script>
 <script src="js/shared/audio.js"></script>
 <script src="js/shared/network.js"></script>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
-
+  /* Battleships: the navy box from the home page, opened. Everything is the plastic peg game: boards with holes,
+     white pegs for misses, red pegs for hits. A dark board is somebody else's water, a white board is yours. */
   :root {
-    --bg-dark: #0f1015;
-    --card-bg: #181a22;
-    --card-border: rgba(255, 255, 255, 0.08);
-    --red-team: #FF3B30;
-    --red-team-dim: rgba(255, 59, 48, 0.16);
-    --blue-team: #0A84FF;
-    --blue-team-dim: rgba(10, 132, 255, 0.16);
-    --sea: #10253a;
-    --sea-hi: #17344f;
-    --ship: #9aa7ba;
-    --cyan: #00f2fe;
-    --gold: #FFD60A;
-    --green: #30d158;
-  }
+    --lid: #12315a;
+    --print: #e9f1f8;
+    --print-soft: #b9cbe0;
+    --card: #f2f6fa;
+    --ink: #12315a;
+    --ink-soft: #4a617c;
+    --base: #7c93ab;
+    --accent: #ffd23f;
+    --on-accent: #0f2748;
+    --lettering: "Black Ops One";
 
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    background: var(--bg-dark);
-    color: #f5f5f7;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
+    --water: #2d6ca6;
+    --deep: #0a1e3a;
+    --red: #e5483b;
+    --red-dark: #c8372b;
+    --hull: #d5e0ea;           /* ships, seen from above */
+    --deck: #a9bccd;
+    --hole: #12315a;
+    --flag-red: #ff7a6c;
+    --flag-blue: #7fc0ff;
+  }
+  .panel, .ours { --flag-red: #c8372b; --flag-blue: #2467a8; }
+
+  html, body { overflow-anchor: none; }
+  .nav-room:disabled { cursor: default; }
+  .btn-row { display: flex; gap: 10px; }
+  .btn-row > * { flex: 1 1 0; min-width: 0; padding-inline: 10px; }
+  .flag { flex: none; width: .95em; height: 1.05em; vertical-align: -.14em; }
+  .flag.red { color: var(--flag-red); }
+  .flag.blue { color: var(--flag-blue); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  /* ---------- Pegs ---------- */
+  .peg { flex: none; display: inline-block; width: 1.05em; height: 1.05em; border-radius: 50%; vertical-align: -.16em; border: .3em solid transparent; background: var(--deep) content-box; }
+  .peg.in { border: 0; background: #fff; }
+  .peg.hit { border: .32em solid var(--red); background: #ffd9d3; }
+
+  /* ---------- Opening screen: the sea is one big peg board ---------- */
+  #landing-screen.active { display: flex; flex-direction: column; min-height: calc(100vh - 56px); min-height: calc(100dvh - 56px); padding-bottom: 0; }
+  #landing-screen .title { font-size: clamp(2.2rem, 12.9vw, 5.6rem); }
+  .hero { align-self: center; display: block; width: min(86%, 400px); margin: 14px 0 -17px; }
+  .sea {
     position: relative;
-    overflow-x: hidden;
+    flex: 1;
+    margin-inline: calc(50% - 50vw);
+    padding: 82px 16px max(48px, env(safe-area-inset-bottom));
   }
+  .sea, .result-art::after { background: radial-gradient(circle, #1b4b7c 5px, transparent 5.6px) center 5px / 36px 36px var(--water); }
+  .sea::before, .result-art::before {
+    content: "";
+    position: absolute;
+    inset: -13px 0 auto;
+    height: 14px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 14'%3E%3Cpath d='M0 7q15-14 30 0t30 0v7H0z' fill='%232d6ca6'/%3E%3C/svg%3E") center / 60px 14px repeat-x;
+  }
+  .sea .panel { position: relative; max-width: 560px; margin: 0 auto; }
+  .sea i { position: absolute; left: calc(50% + var(--x) * 36px - 12px); top: calc(11px + var(--y) * 36px); width: 24px; height: 24px; border-radius: 50%; background: #fff; }
+  .sea i.r { border: 7px solid var(--red); background: #ffd9d3; }
 
-  /* Top Navigation Strip */
-  .top-navbar {
-    width: 100%;
-    max-width: 1100px;
-    height: 56px;
+  /* ---------- Room ---------- */
+  .seats { margin: 12px 0 24px; padding: 4px 16px; list-style: none; background: var(--water); border-radius: 6px 6px 3px 3px; box-shadow: 0 8px 0 var(--deep); }
+  .seats li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; min-height: 46px; padding: 8px 0; font-weight: 700; line-height: 1.2; }
+  .seats li + li { border-top: 2px solid #245a8e; }
+  .seats .peg { font-size: 1.35rem; }
+  .seats .n { max-width: calc(100% - 36px); overflow-wrap: anywhere; }
+  .seats .t { margin-left: auto; font-weight: 500; color: #fff; }
+  .seats .flag { --flag-red: #ffb3a9; --flag-blue: #a9dbff; }
+  .seats .open { color: #e9f1f8; font-weight: 500; }
+  .room-code-val { font-size: clamp(2rem, 11vw, 3.8rem); }
+  .pill-option.selected { --flag-red: #c8372b; --flag-blue: #2467a8; }
+  #lobby-me { margin-bottom: 18px; }
+  #lobby-me .pill-group { margin-bottom: 14px; }
+  .panel .pill-group:last-child { margin-bottom: 0; }
+  .settings h2 { margin-bottom: 14px; }
+  #lobby-settings { margin-bottom: 30px; }
+  #lobby-actions { display: grid; gap: 12px; text-align: center; }
+  #lobby-actions .btn-text { justify-self: center; }
+
+  #battle-screen, #place-screen { padding-top: 0; }
+
+  /* ---------- Whose turn it is. Stays in view, and keeps its height so nothing below it moves ---------- */
+  .banner {
+    position: sticky;
+    top: calc(56px + env(safe-area-inset-top));
+    z-index: 150;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0 12px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    background: rgba(10, 11, 16, 0.85);
-    backdrop-filter: blur(12px);
-    position: sticky;
-    top: 0;
-    z-index: 200;
+    gap: 12px;
+    min-height: 76px;
+    margin: 0 -16px 10px;
+    padding: 4px 16px;
+    background: var(--lid);
   }
-  .nav-brand {
-    display: flex; align-items: center; gap: 8px;
-    font-weight: 800; font-size: 1.1rem; letter-spacing: -0.02em;
-    color: #fff; text-decoration: none;
-  }
-  .nav-controls { display: flex; align-items: center; gap: 8px; }
-  .nav-pill-btn {
-    padding: 6px 12px; font-size: 0.8rem; font-weight: 600; border-radius: 999px;
-    background: rgba(255, 255, 255, 0.08); color: #a1a1a6;
-    border: 1px solid rgba(255, 255, 255, 0.12); cursor: pointer; text-decoration: none;
-    display: inline-flex; align-items: center; gap: 5px; transition: all 0.2s;
-  }
-  .nav-pill-btn:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
-  .network-status-dot {
-    width: 8px; height: 8px; border-radius: 50%; display: inline-block;
-    background: #32d74b; box-shadow: 0 0 8px #32d74b;
-  }
-  .network-status-dot.disconnected { background: #ff453a; box-shadow: 0 0 8px #ff453a; }
+  .banner > div { min-width: 0; }
+  .banner h1 { font-size: 1.3rem; line-height: 1.1; }
+  .banner p { line-height: 1.2; color: var(--print-soft); }
+  .banner.mine { color: var(--on-accent); background: var(--accent); }
+  .banner.mine h1 { font: 400 1.6rem/1.1 var(--lettering), Gabarito, sans-serif; letter-spacing: 0; }
+  .banner.mine p { color: inherit; }
+  .banner.pop h1 { animation: pop .35s cubic-bezier(.3, 1.6, .5, 1); transform-origin: 0 50%; }
+  @keyframes pop { from { transform: scale(.7); } }
+  .timer { flex: none; font-size: 1.75rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
 
-  /* Screens */
-  .screen {
-    display: none; flex-direction: column; align-items: center;
-    width: 100%; max-width: 1080px; padding: 10px 16px 40px;
-    animation: fadeIn 0.2s ease-out;
-  }
-  .screen.active { display: flex; }
-  @media (max-width: 600px) { .screen { padding: 6px 8px 24px; } }
-  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  /* ---------- Who to look at ---------- */
+  .tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+  .tab { grid-column: span 2; min-width: 0; min-height: 50px; padding: 4px 8px; text-align: left; line-height: 1.2; background: none; border: 2px solid var(--base); border-radius: 6px; }
+  .tabs.two .tab, .tabs.five .tab:nth-child(n+4) { grid-column: span 3; }
+  .tab .tn { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+  .tab .ts { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9375rem; color: var(--print-soft); }
+  .tab.sel { background: var(--deep); border-color: var(--print); }
+  .tab.ally.sel { color: var(--ink); background: var(--card); --flag-red: #c8372b; --flag-blue: #2467a8; }
+  .tab.ally.sel .ts { color: var(--ink-soft); }
+  .tab.turn { box-shadow: inset 0 4px 0 var(--accent); }
+  .tab.out .tn { text-decoration: line-through; text-decoration-thickness: 2px; }
+  @media (hover: hover) { .tab:hover { border-color: var(--print); } }
 
-  /* Landing */
-  .lobby-card {
-    background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 24px;
-    padding: 36px 28px; max-width: 480px; width: 100%; text-align: center;
-    box-shadow: 0 20px 48px rgba(0,0,0,0.5); margin-top: 20px;
+  /* ---------- Boards. Dark plastic: their water. White plastic: yours (and your team's) ---------- */
+  .board {
+    --frame: var(--deep);
+    --label: #d6e3f0;
+    --sea: #235888;
+    --line: #1b4871;
+    margin: 0 -16px;
+    padding: 0 4px 4px 0;
+    color: var(--print);
+    background: var(--frame);
   }
-  @media (max-width: 400px) { .lobby-card { padding: 28px 18px; } }
-  .lobby-title { font-size: 2.2rem; font-weight: 800; margin-bottom: 8px; }
-  .lobby-subtitle { color: #8e8e93; font-size: 0.95rem; margin-bottom: 28px; line-height: 1.5; }
-  .input-group { display: flex; flex-direction: column; gap: 8px; text-align: left; margin-bottom: 18px; }
-  .input-label { font-size: 0.85rem; font-weight: 700; color: #a1a1a6; text-transform: uppercase; letter-spacing: 0.05em; }
-  .text-input {
-    background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 12px; padding: 14px 16px; color: #fff; font-size: 1.05rem; font-weight: 600;
-    outline: none; transition: border-color 0.2s; width: 100%; user-select: text; -webkit-user-select: text;
-  }
-  .text-input:focus { border-color: var(--blue-team); }
-  .btn-primary {
-    width: 100%; padding: 15px; font-size: 1.1rem; font-weight: 700;
-    background: var(--blue-team); color: white; border: none; border-radius: 14px; cursor: pointer;
-    box-shadow: 0 8px 24px rgba(10, 132, 255, 0.3); transition: all 0.2s;
-    display: flex; align-items: center; justify-content: center; gap: 8px;
-  }
-  .btn-primary:hover { background: #0071e3; transform: translateY(-2px); }
-  .btn-primary:active { transform: scale(0.98); }
-  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
-  .btn-sec {
-    padding: 11px 16px; font-size: 0.92rem; font-weight: 700; color: #fff;
-    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14);
-    border-radius: 12px; cursor: pointer; transition: all 0.2s;
-    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  }
-  .btn-sec:hover { background: rgba(255,255,255,0.16); }
-  .btn-sec:disabled { opacity: 0.4; cursor: not-allowed; }
-  .btn-sec.danger { background: rgba(255,59,48,0.15); border-color: rgba(255,59,48,0.4); }
-  .divider { display: flex; align-items: center; text-align: center; margin: 20px 0; color: #555; font-size: 0.85rem; font-weight: 600; }
-  .divider::before, .divider::after { content: ''; flex: 1; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
-  .divider span { padding: 0 12px; }
+  .board.ours { --frame: var(--card); --label: var(--ink); --sea: #3a7fbd; --line: #2a659b; --soft: var(--ink-soft); --on-page: var(--ink); color: var(--ink); }
+  .plate { padding: 10px 8px 6px 12px; }
+  .plate .row { min-height: 1.6rem; align-items: center; }
+  .plate h2 { display: flex; gap: 6px; flex: 0 1 auto; min-width: 0; }
+  .plate .row > span { flex: none; font-weight: 600; }
+  .trk { display: flex; gap: 8px; margin-top: 4px; }
+  .trk span { min-width: 0; }
+  .trk svg { display: block; width: 100%; height: auto; }
+  .ours .trk, .panel .trk { --hull: #8aa1b8; --deck: #6d86a0; --hole: #f2f6fa; }
+  .trk .gone { --hull: #45607f; --deck: #37506d; }
+  .ours .trk .gone { --hull: #c3d0dd; --deck: #b3c2d1; }
 
-  /* Cards / panels */
-  .panel {
-    background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 18px;
-    padding: 14px; width: 100%;
-  }
-  .panel-title { font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #8e8e93; margin-bottom: 10px; }
-  .stack { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 860px; }
-
-  /* Lobby */
-  .room-code-display {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    background: rgba(10, 132, 255, 0.1); border: 1px dashed rgba(10, 132, 255, 0.4);
-    border-radius: 14px; padding: 12px 16px; width: 100%;
-  }
-  .room-code-val { font-size: 1.7rem; font-weight: 800; letter-spacing: 0.1em; color: #fff; font-family: monospace; }
-  .pill-row { display: flex; gap: 8px; flex-wrap: wrap; }
-  .pill {
-    padding: 9px 14px; border-radius: 999px; font-size: 0.88rem; font-weight: 700; cursor: pointer;
-    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); color: #c7c7cc;
-  }
-  .pill.on { background: rgba(10,132,255,0.25); border-color: var(--blue-team); color: #fff; }
-  .pill.ro { cursor: default; }
-  .pill.red.on { background: var(--red-team-dim); border-color: var(--red-team); }
-  .pill.blue.on { background: var(--blue-team-dim); border-color: var(--blue-team); }
-  .setting-row { margin-bottom: 12px; }
-  .setting-label { font-size: 0.8rem; font-weight: 700; color: #a1a1a6; margin-bottom: 6px; }
-  .roster-row {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
-    padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,0.04);
-    border: 1px solid rgba(255,255,255,0.06); margin-bottom: 8px;
-  }
-  .roster-row.red { border-left: 4px solid var(--red-team); }
-  .roster-row.blue { border-left: 4px solid var(--blue-team); }
-  .rname { font-weight: 700; overflow-wrap: anywhere; min-width: 0; }
-  .tag { font-size: 0.68rem; font-weight: 800; padding: 2px 7px; border-radius: 999px; margin-left: 6px; text-transform: uppercase; letter-spacing: 0.04em; }
-  .tag.host { background: rgba(255,214,10,0.18); color: var(--gold); }
-  .tag.you { background: rgba(0,242,254,0.15); color: var(--cyan); }
-  .tag.off { background: rgba(255,69,58,0.18); color: #ff6961; }
-  .tag.ok { background: rgba(48,209,88,0.18); color: var(--green); }
-  .tag.spec { background: rgba(255,255,255,0.1); color: #c7c7cc; }
-  .hint { color: #8e8e93; font-size: 0.85rem; line-height: 1.45; }
-  .hint.warn { color: var(--gold); }
-
-  /* Grids: a cell layer, a ship layer, an effects layer (all CSS-grid aligned) */
-  .gwrap {
-    position: relative; width: 100%; margin: 0 auto; border-radius: 10px; overflow: hidden;
-    background: #0b1c2d;
-  }
-  .gwrap.big { max-width: 440px; }
-  .gwrap.mid { max-width: 330px; }
-  .gwrap.small { max-width: 250px; }
-  .gwrap::before {
-    content: ''; position: absolute; left: -50%; top: -50%; width: 200%; height: 200%; z-index: 0;
-    background:
-      repeating-linear-gradient(115deg, rgba(120,190,255,0.07) 0 2px, transparent 2px 22px),
-      repeating-linear-gradient(65deg, rgba(120,190,255,0.05) 0 2px, transparent 2px 30px);
-    animation: waves 14s linear infinite; will-change: transform; pointer-events: none;
-  }
-  @keyframes waves { to { transform: translate(60px, 30px); } }
-  .grid, .ovl {
-    display: grid; grid-template-columns: repeat(11, 1fr); gap: 2px; padding: 3px; width: 100%;
-  }
-  .grid { position: relative; z-index: 1; }
-  .ovl { position: absolute; inset: 0; grid-template-rows: repeat(11, 1fr); pointer-events: none; z-index: 2; }
+  .gwrap { position: relative; overflow: hidden; }   /* a peg dropping in at the edge must not widen the page */
+  .grid, .ovl { display: grid; grid-template-columns: 20px repeat(10, minmax(0, 1fr)); gap: 1px; }
+  .grid { background: linear-gradient(var(--line), var(--line)) 21px 21px no-repeat; }
+  .ovl { position: absolute; inset: 0; grid-template-rows: 20px repeat(10, minmax(0, 1fr)); pointer-events: none; z-index: 2; }
   .ovl.fx { z-index: 3; }
   .ovl.ghostl { z-index: 4; }
-  .gl { display: flex; align-items: center; justify-content: center; font-size: 0.62rem; font-weight: 700; color: #6e7686; aspect-ratio: 1; }
-  .gwrap.small .gl { font-size: 0.5rem; }
-  .cell {
-    aspect-ratio: 1; background: rgba(23, 52, 79, 0.55); border-radius: 4px; position: relative;
-  }
-  .gwrap.small .cell { border-radius: 2px; }
-  .cell.tap { cursor: pointer; background: rgba(30, 66, 100, 0.65); }
-  .cell.tap:hover { outline: 1px solid rgba(0,242,254,0.6); }
-  .cell.miss { background: rgba(20, 44, 68, 0.5); }
-  .cell.hit { background: rgba(255, 70, 40, 0.22); }
-  .cell.sunk { background: rgba(90, 20, 16, 0.55); }
-  .cell.aim { outline: 2px solid var(--gold); background: rgba(255,214,10,0.25); animation: pulse 1s infinite; }
-  @keyframes pulse { 50% { background: rgba(255,214,10,0.45); } }
-  .gwrap.place, .gwrap.place .cell { touch-action: none; }
+  .gl { display: flex; align-items: center; justify-content: center; min-height: 20px; font-size: .9375rem; font-weight: 700; line-height: 1; color: var(--label); user-select: none; -webkit-user-select: none; }
+  .gl.on { color: var(--on-accent); background: var(--accent); border-radius: 3px; }
+  .cell { position: relative; display: block; aspect-ratio: 1; min-width: 0; border: 0; border-radius: 0; background: radial-gradient(circle, var(--line) 15%, transparent 17%) var(--sea); user-select: none; -webkit-user-select: none; }
+  button.cell { cursor: pointer; }
+  .cell.lane { --sea: #2f6ea6; }
+  .cell.aim { --sea: var(--accent); --line: var(--red-dark); z-index: 1; }
+  .cell:focus-visible { z-index: 5; outline: 3px solid var(--accent); outline-offset: -3px; }
+  @media (hover: hover) { button.cell:hover:not(.aim) { --sea: #4b8fcb; } }
+  /* On your own board only the ships catch the finger, so the page still scrolls from open water */
+  .gwrap.place .cell.taken { touch-action: none; cursor: grab; }
 
-  /* Ships */
-  .ship { position: relative; min-width: 0; min-height: 0; padding: 1px; }
-  .ship svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.45)); animation: bob 3.8s ease-in-out infinite; animation-delay: var(--d, 0s); }
-  @keyframes bob { 0%,100% { transform: translateY(-3%) rotate(-0.6deg); } 50% { transform: translateY(3%) rotate(0.6deg); } }
-  .ship.snap { animation: snap 0.35s cubic-bezier(.3,1.6,.5,1); }
-  @keyframes snap { 0% { transform: scale(1.18); opacity: 0.6; } 100% { transform: scale(1); opacity: 1; } }
-  .ship.sunkd svg { animation: none; filter: brightness(0.42) saturate(0.55) drop-shadow(0 2px 2px rgba(0,0,0,0.6)); transform: translateY(6%) rotate(4deg); opacity: 0.9; }
-  .ship.sunkd.fresh svg { animation: sinking 1.4s ease-in backwards; animation-delay: var(--fd, 0s); }
-  @keyframes sinking { 0% { filter: none; transform: none; opacity: 1; } 100% { filter: brightness(0.42) saturate(0.55); transform: translateY(6%) rotate(4deg); opacity: 0.9; } }
-  .ship.ghost { opacity: 0.85; border-radius: 8px; }
-  .ship.ghost svg { animation: none; }
-  .ship.ghost.ok { background: rgba(48,209,88,0.3); outline: 2px solid rgba(48,209,88,0.95); }
-  .ship.ghost.bad { background: rgba(255,69,58,0.34); outline: 2px solid rgba(255,69,58,0.95); }
-  .blink { animation: blinkl 1s steps(2) infinite; }
-  @keyframes blinkl { 50% { opacity: 0.15; } }
+  .ship { min-width: 0; min-height: 0; }
+  .ship svg { display: block; width: 100%; height: 100%; }
+  .ship.snap svg { animation: snap .25s cubic-bezier(.3, 1.6, .5, 1); }
+  @keyframes snap { from { transform: scale(1.12); } }
+  .ship.sunkd { --hull: #0f2a4d; --deck: #1c4068; --hole: #0a1c36; }
+  .ship.sunkd.fresh svg { animation: sinking 1.1s ease-in backwards; animation-delay: var(--fd, 0s); }
+  @keyframes sinking { from { filter: brightness(3.4); transform: scale(1.1); } 35% { filter: brightness(3.4); transform: scale(1.1) rotate(2deg); } }
+  .ship.ghost.ok { background: rgba(255, 210, 63, .55); box-shadow: 0 0 0 2px var(--accent); }
+  .ship.ghost.bad { opacity: .75; background: var(--red-dark); box-shadow: 0 0 0 2px var(--red-dark); }
 
-  /* Markers */
-  .mk { position: relative; display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; }
-  .mk.miss::after { content: ''; width: 24%; height: 24%; border-radius: 50%; background: #cfe3f7; opacity: 0.85; }
-  .mk.miss::before { content: ''; position: absolute; width: 60%; height: 60%; border-radius: 50%; border: 2px solid rgba(207,227,247,0.55); opacity: 0.45; }
-  .mk.miss.new::before { animation: ripple 1.1s ease-out backwards; animation-delay: var(--fd, 0s); }
-  .mk.miss.new::after { animation: splash 0.6s ease-out backwards; animation-delay: var(--fd, 0s); }
-  @keyframes ripple { 0% { transform: scale(0.2); opacity: 0.9; } 100% { transform: scale(1); opacity: 0.45; } }
-  @keyframes splash { 0% { transform: scale(2.4); opacity: 0; } 40% { opacity: 1; } 100% { transform: scale(1); } }
-  .mk.hit i.fl, .mk.hit i.fl2 { position: absolute; bottom: 18%; width: 46%; height: 58%; border-radius: 50% 50% 45% 45% / 70% 70% 30% 30%; background: radial-gradient(circle at 50% 75%, #fff3a0 0 20%, #ffb300 45%, #ff3b1d 80%); transform-origin: 50% 100%; animation: flick 0.45s ease-in-out infinite alternate; box-shadow: 0 0 8px rgba(255,120,30,0.9); }
-  .mk.hit i.fl2 { width: 28%; height: 38%; left: 52%; animation-duration: 0.33s; animation-delay: -0.2s; }
-  .mk.hit i.fl { left: 18%; }
-  @keyframes flick { 0% { transform: scale(0.85,0.9) rotate(-4deg); opacity: 0.9; } 100% { transform: scale(1.1,1.15) rotate(4deg); opacity: 1; } }
-  .mk i.sm { position: absolute; left: 40%; top: 10%; width: 28%; height: 28%; border-radius: 50%; background: rgba(60,60,70,0.6); animation: smoke 2.4s ease-out infinite; opacity: 0; }
-  .mk i.sm2 { animation-delay: -1.2s; left: 28%; }
-  @keyframes smoke { 0% { transform: translateY(40%) scale(0.5); opacity: 0.6; } 100% { transform: translateY(-120%) scale(1.6); opacity: 0; } }
-  .mk.hit.new::before, .mk.sk.new::before { content: ''; position: absolute; width: 90%; height: 90%; border-radius: 50%; background: radial-gradient(circle, #fff 0, #ffd24a 35%, rgba(255,80,30,0) 70%); animation: boom 0.7s ease-out forwards; animation-delay: var(--fd, 0s); z-index: 2; }
-  @keyframes boom { 0% { transform: scale(0.2); opacity: 1; } 100% { transform: scale(2.2); opacity: 0; } }
-  .mk.sk::after { content: '✕'; color: rgba(255,170,160,0.75); font-size: 0.8rem; font-weight: 900; }
-  .gwrap.small .mk.sk::after { font-size: 0.5rem; }
-  .mk.sk2::after { display: none; }
-  .mk.sk i.sm { background: rgba(30,30,36,0.55); }
-  .mk.shell::before { content: ''; position: absolute; width: 90%; height: 90%; border-radius: 50%; border: 2px solid var(--gold); box-shadow: 0 0 8px var(--gold); animation: xhair 0.9s ease-in-out infinite; }
-  .mk.shell::after { content: ''; width: 22%; height: 22%; border-radius: 50%; background: #ffd60a; animation: shell 0.7s ease-in; }
-  @keyframes xhair { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.65); opacity: 0.6; } }
-  @keyframes shell { 0% { transform: translateY(-300%) scale(1.6); opacity: 0; } 70% { opacity: 1; } 100% { transform: none; } }
+  .mk { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; }
+  .mk::before { content: ""; border-radius: 50%; }
+  .mk.miss::before { width: 46%; height: 46%; background: #fff; }
+  .mk.hit::before { width: 72%; height: 72%; background: radial-gradient(circle, #ffd9d3 24%, var(--red) 27%); box-shadow: 0 0 0 1.5px #6d1510; }
+  .mk.last { box-shadow: inset 0 0 0 2px #fff; }
+  .mk.new::before { animation: drop .3s cubic-bezier(.4, 0, .6, 1) backwards; animation-delay: var(--fd, 0s); }
+  @keyframes drop { from { transform: scale(2.6); opacity: 0; } }
+  .mk.shell::before { width: 76%; height: 76%; border: 3px solid var(--accent); }
 
-  /* Fleet tracker */
-  .trk { display: flex; flex-wrap: wrap; gap: 5px 8px; align-items: center; }
-  .trk .ti { position: relative; height: 14px; }
-  .trk .ti svg { display: block; width: 100%; height: 100%; }
-  .trk .ti.gone { opacity: 0.4; filter: grayscale(1) brightness(0.7); }
-  .trk .ti.gone::after { content: ''; position: absolute; left: -2px; right: -2px; top: 50%; height: 2px; background: #ff453a; transform: rotate(-12deg); border-radius: 2px; }
-  .trk.big .ti { height: 20px; }
-  .trk-names { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; margin-top: 10px; }
-  .trk-names .tn2 { display: flex; flex-direction: column; gap: 3px; font-size: 0.72rem; font-weight: 700; color: #c7c7cc; }
-  .trk-names .tn2.gone { color: #ff6961; }
-  .trk-names .tn2.gone span { text-decoration: line-through; }
-  .trk-names .ti { position: relative; height: 16px; }
-  .trk-names .ti svg { display: block; width: 100%; height: 100%; }
-  .trk-names .gone .ti { opacity: 0.4; filter: grayscale(1) brightness(0.7); }
-  .target-fleet { height: 28px; display: flex; align-items: center; justify-content: center; margin-bottom: 8px; }
+  #target-grid { min-height: 40px; }
+  .fire-row { display: flex; align-items: center; justify-content: center; height: 72px; padding: 0; text-align: center; }
+  .fire-row .btn-primary { min-height: 56px; font-size: 1.25rem; }
+  .fire-row .btn-primary:not(:disabled) { color: #fff; background: var(--red-dark); border-color: var(--red-dark); }
+  .legend { display: flex; gap: 24px; color: var(--print-soft); }
+  .legend span { display: flex; align-items: center; gap: 8px; }
 
-  /* Ship tray */
-  .tray { display: flex; flex-wrap: wrap; gap: 8px; }
-  .tray-ship {
-    display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 8px 10px; border-radius: 12px; cursor: grab;
-    background: rgba(255,255,255,0.05); border: 2px solid transparent; font-size: 0.78rem; font-weight: 700; touch-action: none;
-  }
-  .tray-ship .tship { display: block; height: 22px; }
-  .tray-ship .tship svg { display: block; width: 100%; height: 100%; }
-  .tray-ship.sel { border-color: var(--gold); background: rgba(255,214,10,0.1); }
-  .tray-ship.placed { border-color: rgba(48,209,88,0.5); }
-  .tray-ship.placed.sel { border-color: var(--gold); }
-  .tray-ship.locked { cursor: default; opacity: 0.8; }
-  .tray-ship.placed .tship { opacity: 0.55; }
-  .place-hint { font-size: 0.82rem; color: #a1a1a6; margin: 10px 0 0; text-align: center; min-height: 2.6em; }
-  .drag-float { position: fixed; z-index: 500; pointer-events: none; left: 0; top: 0; filter: drop-shadow(0 6px 8px rgba(0,0,0,0.5)); opacity: 0.9; }
-  .drag-float svg { display: block; width: 100%; height: 100%; overflow: visible; }
-  body.dragging { cursor: grabbing; }
-  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
-  .btn-row > * { flex: 1 1 auto; }
+  /* ---------- Your side, and what happened ---------- */
+  .mates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+  .mates:empty { display: none; }
+  .mates .board { margin: 0; padding: 0 6px 6px; border-radius: 4px; }
+  .mates .board:only-child { grid-column: 1 / 3; width: 100%; max-width: 300px; }
+  .mates .plate { padding: 8px 2px 6px; }
+  .mates h3 { overflow-wrap: anywhere; }
+  .gwrap.small .grid, .gwrap.small .ovl { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+  .gwrap.small .ovl { grid-template-rows: repeat(10, minmax(0, 1fr)); }
+  .gwrap.small .grid { background: var(--line); }
+  .gwrap.small .gl { display: none; }
+  .log-box { margin: 26px 0 22px; }
+  .log { height: 240px; margin-top: 8px; overflow-y: auto; overflow-anchor: none; border-top: 2px solid var(--base); }
+  .log div { display: flex; gap: 10px; padding: 7px 0; line-height: 1.3; border-bottom: 1px solid #2c4c77; overflow-wrap: anywhere; }
+  .log .peg, .log .nopeg { flex: none; width: 1.05em; height: 1.05em; margin-top: .14em; }
+  .log strong { font-weight: 700; }
 
-  /* Battle (fixed-height regions so nothing reflows when state changes) */
-  .banner {
-    width: 100%; text-align: center; padding: 10px 14px; border-radius: 16px; font-weight: 800; font-size: 1.05rem;
-    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
-    min-height: 76px; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  }
-  .banner.mine { background: rgba(48,209,88,0.14); border-color: rgba(48,209,88,0.5); animation: glow 1.8s ease-in-out infinite; }
-  @keyframes glow { 50% { box-shadow: 0 0 18px rgba(48,209,88,0.35); } }
-  .banner.over { background: linear-gradient(135deg, rgba(255,214,10,0.18), rgba(255,149,0,0.1)); border-color: rgba(255,214,10,0.6); font-size: 1.3rem; padding: 18px 14px; box-shadow: 0 0 26px rgba(255,214,10,0.2); }
-  .banner.over.lose { background: rgba(255,59,48,0.12); border-color: rgba(255,59,48,0.5); box-shadow: none; }
-  .banner.pend { background: rgba(255,214,10,0.08); border-color: rgba(255,214,10,0.4); }
-  .banner.pend .sub::after { content: ''; display: inline-block; width: 1.2em; text-align: left; animation: dots 1.2s steps(4) infinite; }
-  @keyframes dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
-  .banner .sub { font-size: 0.82rem; font-weight: 600; color: #a1a1a6; margin-top: 4px; }
-  .timer { color: var(--gold); font-variant-numeric: tabular-nums; margin-left: 6px; display: inline-block; min-width: 2.2em; text-align: left; }
-  .tabs { display: flex; gap: 8px; overflow-x: auto; width: 100%; padding: 2px 0 6px; min-height: 84px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
-  .tabs::-webkit-scrollbar { display: none; }
-  .tab {
-    flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 104px; max-width: 160px;
-    padding: 8px 10px; border-radius: 12px; cursor: pointer; color: #f5f5f7; text-align: left;
-    background: rgba(255,255,255,0.05); border: 2px solid rgba(255,255,255,0.08); font-size: 0.82rem; font-weight: 700;
-    transition: background 0.2s, border-color 0.2s;
-  }
-  .tab.sel { border-color: var(--cyan); background: rgba(0,242,254,0.08); }
-  .tab.red { border-bottom: 3px solid var(--red-team); }
-  .tab.blue { border-bottom: 3px solid var(--blue-team); }
-  .tab.out { opacity: 0.45; }
-  .tab.turn { box-shadow: 0 0 0 2px var(--gold); }
-  .tab .tn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .tab .ts { font-size: 0.7rem; color: #a1a1a6; font-weight: 600; white-space: nowrap; }
-  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; width: 100%; }
-  @media (max-width: 700px) { .two-col { grid-template-columns: 1fr; } }
-  #target-title { min-height: 1.2em; }
-  .fire-row { margin-top: 12px; height: 56px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
-  .fire-row .hint { margin: 0; line-height: 1.3; }
-  .fire-row .btn-primary { height: 52px; padding: 0 15px; }
-  .log { height: 240px; overflow-y: auto; font-size: 0.82rem; line-height: 1.5; user-select: text; -webkit-user-select: text; overflow-anchor: none; }
-  .log div { padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,0.05); color: #c7c7cc; }
-  .log .h { color: #ff6961; }
-  .log .s { color: #ff9f0a; font-weight: 700; }
-  .log .m { color: #8e9bb0; }
-  .log .y { color: var(--gold); }
-  .mini-boards { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
-  .center { text-align: center; }
-  .team-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; }
-  .team-dot.red { background: var(--red-team); }
-  .team-dot.blue { background: var(--blue-team); }
-  html, body { overflow-anchor: none; }
+  /* ---------- Hiding your ships ---------- */
+  #place-banner { position: static; min-height: 60px; margin-bottom: 8px; }
+  .tray { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px 8px; margin: 14px 0; }
+  .tray-ship { grid-column: span 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 58px; padding: 6px 4px; font-weight: 600; line-height: 1.1; white-space: nowrap; background: none; border: 2px solid transparent; border-radius: 6px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .tray-ship:nth-child(-n+2) { grid-column: span 3; }
+  .tray-ship .tship { display: block; }
+  .tray-ship .tship svg { display: block; width: 100%; height: auto; }
+  .tray-ship.sel { border-color: var(--accent); }
+  .tray-ship.placed { color: var(--print-soft); }
+  .tray-ship.placed .tship { --hull: #0c2447; --deck: #0c2447; --hole: #0c2447; }
+  .drag-float { position: fixed; z-index: 500; pointer-events: none; left: 0; top: 0; }
+  .drag-float svg { display: block; width: 100%; height: 100%; }
+  body.dragging { cursor: grabbing; user-select: none; -webkit-user-select: none; }
+  .place-side > .btn-primary, .place-side > .btn-secondary { margin-top: 12px; }
+  .place-side .btn-row { margin-top: 0; }
+  .ready-box { margin-top: 28px; }
+  .ready-box .center { margin-top: -8px; }
 
-  /* SUNK moment (fixed overlay: never affects layout) */
+  /* ---------- A ship goes down: floats over the page, never moves it ---------- */
   .sunk-pop {
-    position: fixed; top: 68px; left: 50%; transform: translate(-50%, -20px) scale(0.9); z-index: 400; pointer-events: none;
-    width: min(92vw, 340px); padding: 14px 16px 12px; border-radius: 18px; text-align: center;
-    background: rgba(24, 12, 14, 0.94); border: 2px solid #ff453a; box-shadow: 0 10px 40px rgba(255,59,48,0.45);
-    opacity: 0; transition: opacity 0.25s, transform 0.3s cubic-bezier(.3,1.5,.5,1);
+    position: fixed;
+    top: calc(142px + env(safe-area-inset-top));
+    left: 50%;
+    z-index: 400;
+    width: min(calc(100vw - 32px), 360px);
+    padding: 16px;
+    text-align: center;
+    color: var(--ink);
+    background: var(--card);
+    border-radius: 6px 6px 3px 3px;
+    box-shadow: 0 8px 0 var(--red-dark);
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transform: translate(-50%, -16px);
+    transition: opacity .2s, transform .2s, visibility .2s;
   }
-  .sunk-pop.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
-  .sunk-pop .sp-t { font-size: 1.7rem; font-weight: 900; letter-spacing: 0.12em; color: #ff453a; text-shadow: 0 0 14px rgba(255,69,58,0.7); }
-  .sunk-pop .sp-s { height: 34px; margin: 8px auto 4px; }
-  .sunk-pop .sp-s svg { display: block; width: 100%; height: 100%; overflow: visible; animation: popsink 2.2s ease-in forwards; }
-  @keyframes popsink { 0% { transform: none; filter: none; } 35% { transform: rotate(-3deg); } 100% { transform: translateY(26px) rotate(14deg); filter: brightness(0.35) saturate(0.4); opacity: 0.4; } }
-  .sunk-pop .sp-m { font-size: 0.92rem; font-weight: 700; color: #f5f5f7; }
-  /* YOUR TURN indicator (fixed overlay: never affects layout) */
-  .turn-pop {
-    position: fixed; top: 40%; left: 50%; transform: translate(-50%, -50%) scale(0.6); z-index: 410; pointer-events: none;
-    padding: 16px 30px; border-radius: 20px; text-align: center;
-    background: rgba(10, 30, 20, 0.94); border: 2px solid #30d158; box-shadow: 0 0 40px rgba(48,209,88,0.5);
-    opacity: 0; transition: opacity 0.25s, transform 0.35s cubic-bezier(.3,1.6,.5,1);
-  }
-  .turn-pop.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-  .turn-pop .tp-t { font-size: 1.9rem; font-weight: 900; letter-spacing: 0.08em; color: #30d158; text-shadow: 0 0 16px rgba(48,209,88,0.7); }
-  .turn-pop .tp-s { font-size: 0.85rem; color: #d1d1d6; margin-top: 4px; font-weight: 600; }
-  .turn-pop .tp-i { font-size: 2rem; display: inline-block; animation: tpspin 1.2s ease-out; }
-  @keyframes tpspin { from { transform: rotate(-90deg) scale(0.4); } to { transform: none; } }
-  .tab.turn-me-dot::after { content: ""; }
-  #confetti-canvas { position: fixed; inset: 0; pointer-events: none; z-index: 999; }
+  .sunk-pop.show { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+  .sunk-pop .sp-s { max-width: 100%; margin: 0 auto 8px; --hull: #8aa1b8; --deck: #6d86a0; }
+  .sunk-pop .sp-s svg { display: block; width: 100%; height: auto; }
+  .sunk-pop.show .sp-s { animation: tip 1.6s .5s ease-in forwards; }
+  @keyframes tip { to { transform: translateY(6px) rotate(7deg); } }
+  .sunk-pop .sp-m { font-size: 1.25rem; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
 
-  @media (prefers-reduced-motion: reduce) {
-    .gwrap::before, .ship svg, .ship.snap, .ship.sunkd.fresh svg, .mk i, .mk::before, .mk::after, .banner.mine, .cell.aim, .blink, .sunk-pop .sp-s svg, .banner.pend .sub::after { animation: none !important; }
-    .sunk-pop, .turn-pop { transition: opacity 0.2s; }
-    .turn-pop .tp-i { animation: none !important; }
+  /* ---------- Results ---------- */
+  .banner.over { position: static; display: block; min-height: 0; margin-bottom: 14px; padding-top: 14px; }
+  .banner.over h1 { font: 400 clamp(2.4rem, 12vw, 3.8rem)/1.02 var(--lettering), Gabarito, sans-serif; letter-spacing: 0; }
+  .banner.over p { margin-top: 8px; font-size: 1.0625rem; }
+  .result-art { position: relative; height: 158px; margin: 0 calc(50% - 50vw) 22px; overflow: hidden; text-align: center; }
+  .result-art:empty { display: none; }
+  .result-art svg { width: 216px; height: 110px; transform-origin: 50% 80%; }
+  .result-art svg.down { transform: translate(6px, 30px) rotate(24deg); animation: going-down 1.6s ease-in; }
+  @keyframes going-down { from { transform: none; } }
+  .result-art::after { content: ""; position: absolute; inset: 104px 0 0; }
+  .result-art::before { inset: 91px 0 auto; }
+  .results { display: grid; gap: 8px; list-style: none; margin-bottom: 20px; }
+  .result { display: block; width: 100%; padding: 10px 12px 12px; text-align: left; background: none; border: 2px solid var(--base); border-radius: 6px; }
+  .result .row { font-weight: 700; line-height: 1.2; }
+  .result .n { display: flex; gap: 6px; min-width: 0; color: inherit; text-align: left; overflow-wrap: anywhere; }
+  .result .row > span + span { flex: none; font-weight: 500; }
+  .result .trk { margin-top: 8px; }
+  .result.sel { background: var(--deep); border-color: var(--print); }
+  @media (hover: hover) { .result:hover { border-color: var(--print); } }
+  #result-actions { display: grid; gap: 12px; margin-bottom: 26px; }
+  #result-actions:empty, .results:empty, .tabs:empty { display: none; }
+  #battle-screen > .center { margin-top: 8px; }
+
+  @media (min-width: 560px) {
+    .board { margin-inline: 0; padding: 0 8px 8px 0; border-radius: 6px; }
+    .grid, .ovl { grid-template-columns: 26px repeat(10, minmax(0, 1fr)); }
+    .ovl { grid-template-rows: 26px repeat(10, minmax(0, 1fr)); }
+    .grid { background-position: 27px 27px; }
+    .gl { min-height: 26px; font-size: 1.0625rem; }
+    .plate { padding: 14px 8px 8px 16px; }
+    .banner { margin-inline: 0; border-radius: 6px; }
+    .banner:not(.mine) { padding-inline: 0; }
+  }
+  @media (min-width: 900px) {
+    body:has(#battle-screen.active), body:has(#place-screen.active) { --width: 1072px; }
+    #place-screen.active { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto 1fr; column-gap: 32px; }
+    #place-screen > .banner { grid-column: 1 / 3; }
+    #place-panel, #place-panel > .two-col { display: contents; }
+    #place-panel .board { grid-area: 2 / 1 / 4 / 2; align-self: start; }
+    .place-side { grid-area: 2 / 2; }
+    .ready-box { grid-area: 3 / 2; }
+    #place-panel:empty + .ready-box { grid-area: 2 / 1; margin-top: 8px; }
+    .two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; align-items: start; }
+    .place-side .tray { margin-top: 0; }
+    .side { padding-top: 0; }
+    .results { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #result-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 520px; }
+  }
+  @media (max-width: 899px) { .side { margin-top: 18px; } .place-side { margin-top: 0; } }
+  @media (max-width: 389px) { .nav-brand { font-size: 1.05rem; } .nav-controls { gap: 10px; } }
+  @media (max-width: 359px) {
+    body:not(:has(#landing-screen.active)) .nav-brand { display: none; }
+    .nav-controls { flex: 1; justify-content: space-between; }
+    .tab { padding-inline: 6px; }
+    .gl { font-size: .875rem; }
   }
 </style>
 </head>
 <body>
 
-<canvas id="confetti-canvas"></canvas>
+<canvas id="confetti-canvas" aria-hidden="true"></canvas>
 <div id="sunk-pop" class="sunk-pop" aria-live="polite"></div>
-<div id="turn-pop" class="turn-pop" aria-live="assertive"><div class="tp-i">🎯</div><div class="tp-t">YOUR TURN</div><div class="tp-s">Pick a target and fire!</div></div>
 
-<!-- Top Navbar Strip -->
+<!-- The ship from the box on the home page -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <g id="box-ship">
+    <path d="M6 46h108l-12 20H20z" fill="#a9bccd"/>
+    <path d="M34 46V33h14V22h20v11h18v13z" fill="#d5e0ea"/>
+    <path d="M57 22V8M68 27h20M34 38H16" stroke="#d5e0ea" stroke-width="4" stroke-linecap="round"/>
+    <path d="M57 8h13l-4 4 4 4H57z" fill="#e5483b"/>
+  </g>
+</svg>
+
 <nav class="top-navbar">
-  <a href="index.html" class="nav-brand">
-    <span>🚢</span>
-    <span>SEA BATTLE</span>
-  </a>
+  <a href="index.html" class="wordmark nav-brand" aria-label="Battleships, back to all games">Battleships</a>
   <div class="nav-controls">
-    <div style="display: flex; align-items: center; gap: 6px; font-size: 0.78rem; color: #8e8e93; cursor: pointer;" onclick="shareLink(event)" title="Click to copy invite link">
+    <button type="button" class="nav-room" id="nav-room" onclick="shareLink({})" title="Copy invite link" disabled>
       <span class="network-status-dot disconnected" id="hud-status-dot"></span>
-      <span id="hud-room-code-text">No Room</span>
-    </div>
-    <button class="nav-pill-btn" onclick="toggleMute()" id="sound-btn">🔊</button>
-    <a href="index.html" class="nav-pill-btn">← Hub</a>
+      <span id="hud-room-code-text" translate="no">No room yet</span>
+    </button>
+    <button type="button" class="nav-btn sound-btn" onclick="toggleMute()" id="sound-btn" aria-label="Sound" aria-pressed="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 19V5L7.500 9.500z"/><path class="on" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="off" d="m16 9.500 5 5m0-5-5 5"/></svg>
+    </button>
+    <a href="index.html" class="nav-btn">All games</a>
   </div>
 </nav>
 
-<!-- SCREEN 1: LANDING -->
-<div id="landing-screen" class="screen active">
-  <div class="lobby-card">
-    <span style="font-size: 3.5rem; margin-bottom: 8px; display: block;">🚢</span>
-    <h1 class="lobby-title">Battleships</h1>
-    <p class="lobby-subtitle">
-      Hide your fleet on a secret grid and hunt the other captains. 2 to 6 players, free-for-all or Red vs Blue teams.
-    </p>
+<main>
 
-    <div class="input-group">
-      <label class="input-label">Your Captain Name</label>
-      <input type="text" class="text-input" id="player-name-input" placeholder="Enter your name" maxlength="16" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false">
-    </div>
+<!-- SCREEN 1: OPENING -->
+<div id="landing-screen" class="screen opening active">
+  <h1 class="wordmark title">Battleships</h1>
+  <p class="subtitle">Hide your ships on your own phone, then take turns firing at everyone else’s. The last fleet afloat wins.</p>
+  <svg class="hero" viewBox="4 3 112 57" aria-hidden="true"><use href="#box-ship"/></svg>
 
-    <button class="btn-primary" onclick="createRoom()"><span>Create New Room</span></button>
-
-    <div class="divider"><span>OR JOIN AN EXISTING ROOM</span></div>
-
-    <div class="input-group">
-      <label class="input-label">Room Code</label>
-      <input type="text" class="text-input" id="room-code-input" placeholder="ROOM CODE" maxlength="12" style="text-transform: uppercase;" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
-    </div>
-
-    <button class="btn-primary" style="background: rgba(255,255,255,0.12); box-shadow: none;" onclick="joinEnteredRoom()"><span>Enter Room →</span></button>
-  </div>
-</div>
-
-<!-- SCREEN 2: LOBBY -->
-<div id="lobby-screen" class="screen">
-  <div class="stack">
-    <div class="room-code-display">
+  <div class="sea">
+    <i style="--x:-4;--y:1"></i><i class="r" style="--x:-1;--y:1"></i><i class="r" style="--x:0;--y:1"></i><i style="--x:3;--y:0"></i>
+    <div class="panel entry-form" id="entry-form">
       <div>
-        <div style="font-size: 0.72rem; text-transform: uppercase; color: var(--blue-team); font-weight: 800; letter-spacing: 0.06em;">Room Code</div>
-        <div class="room-code-val" id="lobby-room-code-display">----</div>
+        <label class="input-label" for="player-name-input">Your name</label>
+        <input type="text" class="text-input" id="player-name-input" name="player-name" maxlength="16" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false">
       </div>
-      <button class="btn-sec" onclick="shareLink(event)"><span>🔗 Share Link</span></button>
+      <button type="button" class="btn-primary create" id="create-btn" onclick="createRoom()">Make a room</button>
+      <div class="or" id="or-text">or join your friends</div>
+      <div class="join">
+        <div>
+          <label class="input-label" for="room-code-input">Room code</label>
+          <input type="text" class="text-input code-input" id="room-code-input" name="room-code" maxlength="12" placeholder="Like SEA-123" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+        </div>
+        <button type="button" class="btn-secondary" id="join-btn" onclick="joinEnteredRoom()">Join</button>
+      </div>
     </div>
-    <div class="panel" id="lobby-settings"></div>
-    <div class="panel">
-      <div class="panel-title" id="lobby-count-title">Players</div>
-      <div id="lobby-roster"></div>
-    </div>
-    <div id="lobby-actions"></div>
   </div>
 </div>
 
-<!-- SCREEN 3: PLACEMENT -->
+<!-- SCREEN 2: ROOM -->
+<div id="lobby-screen" class="screen">
+  <div class="room-code-display">
+    <div>
+      Room code
+      <div class="room-code-val" id="lobby-room-code-display" translate="no">----</div>
+    </div>
+    <button type="button" class="btn-secondary" onclick="shareLink(event)">Copy invite link</button>
+  </div>
+  <div class="row">
+    <h2>Who’s in</h2>
+    <span id="lobby-count-title"></span>
+  </div>
+  <ul class="seats" id="lobby-roster"></ul>
+  <div id="lobby-me"></div>
+  <div class="panel settings" id="lobby-settings"></div>
+  <div id="lobby-actions"></div>
+</div>
+
+<!-- SCREEN 3: HIDING YOUR SHIPS -->
 <div id="place-screen" class="screen">
-  <div class="stack">
-    <div class="banner" id="place-banner"></div>
-    <div class="panel" id="place-panel"></div>
-    <div class="panel">
-      <div class="panel-title">Captains</div>
-      <div id="place-ready-list"></div>
-    </div>
+  <div class="banner" id="place-banner" aria-live="polite"></div>
+  <div id="place-panel"></div>
+  <div class="ready-box">
+    <div class="row"><h2>Who’s ready</h2><span id="ready-count"></span></div>
+    <ul class="seats" id="place-ready-list"></ul>
+    <div class="center" id="place-host"></div>
   </div>
 </div>
 
-<!-- SCREEN 4: BATTLE -->
+<!-- SCREEN 4: BATTLE AND RESULTS -->
 <div id="battle-screen" class="screen">
-  <div class="stack">
-    <div class="banner" id="turn-banner"></div>
-    <div class="tabs" id="tab-strip"></div>
-    <div class="panel center">
-      <div class="panel-title" id="target-title"></div>
-      <div id="target-fleet" class="target-fleet"></div>
-      <div id="target-grid"></div>
+  <div class="banner" id="turn-banner" aria-live="polite"></div>
+  <div class="result-art" id="result-art" aria-hidden="true"></div>
+  <div id="result-actions"></div>
+  <ul class="results" id="result-list"></ul>
+  <div class="two-col">
+    <div>
+      <div class="tabs" id="tab-strip"></div>
+      <section class="board" id="target-board">
+        <div class="plate"><div id="target-title" class="row"></div><div id="target-fleet"></div></div>
+        <div id="target-grid"></div>
+      </section>
       <div id="fire-row" class="fire-row"></div>
     </div>
-    <div class="two-col">
-      <div class="panel">
-        <div class="panel-title" id="my-title">Your Fleet</div>
+    <div class="side">
+      <section class="board ours" id="my-board-box">
+        <div class="plate"><div id="my-title" class="row"></div><div id="my-fleet"></div></div>
         <div id="my-board"></div>
-        <div class="mini-boards" id="mate-boards"></div>
-      </div>
-      <div class="panel">
-        <div class="panel-title">Battle Log</div>
-        <div class="log" id="log-panel"></div>
+      </section>
+      <p class="hint" id="watch-note" hidden></p>
+      <div class="mates" id="mate-boards"></div>
+      <div class="log-box">
+        <h2>Shots so far</h2>
+        <div class="log" id="log-panel" tabindex="0" role="log" aria-label="Shots so far"></div>
       </div>
     </div>
-    <div class="center"><button class="btn-sec" onclick="leaveRoom()">Leave Room</button></div>
   </div>
+  <div class="center"><button type="button" class="btn-text" onclick="leaveRoom()">Leave room</button></div>
 </div>
+
+</main>
 
 <script>
   /* ==========================================================================
      1. CONSTANTS & HELPERS
      ========================================================================== */
+  window.CONFETTI_COLORS = ["#ffffff", "#e5483b", "#ffd23f", "#7fc0ff", "#a9bccd"];
   const GRID = 10;
   const FLEET = [
     { n: "Carrier", l: 5 },
@@ -534,7 +499,9 @@
 
   function toggleMute() {
     const muted = toggleAudioMuted();
-    document.getElementById("sound-btn").innerText = muted ? "🔇" : "🔊";
+    const btn = document.getElementById("sound-btn");
+    btn.classList.toggle("muted", !!muted);
+    btn.setAttribute("aria-pressed", String(!muted));
   }
 
   function cellLabel(i) { return String.fromCharCode(65 + Math.floor(i / GRID)) + (i % GRID + 1); }
@@ -553,60 +520,52 @@
   /* ==========================================================================
      1b. SHIP ART (inline SVG, drawn bow-right in a 100-unit-per-cell box)
      ========================================================================== */
-  const SHIP_COL = [
-    { hull: "#6b7a92", deck: "#8999b0", edge: "#2f3746" },   // Carrier
-    { hull: "#76869e", deck: "#95a5bb", edge: "#2f3746" },   // Cruiser
-    { hull: "#8696ad", deck: "#a4b2c6", edge: "#2f3746" },   // Frigate
-    { hull: "#3f5f6e", deck: "#557886", edge: "#1d2d35" },   // Submarine
-    { hull: "#b09c74", deck: "#cdbd9a", edge: "#51452d" }    // Patrol Boat
-  ];
-  function shipBody(i, W) {
-    const c = SHIP_COL[i];
-    const gun = (x) => `<rect x="${x}" y="46.5" width="30" height="7" rx="2" fill="#2b3240"/><circle cx="${x}" cy="50" r="12" fill="#4a5468" stroke="#2b3240" stroke-width="1.5"/><circle cx="${x - 2}" cy="48" r="4" fill="#7b88a0" opacity="0.7"/>`;
-    const hull = `<path d="M6 16H${W - 46}Q${W - 12} 16 ${W - 3} 50Q${W - 12} 84 ${W - 46} 84H6Q0 84 0 78V22Q0 16 6 16Z" fill="${c.hull}" stroke="${c.edge}" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`;
-    const deck = `<path d="M10 25H${W - 52}Q${W - 26} 25 ${W - 17} 50Q${W - 26} 75 ${W - 52} 75H10Z" fill="${c.deck}" opacity="0.9"/>`;
-    const funnel = (x) => `<ellipse cx="${x}" cy="50" rx="17" ry="12" fill="#2b3240"/><ellipse cx="${x + 2}" cy="50" rx="9" ry="6.5" fill="#10131a"/>`;
-    const plane = (x, y) => `<g transform="translate(${x} ${y})"><path d="M0 -3L26 0L0 3Z" fill="#e3e9f1"/><rect x="6" y="-12" width="7" height="24" rx="2" fill="#e3e9f1"/><rect x="0" y="-5" width="5" height="10" rx="2" fill="#c3ccd9"/></g>`;
-    if (i === 0) {
-      return hull + deck +
-        `<path d="M26 56H${W - 70}" stroke="#f1f5f9" stroke-width="3" stroke-dasharray="18 12" opacity="0.5"/>` +
-        plane(50, 38) + plane(130, 38) + plane(210, 38) +
-        `<rect x="${W * 0.56}" y="14" width="64" height="20" rx="5" fill="#4a5468" stroke="#2b3240" stroke-width="1.5"/><rect x="${W * 0.56 + 10}" y="19" width="26" height="10" rx="2" fill="#9ec3e0" opacity="0.85"/>` +
-        `<circle cx="${W - 90}" cy="62" r="6" fill="#d9a441"/>`;
+  // Colors come from CSS (--hull, --deck, --hole), so a ship can be afloat, sunk or an empty slot.
+  // Every square of a ship has a peg hole; pegs[k] puts a red peg in it.
+  function shipBody(i, W, pegs) {
+    const hull = (d) => `<path d="${d}" fill="var(--hull)"/>`;
+    const deck = (d) => `<path d="${d}" fill="var(--deck)"/>`;
+    const gun = (x) => `<path d="M${x - 15} 36h22v8h26v12h-26v8h-22z" fill="var(--deck)"/>`;
+    let b;
+    if (i === 0) b = hull(`M12 18H${W - 70}L${W - 6} 34V66L${W - 40} 82H12Q4 82 4 74V26Q4 18 12 18Z`) +
+      deck(`M24 27H${W - 92}V33H24ZM280 62H356V82H280Z`);
+    else if (i === 1) b = hull(`M12 22H${W - 130}Q${W - 40} 24 ${W - 4} 50Q${W - 40} 76 ${W - 130} 78H12Q4 78 4 70V30Q4 22 12 22Z`) +
+      gun(98) + deck("M176 30H226V70H176Z") + gun(296);
+    else if (i === 2) b = hull(`M12 26H${W - 120}Q${W - 40} 28 ${W - 4} 50Q${W - 40} 72 ${W - 120} 74H12Q4 74 4 66V34Q4 26 12 26Z`) +
+      deck("M80 33H122V67H80Z") + gun(198);
+    else if (i === 3) b = deck("M10 16H34V84H10Z") + hull(`M40 28H${W - 36}Q${W - 4} 30 ${W - 4} 50Q${W - 4} 70 ${W - 36} 72H40Q4 64 4 50Q4 36 40 28Z`) +
+      `<rect x="78" y="37" width="46" height="26" rx="13" fill="var(--deck)"/>`;
+    else b = hull(`M12 24H100Q170 26 ${W - 4} 50Q170 74 100 76H12Q4 76 4 68V32Q4 24 12 24Z`) + deck("M82 32H114V68H82Z");
+    b = `<g transform="translate(0 -10) scale(1 1.2)">${b}</g>`;
+    for (let k = 0; k < FLEET[i].l; k++) {
+      b += pegs && pegs[k]
+        ? `<circle cx="${k * 100 + 50}" cy="50" r="33" fill="#e5483b"/><circle cx="${k * 100 + 50}" cy="50" r="12" fill="#ffd9d3"/>`
+        : `<circle cx="${k * 100 + 50}" cy="50" r="12" fill="var(--hole)"/>`;
     }
-    if (i === 1) {
-      return hull + deck + gun(52) + `<rect x="105" y="32" width="66" height="36" rx="7" fill="#4a5468" stroke="#2b3240" stroke-width="1.5"/><rect x="113" y="39" width="28" height="22" rx="3" fill="#9ec3e0" opacity="0.85"/>` +
-        funnel(212) + gun(W - 120);
-    }
-    if (i === 2) {
-      return hull + deck + `<rect x="76" y="33" width="50" height="34" rx="6" fill="#4a5468" stroke="#2b3240" stroke-width="1.5"/><circle cx="101" cy="50" r="6" fill="#d8e2ee"/>` +
-        funnel(158) + gun(W - 92);
-    }
-    if (i === 3) {
-      const tx = W * 0.4;
-      return `<rect x="6" y="12" width="26" height="9" rx="3" fill="${c.edge}"/><rect x="6" y="79" width="26" height="9" rx="3" fill="${c.edge}"/>` +
-        `<path d="M30 24H${W - 60}Q${W - 2} 28 ${W - 2} 50Q${W - 2} 72 ${W - 60} 76H30Q0 74 0 50Q0 26 30 24Z" fill="${c.hull}" stroke="${c.edge}" stroke-width="1.5" vector-effect="non-scaling-stroke"/>` +
-        `<path d="M20 50H${W - 40}" stroke="#2b4450" stroke-width="3" opacity="0.6"/>` +
-        `<path d="M40 33H${W - 70}" stroke="#7aa3b5" stroke-width="3" opacity="0.35"/>` +
-        `<rect x="${tx}" y="33" width="64" height="34" rx="15" fill="#2c4552" stroke="#16252d" stroke-width="1.5"/><circle cx="${tx + 28}" cy="50" r="8" fill="#6f93a3"/><rect x="${tx + 44}" y="48" width="22" height="4" rx="2" fill="#16252d"/>`;
-    }
-    return hull + deck + `<rect x="58" y="32" width="58" height="36" rx="7" fill="#6a7890" stroke="#2b3240" stroke-width="1.5"/><rect x="66" y="39" width="22" height="22" rx="3" fill="#9ec3e0" opacity="0.85"/><circle cx="102" cy="50" r="5" fill="#ff453a" class="blink"/>` +
-      gun(W - 56);
+    return b;
   }
-  function shipSVG(i, horiz) {
+  function shipSVG(i, horiz, pegs) {
     const W = FLEET[i].l * 100;
-    const body = shipBody(i, W);
+    const body = shipBody(i, W, pegs);
     if (horiz) return `<svg viewBox="0 0 ${W} 100" preserveAspectRatio="none" aria-hidden="true">${body}</svg>`;
     return `<svg viewBox="0 0 100 ${W}" preserveAspectRatio="none" aria-hidden="true"><g transform="translate(100 0) rotate(90)">${body}</g></svg>`;
   }
-  function tinyShip(i, unit) {
-    return `<span class="ti" style="width:${FLEET[i].l * unit}px">${shipSVG(i, true)}</span>`;
+  // Which squares of a player's ship have been hit, as far as this phone may know: sunk ships for everyone,
+  // single hits only for our own fleet, a teammate's, or once the game is over
+  function shipPegs(p, i) {
+    if (p.sunk.includes(FLEET[i].n)) return FLEET.map(() => true);
+    const fleet = p.id === clientId ? myFleet.ships
+      : gameState.status === "over" && finalFleets[p.id] ? finalFleets[p.id] : teamFleets[p.id];
+    const s = placedShips(fleet).find(x => x.i === i);
+    const marks = gameState.shots[p.id] || {};
+    return s ? shipCells(s).map(c => !!marks[c] && marks[c] !== "m") : null;
   }
-  // Row of remaining/sunk ship silhouettes (sunk ones crossed out)
-  function trackerHTML(sunkNames, unit, big) {
-    const sunk = sunkNames || [];
-    return `<div class="trk${big ? " big" : ""}">` + FLEET.map((f, i) =>
-      `<span class="ti${sunk.includes(f.n) ? " gone" : ""}" title="${f.n}" style="width:${f.l * unit}px">${shipSVG(i, true)}</span>`).join("") + `</div>`;
+  function shipsLeft(p) { return FLEET.length - p.sunk.length; }
+  function shipsLeftText(p) { const n = shipsLeft(p); return n ? `${n} ship${n === 1 ? "" : "s"} left` : "All sunk"; }
+  // The row of ships above each board: a ship fills up with red pegs as it goes down
+  function trackerHTML(p) {
+    return `<div class="trk" aria-hidden="true">` + FLEET.map((f, i) =>
+      `<span class="${p.sunk.includes(f.n) ? "gone" : ""}" style="flex:${f.l} 1 0">${shipSVG(i, true, shipPegs(p, i))}</span>`).join("") + `</div>`;
   }
 
   /* ==========================================================================
@@ -800,6 +759,11 @@
     }, delay);
   }
 
+  function showRoom(code) {
+    document.getElementById("hud-room-code-text").innerText = code || "No room yet";
+    document.getElementById("nav-room").disabled = !code;
+  }
+
   function setStatusDot(ok) {
     const d = document.getElementById("hud-status-dot");
     if (d) d.className = "network-status-dot" + (ok ? "" : " disconnected");
@@ -815,7 +779,7 @@
     teardownClient();
     currentRoom = newRoom;
     gameState.room = currentRoom;
-    document.getElementById("hud-room-code-text").innerText = `ROOM: ${currentRoom}`;
+    showRoom(currentRoom);
     document.getElementById("lobby-room-code-display").innerText = currentRoom;
     setStatusDot(false);
 
@@ -964,7 +928,6 @@
 
   function silence(id) { return id === clientId ? 0 : Date.now() - (lastSeen[id] || 0); }
   function isQuiet(id) { return silence(id) > (dropped[id] ? DROPPED_MS : STALE_MS); }
-  function awayTag(id) { return isQuiet(id) ? `<span class="tag" style="background:rgba(255,255,255,.12);color:#c7c7cc">💤 Away</span>` : ""; }
   function hostMissing() {
     if (!hostId || !roomRoster[hostId]) return true;
     return gameState.status === "lobby" && silence(hostId) > LOBBY_HOST_MS;
@@ -1137,14 +1100,14 @@
   // Returns an error string, or null when the lobby can start
   function startError() {
     const list = activeRosterPlayers();
-    if (list.length < 2) return "Need at least 2 players.";
-    if (list.length > 6) return "Max 6 players. Ask extra players to spectate.";
+    if (list.length < 2) return "You need at least 2 players.";
+    if (list.length > 6) return "Only 6 can play. The others can choose to watch.";
     if (gameState.mode === "teams") {
-      if (list.length !== 4 && list.length !== 6) return "Teams mode needs exactly 4 or 6 players (2v2 or 3v3).";
+      if (list.length !== 4 && list.length !== 6) return "Teams need 4 or 6 players: 2 against 2, or 3 against 3.";
       const red = list.filter(p => p.team === "red").length;
       const blue = list.filter(p => p.team === "blue").length;
       const unassigned = list.length - red - blue;
-      if (!unassigned && red !== blue) return "Teams must be even. Use Auto-balance.";
+      if (!unassigned && red !== blue) return "The teams must be the same size. You can shuffle them.";
     }
     return null;
   }
@@ -1235,7 +1198,7 @@
     const st = gameState;
     st.status = "battle";
     st.turn = st.mode === "teams" ? null : st.order[st.order.length - 1];
-    addLog("sys", { msg: "The battle begins!" });
+    addLog("sys", { msg: "All ships are hidden. The game starts." });
     if (!checkWin()) nextTurn();
   }
 
@@ -1368,7 +1331,7 @@
       addLog(kind, { s: pend.shooter, t: pend.target, c: pend.cell, ship: shipName });
       if (tgt.sunk.length >= FLEET.length) {
         tgt.out = true;
-        addLog("out", { t: tgt.id, msg: "{t}'s fleet is destroyed!" });
+        addLog("out", { t: tgt.id, msg: "{t} has no ships left." });
       }
       st.pending = null;
       if (!checkWin()) nextTurn();
@@ -1390,7 +1353,7 @@
       if (roomRoster[p.id]) { delete goneSince[p.id]; return; }
       if (!goneSince[p.id]) goneSince[p.id] = now;
       else if (now - goneSince[p.id] > ELIM_MS) {
-        markOut(p.id, "left the battle and was eliminated.");
+        markOut(p.id, "left the game and is out.");
         changed = true;
       }
     });
@@ -1403,11 +1366,11 @@
         if (!roomRoster[pend.target] && !pend.goneAt) pend.goneAt = now;
         if (roomRoster[pend.target]) delete pend.goneAt;
         if (pend.goneAt && now - pend.goneAt > RECONNECT_GRACE_MS) {
-          addLog("sys", { t: pend.target, msg: "{t} is offline. The shot is cancelled and the turn skipped." });
+          addLog("sys", { t: pend.target, msg: "{t} is offline. The shot didn’t count and the turn was skipped." });
           nextTurn();
           changed = true;
         } else if (now - pend.at > PENDING_MAX_MS) {
-          addLog("sys", { t: pend.target, msg: "{t} did not answer in time. The turn is skipped." });
+          addLog("sys", { t: pend.target, msg: "{t}’s phone didn’t answer. The turn was skipped." });
           nextTurn();
           changed = true;
         } else if (now - pend.sentAt > PENDING_RESEND_MS) {
@@ -1563,7 +1526,7 @@
       Object.keys(data.roster).forEach(id => {
         const p = data.roster[id];
         if (!p || id === clientId) return;
-        next[id] = { id, name: String(p.name || "Captain"), team: p.team || "", spectator: !!p.spectator };
+        next[id] = { id, name: String(p.name || "Player"), team: p.team || "", spectator: !!p.spectator };
         if (!lastSeen[id]) lastSeen[id] = now;
       });
       if (hostMine) { mine.team = hostMine.team || ""; mine.spectator = !!hostMine.spectator; }
@@ -1611,7 +1574,7 @@
     const upsertPeer = (p) => {
       if (!p || !p.id || p.id === clientId || p.id !== data.senderId) return false;
       const existing = roomRoster[p.id];
-      const name = String(p.name || "Captain").substring(0, 16);
+      const name = String(p.name || "Player").substring(0, 16);
       if (existing) {
         const changed = existing.name !== name;
         existing.name = name;
@@ -1704,10 +1667,11 @@
     const gp = gameState.players[id];
     if (gp) return gp.name;
     const r = roomRoster[id];
-    return r ? r.name : "Captain";
+    return r ? r.name : "Player";
   }
   function teamLabel(t) { return t === "red" ? "Red" : t === "blue" ? "Blue" : ""; }
-  function teamDot(t) { return t ? `<span class="team-dot ${t}"></span>` : ""; }
+  function teamFlag(t) { return t ? `<svg class="flag ${t}" viewBox="0 0 20 22" aria-hidden="true"><path d="M3 1v20" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="${t === "red" ? "M4 2h15l-5 5 5 5H4z" : "M4 2l15 5L4 13z"}" fill="currentColor"/></svg>` : ""; }
+  function teamName(t) { return t ? `${teamFlag(t)} ${teamLabel(t)} team` : ""; }
 
   function freshAge(key) {
     const t = freshAt[key];
@@ -1720,40 +1684,51 @@
   function setHTML(el, html) {
     if (!el || el._h === html) return;
     el._h = html;
+    putHTML(el, html);
+  }
+  // Replace the markup without losing the keyboard's place in it
+  function putHTML(el, html) {
+    const a = document.activeElement;
+    const d = a && a.dataset && a !== el && el.contains(a) ? a.dataset : null;
+    const back = d && (d.i ? `.cell[data-i="${d.i}"]` : d.idx ? `[data-idx="${d.idx}"]` : d.k ? `[data-k="${CSS.escape(d.k)}"]` : "");
     el.innerHTML = html;
+    const to = back && el.querySelector(back);
+    if (to && to.focus) to.focus({ preventScroll: true });
   }
 
   function gridHTML(cfg) {
     const shots = cfg.shots || {};
     const tid = cfg.tid || "";
     const ships = placedShips(cfg.ships);
-    let h = `<div class="gwrap ${cfg.cls || ""}${cfg.place ? " place" : ""}"${cfg.place ? ' id="place-gwrap"' : ""}><div class="grid"><div class="gl"></div>`;
-    for (let c = 0; c < GRID; c++) h += `<div class="gl">${c + 1}</div>`;
+    const at = {};
+    ships.forEach(s => shipCells(s).forEach(c => { at[c] = s.n; }));
+    const aim = cfg.aim >= 0 ? cfg.aim : -1;
+    const ar = aim < 0 ? -1 : Math.floor(aim / GRID), ac = aim < 0 ? -1 : aim % GRID;
+    const canTap = (i) => cfg.click && cfg.canTap ? cfg.canTap(i) : !!cfg.click;
+    let first = aim;             // one square takes the Tab key; the arrow keys move on from there
+    for (let i = 0; i < GRID * GRID && first < 0; i++) if (canTap(i)) first = i;
+    const kinds = Object.values(shots);
+    const label = `${cfg.label || "Board"}: ${kinds.filter(k => k !== "m").length} hits, ${kinds.filter(k => k === "m").length} misses`;
+    let h = `<div class="gwrap ${cfg.cls || ""}${cfg.place ? " place" : ""}"${cfg.place ? ' id="place-gwrap"' : ""} role="${cfg.click ? "group" : "img"}" aria-label="${escapeHTML(label)}"><div class="grid"><div class="gl"></div>`;
+    for (let c = 0; c < GRID; c++) h += `<div class="gl${c === ac ? " on" : ""}">${c + 1}</div>`;
     for (let r = 0; r < GRID; r++) {
-      h += `<div class="gl">${String.fromCharCode(65 + r)}</div>`;
+      h += `<div class="gl${r === ar ? " on" : ""}">${String.fromCharCode(65 + r)}</div>`;
       for (let c = 0; c < GRID; c++) {
         const i = r * GRID + c;
-        const m = shots[i];
         let cls = "cell";
-        if (m === "m") cls += " miss";
-        else if (m === "h") cls += " hit";
-        else if (m === "s") cls += " sunk";
-        if (cfg.aim === i) cls += " aim";
-        const tappable = cfg.click && cfg.canTap ? cfg.canTap(i) : !!cfg.click;
-        if (tappable) cls += " tap";
-        const click = tappable ? ` onclick="onCell('${cfg.click}', ${i})"` : "";
-        h += `<div class="${cls}" data-i="${i}"${click}></div>`;
+        if (aim === i) cls += " aim";
+        else if (r === ar || c === ac) cls += " lane";
+        if (cfg.place && at[i]) cls += " taken";
+        if (canTap(i)) h += `<button type="button" class="${cls}" data-i="${i}" tabindex="${i === first ? 0 : -1}" aria-label="${cellLabel(i)}${cfg.place && at[i] ? ", " + at[i] : ""}"${aim === i ? ' aria-pressed="true"' : ""} onclick="onCell('${cfg.click}', ${i})"></button>`;
+        else h += `<div class="${cls}" data-i="${i}"></div>`;
       }
     }
     h += `</div><div class="ovl">`;
-    const drawn = new Set();
     ships.forEach(s => {
       const cells = shipCells(s);
-      cells.forEach(c => drawn.add(c));
-      const sunk = cells.every(c => shots[c] === "s");
       let cl = "ship";
-      let st = `grid-area:${s.r + 2}/${s.c + 2}/span ${s.h ? 1 : s.l}/span ${s.h ? s.l : 1};--d:-${((s.i * 0.9 + s.r * 0.37 + s.c * 0.53) % 3.8).toFixed(2)}s;`;
-      if (sunk) {
+      let st = `grid-area:${s.r + 2}/${s.c + 2}/span ${s.h ? 1 : s.l}/span ${s.h ? s.l : 1};`;
+      if (cells.every(c => shots[c] === "s")) {
         cl += " sunkd";
         const age = freshAge(`${tid}:${cells[0]}:s`);
         if (age >= 0) { cl += " fresh"; st += `--fd:-${age.toFixed(2)}s;`; }
@@ -1764,13 +1739,13 @@
     h += `</div><div class="ovl fx">`;
     Object.keys(shots).forEach(k => {
       const i = +k, m = shots[k];
-      const r = Math.floor(i / GRID), c = i % GRID;
-      let cl = "mk " + (m === "m" ? "miss" : m === "h" ? "hit" : "sk" + (drawn.has(i) ? " sk2" : ""));
-      let st = `grid-area:${r + 2}/${c + 2}`;
-      const age = freshAge(`${tid}:${i}:${m}`);
+      let cl = "mk " + (m === "m" ? "miss" : "hit");
+      if (cfg.last === i) cl += " last";
+      let st = `grid-area:${Math.floor(i / GRID) + 2}/${i % GRID + 2}`;
+      // A sinking turns old hits into "s": only the peg that was not there yet drops in
+      const age = m === "s" && freshAt[`${tid}:${i}:h`] !== undefined ? -1 : freshAge(`${tid}:${i}:${m}`);
       if (age >= 0) { cl += " new"; st += `;--fd:-${age.toFixed(2)}s`; }
-      const inner = m === "h" ? `<i class="fl"></i><i class="fl2"></i><i class="sm"></i><i class="sm sm2"></i>` : m === "s" ? `<i class="sm"></i>` : "";
-      h += `<div class="${cl}" style="${st}">${inner}</div>`;
+      h += `<div class="${cl}" style="${st}"></div>`;
     });
     if (typeof cfg.pend === "number" && cfg.pend >= 0) {
       h += `<div class="mk shell" style="grid-area:${Math.floor(cfg.pend / GRID) + 2}/${cfg.pend % GRID + 2}"></div>`;
@@ -1779,6 +1754,21 @@
     if (cfg.place) h += `<div class="ovl ghostl" id="ghost-layer"></div>`;
     return h + `</div>`;
   }
+  // Arrow keys walk over the squares of a board
+  document.addEventListener("keydown", (e) => {
+    const step = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[e.key];
+    const cell = step && e.target.closest ? e.target.closest("button.cell") : null;
+    if (!cell) return;
+    e.preventDefault();
+    const grid = cell.closest(".grid");
+    let r = Math.floor(+cell.dataset.i / GRID), c = +cell.dataset.i % GRID, next = null;
+    do {
+      r += step[0]; c += step[1];
+      if (r < 0 || c < 0 || r >= GRID || c >= GRID) return;
+      next = grid.querySelector(`button.cell[data-i="${r * GRID + c}"]`);
+    } while (!next);
+    next.focus();
+  });
 
   // Ships of an enemy board that are revealed because they sank
   // End of match: every player broadcasts their full fleet so all boards can be revealed
@@ -1839,11 +1829,12 @@
     const fi = FLEET.findIndex(f => f.n === e.ship);
     const el = document.getElementById("sunk-pop");
     if (fi < 0 || !el) return;
+    if (gameState.status === "over") return;   // the result says it all
     let msg;
-    if (e.s === clientId) msg = `You sunk ${pname(e.t)}'s ${e.ship}!`;
-    else if (e.t === clientId) msg = `Your ${e.ship} was sunk!`;
-    else msg = `${pname(e.s)} sunk ${pname(e.t)}'s ${e.ship}`;
-    el.innerHTML = `<div class="sp-t">SUNK!</div><div class="sp-s" style="width:${FLEET[fi].l * 34}px">${shipSVG(fi, true)}</div><div class="sp-m">${escapeHTML(msg)}</div>`;
+    if (e.s === clientId) msg = `You sank ${pname(e.t)}’s ${e.ship}!`;
+    else if (e.t === clientId) msg = `${pname(e.s)} sank your ${e.ship}!`;
+    else msg = `${pname(e.s)} sank ${pname(e.t)}’s ${e.ship}`;
+    el.innerHTML = `<div class="sp-s" style="width:${FLEET[fi].l * 44}px">${shipSVG(fi, true, FLEET.map(() => true))}</div><div class="sp-m">${escapeHTML(msg)}</div>`;
     el.classList.remove("show");
     void el.offsetWidth;
     el.classList.add("show");
@@ -1860,63 +1851,65 @@
   }
 
   /* ---------- Lobby ---------- */
+  function choice(label, options, pick) {
+    return `<div class="pill-group" role="group" aria-label="${label}">` + options.map(([v, text, on, call]) =>
+      `<button type="button" class="pill-option${on ? " selected" : ""}" data-k="${label}${v}" aria-pressed="${on}"${pick ? ` onclick="${call}"` : ' aria-disabled="true"'}>${text}</button>`).join("") + `</div>`;
+  }
   function renderLobby() {
     const st = gameState;
     const host = isHost();
     const list = Object.values(roomRoster);
     const playing = list.filter(p => !p.spectator);
+    const teams = st.mode === "teams";
 
-    let s = `<div class="panel-title">Game Settings</div>`;
-    s += `<div class="setting-row"><div class="setting-label">Mode</div><div class="pill-row">`;
-    [["ffa", "Free-for-all"], ["teams", "Teams (2v2 / 3v3)"]].forEach(([v, label]) => {
-      s += `<div class="pill ${st.mode === v ? "on" : ""} ${host ? "" : "ro"}" ${host ? `onclick="setMode('${v}')"` : ""}>${label}</div>`;
-    });
-    s += `</div></div><div class="setting-row" style="margin-bottom:0"><div class="setting-label">Turn timer</div><div class="pill-row">`;
-    [[0, "Off"], [30, "30s"], [60, "60s"]].forEach(([v, label]) => {
-      s += `<div class="pill ${st.timer === v ? "on" : ""} ${host ? "" : "ro"}" ${host ? `onclick="setTimer(${v})"` : ""}>${label}</div>`;
-    });
-    s += `</div></div>`;
-    if (!host) s += `<p class="hint" style="margin-top:10px">Only the host can change settings.</p>`;
-    document.getElementById("lobby-settings").innerHTML = s;
+    let s = `<h2>Settings</h2><p class="input-label">Who plays against who</p>`;
+    s += choice("Who plays against who", [
+      ["ffa", "Everyone for themselves", st.mode === "ffa", "setMode('ffa')"],
+      ["teams", "Two teams", teams, "setMode('teams')"]], host);
+    s += `<p class="input-label">Time for each shot</p>`;
+    s += choice("Time for each shot", [[0, "No limit"], [30, "30&nbsp;sec"], [60, "60&nbsp;sec"]]
+      .map(([v, text]) => [v, text, st.timer === v, `setTimer(${v})`]), host);
+    if (!host) s += `<p class="hint">Only the host can change these.</p>`;
+    setHTML(document.getElementById("lobby-settings"), s);
 
-    document.getElementById("lobby-count-title").innerText = `Players (${playing.length} playing${list.length - playing.length ? ", " + (list.length - playing.length) + " spectating" : ""})`;
+    document.getElementById("lobby-count-title").innerText = `${playing.length} of 6 playing${list.length - playing.length ? `, ${list.length - playing.length} watching` : ""}`;
 
+    // Every player is a peg on the board
     let r = "";
-    list.forEach(p => {
-      const me = p.id === clientId;
-      const teamCls = st.mode === "teams" && p.team ? p.team : "";
-      r += `<div class="roster-row ${teamCls}"><div class="rname">${escapeHTML(p.name)}`;
-      if (p.id === hostId) r += `<span class="tag host">Host</span>`;
-      if (me) r += `<span class="tag you">You</span>`;
-      if (p.spectator) r += `<span class="tag spec">Spectator</span>`;
-      r += awayTag(p.id);
-      r += `</div><div class="pill-row">`;
-      if (st.mode === "teams" && !p.spectator) {
-        if (me) {
-          r += `<div class="pill red ${p.team === "red" ? "on" : ""}" onclick="pickTeam('red')">Red</div>`;
-          r += `<div class="pill blue ${p.team === "blue" ? "on" : ""}" onclick="pickTeam('blue')">Blue</div>`;
-        } else if (p.team) {
-          r += `<span class="tag spec">${teamLabel(p.team)} team</span>`;
-        } else {
-          r += `<span class="tag spec">No team</span>`;
-        }
-      }
-      if (me) r += `<div class="pill ${p.spectator ? "on" : ""}" onclick="toggleSpectate()">${p.spectator ? "Spectating" : "Spectate"}</div>`;
-      r += `</div></div>`;
+    playing.concat(list.filter(p => p.spectator)).forEach(p => {
+      const notes = [];
+      if (p.id === clientId) notes.push("You");
+      if (p.id === hostId) notes.push("Host");
+      if (p.spectator) notes.push("Watching");
+      if (isQuiet(p.id)) notes.push("Away");
+      r += `<li><i class="peg${p.spectator ? "" : " in"}" aria-hidden="true"></i><span class="n">${escapeHTML(p.name)}</span><span class="t">`;
+      if (teams && !p.spectator) r += p.team ? teamName(p.team) + (notes.length ? ", " : "") : notes.length ? "" : "No team yet";
+      r += notes.map((n, k) => k || (teams && !p.spectator && p.team) ? n.toLowerCase() : n).join(", ") + `</span></li>`;
     });
-    document.getElementById("lobby-roster").innerHTML = r;
+    if (playing.length < 6) r += `<li class="open"><i class="peg" aria-hidden="true"></i><span>Room for ${6 - playing.length} more</span></li>`;
+    setHTML(document.getElementById("lobby-roster"), r);
+
+    const mine = myRosterEntry();
+    let m = "";
+    if (teams && !mine.spectator) {
+      m += `<p class="input-label">Your team</p>` + choice("Your team", [
+        ["red", teamName("red"), mine.team === "red", "pickTeam('red')"],
+        ["blue", teamName("blue"), mine.team === "blue", "pickTeam('blue')"]], true);
+    }
+    if (teams && host) m += `<button type="button" class="btn-secondary" data-k="shuffle" onclick="autoBalanceTeams()">Shuffle the teams</button>`;
+    m += `<button type="button" class="btn-text" data-k="watch" onclick="toggleSpectate()">${mine.spectator ? "I want to play" : "I’ll just watch"}</button>`;
+    setHTML(document.getElementById("lobby-me"), m);
 
     const err = startError();
     let a = "";
     if (host) {
-      if (st.mode === "teams") a += `<button class="btn-sec" style="width:100%;margin-bottom:10px" onclick="autoBalanceTeams()">Auto-balance teams</button>`;
-      a += `<button class="btn-primary" onclick="requestStart()"><span>Start Game</span></button>`;
-      a += `<p class="hint ${err ? "warn" : ""}" style="margin-top:10px;text-align:center">${err ? escapeHTML(err) : "Everyone will place their fleet in secret, then battle begins."}</p>`;
+      a += `<button type="button" class="btn-primary" data-k="start" ${err ? "disabled" : ""} onclick="requestStart()">Start game</button>`;
+      a += `<p class="hint">${err ? escapeHTML(err) : "First everyone hides their ships."}</p>`;
     } else {
-      a += `<p class="hint center">Waiting for the host to start the game...</p>`;
+      a += `<p><strong>Waiting for the host to start…</strong></p>`;
     }
-    a += `<div class="center" style="margin-top:14px"><button class="btn-sec" onclick="leaveRoom()">Leave Room</button></div>`;
-    document.getElementById("lobby-actions").innerHTML = a;
+    a += `<button type="button" class="btn-text" data-k="leave" onclick="leaveRoom()">Leave room</button>`;
+    setHTML(document.getElementById("lobby-actions"), a);
   }
 
   function setMode(m) { sendAction({ kind: "SETTINGS", mode: m }); }
@@ -1932,7 +1925,7 @@
 
   /* ---------- Placement ---------- */
   function placeBoardHTML(locked) {
-    const html = gridHTML({ ships: myFleet.ships, shots: {}, cls: "big", click: locked ? null : "p", place: !locked, tid: "place" });
+    const html = gridHTML({ ships: myFleet.ships, shots: {}, click: locked ? null : "p", place: !locked, tid: "place", label: "Your waters" });
     snapIdx = -1;
     return html;
   }
@@ -1941,12 +1934,6 @@
     ghostKey = "";
     if (el) el.innerHTML = placeBoardHTML(false);
   }
-  function placeHintHTML(locked) {
-    if (locked) return "";
-    const left = myFleet.ships.map((s, i) => s ? null : FLEET[i].n).filter(Boolean);
-    if (left.length) return `<strong>${left.length} left to place:</strong> ${left.join(", ")}.<br>Drag a ship onto the board, or tap a ship then tap the grid.`;
-    return `All ships placed. Drag to move, tap a ship to rotate, then press Ready!`;
-  }
 
   function renderPlacement() {
     if (drag && drag.active) { dragDirty = true; return; }
@@ -1954,50 +1941,51 @@
     const me = myGamePlayer();
     const banner = document.getElementById("place-banner");
     const panel = document.getElementById("place-panel");
+    const say = (title, text) => setHTML(banner, `<div><h1>${title}</h1><p>${text}</p></div>`);
 
     if (!me || me.out) {
-      banner.className = "banner";
-      banner.innerHTML = `Captains are placing their fleets...<div class="sub">You are watching this round.</div>`;
-      panel.innerHTML = `<p class="hint center">The battle starts as soon as everyone is ready.</p>`;
+      say("Everyone is hiding their ships", "You’re watching this game. It starts when they’re all ready.");
+      putHTML(panel, "");
     } else {
       const locked = me.ready;
-      banner.className = "banner" + (locked ? " mine" : "");
-      banner.innerHTML = locked
-        ? `Fleet ready! Waiting for the other captains...<div class="sub">You can un-ready to adjust until the battle starts.</div>`
-        : `Place your fleet${st.mode === "teams" ? ` (${teamDot(me.team)}${teamLabel(me.team)} team can see it)` : ""}<div class="sub">Drag ships onto your board · tap a ship to rotate</div>`;
+      if (locked) say("Your ships are hidden", "The game starts when everyone is ready.");
+      else say("Hide your ships", `Drag them onto the board. Tap one to turn it.${st.mode === "teams" ? " Your team can see them." : ""}`);
 
-      let h = `<div class="panel-title">Your Fleet</div>`;
-      h += `<div class="center" id="place-board">${placeBoardHTML(locked)}</div>`;
-      h += `<div class="tray" style="margin-top:12px">`;
-      myFleet.ships.forEach((s, i) => {
-        const cls = "tray-ship" + (selShip === i && !locked ? " sel" : "") + (s ? " placed" : "") + (locked ? " locked" : "");
-        h += `<div class="${cls}" ${locked ? "" : `data-idx="${i}"`}><span class="tship" style="width:${FLEET[i].l * 22}px">${shipSVG(i, true)}</span><span>${FLEET[i].n}${s ? " ✓" : ""}</span></div>`;
-      });
-      h += `</div><div class="place-hint" id="place-hint">${placeHintHTML(locked)}</div><div class="btn-row" style="margin-top:8px">`;
+      let h = `<div class="two-col"><section class="board ours"><div class="plate"><div class="row"><h2>Your waters</h2>${me.team ? `<span>${teamName(me.team)}</span>` : ""}</div></div>`;
+      h += `<div id="place-board">${placeBoardHTML(locked)}</div></section><div class="place-side">`;
       if (!locked) {
-        h += `<button class="btn-sec" onclick="rotateShip()">⟳ Rotate</button>`;
-        h += `<button class="btn-sec" onclick="randomizePlacement()">🎲 Randomize</button>`;
-        h += `<button class="btn-sec" onclick="clearPlacement()">Clear</button>`;
+        h += `<div class="tray">`;
+        myFleet.ships.forEach((s, i) => {
+          h += `<button type="button" class="tray-ship${selShip === i ? " sel" : ""}${s ? " placed" : ""}" data-idx="${i}" aria-pressed="${selShip === i}" onclick="onTrayKey(event, ${i})"><span class="tship" style="width:${FLEET[i].l * 22}px">${shipSVG(i, true)}</span><span>${FLEET[i].n}${s ? `<span class="sr">, on the board</span>` : ""}</span></button>`;
+        });
+        h += `</div><div class="btn-row">`;
+        h += `<button type="button" class="btn-secondary" data-k="turn" onclick="rotateShip()">Turn</button>`;
+        h += `<button type="button" class="btn-secondary" data-k="random" onclick="randomizePlacement()">Random</button>`;
+        h += `<button type="button" class="btn-secondary" data-k="clear" onclick="clearPlacement()">Clear</button></div>`;
+        const left = myFleet.ships.filter(s => !s).length;
+        h += `<button type="button" class="btn-primary" data-k="ready" ${left ? "disabled" : ""} onclick="setReady(true)">${left ? `${left} ship${left === 1 ? "" : "s"} left to place` : "I’m ready"}</button>`;
+      } else {
+        h += `<button type="button" class="btn-secondary" data-k="ready" onclick="setReady(false)">Move my ships</button>`;
       }
-      h += `</div><div style="margin-top:12px">`;
-      if (locked) h += `<button class="btn-sec" style="width:100%" onclick="setReady(false)">Un-ready</button>`;
-      else h += `<button class="btn-primary" ${fleetComplete() ? "" : "disabled"} onclick="setReady(true)"><span>${fleetComplete() ? "Ready!" : `Place all ships (${myFleet.ships.filter(Boolean).length}/${FLEET.length})`}</span></button>`;
-      h += `</div>`;
-      panel.innerHTML = h;
+      putHTML(panel, h + `</div></div>`);
       ghostKey = "";
     }
 
     let r = "";
-    Object.values(st.players).forEach(p => {
-      const off = !roomRoster[p.id];
-      r += `<div class="roster-row ${p.team || ""}"><div class="rname">${escapeHTML(p.name)}${p.id === clientId ? `<span class="tag you">You</span>` : ""}${off ? `<span class="tag off">Offline</span>` : ""}</div>`;
-      r += p.out ? `<span class="tag off">Out</span>` : p.ready ? `<span class="tag ok">Ready</span>` : `<span class="tag spec">Placing</span>`;
-      r += `</div>`;
+    const players = Object.values(st.players);
+    players.forEach(p => {
+      const note = p.out ? "Out" : !roomRoster[p.id] ? "Offline" : p.ready ? "Ready" : "Hiding ships";
+      r += `<li><i class="peg${p.ready && !p.out ? " in" : ""}" aria-hidden="true"></i><span class="n">${escapeHTML(p.name)}${p.id === clientId ? " (you)" : ""}</span><span class="t">${p.team ? teamFlag(p.team) + "&nbsp;" : ""}${note}</span></li>`;
     });
-    if (isHost()) r += `<div class="center" style="margin-top:8px"><button class="btn-sec danger" onclick="sendAction({kind:'RETURN_TO_LOBBY'})">Back to lobby</button></div>`;
-    document.getElementById("place-ready-list").innerHTML = r;
+    setHTML(document.getElementById("place-ready-list"), r);
+    document.getElementById("ready-count").innerText = `${players.filter(p => p.ready && !p.out).length} of ${players.filter(p => !p.out).length}`;
+    setHTML(document.getElementById("place-host"), isHost() ? `<button type="button" class="btn-text" data-k="lobby" onclick="sendAction({kind:'RETURN_TO_LOBBY'})">Back to the lobby</button>` : "");
   }
 
+  // Fingers and mice go through placeDown; this is for the keyboard
+  function onTrayKey(e, i) {
+    if (e.detail === 0 && Date.now() > suppressUntil) selectShip(i);
+  }
   function selectShip(i) {
     selShip = i;
     if (myFleet.ships[i]) lastPlaced = i;
@@ -2025,7 +2013,7 @@
         if (canPlace(myFleet.ships, t, idx)) { best = t; break; }
       }
     }
-    if (!best) { showToast("No room to rotate that ship here."); return; }
+    if (!best) { showToast("There’s no room to turn that ship here."); return; }
     myFleet.ships[idx] = best;
     placeHoriz = h;
     snapIdx = idx;
@@ -2060,11 +2048,12 @@
     const me = myGamePlayer();
     if (!me || me.ready) return;
     const r = Math.floor(i / GRID), c = i % GRID;
-    if (myFleet.ships.some(s => s && shipCells(s).includes(i))) return; // handled by pointer logic (tap = rotate)
-    if (selShip === null || selShip === undefined || myFleet.ships[selShip]) { showToast("Pick an unplaced ship from the tray, or drag one onto the board."); return; }
+    const here = myFleet.ships.findIndex(s => s && shipCells(s).includes(i));
+    if (here >= 0) { rotateInPlace(here); return; }   // keyboard only: a finger's tap is handled by the pointer logic
+    if (selShip === null || selShip === undefined || myFleet.ships[selShip]) { showToast("Pick a ship below the board first, or drag one here."); return; }
     const ship = { i: selShip, n: FLEET[selShip].n, l: FLEET[selShip].l, r, c, h: placeHoriz };
     if (!canPlace(myFleet.ships, ship, selShip)) {
-      showToast("It doesn't fit there. Try rotating or another spot.");
+      showToast("It doesn’t fit there. Turn it or try another spot.");
       return;
     }
     myFleet.ships[selShip] = ship;
@@ -2088,13 +2077,13 @@
   function boardMetrics(clientX, clientY, touch) {
     const gw = document.getElementById("place-gwrap");
     if (!gw) return null;
+    // Measured from the squares themselves, so it holds for every board size
     const rect = gw.getBoundingClientRect();
-    const step = (rect.width - 26) / 11 + 2;
+    const a = gw.querySelector('.cell[data-i="0"]').getBoundingClientRect();
+    const step = gw.querySelector('.cell[data-i="1"]').getBoundingClientRect().left - a.left;
     const px = clientX, py = clientY - (touch ? step * 1.4 : 0);
     const over = px >= rect.left - step / 2 && px <= rect.right + step / 2 && py >= rect.top - step / 2 && py <= rect.bottom + step / 2;
-    return { rect, step, px, py, over,
-      col: Math.floor((px - rect.left - 3) / step) - 1,
-      row: Math.floor((py - rect.top - 3) / step) - 1 };
+    return { rect, step, px, py, over, col: Math.floor((px - a.left) / step), row: Math.floor((py - a.top) / step) };
   }
   function drawGhost(ship, ok) {
     const key = `${ship.i}|${ship.r}|${ship.c}|${ship.h}|${ok}`;
@@ -2149,8 +2138,8 @@
       d.horiz = d.orig ? d.orig.h : placeHoriz;
       if (d.orig) { myFleet.ships[d.idx] = null; drawPlaceBoard(); }
       selShip = d.idx;
-      const L = FLEET[d.idx].l, cs = m0.step - 2;
-      const len = cs * L + 2 * (L - 1);
+      const L = FLEET[d.idx].l, cs = m0.step - 1;
+      const len = cs * L + (L - 1);
       const f = document.createElement("div");
       f.className = "drag-float";
       f.style.width = (d.horiz ? len : cs) + "px";
@@ -2211,7 +2200,7 @@
       saveFleet();
       if (fleetComplete()) sendTeamFleet();
     } else {
-      if (!cancelled && d.over) showToast("Ships can't overlap or leave the grid.");
+      if (!cancelled && d.over) showToast("That spot is taken. Ships can’t overlap.");
       if (d.orig) {
         if (!cancelled && !d.over) { saveFleet(); selShip = d.idx; }   // dropped off the board: back to the tray
         else myFleet.ships[d.idx] = d.orig;
@@ -2286,6 +2275,8 @@
     ensureViewTarget();
     const me = myGamePlayer();
     const over = st.status === "over";
+    document.getElementById("battle-screen").classList.toggle("is-over", over);
+    if (over) document.getElementById("sunk-pop").classList.remove("show");
 
     // Register which shot markers are brand new (drives one-shot splash/explosion animations)
     Object.keys(st.shots || {}).forEach(tid => {
@@ -2298,138 +2289,149 @@
 
     // Banner (fixed min-height, so state changes never move the page)
     const banner = document.getElementById("turn-banner");
-    let cls = "banner", html = "";
+    const name = (id) => escapeHTML(pname(id));
+    const w = st.winner || {};
+    const tp = viewTarget ? st.players[viewTarget] : null;
+    let cls = "banner", title = "", sub = "", timer = "";
     if (over) {
       cls += " over";
-      const w = st.winner || {};
-      let title = "Game over";
-      if (w.kind === "player") title = w.id === clientId ? "🏆 You win! The seas are yours!" : `🏆 ${escapeHTML(pname(w.id))} wins!`;
-      else if (w.kind === "team") title = `🏆 ${teamLabel(w.team)} Team wins!`;
-      const mineWin = (w.kind === "player" && w.id === clientId) || (w.kind === "team" && w.team === myTeamName());
-      if (me && !mineWin) cls += " lose";
-      html = `${title}`;
-      if (isHost()) {
-        html += `<div class="btn-row" style="margin-top:10px;width:100%"><button class="btn-primary" style="font-size:0.95rem;padding:11px" onclick="sendAction({kind:'NEW_GAME'})">Rematch</button><button class="btn-sec" onclick="sendAction({kind:'RETURN_TO_LOBBY'})">Back to lobby</button></div>`;
-      } else {
-        html += `<div class="sub">Waiting for the host to start a rematch...</div>`;
-      }
+      title = "Game over";
+      if (w.kind === "player") title = w.id === clientId ? "You win" : `${name(w.id)} wins`;
+      else if (w.kind === "team") title = me && w.team === me.team ? "Your team wins" : `${teamLabel(w.team)} team wins`;
+      sub = w.kind === "none" ? "Nobody is left afloat." : overText(w);
+      if (!isHost()) sub += " Waiting for the host to start another game…";
     } else if (st.pending) {
-      const p = st.pending;
-      cls += " pend";
-      html = `💥 ${escapeHTML(pname(p.shooter))} fired at ${escapeHTML(pname(p.target))} (${cellLabel(p.cell)})<div class="sub">Waiting for the result</div>`;
+      title = `${st.pending.shooter === clientId ? "You fire" : name(st.pending.shooter) + " fires"} at ${cellLabel(st.pending.cell)}`;
+      sub = `Waiting for ${st.pending.target === clientId ? "your" : name(st.pending.target) + "’s"} phone…`;
     } else if (st.turn === clientId) {
       cls += " mine";
-      html = `Your turn! Pick a target and fire<span class="timer" id="turn-timer"></span>`;
+      title = "Your turn";
+      sub = tp && legalTarget(tp.id) ? "Tap a square, then fire." : "Pick someone to fire at.";
     } else {
-      const tp = st.players[st.turn];
-      html = `<div>${tp ? teamDot(tp.team) : ""}${escapeHTML(pname(st.turn))}'s turn<span class="timer" id="turn-timer"></span></div>`;
-      if (!me) html += `<div class="sub">You are spectating.</div>`;
-      else if (me.out) html += `<div class="sub">You are out. Keep watching!</div>`;
+      title = `${name(st.turn)}’s turn`;
+      sub = !me ? "You’re watching." : me.out ? "You’re out, but you can keep watching."
+        : st.players[st.turn] && st.players[st.turn].team ? (st.players[st.turn].team === me.team ? "They’re on your team." : "They’re on the other team.") : "They’re picking a square.";
     }
-    banner.className = cls;
-    setHTML(banner, html);
+    if (!over && !st.pending) timer = `<span class="timer" id="turn-timer" role="timer" aria-live="off"></span>`;
+    setHTML(banner, `<div><h1>${title}</h1><p>${sub}</p></div>${timer}`);
 
-    // "YOUR TURN" indicator when the turn passes to us
+    // The banner turns yellow and jumps when the turn passes to us
     const myTurnNow = !over && !st.pending && st.turn === clientId && !!me && !me.out;
-    if (myTurnNow && !wasMyTurn) showTurnPop();
+    banner.className = cls + (myTurnNow && (banner.classList.contains("pop") || !wasMyTurn) ? " pop" : "");
+    if (myTurnNow && !wasMyTurn) signalTurn();
     wasMyTurn = myTurnNow;
     updateTitleForTurn(myTurnNow);
 
-    // Tabs (opponent tabs double as fleet trackers)
+    // The ship from the box: still afloat, or going down if it was us who lost
+    const lost = !!me && !(w.kind === "team" ? w.team === me.team : w.id === clientId);
+    setHTML(document.getElementById("result-art"), over ? `<svg class="${lost ? "down" : ""}" viewBox="4 3 112 57"><use href="#box-ship"/></svg>` : "");
+    setHTML(document.getElementById("result-actions"), over && isHost()
+      ? `<button type="button" class="btn-primary" data-k="again" onclick="sendAction({kind:'NEW_GAME'})">Play again</button><button type="button" class="btn-secondary" data-k="lobby" onclick="sendAction({kind:'RETURN_TO_LOBBY'})">Back to the lobby</button>` : "");
+    setHTML(document.getElementById("result-list"), over ? resultsHTML() : "");
+
+    // Tabs: the others, enemies first. With only one other player there is nothing to pick.
+    const others = Object.values(st.players).filter(p => p.id !== clientId);
+    const isAlly = (p) => !!me && st.mode === "teams" && p.team === me.team;
     let tabs = "";
-    Object.values(st.players).forEach(p => {
-      if (p.id === clientId) return;
-      const left = FLEET.length - p.sunk.length;
-      const ally = !!me && st.mode === "teams" && p.team === me.team;
-      tabs += `<button class="tab ${p.team || ""} ${viewTarget === p.id ? "sel" : ""} ${p.out ? "out" : ""} ${st.turn === p.id && !over ? "turn" : ""}" onclick="selectTab('${escapeHTML(p.id)}')">`;
-      tabs += `<span class="tn">${escapeHTML(p.name)}</span>`;
-      tabs += `<span class="ts">${p.out ? "OUT" : left + "/" + FLEET.length + " ships"}${ally ? " · ally" : ""}${roomRoster[p.id] ? "" : " · offline"}</span>`;
-      tabs += trackerHTML(p.sunk, 9, false) + `</button>`;
+    if (!over && others.length > 1) others.filter(p => !isAlly(p)).concat(others.filter(isAlly)).forEach(p => {
+      const turn = st.turn === p.id;
+      tabs += `<button type="button" class="tab${isAlly(p) ? " ally" : ""}${viewTarget === p.id ? " sel" : ""}${p.out ? " out" : ""}${turn ? " turn" : ""}" data-k="${escapeHTML(p.id)}" aria-pressed="${viewTarget === p.id}" onclick="selectTab('${escapeHTML(p.id)}')">`;
+      tabs += `<span class="tn">${p.team ? teamFlag(p.team) + "&nbsp;" : ""}${escapeHTML(p.name)}</span>`;
+      tabs += `<span class="ts">${p.out ? "Out" : !roomRoster[p.id] ? "Offline" : isAlly(p) ? "Your team" : `${shipsLeft(p)} ship${shipsLeft(p) === 1 ? "" : "s"}`}${turn ? `<span class="sr">, their turn</span>` : ""}</span></button>`;
     });
     const tabEl = document.getElementById("tab-strip");
-    const sl = tabEl.scrollLeft;
-    setHTML(tabEl, tabs || `<span class="hint">No other players.</span>`);
-    if (tabEl.scrollLeft !== sl) tabEl.scrollLeft = sl;
+    tabEl.className = "tabs" + (others.length === 2 || others.length === 4 ? " two" : others.length === 5 ? " five" : "");
+    setHTML(tabEl, tabs);
 
     // Target board
-    const tp = viewTarget ? st.players[viewTarget] : null;
+    const lastShot = (id) => { const e = st.log.slice().reverse().find(x => x.t === id && (x.k === "miss" || x.k === "hit" || x.k === "sunk")); return over || !e ? -1 : e.c; };
+    const note = (p) => p.out && shipsLeft(p) ? "Left the game" : !roomRoster[p.id] && !p.out ? "Offline" : shipsLeftText(p);
+    const plate = (p, whose) => `<h2>${teamFlag(p.team)}${whose} waters</h2><span>${note(p)}</span>`;
     const marks = tp ? (st.shots[tp.id] || {}) : {};
-    const ally = tp && me && st.mode === "teams" && tp.team === me.team;
+    const ally = !!tp && isAlly(tp);
     const fireOK = canFireNow() && tp && legalTarget(tp.id);
-    setHTML(document.getElementById("target-title"), tp
-      ? `${over ? "Final board" : ally ? "Teammate" : fireOK ? "Target" : "Board"}: ${teamDot(tp.team)}${escapeHTML(tp.name)}`
-      : "No board to show");
-    setHTML(document.getElementById("target-fleet"), tp ? trackerHTML(tp.sunk, 12, true) : "");
+    document.getElementById("target-board").className = "board" + (ally ? " ours" : "");
+    setHTML(document.getElementById("target-title"), tp ? plate(tp, escapeHTML(tp.name) + "’s") : "<h2>Nobody else is here</h2>");
+    setHTML(document.getElementById("target-fleet"), tp ? trackerHTML(tp) : "");
     setHTML(document.getElementById("target-grid"), tp
       ? gridHTML({
-          ships: (over && finalFleets[tp.id]) ? finalFleets[tp.id] : ally ? teamFleets[tp.id] : revealedShips(tp.id), shots: marks, cls: "big", aim: fireOK ? aimCell : -1,
-          click: fireOK ? "t" : null, canTap: (i) => !marks[i], tid: tp.id,
+          ships: (over && finalFleets[tp.id]) ? finalFleets[tp.id] : ally ? teamFleets[tp.id] : revealedShips(tp.id), shots: marks, aim: fireOK ? aimCell : -1,
+          click: fireOK ? "t" : null, canTap: (i) => !marks[i], tid: tp.id, last: lastShot(tp.id), label: tp.name + "’s waters",
           pend: st.pending && st.pending.target === tp.id ? st.pending.cell : -1
         })
       : "");
-    let fr = "";
+    const legend = `<div class="legend"><span><i class="peg in" aria-hidden="true"></i>Miss</span><span><i class="peg hit" aria-hidden="true"></i>Hit</span></div>`;
+    let fr = legend;
     if (fireOK) {
-      fr = `<button class="btn-primary" ${aimCell >= 0 ? "" : "disabled"} onclick="fireShot()"><span>${aimCell >= 0 ? "FIRE at " + cellLabel(aimCell) + "!" : "Tap a cell to aim"}</span></button>`;
-    } else if (ally) {
-      fr = `<p class="hint">Teammates cannot be targeted. Their fleet is shown if they have shared it.</p>`;
-    } else if (over && tp) {
-      fr = `<p class="hint">${finalFleets[tp.id] ? "Fleet revealed. Use the tabs to see every board." : "Revealing fleet..."}</p>`;
-    } else if (tp && tp.out) {
-      fr = `<p class="hint">This fleet is out of the game.</p>`;
-    } else if (canFireNow()) {
-      fr = `<p class="hint">Pick a living enemy tab to shoot at.</p>`;
+      fr = `<button type="button" class="btn-primary" data-k="fire" ${aimCell >= 0 ? "" : "disabled"} onclick="fireShot()">${aimCell >= 0 ? "Fire at " + cellLabel(aimCell) : "Tap a square to aim"}</button>`;
+    } else if (over && tp && !finalFleets[tp.id]) {
+      fr = `<p class="hint">${roomRoster[tp.id] ? `Waiting for ${escapeHTML(tp.name)}’s phone to show where the ships were…` : `${escapeHTML(tp.name)} has left, so the ships stay hidden.`}</p>`;
+    } else if (ally && canFireNow()) {
+      fr = `<p class="hint">${escapeHTML(tp.name)} is on your team. Pick someone else to fire at.</p>`;
+    } else if (!over && ally && !teamFleets[tp.id]) {
+      fr = `<p class="hint">Waiting for ${escapeHTML(tp.name)}’s phone to show their ships…</p>`;
     }
     setHTML(document.getElementById("fire-row"), fr);
 
     // My board
-    const myBoard = document.getElementById("my-board");
     const mateBoards = document.getElementById("mate-boards");
-    const myTitle = document.getElementById("my-title");
+    const watchNote = document.getElementById("watch-note");
+    document.getElementById("my-board-box").hidden = !me;
+    watchNote.hidden = !!me;
     if (me) {
-      setHTML(myTitle, `Your Fleet ${me.out ? "(destroyed)" : ""}`);
-      setHTML(myBoard, gridHTML({ ships: myFleet.ships, shots: st.shots[clientId] || {}, cls: "mid", tid: clientId,
-        pend: st.pending && st.pending.target === clientId ? st.pending.cell : -1 }) + fleetStatusHTML(me));
+      setHTML(document.getElementById("my-title"), plate(me, "Your"));
+      setHTML(document.getElementById("my-fleet"), trackerHTML(me));
+      setHTML(document.getElementById("my-board"), gridHTML({ ships: myFleet.ships, shots: st.shots[clientId] || {}, tid: clientId, last: lastShot(clientId), label: "Your waters",
+        pend: st.pending && st.pending.target === clientId ? st.pending.cell : -1 }));
       let mb = "";
-      if (st.mode === "teams") {
-        Object.values(st.players).filter(p => p.id !== clientId && p.team === me.team).forEach(p => {
-          mb += `<div class="center"><div class="panel-title">${teamDot(p.team)}${escapeHTML(p.name)}${p.out ? " (out)" : ""}</div>${gridHTML({ ships: teamFleets[p.id], shots: st.shots[p.id] || {}, cls: "small", tid: p.id })}</div>`;
-        });
-      }
+      others.filter(isAlly).forEach(p => {
+        mb += `<section class="board ours"><div class="plate"><h3>${escapeHTML(p.name)}</h3></div>${gridHTML({ ships: teamFleets[p.id], shots: st.shots[p.id] || {}, cls: "small", tid: p.id, label: p.name + "’s waters" })}</section>`;
+      });
       setHTML(mateBoards, mb);
     } else {
-      setHTML(myTitle, "Spectating");
-      setHTML(myBoard, `<p class="hint">You joined after the game started. You can watch every board's shot markers using the tabs above.</p>`);
+      watchNote.textContent = over ? "" : "You’re watching this game. You see the shots, not the ships.";
       setHTML(mateBoards, "");
     }
 
     // Log
     const logs = st.log.slice().reverse().map(logLine).join("");
-    setHTML(document.getElementById("log-panel"), logs || `<div class="hint">Nothing yet.</div>`);
+    setHTML(document.getElementById("log-panel"), logs || `<div>Nothing yet.</div>`);
 
     seenReady = true;
     tickUI();
     maybeAnswerPending();
   }
 
-  function fleetStatusHTML(me) {
-    const sunkNames = me.sunk || [];
-    let h = `<div class="trk-names">`;
-    FLEET.forEach((f, i) => {
-      const gone = sunkNames.includes(f.n);
-      h += `<div class="tn2${gone ? " gone" : ""}">${tinyShip(i, 13)}<span>${f.n} (${f.l})${gone ? " - sunk" : ""}</span></div>`;
-    });
-    return h + `</div>`;
+  // "Bo had 2 ships left." / "Red team had 4 ships left."
+  function overText(w) {
+    const st = gameState;
+    const won = Object.values(st.players).filter(p => w.kind === "team" ? p.team === w.team && !p.out : p.id === w.id);
+    const n = won.reduce((sum, p) => sum + shipsLeft(p), 0);
+    return `${n} ship${n === 1 ? "" : "s"} still afloat.`;
+  }
+  // Everyone's fleet with the pegs that ended up in it, winners first. Tap one to see that board.
+  function resultsHTML() {
+    const st = gameState, w = st.winner || {};
+    const won = (p) => (w.kind === "team" ? p.team === w.team : p.id === w.id);
+    return Object.values(st.players)
+      .sort((a, b) => won(b) - won(a) || a.out - b.out || shipsLeft(b) - shipsLeft(a))
+      .map(p => `<li><button type="button" class="result${viewTarget === p.id ? " sel" : ""}" data-k="${escapeHTML(p.id)}" onclick="showBoard('${escapeHTML(p.id)}')"><span class="row"><span class="n">${teamFlag(p.team)}${escapeHTML(p.name)}${p.id === clientId ? " (you)" : ""}</span><span>${p.out && shipsLeft(p) ? "Left the game" : shipsLeftText(p)}</span></span>${trackerHTML(p)}</button></li>`).join("");
+  }
+  function showBoard(id) {
+    if (id !== clientId) selectTab(id);
+    const calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.getElementById(id === clientId ? "my-board-box" : "target-board").scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
   }
 
   function logLine(e) {
-    const fill = (msg) => escapeHTML(msg)
-      .replace("{s}", `<strong>${escapeHTML(pname(e.s))}</strong>`)
-      .replace("{t}", `<strong>${escapeHTML(pname(e.t))}</strong>`);
-    if (e.k === "miss") return `<div class="m"><strong>${escapeHTML(pname(e.s))}</strong> shot ${cellLabel(e.c)} at <strong>${escapeHTML(pname(e.t))}</strong>: Miss</div>`;
-    if (e.k === "hit") return `<div class="h"><strong>${escapeHTML(pname(e.s))}</strong> shot ${cellLabel(e.c)} at <strong>${escapeHTML(pname(e.t))}</strong>: HIT!</div>`;
-    if (e.k === "sunk") return `<div class="s"><strong>${escapeHTML(pname(e.s))}</strong> shot ${cellLabel(e.c)} at <strong>${escapeHTML(pname(e.t))}</strong>: sunk the ${escapeHTML(e.ship)}!</div>`;
-    if (e.k === "win") return `<div class="y">Game over!</div>`;
-    return `<div class="${e.k === "out" ? "s" : ""}">${fill(e.msg || "")}</div>`;
+    const who = (id) => `<strong>${escapeHTML(pname(id))}</strong>`;
+    const fill = (msg) => escapeHTML(msg).replace("{s}", who(e.s)).replace("{t}", who(e.t));
+    const line = (peg, text) => `<div><i class="${peg ? "peg " + peg : "nopeg"}" aria-hidden="true"></i><span>${text}</span></div>`;
+    if (e.k === "miss") return line("in", `${who(e.s)} fired at ${who(e.t)}, ${cellLabel(e.c)}: miss`);
+    if (e.k === "hit") return line("hit", `${who(e.s)} fired at ${who(e.t)}, ${cellLabel(e.c)}: hit`);
+    if (e.k === "sunk") return line("hit", `${who(e.s)} fired at ${who(e.t)}, ${cellLabel(e.c)}: hit, and sank the ${escapeHTML(e.ship)}`);
+    if (e.k === "win") return line("", "Game over");
+    return line("", fill(e.msg || ""));
   }
 
   function onCell(kind, i) {
@@ -2452,14 +2454,7 @@
     renderBattle();
   }
 
-  function showTurnPop() {
-    const el = document.getElementById("turn-pop");
-    if (!el) return;
-    el.classList.remove("show");
-    void el.offsetWidth;
-    el.classList.add("show");
-    clearTimeout(el._t);
-    el._t = setTimeout(() => el.classList.remove("show"), 1600);
+  function signalTurn() {
     try {
       playTone(523.25, 0.12, "triangle", 0.18);
       setTimeout(() => playTone(783.99, 0.18, "triangle", 0.18), 120);
@@ -2474,7 +2469,7 @@
     if (myTurn && document.hidden) {
       if (!titleFlash) {
         let on = false;
-        titleFlash = setInterval(() => { on = !on; document.title = on ? "🎯 Your turn!" : baseTitle; }, 1000);
+        titleFlash = setInterval(() => { on = !on; document.title = on ? "Your turn!" : baseTitle; }, 1000);
       }
     } else if (titleFlash) {
       clearInterval(titleFlash); titleFlash = null; document.title = baseTitle;
@@ -2502,7 +2497,7 @@
     const input = document.getElementById("player-name-input");
     let v = input ? input.value.trim() : "";
     if (!v) {
-      v = "Captain " + Math.floor(100 + Math.random() * 900);
+      v = "Player " + Math.floor(100 + Math.random() * 900);
       if (input) input.value = v;
     }
     return v;
@@ -2519,7 +2514,7 @@
     if (creator) { hostId = clientId; hasSynced = true; }
     myRosterEntry();
     document.getElementById("lobby-room-code-display").innerText = code;
-    document.getElementById("hud-room-code-text").innerText = `ROOM: ${code}`;
+    showRoom(code);
     renderAll();
     connectToRoom(code);
   }
@@ -2551,7 +2546,7 @@
     const codeInput = document.getElementById("room-code-input");
     const code = codeInput ? codeInput.value.trim().toUpperCase() : "";
     if (!code) {
-      showToast("Please enter a room code.");
+      showToast("Type the room code first.");
       if (codeInput) codeInput.focus();
       return;
     }
@@ -2569,7 +2564,7 @@
     hasSynced = false;
     gameState = freshState();
     try { sessionStorage.removeItem("seabattle_session"); sessionStorage.removeItem("seabattle_fleet"); } catch (e) {}
-    document.getElementById("hud-room-code-text").innerText = "No Room";
+    showRoom("");
     setStatusDot(false);
     renderAll();
   }
@@ -2616,10 +2611,12 @@
     if (roomParam) {
       const formatted = roomParam.trim().toUpperCase();
       if (codeInput) codeInput.value = formatted;
-      const subtitle = document.querySelector("#landing-screen .lobby-subtitle");
-      if (subtitle) {
-        subtitle.innerHTML = `You've been invited to join room <strong style="color: #FFD60A; font-size: 1.15rem; letter-spacing: 0.05em;">${escapeHTML(formatted)}</strong>!<br>Enter your captain name below to join.`;
-      }
+      const subtitle = document.querySelector("#landing-screen .subtitle");
+      if (subtitle) subtitle.innerHTML = `You’re invited to room <strong translate="no">${escapeHTML(formatted)}</strong>. Type your name to join.`;
+      document.getElementById("entry-form").classList.add("invited");
+      document.getElementById("or-text").textContent = "or start your own";
+      document.getElementById("join-btn").className = "btn-primary";
+      document.getElementById("create-btn").className = "btn-secondary create";
       if (nameInput) setTimeout(() => nameInput.focus(), 250);
     }
 

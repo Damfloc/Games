@@ -2,29 +2,33 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Wavelength - Telepathic Party Game</title>
-<meta name="description" content="Play Wavelength online! Read your teammates' minds across a spectrum from Hot to Cold, Underrated to Overrated, and more.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wavelength - Read Your Friends’ Minds</title>
+<meta name="description" content="Play Wavelength on your phones, or pass one around. One person gives a clue, the rest turn the dial to where they think it belongs.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="manifest" href="site.webmanifest">
-<meta name="theme-color" content="#0a0b10">
+<meta name="theme-color" content="#0c6470">
 
 <!-- Open Graph / Social Previews -->
 <meta property="og:type" content="website">
 <meta property="og:title" content="Wavelength - Room Invite">
-<meta property="og:description" content="You've been invited to play Wavelength! Tune into the same frequency and guess where the clue lands.">
+<meta property="og:description" content="You’ve been invited to play Wavelength. Read your friend’s mind and turn the dial to match their clue.">
 <meta property="og:image" content="favicon.svg">
 
 <!-- iOS Mobile Web App -->
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Wavelength">
 
 <!-- Paho MQTT Library for Real-Time Multiplayer -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
 
-<!-- Shared Design System -->
-<link rel="stylesheet" href="css/common.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..800&family=Righteous&display=swap">
+
+<!-- Shared look of all games -->
+<link rel="stylesheet" href="css/box.css">
 
 <!-- Shared Modular Libraries & Spectrum Data -->
 <script src="js/shared/ui.js"></script>
@@ -33,1257 +37,486 @@
 <script src="js/wavelength-data.js"></script>
 
 <style>
-  * {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
-    -webkit-tap-highlight-color: transparent;
-  }
-
+  /* Wavelength: the teal box from the home page, opened. Inside is an arched table radio. Its dome is the dial,
+     on every screen: you tune in to your picture, the players are stations, and the final score is read off it. */
   :root {
-    --bg-dark: #0a0b10;
-    --card-bg: #14161f;
-    --card-surface: #1a1c28;
-    --card-border: rgba(255, 255, 255, 0.08);
-    --border-soft: rgba(255, 255, 255, 0.08);
-    --border-glow: rgba(0, 242, 254, 0.4);
-    --cyan-glow: #00f2fe;
-    --orange-glow: #ff7e40;
-    --accent-blue: #0a84ff;
-    --accent-gold: #ffd60a;
-    --accent-green: #30d158;
-    --accent-red: #ff3b30;
-    --text-primary: #f5f5f7;
-    --text-secondary: #8e8e93;
-    --score-4: #ffd60a;
-    --score-3: #ff9f0a;
-    --score-2: #ff453a;
+    --lid: #0c6470;
+    --print: #fdf3dc;
+    --print-soft: #cfe3df;
+    --card: #fdf3dc;
+    --ink: #0a3b43;
+    --ink-soft: #41646a;
+    --base: #f0a23b;
+    --accent: #f0a23b;
+    --on-accent: #0a3b43;
+    --lettering: Righteous;
+    --width: 532px;
+
+    --needle: #f26b21;
+    --cover: #f3e2b8;
+    --cover-line: #e2c88f;
+    --near: #ee9330;
+    --edge: #f7cb7c;
+    --bull: #c8371f;
   }
 
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    background-color: var(--bg-dark);
-    background-image: 
-      radial-gradient(circle at 15% 15%, rgba(0, 242, 254, 0.12) 0%, transparent 40%),
-      radial-gradient(circle at 85% 85%, rgba(255, 126, 64, 0.10) 0%, transparent 40%);
-    background-attachment: fixed;
-    color: var(--text-primary);
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-start;
-    overflow-x: hidden;
-    touch-action: manipulation;
+  /* ---------- The radio ---------- */
+  .radio-wrap { display: flex; justify-content: center; }
+  .radio {
+    --page: var(--card);
+    --on-page: var(--ink);
+    --soft: var(--ink-soft);
+    flex: none;
+    width: min(500px, 100% + 16px);
+    color: var(--on-page);
   }
-
-  /* Canvas Confetti */
-  #confetti-canvas {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100vw;
-    height: 100vh;
-    pointer-events: none;
-    z-index: 1000;
-  }
-
-  /* Top Navigation Bar */
-  .top-navbar {
-    width: 100%;
-    max-width: 900px;
-    height: 56px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0 16px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    background: rgba(10, 11, 16, 0.85);
-    backdrop-filter: blur(12px);
-    position: sticky;
-    top: 0;
-    z-index: 200;
-  }
-
-  .nav-brand {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-weight: 800;
-    font-size: 1.15rem;
-    letter-spacing: -0.02em;
-    color: #fff;
-    text-decoration: none;
-  }
-
-  .nav-controls {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .nav-pill-btn {
-    padding: 6px 12px;
-    font-size: 0.8rem;
-    font-weight: 600;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.08);
-    color: #a1a1a6;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    cursor: pointer;
-    text-decoration: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    transition: all 0.2s;
-  }
-  .nav-pill-btn:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
-
-  .network-status-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    display: inline-block;
-  }
-  .network-status-dot.connected { background: var(--accent-green); box-shadow: 0 0 8px var(--accent-green); }
-  .network-status-dot.connecting { background: var(--accent-gold); animation: pulseDot 1s infinite alternate; }
-  .network-status-dot.disconnected { background: var(--accent-red); }
-  .network-status-dot.solo { background: var(--cyan-glow); box-shadow: 0 0 8px var(--cyan-glow); }
-
-  @keyframes pulseDot {
-    from { opacity: 0.4; }
-    to { opacity: 1; }
-  }
-
-  /* Screens Wrapper */
-  .app-container {
-    width: 100%;
-    max-width: 680px;
-    padding: 20px 16px 40px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    flex: 1;
-  }
-
-  .screen {
-    width: 100%;
-    display: none;
-    flex-direction: column;
-    align-items: center;
-    animation: fadeInScreen 0.25s ease-out;
-  }
-  .screen.active { display: flex; }
-
-  @keyframes fadeInScreen {
-    from { opacity: 0; transform: translateY(8px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-
-  /* Typography */
-  h1 { font-size: 2.2rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 8px; text-align: center; }
-  p.subtitle { color: var(--text-secondary); font-size: 0.95rem; line-height: 1.45; text-align: center; margin-bottom: 24px; max-width: 500px; }
-
-  .hero-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 14px;
-    font-size: 0.8rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    background: rgba(0, 242, 254, 0.12);
-    border: 1px solid rgba(0, 242, 254, 0.25);
-    border-radius: 999px;
-    color: var(--cyan-glow);
-    margin-bottom: 12px;
-  }
-
-  /* Buttons */
-  .btn-primary {
-    width: 100%;
-    padding: 15px 24px;
-    font-size: 1.05rem;
-    font-weight: 700;
-    border-radius: 14px;
-    border: none;
-    background: linear-gradient(135deg, #00f2fe 0%, #0a84ff 100%);
-    color: #fff;
-    cursor: pointer;
-    box-shadow: 0 8px 24px rgba(10, 132, 255, 0.35);
-    transition: transform 0.15s, box-shadow 0.2s, background 0.2s;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-  }
-  .btn-primary:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 12px 28px rgba(0, 242, 254, 0.45);
-  }
-  .btn-primary:active { transform: scale(0.98); }
-  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
-
-  .btn-secondary {
-    padding: 11px 18px;
-    font-size: 0.92rem;
-    font-weight: 600;
-    background: rgba(255, 255, 255, 0.08);
-    color: var(--text-primary);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 12px;
-    cursor: pointer;
-    transition: all 0.2s;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-  }
-  .btn-secondary:hover { background: rgba(255, 255, 255, 0.15); }
-  .btn-secondary:active { transform: scale(0.98); }
-
-  /* Section Containers */
-  .card-box {
-    width: 100%;
-    background: var(--card-bg);
-    border: 1px solid var(--card-border);
-    border-radius: 20px;
-    padding: 22px;
-    margin-bottom: 20px;
-  }
-
-  .card-box-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 16px;
-    font-size: 0.9rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--text-secondary);
-  }
-
-  /* Form Inputs */
-  .input-label {
-    display: block;
-    font-size: 0.85rem;
-    font-weight: 600;
-    color: #a1a1a6;
-    margin-bottom: 8px;
-    text-align: left;
-  }
-  .text-input {
-    width: 100%;
-    padding: 14px 16px;
-    font-size: 1.05rem;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 12px;
-    color: #fff;
-    outline: none;
-    transition: border-color 0.2s, box-shadow 0.2s;
-    margin-bottom: 16px;
-  }
-  .text-input:focus {
-    border-color: var(--cyan-glow);
-    box-shadow: 0 0 12px rgba(0, 242, 254, 0.3);
-  }
-
-  /* Avatar Picker */
-  .avatar-row {
-    display: flex;
-    gap: 8px;
-    overflow-x: auto;
-    padding: 12px 14px 14px;
-    margin: -12px -14px 4px;
-  }
-  .avatar-btn {
-    width: 48px;
-    height: 48px;
-    border-radius: 12px;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid var(--border-soft);
-    font-size: 1.5rem;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    transition: all 0.2s;
-  }
-  .avatar-btn:hover { background: rgba(255, 255, 255, 0.12); }
-  .avatar-btn.selected {
-    background: rgba(0, 242, 254, 0.2);
-    border-color: var(--cyan-glow);
-    box-shadow: 0 0 12px rgba(0, 242, 254, 0.4);
-    transform: scale(1.08);
-  }
-
-  /* Pill Radio Options */
-  .pill-group {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-    margin-bottom: 16px;
-  }
-  .pill-option {
-    flex: 1;
-    min-width: 80px;
-    padding: 10px 14px;
-    font-size: 0.88rem;
-    font-weight: 600;
-    text-align: center;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 10px;
-    color: #a1a1a6;
-    cursor: pointer;
-    transition: all 0.2s;
-    user-select: none;
-  }
-  .pill-option:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
-  .pill-option.selected {
-    background: linear-gradient(135deg, #00f2fe 0%, #0a84ff 100%);
-    border-color: var(--cyan-glow);
-    color: #fff;
-    box-shadow: 0 4px 12px rgba(0, 242, 254, 0.35);
-  }
-
-  /* Room Code Display in Waiting Room */
-  .room-code-display {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 14px;
-    padding: 14px 18px;
-    margin-bottom: 18px;
-  }
-  .room-code-val {
-    font-size: 1.6rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    color: var(--cyan-glow);
-    font-family: monospace;
-  }
-
-  /* Roster Grid */
-  .roster-grid {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    width: 100%;
-    margin-bottom: 16px;
-  }
-  .roster-player {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 12px;
-    padding: 10px 14px;
-    transition: background 0.2s;
-  }
-  .roster-player-info {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-  .roster-avatar { font-size: 1.3rem; }
-  .roster-name { font-weight: 700; font-size: 0.95rem; }
-  .roster-tag {
-    font-size: 0.72rem;
-    font-weight: 800;
-    padding: 3px 8px;
-    border-radius: 999px;
-    background: rgba(255, 214, 10, 0.15);
-    color: var(--accent-gold);
-    border: 1px solid rgba(255, 214, 10, 0.3);
-  }
-
-  /* In-Game Status Bar */
-  .game-status-bar {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    background: var(--card-bg);
-    border: 1px solid var(--border-soft);
-    border-radius: 16px;
-    padding: 12px 18px;
-    margin-bottom: 14px;
-  }
-  .status-badge {
-    display: flex;
-    flex-direction: column;
-  }
-  .sub-label {
-    font-size: 0.7rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--text-secondary);
-  }
-  .main-val {
-    font-size: 1.15rem;
-    font-weight: 800;
-    color: #fff;
-  }
-
-  /* Role Banner */
-  .role-banner {
-    width: 100%;
-    padding: 12px 16px;
-    border-radius: 14px;
-    font-size: 0.92rem;
-    font-weight: 700;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 14px;
-    border: 1px solid transparent;
-  }
-  .role-banner.psychic {
-    background: linear-gradient(135deg, rgba(191, 90, 242, 0.2) 0%, rgba(10, 132, 255, 0.15) 100%);
-    border-color: rgba(191, 90, 242, 0.4);
-    color: #fff;
-  }
-  .role-banner.guesser {
-    background: linear-gradient(135deg, rgba(0, 242, 254, 0.15) 0%, rgba(10, 132, 255, 0.15) 100%);
-    border-color: rgba(0, 242, 254, 0.35);
-    color: #fff;
-  }
-
-  /* Spectrum Poles Card */
-  .spectrum-card {
-    width: 100%;
-    background: var(--card-bg);
-    border: 1px solid var(--border-soft);
-    border-radius: 20px;
-    padding: 16px;
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    gap: 12px;
-    align-items: center;
-    margin-bottom: 16px;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.3);
-  }
-  .spectrum-pole {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    padding: 12px 10px;
-    border-radius: 14px;
-    min-height: 72px;
-  }
-  .spectrum-pole.left {
-    background: linear-gradient(135deg, rgba(0, 242, 254, 0.16) 0%, rgba(10, 132, 255, 0.08) 100%);
-    border: 1px solid rgba(0, 242, 254, 0.3);
-  }
-  .spectrum-pole.right {
-    background: linear-gradient(135deg, rgba(255, 126, 64, 0.16) 0%, rgba(255, 59, 48, 0.08) 100%);
-    border: 1px solid rgba(255, 126, 64, 0.3);
-  }
-  .pole-label {
-    font-size: 0.68rem;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    margin-bottom: 4px;
-  }
-  .pole-label.left { color: var(--cyan-glow); }
-  .pole-label.right { color: var(--orange-glow); }
-  .pole-concept {
-    font-size: clamp(0.92rem, 3vw, 1.15rem);
-    font-weight: 800;
-    color: #fff;
-    line-height: 1.25;
-  }
-  .spectrum-middle {
-    font-size: 1.2rem;
-    color: var(--text-secondary);
-  }
-
-  /* Dial Stage */
-  .dial-stage {
-    width: 100%;
+  .radio-body {
     position: relative;
-    background: var(--card-bg);
-    border: 1px solid var(--border-soft);
-    border-radius: 24px;
-    padding: 24px 16px 14px;
-    margin-bottom: 16px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
-    touch-action: none;
-  }
-  .sync-indicator {
-    position: absolute;
-    top: 8px;
-    right: 14px;
-    font-size: 0.75rem;
-    color: var(--cyan-glow);
-    font-weight: 700;
-    pointer-events: none;
+    margin-top: -1px;
+    padding: 12px 16px 16px;
+    background: var(--card);
+    border-radius: 0 0 3px 3px;
+    box-shadow: 0 8px 0 var(--base);
   }
 
-  /* Multi-Guesser Separate Dials Grid */
-  .multi-dials-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-    gap: 16px;
-    width: 100%;
-    margin-bottom: 16px;
-  }
-  .guesser-dial-card {
-    background: var(--card-bg);
-    border: 1px solid var(--border-soft);
-    border-radius: 24px;
-    padding: 20px 16px 18px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    position: relative;
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
-    transition: border-color 0.25s, box-shadow 0.25s;
-    touch-action: none;
-  }
-  .guesser-dial-card.is-self {
-    border-color: rgba(0, 242, 254, 0.45);
-    background: linear-gradient(180deg, rgba(0, 242, 254, 0.05) 0%, var(--card-bg) 100%);
-    box-shadow: 0 16px 44px rgba(0, 242, 254, 0.15);
-  }
-  .guesser-dial-card.is-locked {
-    border-color: rgba(48, 209, 88, 0.45);
-  }
-  .guesser-dial-card .stepper-bar {
-    width: 100%;
-    max-width: 100%;
-    margin-top: 12px;
-  }
-  .guesser-dial-card .dial-svg-container {
-    width: 100%;
-    max-width: 100%;
-  }
-  .guesser-dial-header {
-    width: 100%;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 12px;
-    padding-bottom: 10px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  }
-  .guesser-dial-player {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-weight: 800;
-    font-size: 1.05rem;
-    color: #fff;
-  }
-  .guesser-dial-status {
-    font-size: 0.75rem;
-    font-weight: 700;
-    padding: 5px 12px;
-    border-radius: 20px;
-    background: rgba(255, 255, 255, 0.08);
-    color: var(--cyan-glow);
-  }
-  .guesser-dial-status.locked {
-    background: rgba(48, 209, 88, 0.15);
-    color: #30d158;
-    border: 1px solid rgba(48, 209, 88, 0.3);
-  }
-  .guesser-privacy-shield {
-    position: absolute;
-    top: 6px; left: 6px; right: 6px; bottom: 6px;
-    background: rgba(18, 20, 28, 0.94);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    border-radius: 20px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    z-index: 10;
-    border: 1px dashed rgba(0, 242, 254, 0.35);
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
-    transition: opacity 0.3s ease;
-  }
-  .guesser-reveal-score {
-    width: 100%;
-    text-align: center;
-    margin-top: 12px;
-    padding: 12px;
-    background: rgba(255, 255, 255, 0.04);
-    border-radius: 14px;
-    border: 1px solid rgba(255, 255, 255, 0.06);
-  }
-  .guesser-pts-desc {
-    font-size: 0.82rem;
-    font-weight: 700;
-    color: #fff;
-    margin-top: 4px;
-  }
-
-  .dial-svg-container {
-    width: 100%;
-    max-width: 440px;
-    aspect-ratio: 2 / 1.15;
-    position: relative;
-    cursor: grab;
-  }
+  /* The drag maths in the script count on this shape: 400 by 230, turning around 200,200 */
+  .dial-svg-container { position: relative; z-index: 1; width: 100%; aspect-ratio: 400 / 230; user-select: none; -webkit-user-select: none; }
+  .dial-svg-container.can-turn { cursor: grab; touch-action: none; }
   .dial-svg-container.dragging { cursor: grabbing; }
+  .dial-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .dial-face { fill: var(--card); }
+  .dial-scale line { stroke: var(--ink); stroke-width: 1.6; }
+  .dial-scale text, .needle-tag text, .wedge-text { font-family: Righteous, Gabarito, sans-serif; text-anchor: middle; }
+  .dial-scale text { font-size: 18.5px; fill: var(--ink); }
+  .dial-rim { fill: none; stroke: var(--cover-line); stroke-width: 2; }
+  .needle-arm { fill: var(--needle); stroke: var(--ink); stroke-width: 2.4; stroke-linejoin: round; }
+  .knob-grip { fill: none; stroke: var(--ink); stroke-width: 7; stroke-dasharray: 5.4 3.2; }
+  .knob { fill: var(--ink); }
+  .knob-top { fill: var(--lid); }
+  .knob-mark { stroke: var(--needle); stroke-width: 5; stroke-linecap: round; }
+  .is-resting .needle-arm { display: none; }
 
-  svg.dial-svg {
-    width: 100%;
-    height: 100%;
-    overflow: visible;
-  }
+  /* The cover over the target. It turns away under the edge of the dial */
+  .cover-window { overflow: hidden; }
+  .shutter-cover { transform-origin: 200px 200px; transition: transform .8s cubic-bezier(.5, 0, .2, 1); }
+  .shutter-cover.opened { transform: rotate(180deg); }
+  .shutter-cover .cover { fill: var(--cover); }
+  .shutter-cover .wave { fill: none; stroke: var(--cover-line); stroke-width: 5; }
 
-  /* Shutter Cover */
-  .shutter-cover {
-    transition: transform 0.8s cubic-bezier(0.2, 0.9, 0.2, 1), opacity 0.4s ease;
-    transform-origin: 200px 200px;
-  }
-  .shutter-cover.opened {
-    transform: scale(0.01);
-    opacity: 0;
-  }
+  .wedge-2 { fill: var(--edge); }
+  .wedge-3 { fill: var(--near); }
+  .wedge-4 { fill: var(--bull); }
+  .wedge-line { stroke: var(--card); stroke-width: 2; }
+  .wedge-text { font-size: 19px; fill: var(--ink); }
+  .wedge-text.on-bull { fill: #fff; }
 
-  /* Fine-tuning Stepper Buttons */
-  .stepper-bar {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    margin-top: 10px;
-    width: 100%;
-    max-width: 420px;
-  }
-  .step-btn {
-    flex: 1;
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid var(--border-soft);
-    color: #fff;
-    padding: 8px 10px;
-    border-radius: 10px;
-    font-size: 0.82rem;
-    font-weight: 700;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    transition: background 0.15s, transform 0.1s;
-  }
-  .step-btn:hover { background: rgba(255, 255, 255, 0.14); }
-  .step-btn:active { transform: scale(0.96); }
+  /* Everybody's needle on one dial */
+  .needle-tag line { stroke: var(--ink); stroke-width: 3; stroke-linecap: round; }
+  .needle-tag circle { fill: var(--ink); stroke: var(--card); stroke-width: 2; }
+  .needle-tag text { font-size: 18px; fill: var(--card); }
+  .needle-tag.me line { stroke: var(--needle); stroke-width: 5; }
+  .needle-tag.me circle { fill: var(--base); stroke: var(--ink); }
+  .needle-tag.me text { fill: var(--ink); }
 
-  .dial-value-badge {
-    padding: 6px 14px;
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid var(--border-soft);
-    border-radius: 10px;
-    font-size: 0.9rem;
-    font-weight: 800;
-    color: var(--cyan-glow);
-    min-width: 60px;
-    text-align: center;
-  }
+  /* The two ends of the scale. While a card can still change there is room for three lines, so the buttons stay put */
+  .poles { display: flex; justify-content: space-between; gap: 10px; font-size: clamp(1.0625rem, 5vw, 1.4rem); font-weight: 800; line-height: 1.14; letter-spacing: -.01em; }
+  .poles.mid { font-size: clamp(1.2rem, 5.8vw, 1.6rem); }
+  .poles.big { font-size: clamp(1.6rem, 8.4vw, 2.3rem); }
+  .choosing .poles { min-height: calc(3.5 * clamp(1.0625rem, 5vw, 1.4rem)); }
+  .poles > * { flex: 1 1 0; min-width: 0; }
+  .poles > :last-child { text-align: right; }
 
-  /* Clue Action Box */
-  .clue-box {
-    width: 100%;
-    background: var(--card-bg);
-    border: 1px solid var(--border-soft);
-    border-radius: 20px;
-    padding: 20px;
-    margin-bottom: 16px;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.3);
-  }
-  .clue-label {
-    font-size: 0.75rem;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--text-secondary);
-    margin-bottom: 8px;
-  }
-  .clue-text {
-    font-size: 1.35rem;
-    font-weight: 800;
-    color: #fff;
-    line-height: 1.3;
-    margin: 6px 0;
-  }
-  .hint-helper {
-    font-size: 0.8rem;
-    color: var(--text-secondary);
-    background: rgba(255, 255, 255, 0.04);
-    border-radius: 8px;
-    padding: 8px 12px;
-    margin-top: 10px;
-    line-height: 1.4;
-  }
+  .stepper-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; max-width: 400px; margin: 12px auto 2px; }
+  .step-btn { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border: 2px solid var(--ink); border-radius: 50%; color: var(--card); background: var(--ink); }
+  .step-btn svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+  .step-btn:active:not(:disabled) { transform: translateY(2px); }
+  .step-btn:disabled { color: var(--ink); background: none; border-style: dashed; cursor: default; }
+  @media (hover: hover) { .step-btn:hover:not(:disabled) { color: var(--on-accent); background: var(--accent); } }
+  .dial-value-badge { flex: 1; min-width: 0; min-height: 52px; font: 400 1.9rem/1 Righteous, Gabarito, sans-serif; font-variant-numeric: tabular-nums; color: var(--ink); background: none; border: 0; border-radius: 6px; }
+  .dial-value-badge:disabled { cursor: default; }
+  .watching .step-btn { display: none; }
+  .reveal-clue { margin-top: 12px; font-size: 1.125rem; font-weight: 600; line-height: 1.25; text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
 
-  /* Reveal Result Card */
-  .reveal-card {
-    width: 100%;
-    background: var(--card-bg);
-    border: 2px solid var(--border-glow);
-    border-radius: 20px;
-    padding: 22px;
-    margin-bottom: 16px;
-    text-align: center;
-    box-shadow: 0 12px 32px rgba(0, 242, 254, 0.2);
-    display: none;
-    animation: fadeInScreen 0.3s ease-out;
-  }
-  .reveal-points {
-    display: inline-block;
-    font-size: 2.2rem;
-    font-weight: 900;
-    padding: 6px 20px;
-    border-radius: 999px;
-    margin-bottom: 8px;
-  }
-  .reveal-points.p4 { background: rgba(255, 214, 10, 0.2); color: var(--score-4); border: 2px solid var(--score-4); box-shadow: 0 0 20px rgba(255, 214, 10, 0.4); }
-  .reveal-points.p3 { background: rgba(255, 159, 10, 0.2); color: var(--score-3); border: 2px solid var(--score-3); }
-  .reveal-points.p2 { background: rgba(255, 69, 58, 0.2); color: var(--score-2); border: 2px solid var(--score-2); }
-  .reveal-points.p0 { background: rgba(255, 255, 255, 0.08); color: var(--text-secondary); border: 1px solid rgba(255, 255, 255, 0.2); }
+  /* ---------- Opening screen ---------- */
+  #entry-box .radio-wrap { margin-top: 16px; }
+  .turn-to { transform-origin: 200px 200px; transition: transform .4s cubic-bezier(.3, 1.35, .5, 1); }
+  .avatar-btn { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; padding: 0; font-size: 1.6rem; line-height: 1; background: none; border: 2px solid transparent; border-radius: 50%; }
+  .avatar-btn.selected { background: var(--base); border-color: var(--ink); }
+  @media (hover: hover) { .avatar-btn:hover:not(.selected) { border-color: var(--ink); } }
+  .avatar-btn:focus-visible { outline-color: var(--ink); }
+  .entry-form { padding: 14px 20px 20px; }
+  .pick { text-align: center; color: var(--soft); }
+  .invited .solo-or { order: 4; }
+  .invited .solo { order: 5; }
+  .how { display: block; margin: 26px auto 0; }
 
-  .reveal-title {
-    font-size: 1.3rem;
-    font-weight: 800;
-    color: #fff;
-    margin-bottom: 6px;
-  }
-  .reveal-desc {
-    font-size: 0.9rem;
-    color: var(--text-secondary);
-    margin-bottom: 16px;
-  }
+  /* ---------- Room ---------- */
+  .room-code-val { font-size: clamp(1.8rem, 9.6vw, 3.6rem); white-space: nowrap; }
+  .station { font-size: 31px; text-anchor: middle; }
+  .player-list { list-style: none; }
+  .player-list li { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 5px 0; line-height: 1.2; }
+  .player-list li + li { border-top: 2px solid var(--cover); }
+  .player-list .face { flex: none; width: 1.5em; font-size: 1.35rem; line-height: 1; text-align: center; }
+  .player-list b { flex: 1; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+  .player-list .named { flex: 1; min-width: 0; }
+  .player-list .named > * { display: block; }
+  .player-list .note { flex: none; color: var(--soft); }
+  .player-list .num { flex: none; min-width: 1.9em; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
+  .needle-key { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; font: 400 1rem/1 Righteous, Gabarito, sans-serif; color: var(--card); background: var(--ink); }
+  .needle-key.me { color: var(--ink); background: var(--base); box-shadow: inset 0 0 0 2px var(--ink); }
+  .radio-body .row { margin-bottom: 4px; }
+  .settings { margin: 34px 0 26px; }
+  .settings .row { margin-bottom: 16px; }
+  .settings .pill-group:last-child { margin-bottom: 0; }
+  .settings .pill-group + .hint { margin: -8px 0 18px; }
+  #cat-pill-group .pill-option { flex: 1 1 auto; }
+  #guest-waiting-msg { font-weight: 700; text-align: center; }
+  #min-players-hint { margin-top: 10px; text-align: center; }
+  .leave { display: block; margin: 18px auto 0; }
 
-  /* History Drawer */
-  .history-drawer {
-    width: 100%;
-    background: var(--card-bg);
-    border: 1px solid var(--border-soft);
-    border-radius: 16px;
-    overflow: hidden;
-    margin-bottom: 20px;
-  }
-  .history-header {
-    padding: 14px 18px;
-    font-size: 0.88rem;
-    font-weight: 700;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    cursor: pointer;
-    background: rgba(255, 255, 255, 0.03);
-  }
-  .history-list {
-    padding: 10px 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .history-item {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 8px 12px;
-    background: rgba(255, 255, 255, 0.04);
-    border-radius: 10px;
-    font-size: 0.85rem;
-  }
+  /* ---------- Playing ---------- */
+  .hud { display: flex; justify-content: space-between; gap: 18px; font-weight: 600; color: var(--soft); }
+  .hud > :first-child { flex: none; }
+  .hud b { font-weight: 800; color: var(--on-page); }
+  #hud-score { display: flex; justify-content: flex-end; gap: 5px; min-width: 0; }
+  #hud-score .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #hud-score b + .who { margin-left: 9px; }
 
-  /* Game Over Screen */
-  .gameover-badge { font-size: 4rem; margin-bottom: 10px; }
-  .rank-pill {
-    padding: 8px 20px;
-    border-radius: 999px;
-    background: rgba(0, 242, 254, 0.15);
-    border: 1px solid var(--cyan-glow);
-    color: #fff;
-    font-size: 1.15rem;
-    font-weight: 800;
-    margin: 12px 0 20px;
-  }
+  /* Same height through the round, so the dial stays put */
+  .call { display: flex; align-items: center; justify-content: center; gap: 16px; min-height: 124px; padding: 10px 0 12px; text-align: center; }
+  .call h1 { font-size: clamp(1.45rem, 7vw, 2.1rem); }
+  .call p { margin-top: 5px; line-height: 1.3; color: var(--soft); text-wrap: balance; overflow-wrap: anywhere; }
+  .call.scored { text-align: left; }
+  .reveal-points { flex: none; font: 400 clamp(3.6rem, 19vw, 5.2rem)/1 Righteous, Gabarito, sans-serif; }
+  .reveal-points.fresh { animation: land .35s .5s cubic-bezier(.3, 1.6, .5, 1) backwards; }
+  @keyframes land { from { opacity: 0; transform: scale(.4); } }
 
-  /* Modals */
-  .modal-overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: rgba(0, 0, 0, 0.75);
-    backdrop-filter: blur(8px);
-    display: none;
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
-    z-index: 1000;
+  .sync-indicator { height: 1.5em; margin: 14px 0 2px; line-height: 1.5; text-align: center; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .actions { display: grid; gap: 12px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .actions .hint { text-align: center; }
+
+  .multi-dials-grid { display: grid; gap: 26px; }
+  .guesser-dial-card .btn-primary { margin-top: 24px; }
+  .guesser-dial-card h2 { margin-bottom: 8px; text-align: center; overflow-wrap: anywhere; }
+  .others { margin-top: 2px; }
+  .others li + li { border-color: rgba(253, 243, 220, .25); }
+  .radio-body .player-list { margin-top: 10px; border-top: 2px solid var(--cover); }
+
+  /* ---------- Below the game ---------- */
+  .below { margin-top: 34px; }
+  .below h2 { margin-bottom: 4px; }
+  .below .player-list li + li { border-color: rgba(253, 243, 220, .25); }
+  .history-drawer summary { width: fit-content; min-height: 44px; padding: 9px 0; font-weight: 700; cursor: pointer; }
+  .history-list { list-style: none; }
+  .history-item { padding: 12px 0 14px; border-top: 2px solid rgba(253, 243, 220, .25); }
+  .history-item .row b { min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+  .history-item .row span { flex: none; font-weight: 800; color: var(--on-page); }
+  .band { position: relative; height: 16px; margin: 8px 0 5px; background: var(--print); border-radius: 3px; overflow: hidden; }
+  .band i { position: absolute; top: 0; bottom: 0; }
+  .band .aim { background: var(--near); }
+  .band .bull { background: var(--bull); }
+  .band .at { width: 4px; margin-left: -2px; background: var(--ink); box-shadow: 0 0 0 1.5px var(--print); }
+  .history-item .ends { display: flex; justify-content: space-between; gap: 16px; line-height: 1.2; color: var(--soft); }
+  .history-item .ends > :last-child { text-align: right; }
+  .history-item > p { margin-top: 6px; line-height: 1.3; color: var(--soft); overflow-wrap: anywhere; }
+
+  /* ---------- Result ---------- */
+  .result { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
+  .result h1 { font-size: clamp(1.9rem, 9vw, 2.75rem); }
+  .result p { margin-top: 6px; color: var(--soft); text-wrap: pretty; overflow-wrap: anywhere; }
+  .result .reveal-points:empty { display: none; }
+  #gameover-screen .actions { margin-top: 34px; }
+
+  /* ---------- Dialogs ---------- */
+  .modal-card { outline: none; }
+  .modal-card h2 { font-size: 1.6rem; }
+  .modal-card ol { margin: 12px 0 0; padding-left: 1.3em; }
+  .modal-card li { margin-top: 8px; padding-left: 3px; }
+  .modal-card li::marker { font-weight: 800; }
+  .modal-card p { margin-top: 12px; }
+  .modal-card .dial-svg { width: min(250px, 100%); height: auto; margin: 14px auto 0; }
+  .modal-card .cover { fill: var(--cover); }
+  .modal-card .btn-primary { margin-top: 22px; }
+  /* Handing over the phone: nothing of the dial may show through */
+  #pass-modal { --page: var(--lid); background: var(--lid); text-align: center; }
+  #pass-modal > div { width: 100%; max-width: 420px; }
+  #pass-modal-avatar { font-size: 5rem; line-height: 1.2; }
+  #pass-modal h2 { font-size: clamp(2rem, 9vw, 2.75rem); font-weight: 800; }
+  #pass-modal p { text-wrap: balance; margin: 10px 0 26px; font-size: 1.125rem; color: var(--soft); }
+
+  @media (max-width: 399px) {
+    .nav-brand { font-size: 1.1rem; }
+    .top-navbar, .nav-controls { gap: 10px; }
   }
-  .modal-overlay.active { display: flex; }
-  .modal-card {
-    width: 100%;
-    max-width: 480px;
-    background: var(--card-bg);
-    border: 1px solid var(--card-border);
-    border-radius: 24px;
-    padding: 24px;
-    max-height: 85vh;
-    overflow-y: auto;
-    box-shadow: 0 24px 60px rgba(0,0,0,0.6);
-  }
-  .modal-title {
-    font-size: 1.3rem;
-    font-weight: 800;
-    margin-bottom: 12px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+  @media (max-width: 359px) {
+    .entry-form { padding-inline: 16px; }
+    .radio-body { padding-inline: 12px; }
+    .step-btn { width: 46px; height: 46px; }
+    .poles { letter-spacing: -.02em; }
+    /* No room for both the name and the room code */
+    body:not(:has(.opening.active)) .nav-brand { display: none; }
   }
 </style>
 </head>
 <body>
 
-<canvas id="confetti-canvas"></canvas>
+<canvas id="confetti-canvas" aria-hidden="true"></canvas>
 
-<!-- Global Shared SVG Filters and Gradients (Persistent across screens and display:none toggles) -->
-<svg style="position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none;" aria-hidden="true">
-  <defs>
-    <linearGradient id="frame-gradient" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#00f2fe"/>
-      <stop offset="50%" stop-color="#0a84ff"/>
-      <stop offset="100%" stop-color="#ff7e40"/>
-    </linearGradient>
-
-    <linearGradient id="shutter-gradient" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#242838"/>
-      <stop offset="100%" stop-color="#12141c"/>
-    </linearGradient>
-
-    <filter id="glow-needle" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#ff3b30" flood-opacity="0.8"/>
-    </filter>
-    <filter id="glow-target" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="6" flood-color="#ffd60a" flood-opacity="0.7"/>
-    </filter>
-  </defs>
-</svg>
-
-<!-- Top Navbar Strip -->
-<header class="top-navbar">
-  <a href="index.html" class="nav-brand">
-    <span>📻</span>
-    <span>WAVELENGTH</span>
-  </a>
-
+<nav class="top-navbar">
+  <a href="index.html" class="wordmark nav-brand" aria-label="Wavelength, back to all games">Wavelength</a>
   <div class="nav-controls">
-    <div style="display: flex; align-items: center; gap: 6px; font-size: 0.78rem; color: #8e8e93;">
+    <div class="nav-room">
       <span class="network-status-dot disconnected" id="network-dot"></span>
-      <span id="room-code-tag">No Room</span>
+      <span id="room-code-tag" translate="no">No room yet</span>
     </div>
-    <button class="nav-pill-btn" onclick="toggleSound()" id="sound-btn">🔊</button>
-    <button class="nav-pill-btn" onclick="openRulesModal()">❓ Rules</button>
-    <a href="index.html" class="nav-pill-btn">← Hub</a>
+    <button type="button" class="nav-btn sound-btn" onclick="toggleSound()" id="sound-btn" aria-label="Sound" aria-pressed="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 19V5L7.500 9.500z"/><path class="on" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="off" d="m16 9.500 5 5m0-5-5 5"/></svg>
+    </button>
+    <a href="index.html" class="nav-btn">All games</a>
   </div>
-</header>
+</nav>
 
-<div class="app-container">
+<main>
 
-  <!-- =========================================================================
-       SCREEN 1: WELCOME & ROOM LOBBY
-       ========================================================================= -->
-  <main id="lobby-screen" class="screen active">
-    <div class="hero-badge">Mind-Reading Party Game</div>
-    <h1>Wavelength</h1>
-    <p class="subtitle">Join a room on your phone! Read your friends' minds across a spectrum of opposites.</p>
+  <!-- SCREEN 1: OPENING SCREEN AND ROOM -->
+  <div id="lobby-screen" class="screen active opening">
 
-    <!-- 1A: Entry Box (Visible when NOT in a room) -->
-    <div class="card-box" id="entry-box">
-      <label class="input-label">Your Player Name</label>
-      <input type="text" class="text-input" id="player-name-input" maxlength="15" placeholder="Enter your name" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false">
+    <div id="entry-box">
+      <h1 class="wordmark title">Wavelength</h1>
+      <p class="subtitle">One of you knows where the target is and gives a clue. The rest turn the dial to where they think it belongs.</p>
 
-      <label class="input-label">Choose Avatar</label>
-      <div class="avatar-row" id="avatar-picker-row"></div>
-
-      <div style="margin-top: 10px;">
-        <button class="btn-primary" onclick="createOnlineRoom()">
-          <span>🌐</span> Create Online Room
-        </button>
+      <div class="radio-wrap">
+        <div class="radio">
+          <div class="dial-svg-container" id="avatar-picker-row" role="group" aria-labelledby="avatar-label">
+            <svg class="dial-svg" viewBox="0 0 400 230" aria-hidden="true" id="hero-dial"></svg>
+          </div>
+          <div class="radio-body entry-form" id="entry-form">
+            <p class="pick" id="avatar-label">Pick your picture on the dial.</p>
+            <div>
+              <label class="input-label" for="player-name-input">Your name</label>
+              <input type="text" class="text-input" id="player-name-input" name="player-name" maxlength="15" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false">
+            </div>
+            <button type="button" class="btn-primary create" id="create-btn" onclick="createOnlineRoom()">Make a room</button>
+            <div class="or" id="or-text">or join your friends</div>
+            <div class="join">
+              <div>
+                <label class="input-label" for="room-code-input">Room code</label>
+                <input type="text" class="text-input code-input" id="room-code-input" name="room-code" maxlength="8" placeholder="WAVE-123" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+              </div>
+              <button type="button" class="btn-secondary" id="join-btn" onclick="joinOnlineRoom()">Join</button>
+            </div>
+            <div class="or solo-or">or pass one phone around</div>
+            <button type="button" class="btn-secondary solo" onclick="startPassAndPlay()">Play on one phone</button>
+          </div>
+        </div>
       </div>
-
-      <div style="display: flex; align-items: center; gap: 10px; margin: 18px 0;">
-        <div style="flex: 1; height: 1px; background: rgba(255,255,255,0.1);"></div>
-        <span style="font-size: 0.8rem; color: #8e8e93; font-weight: 700;">OR JOIN ROOM</span>
-        <div style="flex: 1; height: 1px; background: rgba(255,255,255,0.1);"></div>
-      </div>
-
-      <div style="display: flex; gap: 10px;">
-        <input type="text" class="text-input" id="room-code-input" maxlength="8" placeholder="ROOM CODE" style="text-transform: uppercase; margin-bottom: 0; font-weight: 800; letter-spacing: 0.1em; text-align: center;" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
-        <button class="btn-secondary" onclick="joinOnlineRoom()" style="white-space: nowrap; font-weight: 700;">Join Room →</button>
-      </div>
-
-      <div style="display: flex; align-items: center; gap: 10px; margin: 18px 0;">
-        <div style="flex: 1; height: 1px; background: rgba(255,255,255,0.1);"></div>
-        <span style="font-size: 0.8rem; color: #8e8e93; font-weight: 700;">OR PASS &amp; PLAY</span>
-        <div style="flex: 1; height: 1px; background: rgba(255,255,255,0.1);"></div>
-      </div>
-
-      <button class="btn-secondary" style="width: 100%;" onclick="startPassAndPlay()">
-        <span>📱</span> Play Pass &amp; Play (Single Phone)
-      </button>
+      <button type="button" class="btn-text how" onclick="openRulesModal()">How to play</button>
     </div>
 
-    <!-- 1B: Active Room Dashboard (Visible once joined) -->
-    <div class="card-box" id="room-dashboard" style="display: none;">
-      <div class="room-code-display">
+    <!-- Shown once you are in a room -->
+    <div id="room-dashboard" style="display: none;">
+      <div class="room-code-display" id="room-code-box">
         <div>
-          <div style="font-size: 0.75rem; text-transform: uppercase; color: var(--cyan-glow); font-weight: 800; letter-spacing: 0.06em;">Room Code</div>
-          <div class="room-code-val" id="display-room-code">----</div>
+          <p>Room code</p>
+          <div class="room-code-val" id="display-room-code" translate="no">----</div>
         </div>
-        <button class="btn-secondary" onclick="copyRoomLink()" style="background: rgba(0, 242, 254, 0.15); border-color: rgba(0, 242, 254, 0.35); color: #fff;">
-          <span>🔗 Share Link</span>
-        </button>
+        <button type="button" class="btn-secondary" onclick="copyRoomLink()">Copy invite link</button>
       </div>
 
-      <!-- Settings Panel -->
-      <div id="host-settings-panel">
-        <div class="card-box-header">
-          <span>Game Settings</span>
-          <span style="font-size: 0.75rem; color: var(--accent-gold);" id="host-indicator">👑 You are the Host</span>
-        </div>
-
-        <label class="input-label">Game Mode</label>
-        <div class="pill-group" id="mode-pill-group">
-          <div class="pill-option selected" id="pill-mode-coop" onclick="selectGameMode('coop')">🤝 Cooperative</div>
-          <div class="pill-option" id="pill-mode-comp" onclick="selectGameMode('competitive')">⚔️ Competitive</div>
-        </div>
-        <div id="mode-desc-box" style="font-size: 0.82rem; color: var(--cyan-glow); margin-top: 6px; margin-bottom: 12px; padding: 8px 12px; background: rgba(0, 242, 254, 0.08); border-radius: 8px; border: 1px solid rgba(0, 242, 254, 0.2); line-height: 1.4;">
-          🤝 <strong>Cooperative:</strong> Work together as one team to achieve the highest combined score!
-        </div>
-
-        <label class="input-label">Rounds Per Match</label>
-        <div class="pill-group" id="rounds-pill-group">
-          <div class="pill-option" id="pill-rounds-5" onclick="setRounds(5)">5 Rounds</div>
-          <div class="pill-option selected" id="pill-rounds-7" onclick="setRounds(7)">7 Rounds</div>
-          <div class="pill-option" id="pill-rounds-10" onclick="setRounds(10)">10 Rounds</div>
-        </div>
-
-        <label class="input-label">Card Category</label>
-        <div class="pill-group" id="cat-pill-group">
-          <div class="pill-option selected" id="pill-cat-all" onclick="setCategory('all')">All (160+)</div>
-          <div class="pill-option" id="pill-cat-everyday" onclick="setCategory('everyday')">Everyday</div>
-          <div class="pill-option" id="pill-cat-popculture" onclick="setCategory('popculture')">Pop Culture</div>
-          <div class="pill-option" id="pill-cat-deep" onclick="setCategory('deep')">Spicy &amp; Deep</div>
+      <div class="radio-wrap">
+        <div class="radio">
+          <div class="dial-svg-container"><svg class="dial-svg" viewBox="0 0 400 230" aria-hidden="true" id="lobby-dial"></svg></div>
+          <div class="radio-body">
+            <div class="row">
+              <h2>Who’s in</h2>
+              <span id="roster-count-badge">1 player</span>
+            </div>
+            <ul class="player-list" id="roster-grid"></ul>
+          </div>
         </div>
       </div>
 
-      <!-- Joined Players Roster -->
-      <div class="card-box-header">
-        <span>Players in Room</span>
-        <span id="roster-count-badge">1 Player</span>
-      </div>
-      <div class="roster-grid" id="roster-grid"></div>
-
-      <div style="margin-top: 16px;">
-        <button class="btn-primary" id="start-game-btn" onclick="requestStartGame()">Start Game 🚀</button>
-        <div id="guest-waiting-msg" style="display: none; text-align: center; color: var(--accent-gold); font-size: 0.95rem; font-weight: 700; margin-top: 10px; padding: 12px; background: rgba(255, 214, 10, 0.08); border-radius: 12px; border: 1px solid rgba(255, 214, 10, 0.2);">
-          ⏳ Waiting for Host to start the game...
+      <div class="panel settings" id="host-settings-panel">
+        <div class="row">
+          <h2>Settings</h2>
+          <span id="host-indicator"></span>
         </div>
-        <p id="min-players-hint" style="font-size: 0.8rem; color: #8e8e93; margin-top: 8px; text-align: center;">Recommended 2+ players for online play</p>
+        <p class="input-label" id="mode-label">Playing</p>
+        <div class="pill-group" id="mode-pill-group" role="group" aria-labelledby="mode-label">
+          <button type="button" class="pill-option selected" id="pill-mode-coop" onclick="selectGameMode('coop')">As one team</button>
+          <button type="button" class="pill-option" id="pill-mode-comp" onclick="selectGameMode('competitive')">Against each other</button>
+        </div>
+        <p class="hint" id="mode-desc-box"></p>
+        <p class="input-label" id="rounds-label">Rounds</p>
+        <div class="pill-group" id="rounds-pill-group" role="group" aria-labelledby="rounds-label">
+          <button type="button" class="pill-option" id="pill-rounds-5" onclick="setRounds(5)">5</button>
+          <button type="button" class="pill-option selected" id="pill-rounds-7" onclick="setRounds(7)">7</button>
+          <button type="button" class="pill-option" id="pill-rounds-10" onclick="setRounds(10)">10</button>
+        </div>
+        <p class="input-label" id="cat-label">Cards</p>
+        <div class="pill-group" id="cat-pill-group" role="group" aria-labelledby="cat-label">
+          <button type="button" class="pill-option selected" id="pill-cat-all" onclick="setCategory('all')">Mixed</button>
+          <button type="button" class="pill-option" id="pill-cat-everyday" onclick="setCategory('everyday')">Everyday</button>
+          <button type="button" class="pill-option" id="pill-cat-popculture" onclick="setCategory('popculture')">Pop culture</button>
+          <button type="button" class="pill-option" id="pill-cat-deep" onclick="setCategory('deep')">Deep</button>
+        </div>
       </div>
 
-      <button class="btn-secondary" style="width: 100%; margin-top: 14px;" onclick="leaveRoom()">
-        ← Leave Room
-      </button>
+      <button type="button" class="btn-primary" id="start-game-btn" onclick="requestStartGame()">Start game</button>
+      <p id="guest-waiting-msg" style="display: none;">Waiting for the host to start…</p>
+      <p class="hint" id="min-players-hint"></p>
+      <button type="button" class="btn-text leave" onclick="openRulesModal()">How to play</button>
+      <button type="button" class="btn-text leave" id="leave-btn" onclick="leaveRoom()">Leave room</button>
     </div>
-  </main>
+  </div>
 
-  <!-- =========================================================================
-       SCREEN 2: GAMEPLAY SCREEN
-       ========================================================================= -->
-  <main class="screen" id="game-screen">
-    <!-- Top HUD Bar -->
-    <div class="game-status-bar">
-      <div class="status-badge">
-        <span class="sub-label">Round</span>
-        <span class="main-val" id="hud-round">1 / 7</span>
-      </div>
-      <div class="status-badge" style="text-align: center;">
-        <span class="sub-label" id="hud-score-label">Team Score</span>
-        <span class="main-val" id="hud-score" style="color: var(--score-4);">0 Pts</span>
-      </div>
-      <div class="status-badge" style="text-align: right;">
-        <span class="sub-label">Room</span>
-        <span class="main-val" id="hud-room" style="font-size: 0.95rem; color: var(--cyan-glow);">WAVE-123</span>
+  <!-- SCREEN 2: PLAYING -->
+  <div class="screen" id="game-screen">
+    <div class="hud">
+      <span>Round <b id="hud-round">1 of 7</b></span>
+      <span id="hud-score"></span>
+    </div>
+
+    <div class="call" id="role-banner" aria-live="polite">
+      <div class="reveal-points" id="reveal-points" style="display: none;"></div>
+      <div>
+        <h1 id="role-banner-text"></h1>
+        <p id="role-banner-sub"></p>
       </div>
     </div>
 
-    <!-- Role & Status Banner -->
-    <div class="role-banner psychic" id="role-banner">
-      <span id="role-banner-icon">🔮</span>
-      <span id="role-banner-text">You are the Psychic! Think of a clue for the target.</span>
+    <!-- One dial for everybody -->
+    <div class="radio-wrap" id="main-dial-stage">
+      <div class="radio">
+        <div class="dial-svg-container" id="dial-svg-container"><svg class="dial-svg" viewBox="0 0 400 230" id="dial-svg" aria-hidden="true"></svg></div>
+        <div class="radio-body">
+          <div class="poles">
+            <div id="pole-left-text">Cold</div>
+            <div id="pole-right-text">Hot</div>
+          </div>
+          <div class="stepper-bar" id="stepper-bar">
+            <button type="button" class="step-btn" onclick="stepNeedle(-5)" aria-label="A lot to the left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m11 5-7 7 7 7M20 5l-7 7 7 7"/></svg></button>
+            <button type="button" class="step-btn" onclick="stepNeedle(-1)" aria-label="A little to the left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+            <button type="button" class="dial-value-badge" id="dial-angle-display" onclick="resetNeedleCenter()" title="Back to the middle">50%</button>
+            <button type="button" class="step-btn" onclick="stepNeedle(1)" aria-label="A little to the right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+            <button type="button" class="step-btn" onclick="stepNeedle(5)" aria-label="A lot to the right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 7 7-7 7M13 5l7 7-7 7"/></svg></button>
+          </div>
+          <p class="reveal-clue" id="reveal-clue" style="display: none;"></p>
+        </div>
+      </div>
     </div>
 
-    <!-- Spectrum Opposites Card -->
-    <div class="spectrum-card">
-      <div class="spectrum-pole left">
-        <div class="pole-label left">◀ Left (0%)</div>
-        <div class="pole-concept" id="pole-left-text">Cold</div>
-      </div>
-      <div class="spectrum-middle">
-        <span>⚡</span>
-      </div>
-      <div class="spectrum-pole right">
-        <div class="pole-label right">Right (100%) ▶</div>
-        <div class="pole-concept" id="pole-right-text">Hot</div>
-      </div>
-    </div>
-
-    <!-- Multi-Guesser Separate Dials Grid (for Competitive Mode with 3+ players) -->
+    <!-- Against each other with 3 or more: everyone has their own dial -->
     <div id="multi-dials-container" class="multi-dials-grid" style="display: none;"></div>
 
-    <!-- Dial Gauge Board (Single Dial for Coop & 1v1 Duel) -->
-    <div class="dial-stage" id="main-dial-stage">
-      <div class="sync-indicator" id="sync-indicator"></div>
+    <div class="sync-indicator" id="sync-indicator"></div>
 
-      <div class="dial-svg-container" id="dial-svg-container">
-        <svg class="dial-svg" viewBox="0 0 400 230" id="dial-svg">
-          <defs>
-            <linearGradient id="frame-gradient" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stop-color="#00f2fe"/>
-              <stop offset="50%" stop-color="#0a84ff"/>
-              <stop offset="100%" stop-color="#ff7e40"/>
-            </linearGradient>
-
-            <linearGradient id="shutter-gradient" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stop-color="#242838"/>
-              <stop offset="100%" stop-color="#12141c"/>
-            </linearGradient>
-
-            <filter id="glow-needle" x="-30%" y="-30%" width="160%" height="160%">
-              <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#ff3b30" flood-opacity="0.8"/>
-            </filter>
-            <filter id="glow-target" x="-30%" y="-30%" width="160%" height="160%">
-              <feDropShadow dx="0" dy="0" stdDeviation="6" flood-color="#ffd60a" flood-opacity="0.7"/>
-            </filter>
-          </defs>
-
-          <!-- Outer Housing Arc -->
-          <path d="M 20 200 A 180 180 0 0 1 380 200" fill="none" stroke="#25293a" stroke-width="32" stroke-linecap="round"/>
-          <path d="M 20 200 A 180 180 0 0 1 380 200" fill="none" stroke="url(#frame-gradient)" stroke-width="4" stroke-linecap="round" opacity="0.6"/>
-
-          <!-- Dial Tick Marks -->
-          <g id="dial-ticks" opacity="0.4"></g>
-
-          <!-- TARGET WEDGES GROUP (Target slices generated dynamically) -->
-          <g id="target-wedges-group" style="display: none;"></g>
-
-          <!-- SLIDING SHUTTER COVER (Conceals target until revealed) -->
-          <g id="shutter-cover" class="shutter-cover">
-            <path d="M 36 200 A 164 164 0 0 1 364 200 Z" fill="url(#shutter-gradient)" stroke="#383d52" stroke-width="2"/>
-            <path d="M 52 200 A 148 148 0 0 1 348 200" fill="none" stroke="#313649" stroke-width="2"/>
-            <path d="M 72 200 A 128 128 0 0 1 328 200" fill="none" stroke="#2a2e40" stroke-width="2"/>
-            <path d="M 96 200 A 104 104 0 0 1 304 200" fill="none" stroke="#232736" stroke-width="2"/>
-            <circle cx="200" cy="180" r="16" fill="#181a24" stroke="#383d52" stroke-width="1.5"/>
-            <text x="200" y="184" text-anchor="middle" font-size="12" fill="#8e8e93" font-weight="bold">🔒</text>
-          </g>
-
-          <!-- DIAL NEEDLE GROUP (Rotates 0° to 180°, centered at 90°) -->
-          <g id="needle-group" transform="rotate(0, 200, 200)">
-            <line x1="200" y1="200" x2="200" y2="16" stroke="#ff3b30" stroke-width="4" stroke-linecap="round" filter="url(#glow-needle)"/>
-            <line x1="200" y1="200" x2="200" y2="24" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round"/>
-            <circle cx="200" cy="18" r="14" fill="#ff3b30" stroke="#ffffff" stroke-width="2.5" filter="url(#glow-needle)"/>
-            <circle cx="200" cy="18" r="5" fill="#ffffff"/>
-          </g>
-
-          <!-- Center Pivot -->
-          <circle cx="200" cy="200" r="28" fill="#1a1c26" stroke="#00f2fe" stroke-width="2.5"/>
-          <circle cx="200" cy="200" r="12" fill="#ff3b30"/>
-          <circle cx="200" cy="200" r="4" fill="#ffffff"/>
-        </svg>
+    <!-- The psychic writes a clue -->
+    <div class="actions" id="psychic-clue-form" style="display: none;">
+      <div>
+        <label class="input-label" for="clue-input-field">Your clue</label>
+        <input type="text" id="clue-input-field" name="clue" class="text-input" maxlength="60" autocomplete="off" autocorrect="off">
       </div>
+      <button type="button" class="btn-primary" onclick="submitPsychicClue()">Send my clue</button>
+      <div class="two">
+        <button type="button" class="btn-secondary" onclick="rerollSpectrumCard()">New card</button>
+        <button type="button" class="btn-secondary" onclick="spinTargetWheel()">Move the target</button>
+      </div>
+      <p class="hint">Anything goes, as long as you don’t use the words on the card.</p>
+    </div>
 
-      <!-- Fine Tuning Stepper Bar -->
-      <div class="stepper-bar" id="stepper-bar">
-        <button class="step-btn" onclick="stepNeedle(-5)" title="Step -5°">◀◀ -5°</button>
-        <button class="step-btn" onclick="stepNeedle(-1)" title="Step -1°">◀ -1°</button>
-        <div class="dial-value-badge" id="dial-angle-display" onclick="resetNeedleCenter()" title="Click to snap to Center (50%)" style="cursor: pointer;">50%</div>
-        <button class="step-btn" onclick="stepNeedle(1)" title="Step +1°">+1° ▶</button>
-        <button class="step-btn" onclick="stepNeedle(5)" title="Step +5°">+5° ▶▶</button>
+    <!-- The others wait for it -->
+    <div class="actions" id="guesser-waiting-box" style="display: none;">
+      <button type="button" class="btn-secondary" id="spin-for-psychic-btn" onclick="spinTargetWheel()">Move the target</button>
+    </div>
+
+    <!-- Guessing -->
+    <div class="actions" id="guesser-active-box" style="display: none;">
+      <button type="button" class="btn-primary" id="lock-guess-btn" onclick="lockInGuess()">Lock in our guess</button>
+      <button type="button" class="btn-secondary" id="force-reveal-btn" style="display: none;" onclick="forceRevealAllGuesses()">Don’t wait for the rest</button>
+    </div>
+
+    <!-- After the reveal -->
+    <div class="actions" id="reveal-card" style="display: none;">
+      <button type="button" class="btn-primary" id="next-round-btn" onclick="advanceNextRound()">Next round</button>
+    </div>
+
+    <div class="below" id="standings" style="display: none;">
+      <h2>Scores</h2>
+      <ol class="player-list" id="standings-list"></ol>
+    </div>
+
+    <div class="below">
+      <details class="history-drawer" id="history-drawer">
+        <summary>Rounds so far: <span id="history-count">0</span></summary>
+        <ol class="history-list" id="history-list" reversed></ol>
+      </details>
+      <button type="button" class="btn-text" onclick="openRulesModal()">How to play</button>
+    </div>
+  </div>
+
+  <!-- SCREEN 3: RESULT -->
+  <div class="screen" id="gameover-screen">
+    <div class="result" aria-live="polite">
+      <div class="reveal-points" id="gameover-points"></div>
+      <div>
+        <h1 id="gameover-title"></h1>
+        <p id="gameover-summary"></p>
       </div>
     </div>
 
-    <!-- Clue & Action Container -->
-    <div class="clue-box" id="clue-box">
-      <!-- State A: Psychic Form -->
-      <div id="psychic-clue-form" style="display: none; flex-direction: column;">
-        <div class="clue-label">🔮 You Are The Psychic</div>
-        <p style="font-size: 0.88rem; color: #fff; line-height: 1.35; margin-bottom: 8px;">
-          Look at the target highlighted on the dial above! Enter a <strong>one-concept clue</strong> that lands at that exact position:
-        </p>
-        <input type="text" id="clue-input-field" class="text-input" placeholder='e.g. "A steaming mug of fresh coffee"' maxlength="60" autocomplete="off" autocorrect="off">
-        <div style="display: flex; gap: 8px;">
-          <button class="btn-secondary" style="flex: 1; padding: 11px;" onclick="rerollSpectrumCard()" title="Draw a different spectrum card">🔄 New Card</button>
-          <button class="btn-secondary" style="flex: 1; padding: 11px;" onclick="spinTargetWheel()" title="Spin the dial to a new target position">🎲 Spin Target</button>
-          <button class="btn-primary" style="flex: 2; padding: 11px;" onclick="submitPsychicClue()">✅ Submit Clue</button>
-        </div>
-        <div class="hint-helper">
-          💡 <strong>Clue Rules:</strong> Be creative! Name any concept, movie, celebrity, object, or feeling, but do not use words from the spectrum poles directly.
+    <div class="radio-wrap">
+      <div class="radio">
+        <div class="dial-svg-container"><svg class="dial-svg" viewBox="0 0 400 230" aria-hidden="true" id="final-dial"></svg></div>
+        <div class="radio-body">
+          <div class="poles">
+            <div id="final-pole-left"></div>
+            <div id="final-pole-right"></div>
+          </div>
+          <ol class="player-list" id="gameover-roster-list"></ol>
         </div>
       </div>
-
-      <!-- State B: Waiting for Clue (Guesser View) -->
-      <div id="guesser-waiting-box" style="display: none; text-align: center;">
-        <div class="clue-label" id="guesser-waiting-badge">⏳ Waiting for Psychic</div>
-        <div class="clue-text" id="waiting-psychic-name" style="color: var(--cyan-glow); font-size: 1.15rem;">
-          Waiting for psychic to tune in and give a clue...
-        </div>
-        <p style="font-size: 0.82rem; color: var(--text-secondary); margin-top: 6px;" id="guesser-waiting-subtext">
-          Discuss with your teammates while the psychic formulates their clue!
-        </p>
-        <div style="margin-top: 12px;">
-          <button class="btn-secondary" style="font-size: 0.82rem; padding: 8px 16px;" onclick="spinTargetWheel()" title="Spin the dial wheel for the psychic">
-            🎲 Spin Wheel for Psychic
-          </button>
-        </div>
-      </div>
-
-      <!-- State C: Clue Given (Guessing Active) -->
-      <div id="guesser-active-box" style="display: none;">
-        <div class="clue-label">🔮 The Psychic's Clue</div>
-        <div class="clue-text" id="display-clue-text">"Coffee on a cold winter morning"</div>
-        <p style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 6px;" id="guess-instruction-text">
-          Drag the red needle to where you believe this clue lands on the spectrum!
-        </p>
-        <button class="btn-primary" id="lock-guess-btn" style="margin-top: 14px;" onclick="lockInGuess()">
-          🔒 Lock In Team Guess
-        </button>
-        <button class="btn-secondary" id="force-reveal-btn" style="display: none; margin-top: 10px; width: 100%;" onclick="forceRevealAllGuesses()">
-          ⚡ Reveal All Guesses Now
-        </button>
-      </div>
     </div>
 
-    <!-- Reveal Result Card -->
-    <div class="reveal-card" id="reveal-card">
-      <div class="reveal-points p4" id="reveal-points">+4 PTS</div>
-      <div class="reveal-title" id="reveal-title">🎯 Bullseye! Direct Hit!</div>
-      <div class="reveal-desc" id="reveal-desc">Your telepathic link is unbreakable! Perfect calibration.</div>
-      <div style="display: flex; gap: 8px; margin-top: 14px;">
-        <button class="btn-secondary" style="flex: 1; padding: 12px;" onclick="spinTargetWheel()" title="Re-spin target to test dial">
-          🎲 Re-spin Target
-        </button>
-        <button class="btn-primary" id="next-round-btn" style="flex: 2; padding: 12px;" onclick="advanceNextRound()">
-          <span>➡️</span> Next Round
-        </button>
-      </div>
+    <div class="actions">
+      <button type="button" class="btn-primary" id="restart-btn" onclick="restartMatch()">Play again</button>
+      <p class="hint" id="restart-hint" style="display: none;"></p>
+      <button type="button" class="btn-secondary" onclick="returnToLobby()">Back to the lobby</button>
     </div>
 
-    <!-- Match History Drawer -->
-    <div class="history-drawer">
-      <div class="history-header" onclick="toggleHistoryDrawer()">
-        <span>📜 Match History (<span id="history-count">0</span> Rounds)</span>
-        <span id="history-toggle-icon">▼</span>
-      </div>
-      <div class="history-list" id="history-list" style="display: none;"></div>
+    <div class="below">
+      <h2>Your rounds</h2>
+      <ol class="history-list" id="gameover-history" reversed></ol>
     </div>
-  </main>
+  </div>
 
-  <!-- =========================================================================
-       SCREEN 3: GAME OVER SCREEN
-       ========================================================================= -->
-  <main class="screen" id="gameover-screen">
-    <div class="gameover-badge" id="gameover-emoji">🧠</div>
-    <h1 id="gameover-title">Telepathic Sync</h1>
-    <div class="rank-pill" id="gameover-rank">🌟 Galaxy Brain (24 Pts)</div>
+</main>
 
-    <p class="subtitle" id="gameover-summary" style="margin-bottom: 20px;">
-      Incredible teamwork! You finished all rounds with high psychic resonance.
-    </p>
-
-    <!-- Scoreboard -->
-    <div class="card-box" id="final-scoreboard-box">
-      <div class="card-box-header">Final Scoreboard</div>
-      <div class="roster-grid" id="gameover-roster-list"></div>
-    </div>
-
-    <div style="width: 100%; display: flex; flex-direction: column; gap: 10px;">
-      <button class="btn-primary" onclick="restartMatch()">
-        <span>🔄</span> Play Another Match
-      </button>
-      <button class="btn-secondary" onclick="returnToLobby()">
-        <span>🏠</span> Return to Lobby
-      </button>
-    </div>
-  </main>
-
-</div>
-
-<!-- =========================================================================
-     MODALS: RULES MODAL & LOCAL PASS AND PLAY MODAL
-     ========================================================================= -->
-<div class="modal-overlay" id="rules-modal">
-  <div class="modal-card">
-    <div class="modal-title">
-      <span>📻 How to Play Wavelength</span>
-      <button class="nav-pill-btn" onclick="closeRulesModal()">✕</button>
-    </div>
-    <div style="font-size: 0.9rem; line-height: 1.55; color: #d1d1d6;">
-      <p style="margin-bottom: 12px;"><strong>Wavelength</strong> is a party game of mind reading, empathy, and hilarious debates where two or more players try to read each other's minds across a spectrum.</p>
-
-      <h3 style="color: var(--cyan-glow); margin: 14px 0 6px;">1. The Setup</h3>
-      <p style="margin-bottom: 10px;">One player is chosen as the <strong>Psychic</strong>. The psychic secretly sees where the hidden target wedge is positioned on the dial from 0% (Left) to 100% (Right).</p>
-
-      <h3 style="color: var(--cyan-glow); margin: 14px 0 6px;">2. The Clue</h3>
-      <p style="margin-bottom: 10px;">The Psychic gives a single clue that exists at that exact position on the spectrum. For example, on the spectrum <em>Cold ◀──▶ Hot</em>, a target around 85% might prompt the clue <em>"Fresh black coffee"</em>.</p>
-
-      <h3 style="color: var(--cyan-glow); margin: 14px 0 6px;">3. Calibrating The Dial</h3>
-      <p style="margin-bottom: 10px;">Teammates discuss and drag the red needle to where they think the clue lands. Fine-tune using the stepper buttons, then lock in your guess!</p>
-
-      <h3 style="color: var(--cyan-glow); margin: 14px 0 6px;">4. Scoring</h3>
-      <ul style="margin-left: 20px; margin-bottom: 16px;">
-        <li><strong style="color: var(--score-4);">🎯 Bullseye (Center):</strong> 4 Points</li>
-        <li><strong style="color: var(--score-3);">🔥 Very Close (Adjacent):</strong> 3 Points</li>
-        <li><strong style="color: var(--score-2);">⚡ Outer Edge:</strong> 2 Points</li>
-        <li><strong>❌ Outside Target:</strong> 0 Points</li>
-      </ul>
-
-      <h3 style="color: var(--cyan-glow); margin: 14px 0 6px;">5. Game Modes</h3>
-      <p style="margin-bottom: 8px;"><strong>🤝 Cooperative Mode:</strong> All players unite as one team. Discuss together, calibrate the dial, and build the highest combined Team Score across all rounds to achieve Galaxy Brain rating!</p>
-      <p style="margin-bottom: 16px;"><strong>⚔️ Competitive Mode:</strong>
-        <br>• <strong>2 Players (1v1 Duel):</strong> Direct head-to-head duel! Players alternate as Psychic and Guesser. The guesser scores points on their opponent's clues (+1 bullseye bonus to psychic for giving a perfect clue).
-        <br>• <strong>3+ Players (Free-For-All):</strong> 1 psychic per round, all other players guess and compete on the individual leaderboard.
-      </p>
-
-      <button class="btn-primary" onclick="closeRulesModal()">Got It, Let's Play!</button>
-    </div>
+<!-- How to play -->
+<div class="modal-overlay" id="rules-modal" role="dialog" aria-modal="true" aria-labelledby="rules-title">
+  <div class="modal-card panel" tabindex="-1">
+    <h2 id="rules-title">How to play</h2>
+    <ol>
+      <li>One person is the psychic. Only they see where the target is on the dial.</li>
+      <li>They give a clue that fits that spot. If the target is close to “hot”, that could be fresh coffee.</li>
+      <li>The others turn the needle to where the clue belongs.</li>
+      <li>The closer to the middle of the target, the more points.</li>
+    </ol>
+    <svg class="dial-svg" viewBox="50 56 300 182" id="rules-dial" role="img" aria-label="The middle of the target gives 4 points, next to it 3, the outside 2, and anywhere else 0."></svg>
+    <p><strong>As one team</strong> you share one dial and one score.</p>
+    <p><strong>Against each other</strong> two players take turns. With three or more, each guesser has their own dial. If a guess scores 4, the psychic gets 1 point too.</p>
+    <button type="button" class="btn-primary" id="rules-close" onclick="closeRulesModal()">Got it</button>
   </div>
 </div>
 
-<div class="modal-overlay" id="pass-modal">
-  <div class="modal-card" style="text-align: center;">
-    <div style="font-size: 3rem; margin-bottom: 8px;" id="pass-modal-avatar">🔮</div>
-    <h2 id="pass-modal-title" style="margin-bottom: 6px;">Pass Phone to Psychic</h2>
-    <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 18px;" id="pass-modal-desc">
-      Hand the device to Player 1. Only the psychic should look at the screen!
-    </p>
-    <button class="btn-primary" onclick="closePassModal()">I'm Ready (Show Screen)</button>
+<!-- One phone: hand it over -->
+<div class="modal-overlay" id="pass-modal" role="dialog" aria-modal="true" aria-labelledby="pass-modal-title" aria-describedby="pass-modal-desc">
+  <div>
+    <div id="pass-modal-avatar" aria-hidden="true"></div>
+    <h2 id="pass-modal-title"></h2>
+    <p id="pass-modal-desc"></p>
+    <button type="button" class="btn-primary" id="pass-modal-btn" onclick="closePassModal()">Show the dial</button>
   </div>
 </div>
 
@@ -1293,10 +526,11 @@
      ========================================================================== */
   // SPECTRUM_CARDS (165+ card pairs across Everyday, Pop Culture, and Deep/Spicy) are loaded via js/wavelength-data.js
 
-
   /* ==========================================================================
      2. AUDIO SYNTHESIZER (WEB AUDIO API)
      ========================================================================== */
+  window.CONFETTI_COLORS = ["#fdf3dc", "#f0a23b", "#c8371f", "#0a3b43"];
+
   let audioCtx = null;
   let isSoundEnabled = true;
 
@@ -1343,7 +577,7 @@
     if (points === 4) {
       const notes = [523.25, 659.25, 783.99, 1046.5];
       notes.forEach((f, i) => setTimeout(() => playTone(f, 0.35, "triangle", 0.25), i * 110));
-      launchConfetti();
+      launchConfetti(2300);
     } else if (points === 3) {
       const notes = [440, 554.37, 659.25];
       notes.forEach((f, i) => setTimeout(() => playTone(f, 0.28, "triangle", 0.22), i * 110));
@@ -1358,7 +592,8 @@
   function toggleSound() {
     isSoundEnabled = !isSoundEnabled;
     const btn = document.getElementById("sound-btn");
-    if (btn) btn.innerText = isSoundEnabled ? "🔊" : "🔇";
+    btn.classList.toggle("muted", !isSoundEnabled);
+    btn.setAttribute("aria-pressed", String(isSoundEnabled));
   }
 
   /* ==========================================================================
@@ -1400,7 +635,7 @@
   try {
     playerName = localStorage.getItem("party_games_player_name") || localStorage.getItem("wavelength_player_name") || "";
   } catch(e) {}
-  let selectedAvatar = "🧠";
+  let selectedAvatar = AVATARS[0];
 
   let client = null;
   let isConnected = false;
@@ -1453,13 +688,13 @@
       tag.innerText = currentRoom || "Connected";
     } else if (status === "solo") {
       dot.className = "network-status-dot solo";
-      tag.innerText = "Pass & Play";
+      tag.innerText = "One phone";
     } else if (status === "connecting") {
       dot.className = "network-status-dot connecting";
-      tag.innerText = "Connecting...";
+      tag.innerText = "Connecting…";
     } else {
       dot.className = "network-status-dot disconnected";
-      tag.innerText = "Offline";
+      tag.innerText = currentRoom ? "Offline" : "No room yet";
     }
   }
 
@@ -1627,7 +862,7 @@
       gameState.hostId = electHost();
       if (gameState.status === "lobby" && gameState.hostId === clientId) provisionalHost = true;
     }
-    showSyncIndicator("👋 A player left the room");
+    showSyncIndicator("Someone left the room");
     syncSettingsPillsToState();
     renderLobbyRoster();
     if (gameState.status === "playing" && isCurrentUserHost()) {
@@ -1819,13 +1054,13 @@
       if (data.card) gameState.card = data.card;
       gameState.phase = "guess";
       renderGameUI();
-      showSyncIndicator("🔮 Psychic submitted clue!");
+      showSyncIndicator("");
     } else if (data.type === "DIAL_MOVE") {
       if (gameState.phase !== "guess") return;
       gameState.guessAngle = data.angle;
       applyNeedleAngle(data.angle, false);
       const mover = roomPlayers[data.senderId];
-      showSyncIndicator(mover ? `${mover.name} tuning dial...` : "Teammate tuning dial...");
+      showSyncIndicator(`${mover ? mover.name : "Someone"} is turning the dial…`);
     } else if (data.type === "GUESSER_DIAL_MOVE") {
       const gid = data.guesserId;
       if (gid && gameState.guesses) {
@@ -1836,7 +1071,7 @@
           updateGuesserDialVisual(gid, data.angle);
         }
         const mover = roomPlayers[gid];
-        showSyncIndicator(mover ? `${mover.name} tuning dial...` : "Guesser tuning dial...");
+        showSyncIndicator(`${mover ? mover.name : "Someone"} is turning the dial…`);
       }
     } else if (data.type === "GUESSER_LOCK") {
       const gid = data.guesserId;
@@ -1851,7 +1086,7 @@
         gameState.guesses[gid].points = calculatePoints(lockAngle, gameState.targetAngle);
         updateGuesserLockStatus(gid, true);
         const locker = roomPlayers[gid];
-        showSyncIndicator(locker ? `🔒 ${locker.name} locked in!` : "🔒 Guess locked in!");
+        showSyncIndicator(`${locker ? locker.name : "Someone"} locked in`);
         playTickSound();
         checkAllGuessersLocked();
       }
@@ -1898,20 +1133,18 @@
         });
       }
       playTickSound();
-      const spinner = data.senderName || roomPlayers[data.senderId]?.name || "Teammate";
-      showSyncIndicator(`🎲 ${spinner} re-spun target!`);
+      const spinner = data.senderName || roomPlayers[data.senderId]?.name || "Someone";
+      showSyncIndicator(`${spinner} moved the target`);
     } else if (data.type === "REROLL_CARD") {
       gameState.card = data.card;
-      document.getElementById("pole-left-text").innerText = gameState.card.left;
-      document.getElementById("pole-right-text").innerText = gameState.card.right;
+      showPoles();
       playTickSound();
-      const roller = data.senderName || roomPlayers[data.senderId]?.name || "Psychic";
-      showSyncIndicator(`🔄 ${roller} drew a new card!`);
+      const roller = data.senderName || roomPlayers[data.senderId]?.name || "The psychic";
+      showSyncIndicator(`${roller} took a new card`);
     } else if (data.type === "RETURN_TO_LOBBY") {
       gameState.status = "lobby";
       switchScreen("lobby-screen");
-      document.getElementById("entry-box").style.display = "none";
-      document.getElementById("room-dashboard").style.display = "block";
+      showRoom(true);
       renderLobbyRoster();
     }
   }
@@ -1927,21 +1160,46 @@
   /* ==========================================================================
      5. LOBBY, AVATAR & ROOM SETUP CONTROLS
      ========================================================================== */
+  // Which side of the front page shows: the opening screen, or the room you are in
+  function showRoom(inRoom) {
+    document.getElementById("entry-box").style.display = inRoom ? "none" : "block";
+    document.getElementById("room-dashboard").style.display = inRoom ? "block" : "none";
+    document.getElementById("lobby-screen").classList.toggle("opening", !inRoom);
+    document.getElementById("display-room-code").innerText = currentRoom || "----";
+    if (!inRoom) updateAvatarPicker();
+  }
+
+  // The pictures sit around the dial like stations. The needle turns to yours
+  const avatarAngle = i => 4 + 172 * i / (AVATARS.length - 1);
+
+  function updateAvatarPicker() {
+    document.querySelectorAll(".avatar-btn").forEach((b, i) => {
+      b.classList.toggle("selected", AVATARS[i] === selectedAvatar);
+      b.setAttribute("aria-pressed", String(AVATARS[i] === selectedAvatar));
+    });
+    turnTo("hero-needle", avatarAngle(Math.max(0, AVATARS.indexOf(selectedAvatar))));
+  }
+
   function initLobbyUI() {
     const avatarRow = document.getElementById("avatar-picker-row");
     if (avatarRow) {
-      avatarRow.innerHTML = "";
+      const names = ["Brain", "Crystal ball", "Radio", "Lightning", "Bullseye", "Alien", "Fox", "Dice", "Rocket", "Masks"];
       AVATARS.forEach((av, i) => {
         const btn = document.createElement("button");
-        btn.className = `avatar-btn ${i === 0 ? 'selected' : ''}`;
+        const rad = avatarAngle(i) * Math.PI / 180;
+        btn.type = "button";
+        btn.className = "avatar-btn";
         btn.innerText = av;
+        btn.setAttribute("aria-label", names[i]);
+        btn.style.left = (200 - 171 * Math.cos(rad)) / 4 + "%";
+        btn.style.top = (200 - 171 * Math.sin(rad)) / 2.3 + "%";
         btn.onclick = () => {
-          document.querySelectorAll(".avatar-btn").forEach(b => b.classList.remove("selected"));
-          btn.classList.add("selected");
           selectedAvatar = av;
+          updateAvatarPicker();
         };
         avatarRow.appendChild(btn);
       });
+      updateAvatarPicker();
     }
 
     const nameInput = document.getElementById("player-name-input");
@@ -1968,6 +1226,11 @@
     if (roomParam) {
       const roomInput = document.getElementById("room-code-input");
       if (roomInput) roomInput.value = roomParam.trim().toUpperCase();
+      // Came by an invite link: joining is the main thing to do
+      document.getElementById("entry-form").classList.add("invited");
+      document.getElementById("join-btn").className = "btn-primary";
+      document.getElementById("create-btn").className = "btn-secondary create";
+      document.getElementById("or-text").innerText = "or start your own";
     }
   }
 
@@ -2006,52 +1269,32 @@
   }
 
   function syncSettingsPillsToState() {
-    // Mode
-    const coopPill = document.getElementById("pill-mode-coop");
-    const compPill = document.getElementById("pill-mode-comp");
-    if (coopPill && compPill) {
-      coopPill.className = `pill-option ${gameState.mode === 'coop' ? 'selected' : ''}`;
-      compPill.className = `pill-option ${gameState.mode === 'competitive' ? 'selected' : ''}`;
-    }
+    const host = isCurrentUserHost();
+    const mark = (id, on) => {
+      const pill = document.getElementById(id);
+      if (!pill) return;
+      pill.className = `pill-option ${on ? "selected" : ""}`;
+      pill.setAttribute("aria-pressed", String(on));
+      pill.setAttribute("aria-disabled", String(!host));
+    };
+    mark("pill-mode-coop", gameState.mode === "coop");
+    mark("pill-mode-comp", gameState.mode === "competitive");
+    [5, 7, 10].forEach(r => mark(`pill-rounds-${r}`, gameState.maxRounds === r));
+    ["all", "everyday", "popculture", "deep"].forEach(c => mark(`pill-cat-${c}`, gameState.category === c));
 
     const modeDesc = document.getElementById("mode-desc-box");
     if (modeDesc) {
-      const pCount = Object.keys(roomPlayers).length;
-      if (gameState.mode === "competitive") {
-        if (pCount === 2) {
-          modeDesc.innerHTML = "⚔️ <strong>1v1 Head-to-Head Duel:</strong> Take turns as Psychic and Guesser. Score points on your opponent's clues (+1 bullseye bonus for psychic)!";
-        } else {
-          modeDesc.innerHTML = "⚔️ <strong>Competitive Free-For-All:</strong> 1 Psychic per round, all other players guess and compete on the individual leaderboard!";
-        }
+      if (gameState.mode !== "competitive") {
+        modeDesc.innerText = "You turn one dial together and share the score.";
+      } else if (Object.keys(roomPlayers).length === 2) {
+        modeDesc.innerText = "You take turns guessing. If the guess is spot on, whoever gave the clue gets 1 point too.";
       } else {
-        modeDesc.innerHTML = "🤝 <strong>Cooperative:</strong> Work together as one team to achieve the highest combined score across all rounds!";
+        modeDesc.innerText = "One person gives the clue, the rest each turn their own dial. If someone is spot on, the clue giver gets 1 point too.";
       }
     }
 
-    // Rounds
-    [5, 7, 10].forEach(r => {
-      const pill = document.getElementById(`pill-rounds-${r}`);
-      if (pill) pill.className = `pill-option ${gameState.maxRounds === r ? 'selected' : ''}`;
-    });
-
-    // Category
-    ["all", "everyday", "popculture", "deep"].forEach(c => {
-      const pill = document.getElementById(`pill-cat-${c}`);
-      if (pill) pill.className = `pill-option ${gameState.category === c ? 'selected' : ''}`;
-    });
-
-    // Host indicator
     const hostInd = document.getElementById("host-indicator");
-    if (hostInd) {
-      if (isCurrentUserHost()) {
-        hostInd.innerText = "👑 You are the Host";
-        hostInd.style.color = "var(--accent-gold)";
-      } else {
-        const hostPlayer = roomPlayers[gameState.hostId];
-        hostInd.innerText = `👑 Host: ${hostPlayer ? hostPlayer.name : 'Host'}`;
-        hostInd.style.color = "var(--text-secondary)";
-      }
-    }
+    if (hostInd) hostInd.innerText = isSoloPassAndPlay ? "" : host ? "You’re the host" : `${nameOf(gameState.hostId, "The host")} picks these`;
   }
 
   function createOnlineRoom() {
@@ -2076,9 +1319,7 @@
       }
     };
 
-    document.getElementById("entry-box").style.display = "none";
-    document.getElementById("room-dashboard").style.display = "block";
-    document.getElementById("display-room-code").innerText = currentRoom;
+    showRoom(true);
 
     syncSettingsPillsToState();
     renderLobbyRoster();
@@ -2091,7 +1332,8 @@
     const codeInput = document.getElementById("room-code-input");
     const code = codeInput ? codeInput.value.trim().toUpperCase() : "";
     if (!code) {
-      alert("Please enter a room code (e.g. WAVE-123).");
+      showToast("Type the room code first. It looks like WAVE-123.");
+      if (codeInput) codeInput.focus();
       return;
     }
 
@@ -2112,9 +1354,7 @@
       }
     };
 
-    document.getElementById("entry-box").style.display = "none";
-    document.getElementById("room-dashboard").style.display = "block";
-    document.getElementById("display-room-code").innerText = currentRoom;
+    showRoom(true);
 
     renderLobbyRoster();
     initMqtt(currentRoom);
@@ -2130,8 +1370,8 @@
 
     roomPlayers = {
       [clientId]: { id: clientId, name: playerName || "Player 1", avatar: selectedAvatar, isHost: true, score: 0 },
-      "p2": { id: "p2", name: "Player 2", avatar: "🔮", isHost: false, score: 0 },
-      "p3": { id: "p3", name: "Player 3", avatar: "📻", isHost: false, score: 0 }
+      "p2": { id: "p2", name: "Player 2", avatar: AVATARS[1], isHost: false, score: 0 },
+      "p3": { id: "p3", name: "Player 3", avatar: AVATARS[2], isHost: false, score: 0 }
     };
 
     updateNetworkStatus("solo");
@@ -2152,28 +1392,13 @@
     wasHost = false;
     try { sessionStorage.removeItem("party_wavelength_room"); } catch(e) {}
     gameState.status = "lobby";
-    document.getElementById("entry-box").style.display = "block";
-    document.getElementById("room-dashboard").style.display = "none";
+    showRoom(false);
     updateNetworkStatus("disconnected");
-  }
-
-  function copyRoomLink() {
-    const url = window.location.origin + window.location.pathname + "?room=" + encodeURIComponent(currentRoom);
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(url).then(() => {
-        alert("Room link copied to clipboard!");
-      }).catch(() => {
-        prompt("Copy this room invite link:", url);
-      });
-    } else {
-      prompt("Copy this room invite link:", url);
-    }
   }
 
   function renderLobbyRoster() {
     const grid = document.getElementById("roster-grid");
     if (!grid) return;
-    grid.innerHTML = "";
 
     const playerIds = Object.keys(roomPlayers);
     if (!gameState.hostId && playerIds.length > 0 && !awaitingHostSync) {
@@ -2183,86 +1408,62 @@
     const players = Object.values(roomPlayers);
     const countBadge = document.getElementById("roster-count-badge");
     if (countBadge) {
-      countBadge.innerText = `${players.length} Player${players.length === 1 ? '' : 's'}`;
+      countBadge.innerText = `${players.length} player${players.length === 1 ? '' : 's'}`;
     }
 
-    players.forEach(p => {
-      const item = document.createElement("div");
-      item.className = "roster-player";
-      const isHostP = (p.id === gameState.hostId);
-      const isYou = (p.id === clientId);
+    // On the dial: everyone is a station, and the needle points at you
+    const stationAngle = i => 180 * (i + .5) / players.length;
+    const stations = document.getElementById("lobby-stations");
+    if (stations) {
+      stations.innerHTML = players.map((p, i) => {
+        const rad = stationAngle(i) * Math.PI / 180;
+        return `<text class="station" x="${200 - 165 * Math.cos(rad)}" y="${211 - 165 * Math.sin(rad)}">${escapeHTML(p.avatar || AVATARS[0])}</text>`;
+      }).join("");
+      turnTo("lobby-needle", stationAngle(Math.max(0, players.findIndex(p => p.id === clientId))));
+    }
 
-      item.innerHTML = `
-        <div class="roster-player-info">
-          <span class="roster-avatar">${escapeHTML(p.avatar || '🧠')}</span>
-          <span class="roster-name">${escapeHTML(p.name)}</span>
-        </div>
-        <div style="display: flex; gap: 6px; align-items: center;">
-          ${isQuiet(p.id) ? '<span class="roster-tag">💤 AWAY</span>' : ''}
-          ${isHostP ? '<span class="roster-tag">👑 HOST</span>' : ''}
-          ${isYou ? '<span class="roster-tag" style="background: rgba(0, 242, 254, 0.15); color: var(--cyan-glow); border-color: rgba(0, 242, 254, 0.3);">YOU</span>' : ''}
-        </div>
-      `;
-      grid.appendChild(item);
-    });
+    grid.innerHTML = players.map(p => {
+      const notes = [];
+      if (isSoloPassAndPlay) { /* one phone: nobody is host or away */ }
+      else if (isQuiet(p.id)) notes.push("away");
+      else {
+        if (p.id === clientId) notes.push("you");
+        if (p.id === gameState.hostId) notes.push("host");
+      }
+      return `<li><span class="face">${escapeHTML(p.avatar || AVATARS[0])}</span><b>${escapeHTML(p.name)}</b><span class="note">${notes.join(", ")}</span></li>`;
+    }).join("");
 
     const startBtn = document.getElementById("start-game-btn");
     const guestMsg = document.getElementById("guest-waiting-msg");
     const minHint = document.getElementById("min-players-hint");
+    const host = isCurrentUserHost();
 
-    const hostPlayer = roomPlayers[gameState.hostId] || (players.length > 0 ? players[0] : null);
-
-    if (isCurrentUserHost()) {
-      if (startBtn) {
-        startBtn.style.display = "flex";
-        if (gameState.mode === "competitive" && players.length === 2) {
-          startBtn.innerText = "Start 1v1 Duel 🚀";
-        } else {
-          startBtn.innerText = "Start Game 🚀";
-        }
-      }
-      if (guestMsg) guestMsg.style.display = "none";
-
-      if (minHint) {
-        if (players.length === 1) {
-          minHint.innerText = "⏳ Waiting for opponent to join... Share room code or link above!";
-          minHint.style.color = "var(--accent-gold)";
-        } else if (players.length === 2) {
-          if (gameState.mode === "competitive") {
-            minHint.innerText = "⚔️ Ready! 2 players connected for a 1v1 Telepathy Duel.";
-          } else {
-            minHint.innerText = "🤝 Ready! 2 players connected for Cooperative play.";
-          }
-          minHint.style.color = "var(--cyan-glow)";
-        } else {
-          minHint.innerText = `✨ ${players.length} players connected and ready!`;
-          minHint.style.color = "var(--cyan-glow)";
-        }
-      }
-    } else {
-      if (startBtn) startBtn.style.display = "none";
-      if (guestMsg) {
-        guestMsg.style.display = "block";
-        const hostName = hostPlayer ? escapeHTML(hostPlayer.name) : "Host";
-        if (gameState.mode === "competitive" && players.length === 2) {
-          guestMsg.innerHTML = `⏳ Waiting for Host (<strong>${hostName}</strong>) to start the 1v1 Duel...`;
-        } else {
-          guestMsg.innerHTML = `⏳ Waiting for Host (<strong>${hostName}</strong>) to start the game...`;
-        }
-      }
-      if (minHint) {
-        if (players.length === 1) {
-          minHint.innerText = "⏳ Waiting for opponent to join...";
-          minHint.style.color = "var(--accent-gold)";
-        } else {
-          minHint.innerText = `Connected to ${escapeHTML(hostPlayer ? hostPlayer.name : 'Host')}'s room.`;
-          minHint.style.color = "var(--text-secondary)";
-        }
-      }
+    if (startBtn) startBtn.style.display = host ? "flex" : "none";
+    if (guestMsg) {
+      guestMsg.style.display = host ? "none" : "block";
+      const hostPlayer = roomPlayers[gameState.hostId];
+      guestMsg.innerText = `Waiting for ${hostPlayer ? hostPlayer.name : "the host"} to start…`;
     }
+    if (minHint) minHint.innerText = host && players.length === 1 ? "Send someone the link or the room code. You need at least 2 players." : "";
+
+    // One phone has no room code
+    const codeBox = document.getElementById("room-code-box");
+    if (codeBox) codeBox.style.display = isSoloPassAndPlay ? "none" : "";
+    document.getElementById("leave-btn").innerText = isSoloPassAndPlay ? "Stop playing on one phone" : "Leave room";
 
     // Refresh mode description box in case player count changed
     syncSettingsPillsToState();
+    updateHostButtons();
+  }
+
+  // Buttons that only do something for the host
+  function updateHostButtons() {
+    const host = isCurrentUserHost();
+    document.getElementById("spin-for-psychic-btn").style.display = host ? "flex" : "none";
+    document.getElementById("restart-btn").style.display = host ? "flex" : "none";
+    const hint = document.getElementById("restart-hint");
+    hint.style.display = host ? "none" : "block";
+    hint.innerText = `${nameOf(gameState.hostId, "The host")} can start another match.`;
   }
 
   /* ==========================================================================
@@ -2276,7 +1477,7 @@
   function startNewMatch() {
     const playerList = Object.values(roomPlayers);
     if (playerList.length < 2 && !isSoloPassAndPlay) {
-      if (!confirm("Wavelength is most fun with 2 or more players. Start anyway to test?")) {
+      if (!confirm("You need at least 2 players. Start anyway to try it out?")) {
         return;
       }
     }
@@ -2385,8 +1586,7 @@
     if (pool.length === 0) pool = SPECTRUM_CARDS;
     gameState.card = pool[Math.floor(Math.random() * pool.length)];
 
-    document.getElementById("pole-left-text").innerText = gameState.card.left;
-    document.getElementById("pole-right-text").innerText = gameState.card.right;
+    showPoles();
     playTickSound();
 
     publishMessage({
@@ -2424,7 +1624,8 @@
     const input = document.getElementById("clue-input-field");
     const clueText = input ? input.value.trim() : "";
     if (!clueText) {
-      alert("Please enter a clue before submitting!");
+      showToast("Write a clue first.");
+      if (input) input.focus();
       return;
     }
 
@@ -2533,11 +1734,11 @@
       const nextBtn = document.getElementById("next-round-btn");
       if (nextBtn) {
         nextBtn.disabled = true;
-        nextBtn.innerHTML = "<span>⏳</span> Requesting Next Round...";
+        nextBtn.innerText = "Asking for the next round…";
         setTimeout(() => {
           if (nextBtn) {
             nextBtn.disabled = false;
-            nextBtn.innerHTML = "<span>➡️</span> Next Round";
+            nextBtn.innerText = nextRoundLabel();
           }
         }, 3000);
       }
@@ -2573,8 +1774,7 @@
   function returnToLobby() {
     gameState.status = "lobby";
     switchScreen("lobby-screen");
-    document.getElementById("entry-box").style.display = "none";
-    document.getElementById("room-dashboard").style.display = "block";
+    showRoom(true);
     renderLobbyRoster();
 
     publishMessage({
@@ -2585,394 +1785,275 @@
   /* ==========================================================================
      7. RENDERING: GAMEPLAY UI & DYNAMIC TARGET WEDGES
      ========================================================================== */
+  function nameOf(id, fallback) {
+    return (roomPlayers[id] && roomPlayers[id].name) || fallback;
+  }
+  function pct(angle) { return Math.round((angle / 180) * 100); }
+  function points(n) { return `${n} point${n === 1 ? "" : "s"}`; }
+  function nextRoundLabel() {
+    return gameState.round >= (gameState.matchRounds || gameState.maxRounds) ? "See the result" : "Next round";
+  }
+
+  let lastView = ""; // round and phase last drawn, to notice a new one
+
   function renderGameUI() {
-    const isPsychic = (gameState.psychicId === clientId) || isSoloPassAndPlay;
-    const psychicPlayer = roomPlayers[gameState.psychicId] || { name: "Psychic", avatar: "🔮" };
+    const solo = isSoloPassAndPlay;
+    const isPsychic = (gameState.psychicId === clientId) || solo;
+    const psychicName = nameOf(gameState.psychicId, "The psychic");
     const pIds = (gameState.playerOrder && gameState.playerOrder.length) ? gameState.playerOrder : Object.keys(roomPlayers);
     const is2PlayerComp = (gameState.mode === "competitive" && pIds.length === 2);
     const isMultiGuesserComp = (gameState.mode === "competitive" && gameState.guesserIds && gameState.guesserIds.length >= 2);
     const guesserId = gameState.guesserId || pIds.find(id => id !== gameState.psychicId) || clientId;
-    const guesserPlayer = roomPlayers[guesserId] || { name: "Guesser", avatar: "🎯" };
+    const phase = gameState.phase;
 
-    // 1. HUD Status Bar
-    document.getElementById("hud-round").innerText = `${gameState.round} / ${gameState.matchRounds || gameState.maxRounds}`;
-    document.getElementById("hud-room").innerText = currentRoom;
+    const isNew = lastView !== phaseTag();
+    lastView = phaseTag();
+    if (isNew) window.scrollTo(0, 0);
 
-    const scoreLabel = document.getElementById("hud-score-label");
-    const scoreVal = document.getElementById("hud-score");
-    if (gameState.mode === "competitive") {
-      if (pIds.length === 2) {
-        const p1 = roomPlayers[pIds[0]] || { id: pIds[0], name: "Player" };
-        const p2 = roomPlayers[pIds[1]] || { id: pIds[1], name: "Player" };
-        scoreLabel.innerText = "1v1 Duel Score";
-        scoreVal.innerHTML = `<span style="color: ${p1.id === clientId ? 'var(--cyan-glow)' : '#fff'};">${escapeHTML(p1.name)}: ${gameState.scores[p1.id] || 0}</span> ⚔️ <span style="color: ${p2.id === clientId ? 'var(--cyan-glow)' : '#fff'};">${escapeHTML(p2.name)}: ${gameState.scores[p2.id] || 0}</span>`;
-      } else {
-        scoreLabel.innerText = "Standings";
-        const sorted = Object.values(roomPlayers).sort((a, b) => (gameState.scores[b.id] || 0) - (gameState.scores[a.id] || 0));
-        scoreVal.innerHTML = sorted.map(p => {
-          const isMe = (p.id === clientId);
-          const pts = gameState.scores[p.id] || 0;
-          return `<span style="color: ${isMe ? 'var(--cyan-glow)' : '#fff'}; margin-right: 8px;">${escapeHTML(p.name)}: ${pts}</span>`;
-        }).join(" ");
-      }
+    // 1. Round and score
+    document.getElementById("hud-round").innerText = `${gameState.round} of ${gameState.matchRounds || gameState.maxRounds}`;
+    const scoreOf = id => gameState.scores[id] || 0;
+    const hudScore = document.getElementById("hud-score");
+    if (is2PlayerComp) {
+      hudScore.innerHTML = pIds.map(id => `<span class="who">${id === clientId && !solo ? "You" : escapeHTML(nameOf(id, "Player"))}</span> <b>${scoreOf(id)}</b>`).join(" ");
+    } else if (gameState.mode === "competitive") {
+      hudScore.innerHTML = solo ? "" : `<span class="who">You have</span> <b>${points(scoreOf(clientId))}</b>`;
     } else {
-      scoreLabel.innerText = "Team Score";
-      scoreVal.innerText = `${gameState.totalScore} Pts`;
+      hudScore.innerHTML = `<span class="who">Together</span> <b>${points(gameState.totalScore)}</b>`;
+    }
+    const standings = document.getElementById("standings");
+    const showStandings = gameState.mode === "competitive" && !is2PlayerComp;
+    standings.style.display = showStandings ? "block" : "none";
+    if (showStandings) {
+      document.getElementById("standings-list").innerHTML = Object.values(roomPlayers)
+        .sort((a, b) => scoreOf(b.id) - scoreOf(a.id))
+        .map(p => `<li><span class="face">${escapeHTML(p.avatar || AVATARS[0])}</span><b>${escapeHTML(p.name)}</b>${p.id === clientId && !solo ? `<span class="note">you</span>` : ""}<span class="num">${scoreOf(p.id)}</span></li>`).join("");
     }
 
-    // 2. Role Banner
-    const roleBanner = document.getElementById("role-banner");
-    const roleIcon = document.getElementById("role-banner-icon");
-    const roleText = document.getElementById("role-banner-text");
+    // 2. What's going on: who does what, then the clue, then how it went
+    const call = document.getElementById("role-banner");
+    const title = document.getElementById("role-banner-text");
+    const sub = document.getElementById("role-banner-sub");
+    const ptsEl = document.getElementById("reveal-points");
+    const scored = phase === "reveal" && !isMultiGuesserComp;
+    call.classList.toggle("scored", scored);
+    ptsEl.style.display = scored ? "block" : "none";
+    if (isNew) ptsEl.classList.toggle("fresh", scored);
 
-    if (isMultiGuesserComp) {
-      if (gameState.phase === "clue") {
-        if (isPsychic) {
-          roleBanner.className = "role-banner psychic";
-          roleIcon.innerText = "🔮";
-          roleText.innerText = `⚔️ Round ${gameState.round}: You are the Psychic! Enter a clue for all ${gameState.guesserIds.length} guessers!`;
-        } else {
-          roleBanner.className = "role-banner guesser";
-          roleIcon.innerText = "⏳";
-          roleText.innerText = `⚔️ Round ${gameState.round}: ${psychicPlayer.name} is formulating a secret clue for you and your ${gameState.guesserIds.length > 2 ? "rivals" : "rival"}!`;
-        }
-      } else if (gameState.phase === "guess") {
-        if (isPsychic) {
-          roleBanner.className = "role-banner psychic";
-          roleIcon.innerText = "🤫";
-          roleText.innerText = `Clue sent! Watch ${gameState.guesserIds.length > 2 ? "all" : "both"} guessers calibrate their separate dials in real time.`;
-        } else {
-          roleBanner.className = "role-banner guesser";
-          roleIcon.innerText = "🎯";
-          roleText.innerText = `Tune your private dial to match ${psychicPlayer.name}'s clue! Lock in before your ${gameState.guesserIds.length > 2 ? "rivals" : "rival"}!`;
-        }
+    if (phase === "clue") {
+      if (isPsychic) {
+        title.innerText = solo ? `${psychicName} is the psychic` : "You’re the psychic";
+        sub.innerText = "Give a clue that belongs right at the target. Keep your screen to yourself.";
       } else {
-        roleBanner.className = "role-banner";
-        roleIcon.innerText = "✨";
-        roleText.innerText = `Round ${gameState.round} Results: Shutters opened on all dials!`;
+        title.innerText = `${psychicName} is thinking of a clue`;
+        sub.innerText = isMultiGuesserComp ? "Then you each turn your own dial."
+          : is2PlayerComp ? "Then it’s up to you to turn the dial."
+          : "Then you turn the dial together.";
       }
-    } else if (is2PlayerComp) {
-      if (gameState.phase === "clue") {
-        if (isPsychic) {
-          roleBanner.className = "role-banner psychic";
-          roleIcon.innerText = "🔮";
-          roleText.innerText = `⚔️ Round ${gameState.round}: You are the Psychic! Enter a clue for ${guesserPlayer.name} to guess.`;
-        } else {
-          roleBanner.className = "role-banner guesser";
-          roleIcon.innerText = "⏳";
-          roleText.innerText = `⚔️ Round ${gameState.round}: ${psychicPlayer.name} is formulating a secret clue for YOU!`;
-        }
-      } else if (gameState.phase === "guess") {
-        if (isPsychic) {
-          roleBanner.className = "role-banner psychic";
-          roleIcon.innerText = "🤫";
-          roleText.innerText = `Clue sent! Keep poker face while ${guesserPlayer.name} calibrates the dial.`;
-        } else {
-          roleBanner.className = "role-banner guesser";
-          roleIcon.innerText = "🎯";
-          roleText.innerText = `⚔️ Your turn to guess! Drag the needle to decode ${psychicPlayer.name}'s clue!`;
-        }
+    } else if (phase === "guess") {
+      title.innerText = `“${gameState.clue}”`;
+      if (isPsychic && !solo) {
+        sub.innerText = is2PlayerComp ? `That’s your clue. ${nameOf(guesserId, "The other player")} is guessing, so don’t give anything away.`
+          : "That’s your clue. They’re guessing now, so don’t give anything away.";
+      } else if (isMultiGuesserComp && !solo && !gameState.guesserIds.includes(clientId)) {
+        sub.innerText = `That’s ${psychicName}’s clue. You can join in from the next match.`;
       } else {
-        roleBanner.className = "role-banner";
-        roleIcon.innerText = "✨";
-        roleText.innerText = `Round ${gameState.round} Result Revealed!`;
+        sub.innerText = `That’s ${psychicName}’s clue. Drag the needle to where it belongs.`;
       }
-    } else {
-      if (isPsychic && gameState.phase === "clue") {
-        roleBanner.className = "role-banner psychic";
-        roleIcon.innerText = "🔮";
-        roleText.innerText = "You are the Psychic! Read the spectrum and enter your clue.";
-      } else if (isPsychic && gameState.phase === "guess") {
-        roleBanner.className = "role-banner psychic";
-        roleIcon.innerText = "🤫";
-        roleText.innerText = "Clue submitted! Keep your poker face while teammates calibrate the dial.";
-      } else {
-        roleBanner.className = "role-banner guesser";
-        roleIcon.innerText = "🎯";
-        roleText.innerText = `Psychic is ${psychicPlayer.name} ${psychicPlayer.avatar}. Tune into their frequency!`;
-      }
+    } else if (phase === "reveal" && isMultiGuesserComp) {
+      const best = Math.max(0, ...gameState.guesserIds.map(id => ((gameState.guesses || {})[id] || {}).points || 0));
+      const bestIds = gameState.guesserIds.filter(id => (((gameState.guesses || {})[id] || {}).points || 0) === best);
+      const who = bestIds.length > 2 ? `${bestIds.length} of you` : bestIds.map(id => nameOf(id, "Someone")).join(" and ");
+      title.innerText = best === 4 ? `${who} got it exactly` : best === 3 ? `${who} came very close` : best === 2 ? `${who} just caught it` : "Nobody hit the target";
+      sub.innerText = `“${gameState.clue}” was at ${pct(gameState.targetAngle)}%.` + (best === 4 ? ` ${psychicName} gets 1 point for the clue.` : "");
+    } else if (phase === "reveal") {
+      const pts = gameState.lastPoints;
+      const guesser = nameOf(guesserId, "The guesser");
+      ptsEl.innerText = pts ? `+${pts}` : "0";
+      title.innerText = pts === 4 ? "Spot on" : pts === 3 ? "Very close" : pts === 2 ? "Just caught it" : "Missed it";
+      sub.innerText = `The target was at ${pct(gameState.targetAngle)}%, ${pts ? "" : "but "}the needle at ${pct(gameState.guessAngle)}%.`
+        + (is2PlayerComp && pts ? ` ${guesser} gets ${points(pts)}${pts === 4 ? `, ${psychicName} gets 1` : ""}.` : "");
     }
 
-    // 3. Spectrum Poles
-    document.getElementById("pole-left-text").innerText = gameState.card.left;
-    document.getElementById("pole-right-text").innerText = gameState.card.right;
+    // 3. The two ends of the scale
+    showPoles();
 
-    // 4. Dial Target Wedges, Shutters & Multi-Dial Stages
+    // 4. The dial, its target and its cover (or, against each other with 3 or more, everybody's own dial)
     const mainDialStage = document.getElementById("main-dial-stage");
     const multiDialsContainer = document.getElementById("multi-dials-container");
+    const separateDials = isMultiGuesserComp && phase !== "clue";
 
-    if (isMultiGuesserComp) {
-      if (gameState.phase === "clue") {
-        if (isPsychic) {
-          if (mainDialStage) mainDialStage.style.display = "flex";
-          if (multiDialsContainer) multiDialsContainer.style.display = "none";
-          renderTargetWedges(gameState.targetAngle);
-          const shutter = document.getElementById("shutter-cover");
-          const wedgesGroup = document.getElementById("target-wedges-group");
-          if (shutter) shutter.classList.add("opened");
-          if (wedgesGroup) wedgesGroup.style.display = "block";
-        } else {
-          if (mainDialStage) mainDialStage.style.display = "none";
-          if (multiDialsContainer) multiDialsContainer.style.display = "none";
-        }
-      } else {
-        // "guess" or "reveal" phase
-        if (mainDialStage) mainDialStage.style.display = "none";
-        if (multiDialsContainer) {
-          multiDialsContainer.style.display = "grid";
-          renderMultiGuesserDials();
-        }
-      }
+    mainDialStage.style.display = separateDials ? "none" : "flex";
+    multiDialsContainer.style.display = separateDials ? "grid" : "none";
+
+    if (separateDials) {
+      renderMultiGuesserDials(isNew);
     } else {
-      if (mainDialStage) mainDialStage.style.display = "flex";
-      if (multiDialsContainer) multiDialsContainer.style.display = "none";
-
+      const seesTarget = phase === "reveal" || (isPsychic && phase === "clue");
       renderTargetWedges(gameState.targetAngle);
+      document.getElementById("shutter-cover").classList.toggle("opened", seesTarget);
+      document.getElementById("target-wedges-group").style.display = seesTarget ? "block" : "none";
 
-      const shutter = document.getElementById("shutter-cover");
-      const wedgesGroup = document.getElementById("target-wedges-group");
+      // The needle would only be in the psychic's way
+      mainDialStage.classList.toggle("is-resting", isPsychic && phase === "clue");
+      mainDialStage.classList.toggle("choosing", phase === "clue");
+      const turnable = phase === "guess" && (!isPsychic || solo);
+      document.getElementById("dial-svg-container").classList.toggle("can-turn", turnable);
+      const steppers = document.getElementById("stepper-bar");
+      steppers.style.display = phase === "guess" ? "flex" : "none";
+      steppers.classList.toggle("watching", !turnable);
+      document.getElementById("dial-angle-display").disabled = !turnable;
 
-      if (gameState.phase === "reveal") {
-        if (shutter) shutter.classList.add("opened");
-        if (wedgesGroup) wedgesGroup.style.display = "block";
-      } else if (isPsychic && gameState.phase === "clue") {
-        if (shutter) shutter.classList.add("opened");
-        if (wedgesGroup) wedgesGroup.style.display = "block";
-      } else {
-        if (shutter) shutter.classList.remove("opened");
-        if (wedgesGroup) wedgesGroup.style.display = "none";
-      }
+      const revealClue = document.getElementById("reveal-clue");
+      revealClue.style.display = phase === "reveal" ? "block" : "none";
+      revealClue.innerText = `“${gameState.clue}”`;
 
       // Position Needle
-      applyNeedleAngle(gameState.guessAngle, false);
+      if (!isMultiGuesserComp) applyNeedleAngle(gameState.guessAngle, false);
+      else document.getElementById("needle-group").setAttribute("transform", "rotate(0, 200, 200)");
     }
 
-    // 5. Interactive Clue Form & Actions
-    const formBox = document.getElementById("psychic-clue-form");
-    const waitBox = document.getElementById("guesser-waiting-box");
-    const activeBox = document.getElementById("guesser-active-box");
-    const revealCard = document.getElementById("reveal-card");
+    // 5. What you can do now
+    const show = (id, on) => { document.getElementById(id).style.display = on ? "grid" : "none"; };
+    show("psychic-clue-form", phase === "clue" && isPsychic);
+    show("guesser-waiting-box", phase === "clue" && !isPsychic);
+    show("guesser-active-box", phase === "guess");
+    show("reveal-card", phase === "reveal");
 
-    formBox.style.display = "none";
-    waitBox.style.display = "none";
-    activeBox.style.display = "none";
-    revealCard.style.display = "none";
+    const lockBtn = document.getElementById("lock-guess-btn");
+    lockBtn.style.display = !isMultiGuesserComp && (!isPsychic || solo) ? "flex" : "none";
+    lockBtn.innerText = is2PlayerComp ? "Lock in my guess" : "Lock in our guess";
+    document.getElementById("force-reveal-btn").style.display = isMultiGuesserComp && (isCurrentUserHost() || solo) ? "flex" : "none";
+    const nextBtn = document.getElementById("next-round-btn");
+    if (isNew) nextBtn.disabled = false;
+    if (!nextBtn.disabled) nextBtn.innerText = nextRoundLabel();
 
-    if (gameState.phase === "clue") {
-      if (isPsychic) {
-        formBox.style.display = "flex";
-      } else {
-        waitBox.style.display = "block";
-        document.getElementById("waiting-psychic-name").innerText = `${psychicPlayer.name} (${psychicPlayer.avatar}) is tuning their mind...`;
-        const subtext = document.getElementById("guesser-waiting-subtext");
-        if (subtext) {
-          if (isMultiGuesserComp) {
-            subtext.innerText = `Get ready! As soon as ${psychicPlayer.name} submits their clue, each player gets their own dial!`;
-          } else if (is2PlayerComp) {
-            subtext.innerText = `Get ready! As soon as ${psychicPlayer.name} submits their clue, you will take control of the dial!`;
-          } else {
-            subtext.innerText = "Discuss with your teammates while the psychic formulates their clue!";
-          }
-        }
-      }
-    } else if (gameState.phase === "guess") {
-      activeBox.style.display = "block";
-      document.getElementById("display-clue-text").innerText = `"${gameState.clue}"`;
-      const lockBtn = document.getElementById("lock-guess-btn");
-      const instr = document.getElementById("guess-instruction-text");
-      const forceBtn = document.getElementById("force-reveal-btn");
-
-      if (isMultiGuesserComp) {
-        if (lockBtn) lockBtn.style.display = "none";
-        if (instr) {
-          instr.innerText = isPsychic && !isSoloPassAndPlay
-            ? `Clue sent! Watch ${gameState.guesserIds.length > 2 ? "all" : "both"} guessers calibrate their separate dials...`
-            : "Calibrate your separate dial and lock in your private guess!";
-        }
-        if (forceBtn) {
-          const canForce = (isCurrentUserHost() || isSoloPassAndPlay);
-          forceBtn.style.display = canForce ? "block" : "none";
-        }
-      } else {
-        if (forceBtn) forceBtn.style.display = "none";
-        if (isPsychic && !isSoloPassAndPlay) {
-          if (lockBtn) lockBtn.style.display = "none";
-          if (instr) {
-            instr.innerText = is2PlayerComp
-              ? `${guesserPlayer.name} is dragging the dial now to make their guess...`
-              : "Teammates are dragging the needle now...";
-          }
-        } else {
-          if (lockBtn) {
-            lockBtn.style.display = "block";
-            lockBtn.innerText = is2PlayerComp ? "🔒 Lock In My Guess" : "🔒 Lock In Team Guess";
-          }
-          if (instr) {
-            instr.innerText = "Drag the red needle to where you believe this clue lands on the spectrum!";
-          }
-        }
-      }
-    } else if (gameState.phase === "reveal") {
-      revealCard.style.display = "block";
-      const pts = gameState.lastPoints;
-      const ptsEl = document.getElementById("reveal-points");
-      const titleEl = document.getElementById("reveal-title");
-      const descEl = document.getElementById("reveal-desc");
-
-      if (isMultiGuesserComp) {
-        ptsEl.style.display = "none";
-        titleEl.innerText = "🎯 All Guesses Revealed!";
-        const summaryItems = [];
-        let hadBullseye = false;
-        gameState.guesserIds.forEach(gid => {
-          const p = roomPlayers[gid] || { name: "Guesser" };
-          const g = (gameState.guesses && gameState.guesses[gid]) || { points: 0, angle: 90 };
-          const pct = Math.round((g.angle / 180) * 100);
-          summaryItems.push(`<strong>${escapeHTML(p.name)}</strong>: ${pct}% (+${g.points} PTS)`);
-          if (g.points === 4) hadBullseye = true;
-        });
-        if (hadBullseye) {
-          summaryItems.push(`<em>+1 Psychic Bullseye Bonus to ${escapeHTML(psychicPlayer.name)}</em>`);
-        }
-        descEl.innerHTML = summaryItems.join(" • ");
-      } else {
-        ptsEl.style.display = "block";
-        ptsEl.className = `reveal-points p${pts}`;
-        ptsEl.innerText = `+${pts} PTS`;
-
-        if (is2PlayerComp) {
-          if (pts === 4) {
-            titleEl.innerText = "🎯 BULLSEYE! PERFECT HIT!";
-            descEl.innerText = `+4 PTS to ${guesserPlayer.name}! (+1 Telepathy Bonus to ${psychicPlayer.name} for the perfect clue!)`;
-          } else if (pts === 3) {
-            titleEl.innerText = "🔥 CLOSE! GREAT VIBES!";
-            descEl.innerText = `+3 PTS to ${guesserPlayer.name}! Near center calibration.`;
-          } else if (pts === 2) {
-            titleEl.innerText = "⚡ ON THE WAVELENGTH!";
-            descEl.innerText = `+2 PTS to ${guesserPlayer.name}! Caught outer edge of frequency.`;
-          } else {
-            titleEl.innerText = "❌ STATIC ON THE RADIO (MISS)";
-            descEl.innerText = `0 PTS. ${guesserPlayer.name} missed the target band!`;
-          }
-        } else {
-          if (pts === 4) {
-            titleEl.innerText = "🎯 BULLSEYE! PERFECT TELEPATHY!";
-            descEl.innerText = "Direct hit right on the center frequency! Absolute mind connection.";
-          } else if (pts === 3) {
-            titleEl.innerText = "🔥 CLOSE! GREAT VIBES!";
-            descEl.innerText = "Just slightly off center! Beautiful psychic resonance.";
-          } else if (pts === 2) {
-            titleEl.innerText = "⚡ ON THE WAVELENGTH!";
-            descEl.innerText = "Caught the outer edge of the spectrum. Points earned!";
-          } else {
-            titleEl.innerText = "❌ STATIC ON THE RADIO (MISS)";
-            descEl.innerText = "Fell outside the target frequency. Recalibrate for next round!";
-          }
-        }
-      }
-    }
-
+    updateHostButtons();
     renderHistoryDrawer();
+  }
+
+  /* ---------- Drawing a dial. All of them, on every screen, come from here ---------- */
+  const KNOB = `<circle class="knob-grip" cx="200" cy="200" r="35"/><circle class="knob" cx="200" cy="200" r="34"/><circle class="knob-top" cx="200" cy="200" r="21"/>`;
+  const NEEDLE = `<path class="needle-arm" d="M194.500 200 198.600 11h2.800L205.500 200z"/>${KNOB}<path class="knob-mark" d="M200 194v-20"/>`;
+
+  function scaleMarkup() {
+    let out = "";
+    for (let n = 0; n <= 100; n++) {
+      const rad = n * 1.8 * Math.PI / 180, len = n % 10 === 0 ? 17 : n % 5 === 0 ? 12 : 7;
+      const x = r => (200 - r * Math.cos(rad)).toFixed(1), y = r => (200 - r * Math.sin(rad)).toFixed(1);
+      out += `<line x1="${x(196)}" y1="${y(196)}" x2="${x(196 - len)}" y2="${y(196 - len)}"/>`;
+      if (n % 10 === 0) out += `<text x="${x(n === 100 ? 161 : 163)}" y="${(200 - 163 * Math.sin(rad) + (n % 100 ? 6.5 : 4)).toFixed(1)}">${n}</text>`;
+    }
+    return out;
+  }
+
+  // o.angle: where the needle points; o.many: id of a group for several needles instead; o.open: target showing; o.bare: no scale
+  function dialMarkup(sfx, o = {}) {
+    return `
+      <path class="dial-face" d="M0 231V200A200 200 0 0 1 400 200V231Z"/>
+      ${o.bare ? "" : `<g class="dial-scale">${scaleMarkup()}</g>`}
+      <path class="dial-rim" d="M59 200A141 141 0 0 1 341 200"/>
+      <g id="target-wedges-group${sfx}" style="display: ${o.open ? "block" : "none"};"></g>
+      <svg class="cover-window" width="400" height="199">
+        <g id="shutter-cover${sfx}" class="shutter-cover ${o.open ? "opened" : ""}">
+          <path class="cover" d="M58 200A142 142 0 0 1 342 200Z"/>
+          ${[60, 81, 102, 123].map(r => `<path class="wave" d="M${200 - r} 200A${r} ${r} 0 0 1 ${200 + r} 200"/>`).join("")}
+        </g>
+      </svg>
+      ${o.many ? `<g id="${o.many}"></g>${KNOB}` : `<g id="needle-group${sfx}" class="needle-group" transform="rotate(${(o.angle === undefined ? 90 : o.angle) - 90}, 200, 200)">${NEEDLE}</g>`}`;
+  }
+
+  // The needles outside the game itself (your picture, the lobby, the final score) swing to their place
+  function turnTo(id, angle) {
+    const el = document.getElementById(id);
+    if (el) el.style.transform = `rotate(${angle - 90}deg)`;
+  }
+
+  function drawDials() {
+    const set = (id, html) => { document.getElementById(id).innerHTML = html; };
+    const face = `<path class="dial-face" d="M0 231V200A200 200 0 0 1 400 200V231Z"/>`;
+    const slice = (from, to, zone) => `<path class="wedge-${zone}" d="${makeArcSlicePath(200, 200, 30, 138, from, to)}"/>`;
+    set("hero-dial", `${face}<g class="turn-to" id="hero-needle">${slice(72, 84, 3)}${slice(84, 96, 4)}${slice(96, 108, 3)}${KNOB}</g>`);
+    set("lobby-dial", `${face}<g id="lobby-stations"></g><path class="dial-rim" d="M61 200A139 139 0 0 1 339 200"/><g class="turn-to" id="lobby-needle"><path class="needle-arm" d="M194.500 200 198.600 58h2.800L205.500 200z"/>${KNOB}<path class="knob-mark" d="M200 194v-20"/></g>`);
+    set("dial-svg", dialMarkup(""));
+    set("rules-dial", `<path class="cover" d="M58 200A142 142 0 0 1 342 200Z"/><g id="target-wedges-group-rules"></g>${KNOB}`);
+    renderTargetWedges(116, document.getElementById("target-wedges-group-rules"));
+  }
+
+  // Two letters to tell needles apart: Kim is Ki; Player 2 and Player 3 are P2 and P3
+  function needleTags(ids) {
+    const tags = {}, used = new Set();
+    ids.forEach((id, i) => {
+      const c = Array.from(nameOf(id, "?").replace(/\s/g, "")), last = c[c.length - 1];
+      let tag = [c.slice(0, 2).join(""), c[0] + last].find(t => !used.has(t.toLowerCase()) && !(/\d/.test(last) && !t.includes(last)));
+      if (!tag) tag = c[0] + (i + 1);
+      used.add(tag.toLowerCase());
+      tags[id] = tag;
+    });
+    return tags;
+  }
+
+  // Several needles on one dial. Tags that would cover each other move closer to the middle
+  function renderNeedles(groupId, items) {
+    const group = document.getElementById(groupId);
+    if (!group) return;
+    const tags = needleTags(items.map(i => i.id)), placed = [];
+    const isMe = id => id === clientId && !isSoloPassAndPlay;
+    let lines = "";
+    // Yours first, so it gets the best place
+    items.slice().sort((a, b) => isMe(b.id) - isMe(a.id) || a.angle - b.angle).forEach(it => {
+      const rad = it.angle * Math.PI / 180, me = isMe(it.id) ? "me" : "";
+      const spots = [180, 145, 110, 75].map(r => ({ x: 200 - r * Math.cos(rad), y: 200 - r * Math.sin(rad) }));
+      const far = s => p => Math.hypot(p.x - s.x, p.y - s.y) > 35;
+      const spot = spots.find(s => placed.every(far(s)));
+      if (spot) placed.push({ ...spot, me, tag: tags[it.id], more: 1 });
+      else placed.find(p => !far(spots[3])(p)).more++; // no room left: that tag becomes "+2"
+      lines += `<g class="needle-tag ${me}"><line x1="200" y1="200" x2="${200 - 194 * Math.cos(rad)}" y2="${200 - 194 * Math.sin(rad)}"/></g>`;
+    });
+    group.innerHTML = lines + placed.map(p =>
+      `<g class="needle-tag ${p.me}"><circle cx="${p.x}" cy="${p.y}" r="17"/><text x="${p.x}" y="${p.y + 6.5}">${p.more > 1 ? "+" + p.more : escapeHTML(p.tag)}</text></g>`).join("");
   }
 
   /* Render High-Fidelity Target Wedges: 4pt, 3pt, 2pt layered zones */
   function renderTargetWedges(targetAngle, groupElement = null) {
     const group = groupElement || document.getElementById("target-wedges-group");
     if (!group) return;
-    group.innerHTML = "";
+    const cx = 200, cy = 200, rOuter = 140, rInner = 30;
+    const at = (ang, r) => {
+      const rad = (180 - ang) * Math.PI / 180;
+      return [cx + r * Math.cos(rad), cy - r * Math.sin(rad)];
+    };
+    const line = (ang, r1, r2) => {
+      const [x1, y1] = at(ang, r1), [x2, y2] = at(ang, r2);
+      return `<line class="wedge-line" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+    };
+    let out = "";
 
-    const cx = 200, cy = 200, rOuter = 162, rInner = 68;
-
-    // Layers drawn back to front: 2pt outer -> 3pt inner -> 4pt bullseye
-    const layers = [
-      { delta: 16.5, color: "#ff453a", opacity: "0.85" },
-      { delta: 9.5,  color: "#ff9500", opacity: "0.92" },
-      { delta: 3.5,  color: "#ffd60a", opacity: "0.98", isBullseye: true }
-    ];
-
-    layers.forEach(l => {
-      const start = Math.max(0, Math.min(180, targetAngle - l.delta));
-      const end = Math.max(0, Math.min(180, targetAngle + l.delta));
+    // Drawn back to front: 2 points, then 3, then 4 in the middle
+    [[16.5, 2], [9.5, 3], [3.5, 4]].forEach(([delta, zone]) => {
+      const start = Math.max(0, Math.min(180, targetAngle - delta));
+      const end = Math.max(0, Math.min(180, targetAngle + delta));
       if (end - start < 0.3) return;
-
-      const path = makeArcSlicePath(cx, cy, rInner, rOuter, start, end);
-      const elem = document.createElementNS("http://www.w3.org/2000/svg", "path");
-      elem.setAttribute("d", path);
-      elem.setAttribute("fill", l.color);
-      elem.setAttribute("opacity", l.opacity);
-      if (l.isBullseye) elem.setAttribute("filter", "url(#glow-target)");
-      group.appendChild(elem);
+      out += `<path class="wedge-${zone}" d="${makeArcSlicePath(cx, cy, rInner, rOuter, start, end)}"/>`;
     });
-
-    // Pinstripes between zones
-    const dividerDeltas = [-9.5, -3.5, 3.5, 9.5];
-    dividerDeltas.forEach(d => {
+    [-9.5, -3.5, 3.5, 9.5].forEach(d => {
       const ang = targetAngle + d;
-      if (ang >= 0 && ang <= 180) {
-        const rad = (180 - ang) * Math.PI / 180;
-        const x1 = cx + rInner * Math.cos(rad);
-        const y1 = cy - rInner * Math.sin(rad);
-        const x2 = cx + rOuter * Math.cos(rad);
-        const y2 = cy - rOuter * Math.sin(rad);
-
-        const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
-        line.setAttribute("x1", x1);
-        line.setAttribute("y1", y1);
-        line.setAttribute("x2", x2);
-        line.setAttribute("y2", y2);
-        line.setAttribute("stroke", "rgba(255, 255, 255, 0.45)");
-        line.setAttribute("stroke-width", "1.5");
-        group.appendChild(line);
-      }
+      if (ang >= 0 && ang <= 180) out += line(ang, rInner, rOuter);
     });
 
-    // Centerline Marker
-    if (targetAngle >= 0 && targetAngle <= 180) {
-      const rad = (180 - targetAngle) * Math.PI / 180;
-      const x1 = cx + (rInner + 4) * Math.cos(rad);
-      const y1 = cy - (rInner + 4) * Math.sin(rad);
-      const x2 = cx + (rOuter - 4) * Math.cos(rad);
-      const y2 = cy - (rOuter - 4) * Math.sin(rad);
-
-      const centerLine = document.createElementNS("http://www.w3.org/2000/svg", "line");
-      centerLine.setAttribute("x1", x1);
-      centerLine.setAttribute("y1", y1);
-      centerLine.setAttribute("x2", x2);
-      centerLine.setAttribute("y2", y2);
-      centerLine.setAttribute("stroke", "#ffffff");
-      centerLine.setAttribute("stroke-width", "2");
-      centerLine.setAttribute("stroke-linecap", "round");
-      group.appendChild(centerLine);
-    }
-
-    // Number score labels
-    const bullseyeLabelAng = Math.max(1.8, Math.min(178.2, targetAngle));
-    const labelMarkers = [
-      { ang: targetAngle - 13.0, label: "2", size: "11" },
-      { ang: targetAngle - 6.5,  label: "3", size: "12" },
-      { ang: bullseyeLabelAng,   label: "4", size: "15" },
-      { ang: targetAngle + 6.5,  label: "3", size: "12" },
-      { ang: targetAngle + 13.0, label: "2", size: "11" }
-    ];
-
-    const rText = 115;
-    labelMarkers.forEach(m => {
-      if (m.ang >= 1.5 && m.ang <= 178.5) {
-        const rad = (180 - m.ang) * Math.PI / 180;
-        const lx = cx + rText * Math.cos(rad);
-        const ly = cy - rText * Math.sin(rad);
-
-        const txt = document.createElementNS("http://www.w3.org/2000/svg", "text");
-        txt.setAttribute("x", lx);
-        txt.setAttribute("y", ly + 4);
-        txt.setAttribute("text-anchor", "middle");
-        txt.setAttribute("font-size", m.size);
-        txt.setAttribute("font-weight", "900");
-        txt.setAttribute("fill", "#10121a");
-        txt.textContent = m.label;
-        group.appendChild(txt);
-      }
+    // How many points each part is worth
+    [
+      { ang: targetAngle - 13.0, label: "2" },
+      { ang: targetAngle - 6.5,  label: "3" },
+      { ang: Math.max(1.8, Math.min(178.2, targetAngle)), label: "4" },
+      { ang: targetAngle + 6.5,  label: "3" },
+      { ang: targetAngle + 13.0, label: "2" }
+    ].forEach(m => {
+      if (m.ang < 1.5 || m.ang > 178.5) return;
+      const [x, y] = at(m.ang, 122);
+      out += `<text class="wedge-text ${m.label === "4" ? "on-bull" : ""}" x="${x}" y="${y + 6.8}" transform="rotate(${m.ang - 90} ${x} ${y})">${m.label}</text>`;
     });
+    group.innerHTML = out;
   }
 
   function makeArcSlicePath(cx, cy, rIn, rOut, startDeg, endDeg) {
@@ -2990,31 +2071,6 @@
     const y4 = cy - rIn * Math.sin(radStart);
 
     return `M ${x1} ${y1} A ${rOut} ${rOut} 0 0 1 ${x2} ${y2} L ${x3} ${y3} A ${rIn} ${rIn} 0 0 0 ${x4} ${y4} Z`;
-  }
-
-  function renderTicks(groupElement = null) {
-    const group = groupElement || document.getElementById("dial-ticks");
-    if (!group) return;
-    group.innerHTML = "";
-    for (let deg = 0; deg <= 180; deg += 5) {
-      const isMajor = (deg % 30 === 0);
-      const isMid = (deg % 15 === 0);
-      const len = isMajor ? 12 : (isMid ? 8 : 4);
-      const rad = (180 - deg) * Math.PI / 180;
-      const x1 = 200 + 178 * Math.cos(rad);
-      const y1 = 200 - 178 * Math.sin(rad);
-      const x2 = 200 + (178 - len) * Math.cos(rad);
-      const y2 = 200 - (178 - len) * Math.sin(rad);
-
-      const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
-      line.setAttribute("x1", x1);
-      line.setAttribute("y1", y1);
-      line.setAttribute("x2", x2);
-      line.setAttribute("y2", y2);
-      line.setAttribute("stroke", isMajor ? "#ffffff" : "#8e8e93");
-      line.setAttribute("stroke-width", isMajor ? "2" : "1");
-      group.appendChild(line);
-    }
   }
 
   /* ==========================================================================
@@ -3120,9 +2176,8 @@
       needle.setAttribute("transform", `rotate(${deg - 90}, 200, 200)`);
     }
 
-    const pct = Math.round((deg / 180) * 100);
     const badge = document.getElementById("dial-angle-display");
-    if (badge) badge.innerText = `${pct}%`;
+    if (badge) badge.innerText = `${pct(deg)}%`;
 
     playTickSound();
 
@@ -3151,146 +2206,111 @@
   /* ==========================================================================
      8B. MULTI-GUESSER SEPARATE DIALS (COMPETITIVE 3+ PLAYERS)
      ========================================================================== */
-  function getPointsDescription(pts) {
-    if (pts === 4) return "🎯 BULLSEYE! PERFECT HIT (+4 PTS)";
-    if (pts === 3) return "🔥 CLOSE! GREAT VIBES (+3 PTS)";
-    if (pts === 2) return "⚡ ON THE WAVELENGTH (+2 PTS)";
-    return "❌ STATIC ON THE RADIO (0 PTS)";
+
+  function chevron(d) { return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`; }
+
+  // Short words are printed bigger
+  function polesSize() {
+    const longest = Math.max(gameState.card.left.length, gameState.card.right.length);
+    return longest <= 9 ? "poles big" : longest <= 14 ? "poles mid" : "poles";
   }
 
-  function buildGuesserDialCardHTML(guesserId, p, isSelf, isPsychic) {
+  function showPoles() {
+    const left = document.getElementById("pole-left-text");
+    left.innerText = gameState.card.left;
+    document.getElementById("pole-right-text").innerText = gameState.card.right;
+    left.parentElement.className = polesSize();
+  }
+
+  function polesHTML() {
+    return `<div class="${polesSize()}"><div>${escapeHTML(gameState.card.left)}</div><div>${escapeHTML(gameState.card.right)}</div></div>`;
+  }
+
+  // Your own dial (or, on one phone, each guesser's)
+  function buildGuesserDialCardHTML(guesserId, p) {
     const gData = (gameState.guesses && gameState.guesses[guesserId]) || { angle: 90, locked: false, points: 0 };
     const angle = typeof gData.angle === "number" ? gData.angle : 90;
-    const isLocked = !!gData.locked;
-    const isReveal = (gameState.phase === "reveal");
-    const showPrivacyShield = (!isSelf && !isPsychic && !isSoloPassAndPlay && !isReveal);
-    const allowInteraction = (isSelf || isSoloPassAndPlay) && !isLocked && !isReveal;
-    const anglePct = Math.round((angle / 180) * 100);
+    const off = gData.locked ? "disabled" : "";
+    const step = (n, label, d) => `<button type="button" class="step-btn" onclick="stepGuesserNeedle('${guesserId}', ${n})" aria-label="${label}" ${off}>${chevron(d)}</button>`;
 
     return `
-      <div class="guesser-dial-card ${isSelf ? 'is-self' : ''} ${isLocked ? 'is-locked' : ''}" id="guesser-dial-card-${guesserId}">
-        <div class="guesser-dial-header">
-          <div class="guesser-dial-player">
-            <span>${p.avatar || '🎯'}</span>
-            <span>${escapeHTML(p.name || 'Guesser')} ${isSelf ? '<span style="color:var(--cyan-glow); font-size:0.75rem;">(You)</span>' : ''}</span>
+      <div class="guesser-dial-card" id="guesser-dial-card-${guesserId}">
+        ${isSoloPassAndPlay ? `<h2>${escapeHTML(p.name || "Guesser")}</h2>` : ""}
+        <div class="radio-wrap"><div class="radio">
+          <div class="dial-svg-container ${gData.locked ? "" : "can-turn"}" id="dial-svg-container-${guesserId}">
+            <svg class="dial-svg" viewBox="0 0 400 230" id="dial-svg-${guesserId}" aria-hidden="true">${dialMarkup("-" + guesserId, { angle })}</svg>
           </div>
-          <div class="guesser-dial-status ${isLocked ? 'locked' : ''}" id="guesser-status-${guesserId}">
-            ${isLocked ? '🔒 Locked In' : (isSelf ? '🎯 Tuning Needle' : '🤔 Tuning...')}
+          <div class="radio-body">
+            ${polesHTML()}
+            <div class="stepper-bar" id="stepper-bar-${guesserId}">
+              ${step(-5, "A lot to the left", "m11 5-7 7 7 7M20 5l-7 7 7 7")}
+              ${step(-1, "A little to the left", "m15 5-7 7 7 7")}
+              <button type="button" class="dial-value-badge" id="dial-angle-display-${guesserId}" onclick="resetGuesserNeedle('${guesserId}')" title="Back to the middle" ${off}>${pct(angle)}%</button>
+              ${step(1, "A little to the right", "m9 5 7 7-7 7")}
+              ${step(5, "A lot to the right", "m4 5 7 7-7 7M13 5l7 7-7 7")}
+            </div>
           </div>
-        </div>
-
-        <div class="dial-svg-container" id="dial-svg-container-${guesserId}">
-          <div class="guesser-privacy-shield" id="privacy-shield-${guesserId}" style="display: ${showPrivacyShield ? 'flex' : 'none'};">
-            <span style="font-size: 2.2rem; margin-bottom: 8px;">🔒</span>
-            <div style="font-weight: 800; font-size: 1rem; color: #fff;">${escapeHTML(p.name || 'Guesser')}'s Private Dial</div>
-            <div style="font-size: 0.8rem; color: var(--cyan-glow); margin-top: 5px;">Frequency hidden until all players lock in</div>
-          </div>
-
-          <svg class="dial-svg" viewBox="0 0 400 230" id="dial-svg-${guesserId}">
-            <defs>
-              <linearGradient id="frame-grad-${guesserId}" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stop-color="#00f2fe"/>
-                <stop offset="50%" stop-color="#0a84ff"/>
-                <stop offset="100%" stop-color="#ff7e40"/>
-              </linearGradient>
-
-              <linearGradient id="shutter-grad-${guesserId}" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stop-color="#242838"/>
-                <stop offset="100%" stop-color="#12141c"/>
-              </linearGradient>
-
-              <filter id="glow-needle-${guesserId}" x="-30%" y="-30%" width="160%" height="160%">
-                <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#ff3b30" flood-opacity="0.8"/>
-              </filter>
-              <filter id="glow-target-${guesserId}" x="-30%" y="-30%" width="160%" height="160%">
-                <feDropShadow dx="0" dy="0" stdDeviation="6" flood-color="#ffd60a" flood-opacity="0.7"/>
-              </filter>
-            </defs>
-
-            <!-- Outer Housing Arc -->
-            <path d="M 20 200 A 180 180 0 0 1 380 200" fill="none" stroke="#25293a" stroke-width="32" stroke-linecap="round"/>
-            <path d="M 20 200 A 180 180 0 0 1 380 200" fill="none" stroke="url(#frame-grad-${guesserId})" stroke-width="4" stroke-linecap="round" opacity="0.6"/>
-
-            <!-- Dial Tick Marks -->
-            <g id="dial-ticks-${guesserId}" opacity="0.4"></g>
-
-            <!-- TARGET WEDGES GROUP (Target slices shown on reveal) -->
-            <g id="target-wedges-group-${guesserId}" style="display: ${isReveal ? 'block' : 'none'};"></g>
-
-            <!-- SLIDING SHUTTER COVER (Conceals target until revealed) -->
-            <g id="shutter-cover-${guesserId}" class="shutter-cover ${isReveal ? 'opened' : ''}">
-              <path d="M 36 200 A 164 164 0 0 1 364 200 Z" fill="url(#shutter-grad-${guesserId})" stroke="#383d52" stroke-width="2"/>
-              <path d="M 52 200 A 148 148 0 0 1 348 200" fill="none" stroke="#313649" stroke-width="2"/>
-              <path d="M 72 200 A 128 128 0 0 1 328 200" fill="none" stroke="#2a2e40" stroke-width="2"/>
-              <path d="M 96 200 A 104 104 0 0 1 304 200" fill="none" stroke="#232736" stroke-width="2"/>
-              <circle cx="200" cy="180" r="16" fill="#181a24" stroke="#383d52" stroke-width="1.5"/>
-              <text x="200" y="184" text-anchor="middle" font-size="12" fill="#8e8e93" font-weight="bold">🔒</text>
-            </g>
-
-            <!-- DIAL NEEDLE GROUP (Rotates 0° to 180°, centered at 90°) -->
-            <g id="needle-group-${guesserId}" class="needle-group" transform="rotate(${angle - 90}, 200, 200)">
-              <line x1="200" y1="200" x2="200" y2="16" stroke="#ff3b30" stroke-width="4" stroke-linecap="round" filter="url(#glow-needle-${guesserId})"/>
-              <line x1="200" y1="200" x2="200" y2="24" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round"/>
-              <circle cx="200" cy="18" r="14" fill="#ff3b30" stroke="#ffffff" stroke-width="2.5" filter="url(#glow-needle-${guesserId})"/>
-              <circle cx="200" cy="18" r="5" fill="#ffffff"/>
-            </g>
-
-            <!-- Center Pivot -->
-            <circle cx="200" cy="200" r="28" fill="#1a1c26" stroke="#00f2fe" stroke-width="2.5"/>
-            <circle cx="200" cy="200" r="12" fill="#ff3b30"/>
-            <circle cx="200" cy="200" r="4" fill="#ffffff"/>
-          </svg>
-        </div>
-
-        <!-- Fine Tuning Stepper Bar (Original Styling & Buttons) -->
-        <div class="stepper-bar" id="stepper-bar-${guesserId}">
-          <button class="step-btn" onclick="stepGuesserNeedle('${guesserId}', -5)" title="Step -5°" ${isLocked || (!allowInteraction && !isSoloPassAndPlay) ? 'disabled' : ''}>◀◀ -5°</button>
-          <button class="step-btn" onclick="stepGuesserNeedle('${guesserId}', -1)" title="Step -1°" ${isLocked || (!allowInteraction && !isSoloPassAndPlay) ? 'disabled' : ''}>◀ -1°</button>
-          <div class="dial-value-badge" id="dial-angle-display-${guesserId}" onclick="${allowInteraction ? `resetGuesserNeedle('${guesserId}')` : ''}" title="${allowInteraction ? 'Click to snap to Center (50%)' : ''}" style="${allowInteraction ? 'cursor: pointer;' : 'cursor: default;'}">${showPrivacyShield ? '🔒' : `${anglePct}%`}</div>
-          <button class="step-btn" onclick="stepGuesserNeedle('${guesserId}', 1)" title="Step +1°" ${isLocked || (!allowInteraction && !isSoloPassAndPlay) ? 'disabled' : ''}>+1° ▶</button>
-          <button class="step-btn" onclick="stepGuesserNeedle('${guesserId}', 5)" title="Step +5°" ${isLocked || (!allowInteraction && !isSoloPassAndPlay) ? 'disabled' : ''}>+5° ▶▶</button>
-        </div>
-
-        ${(isSelf || isSoloPassAndPlay) ? `
-          <button class="btn-primary" id="lock-guesser-btn-${guesserId}" style="width: 100%; margin-top: 10px;" onclick="lockGuesserGuess('${guesserId}')" ${isLocked ? 'disabled' : ''}>
-            ${isLocked ? `🔒 Locked In (${anglePct}%)` : '🔒 Lock In My Guess'}
-          </button>
-        ` : ''}
-
-        <div class="guesser-reveal-score" id="guesser-reveal-score-${guesserId}" style="display: ${isReveal ? 'block' : 'none'};">
-          <div class="reveal-points p${gData.points || 0}" id="guesser-pts-${guesserId}" style="font-size: 1.25rem;">
-            +${gData.points || 0} PTS
-          </div>
-          <div class="guesser-pts-desc" id="guesser-pts-desc-${guesserId}">
-            ${getPointsDescription(gData.points || 0)}
-          </div>
-        </div>
-      </div>
-    `;
+        </div></div>
+        <button type="button" class="btn-primary" id="lock-guesser-btn-${guesserId}" onclick="lockGuesserGuess('${guesserId}')" ${off}>${gData.locked ? `Locked in at ${pct(angle)}%` : "Lock in my guess"}</button>
+      </div>`;
   }
 
-  function renderMultiGuesserDials() {
+  // One line per guesser. Where their needle is only shows to the psychic, and to everyone once the target is out
+  function guesserRowsHTML(ids, showAngles) {
+    const reveal = gameState.phase === "reveal";
+    const tags = needleTags(gameState.guesserIds);
+    return ids.map(gid => {
+      const p = roomPlayers[gid] || { name: "Guesser" };
+      const g = (gameState.guesses && gameState.guesses[gid]) || { angle: 90, locked: false, points: 0 };
+      const me = gid === clientId && !isSoloPassAndPlay;
+      return `<li id="guesser-dial-card-${gid}">
+        ${showAngles ? `<span class="needle-key ${me ? "me" : ""}">${escapeHTML(tags[gid])}</span>` : `<span class="face">${escapeHTML(p.avatar || AVATARS[0])}</span>`}
+        <span class="named"><b>${escapeHTML(p.name || "Guesser")}</b>${reveal ? "" : `<span class="note" id="guesser-status-${gid}">${g.locked ? "locked in" : "turning…"}</span>`}</span>
+        ${showAngles ? `<span class="${reveal ? "note" : "num"}" id="dial-angle-display-${gid}">${pct(g.angle)}%</span>` : ""}
+        ${reveal ? `<span class="num">${g.points ? "+" + g.points : 0}</span>` : ""}
+      </li>`;
+    }).join("");
+  }
+
+  function renderSharedNeedles() {
+    renderNeedles("shared-needles", gameState.guesserIds.map(id => ({ id, angle: ((gameState.guesses || {})[id] || { angle: 90 }).angle })));
+  }
+
+  function renderMultiGuesserDials(isNew = false) {
     const container = document.getElementById("multi-dials-container");
     if (!container) return;
     if (!gameState.guesserIds || gameState.guesserIds.length === 0) return;
 
     const isPsychic = (gameState.psychicId === clientId);
+    const reveal = gameState.phase === "reveal";
+    const ids = gameState.guesserIds;
 
-    container.innerHTML = gameState.guesserIds.map(gid => {
-      const p = roomPlayers[gid] || { name: "Guesser", avatar: "🎯", id: gid };
-      const isSelf = (gid === clientId);
-      return buildGuesserDialCardHTML(gid, p, isSelf, isPsychic);
-    }).join("");
+    if (!reveal && (isSoloPassAndPlay || ids.includes(clientId))) {
+      // Guessing: your own dial, and who else is ready. Not where their needles are
+      const mine = isSoloPassAndPlay ? ids : [clientId];
+      const rest = ids.filter(id => !mine.includes(id));
+      container.innerHTML = mine.map(gid => buildGuesserDialCardHTML(gid, roomPlayers[gid] || { name: "Guesser" })).join("")
+        + (rest.length ? `<ul class="player-list others">${guesserRowsHTML(rest, false)}</ul>` : "");
+      mine.forEach(setupGuesserDialDrag);
+      return;
+    }
 
-    gameState.guesserIds.forEach(gid => {
-      const ticksGroup = document.getElementById(`dial-ticks-${gid}`);
-      if (ticksGroup) renderTicks(ticksGroup);
-
-      const targetGroup = document.getElementById(`target-wedges-group-${gid}`);
-      if (targetGroup) renderTargetWedges(gameState.targetAngle, targetGroup);
-
-      setupGuesserDialDrag(gid);
-    });
+    // One dial with all the needles: live for the psychic, and for everyone at the reveal
+    const showAngles = reveal || isPsychic;
+    const order = !reveal ? ids : ids.slice().sort((a, b) => Math.abs(gameState.guesses[a]?.angle - gameState.targetAngle) - Math.abs(gameState.guesses[b]?.angle - gameState.targetAngle));
+    container.innerHTML = `
+      <div class="radio-wrap"><div class="radio">
+        <div class="dial-svg-container"><svg class="dial-svg" viewBox="0 0 400 230" aria-hidden="true">${dialMarkup("-all", { many: showAngles ? "shared-needles" : "no-needles", open: reveal && !isNew })}</svg></div>
+        <div class="radio-body">${polesHTML()}<ul class="player-list">${guesserRowsHTML(order, showAngles)}</ul></div>
+      </div></div>`;
+    if (showAngles) renderSharedNeedles();
+    if (reveal) {
+      const target = document.getElementById("target-wedges-group-all"), cover = document.getElementById("shutter-cover-all");
+      renderTargetWedges(gameState.targetAngle, target);
+      target.style.display = "block";
+      cover.getBoundingClientRect(); // so the cover turns away instead of just being gone
+      cover.classList.add("opened");
+    }
   }
 
   function setupGuesserDialDrag(guesserId) {
@@ -3435,32 +2455,27 @@
     if (needle) {
       needle.setAttribute("transform", `rotate(${deg - 90}, 200, 200)`);
     }
+    if (document.getElementById("shared-needles")) renderSharedNeedles();
     const badge = document.getElementById(`dial-angle-display-${guesserId}`);
     if (badge) {
-      badge.innerText = `${Math.round((deg / 180) * 100)}%`;
+      badge.innerText = `${pct(deg)}%`;
     }
   }
 
   function updateGuesserLockStatus(guesserId, isLocked) {
-    const card = document.getElementById(`guesser-dial-card-${guesserId}`);
-    if (card && isLocked) {
-      card.classList.add("is-locked");
-    }
+    if (!isLocked) return;
     const statusEl = document.getElementById(`guesser-status-${guesserId}`);
-    if (statusEl && isLocked) {
-      statusEl.className = "guesser-dial-status locked";
-      statusEl.innerText = "🔒 Locked In";
-    }
+    if (statusEl) statusEl.innerText = "locked in";
+    const dial = document.getElementById(`dial-svg-container-${guesserId}`);
+    if (dial) dial.classList.remove("can-turn");
     const btn = document.getElementById(`lock-guesser-btn-${guesserId}`);
-    if (btn && isLocked) {
+    if (btn) {
       btn.disabled = true;
       const angle = (gameState.guesses && gameState.guesses[guesserId]) ? gameState.guesses[guesserId].angle : 90;
-      btn.innerText = `🔒 Locked In (${Math.round((angle / 180) * 100)}%)`;
+      btn.innerText = `Locked in at ${pct(angle)}%`;
     }
-    const steppers = document.getElementById(`stepper-bar-${guesserId}`) || document.getElementById(`stepper-row-${guesserId}`);
-    if (steppers && isLocked) {
-      steppers.querySelectorAll("button").forEach(b => b.disabled = true);
-    }
+    const steppers = document.getElementById(`stepper-bar-${guesserId}`);
+    if (steppers) steppers.querySelectorAll("button").forEach(b => b.disabled = true);
   }
 
   function lockGuesserGuess(guesserId) {
@@ -3599,154 +2614,93 @@
   /* ==========================================================================
      9. HISTORY & GAME OVER CELEBRATION
      ========================================================================== */
-  function toggleHistoryDrawer() {
-    const list = document.getElementById("history-list");
-    const icon = document.getElementById("history-toggle-icon");
-    if (!list) return;
-    const isHidden = (list.style.display === "none");
-    list.style.display = isHidden ? "flex" : "none";
-    if (icon) icon.innerText = isHidden ? "▲" : "▼";
+
+  // Each round as a strip of the scale: where the target was, and where the needles ended up
+  function historyHTML() {
+    return gameState.history.slice().reverse().map(h => {
+      const guesses = h.guesses ? Object.values(h.guesses) : [{ angle: h.guess, points: h.points }];
+      const best = Math.max(...guesses.map(g => g.points));
+      const slice = (cls, delta) => {
+        const from = Math.max(0, h.target - delta) / 1.8, to = Math.min(180, h.target + delta) / 1.8;
+        return `<i class="${cls}" style="left:${from}%;width:${to - from}%"></i>`;
+      };
+      const text = h.guesses
+        ? guesses.map(g => `${escapeHTML(g.name)} ${pct(g.angle)}% (${g.points ? "+" + Number(g.points) : 0})`).join(", ") + `. Target ${pct(h.target)}%.` + (h.hadBullseye ? " The psychic got 1 point." : "")
+        : `Target ${pct(h.target)}%, guess ${pct(h.guess)}%`;
+      return `<li class="history-item">
+        <div class="row"><b>“${escapeHTML(h.clue)}”</b><span>${best ? "+" + Number(best) : 0}</span></div>
+        <div class="band" aria-hidden="true">${slice("aim", 16.5)}${slice("bull", 3.5)}${guesses.map(g => `<i class="at" style="left:${Number(g.angle) / 1.8}%"></i>`).join("")}</div>
+        <div class="ends"><span>${escapeHTML(h.card.left)}</span><span>${escapeHTML(h.card.right)}</span></div>
+        <p>${text}</p>
+      </li>`;
+    }).join("");
   }
 
   function renderHistoryDrawer() {
-    const countEl = document.getElementById("history-count");
-    const listEl = document.getElementById("history-list");
-    if (countEl) countEl.innerText = gameState.history.length;
-    if (!listEl) return;
-    listEl.innerHTML = "";
-
-    gameState.history.slice().reverse().forEach(h => {
-      const item = document.createElement("div");
-      item.className = "history-item";
-      const targetPct = Math.round((h.target / 180) * 100);
-
-      if (h.guesses) {
-        let guessersHtml = "";
-        let maxPts = 0;
-        Object.entries(h.guesses).forEach(([gid, g]) => {
-          const gPct = Math.round((g.angle / 180) * 100);
-          guessersHtml += `<div style="font-size: 0.72rem; color: #cbd5e1; margin-top: 2px;">${escapeHTML(g.name)}: ${gPct}% (+${g.points} pts)</div>`;
-          if (g.points > maxPts) maxPts = g.points;
-        });
-        if (h.hadBullseye) {
-          guessersHtml += `<div style="font-size: 0.72rem; color: #ffd60a; margin-top: 2px;">🔮 Bullseye Bonus: +1 PT to Psychic</div>`;
-        }
-
-        item.innerHTML = `
-          <div>
-            <strong>R${h.round}: "${escapeHTML(h.clue)}"</strong>
-            <div style="font-size: 0.75rem; color: #8e8e93;">${escapeHTML(h.card.left)} ◀──▶ ${escapeHTML(h.card.right)} (Target: ${targetPct}%)</div>
-            <div style="margin-top: 4px;">${guessersHtml}</div>
-          </div>
-          <span class="roster-tag" style="background: rgba(255,214,10,0.15); color: var(--score-4); font-size: 0.8rem;">Top +${maxPts}</span>
-        `;
-      } else {
-        const guessPct = Math.round((h.guess / 180) * 100);
-        item.innerHTML = `
-          <div>
-            <strong>R${h.round}: "${escapeHTML(h.clue)}"</strong>
-            <div style="font-size: 0.75rem; color: #8e8e93;">${escapeHTML(h.card.left)} ◀──▶ ${escapeHTML(h.card.right)} (Guess: ${guessPct}% | Target: ${targetPct}%)</div>
-          </div>
-          <span class="roster-tag" style="background: rgba(255,214,10,0.15); color: var(--score-4); font-size: 0.8rem;">+${h.points} PTS</span>
-        `;
-      }
-      listEl.appendChild(item);
-    });
+    document.getElementById("history-count").innerText = gameState.history.length;
+    document.getElementById("history-list").innerHTML = historyHTML();
+    document.getElementById("history-drawer").style.display = gameState.history.length ? "block" : "none";
   }
 
   function showGameOverScreen() {
+    const isNew = !document.getElementById("gameover-screen").classList.contains("active");
     switchScreen("gameover-screen");
-    const rankEl = document.getElementById("gameover-rank");
-    const emojiEl = document.getElementById("gameover-emoji");
-    const titleEl = document.getElementById("gameover-title");
-    const summaryEl = document.getElementById("gameover-summary");
+    const text = (id, t) => { document.getElementById(id).innerText = t; };
+    const roster = document.getElementById("gameover-roster-list");
+    const dial = document.getElementById("final-dial");
 
     if (gameState.mode === "competitive") {
-      const players = Object.values(roomPlayers);
-      players.sort((a, b) => (gameState.scores[b.id] || 0) - (gameState.scores[a.id] || 0));
-      const topScore = gameState.scores[players[0]?.id] || 0;
-      const runnerUpScore = players[1] ? (gameState.scores[players[1].id] || 0) : 0;
-      const topPlayers = players.filter(p => (gameState.scores[p.id] || 0) === topScore);
-      const isTie = (players.length > 1 && topPlayers.length > 1);
+      const scoreOf = p => gameState.scores[p.id] || 0;
+      const players = Object.values(roomPlayers).sort((a, b) => scoreOf(b) - scoreOf(a));
+      const top = players.length ? scoreOf(players[0]) : 0;
+      const winners = players.filter(p => scoreOf(p) === top);
 
-      if (isTie) {
-        emojiEl.innerText = "🤝";
-        titleEl.innerText = players.length === 2 ? "Telepathy Duel: Tie!" : `${topPlayers.length}-Way Tie!`;
-        rankEl.innerText = players.length === 2 ? `⚖️ Dead Heat (${topScore} - ${runnerUpScore})` : `⚖️ Dead Heat (${topScore} Pts)`;
-        summaryEl.innerText = (topPlayers.length === 2 && players.length === 2)
-          ? `An absolute stalemate! Both players showed identical telepathic precision (${topScore} pts each).`
-          : `An absolute stalemate! ${topPlayers.map(p => p.name).join(", ")} tied for first with identical telepathic precision (${topScore} pts each).`;
-      } else {
-        const winner = players[0];
-        emojiEl.innerText = "🏆";
-        titleEl.innerText = `${winner.name} Wins!`;
-        rankEl.innerText = `👑 Telepathy Champion (${topScore} Pts)`;
-        if (players.length === 2) {
-          summaryEl.innerText = `${winner.name} defeated ${players[1].name} (${topScore} to ${runnerUpScore} pts) in the 1v1 Telepathy Duel!`;
-        } else {
-          const podium = players.map((p, idx) => {
-            const medal = idx === 0 ? "🥇" : (idx === 1 ? "🥈" : (idx === 2 ? "🥉" : "🎖️"));
-            return `${medal} ${escapeHTML(p.name)}: ${gameState.scores[p.id] || 0} pts`;
-          }).join(" • ");
-          summaryEl.innerHTML = `<strong>${escapeHTML(winner.name)}</strong> finished 1st with ${topScore} total points!<br><span style="font-size: 0.85rem; color: #aaa; margin-top: 6px; display: inline-block;">Final Standings: ${podium}</span>`;
-        }
+      text("gameover-points", "");
+      if (winners.length > 1) {
+        text("gameover-title", "It’s a tie");
+        text("gameover-summary", `${winners.slice(0, -1).map(p => p.name).join(", ")} and ${winners[winners.length - 1].name} ${winners.length === 2 ? "both" : "all"} have ${points(top)}.`);
+      } else if (players.length) {
+        text("gameover-title", `${players[0].name} wins`);
+        text("gameover-summary", players[1] ? `With ${points(top)}, ${top - scoreOf(players[1])} ahead of ${players[1].name}.` : `With ${points(top)}.`);
       }
+      text("final-pole-left", "0 points");
+      text("final-pole-right", points(top));
+      dial.innerHTML = dialMarkup("-final", { bare: true, many: "final-needles" });
+      renderNeedles("final-needles", players.map(p => ({ id: p.id, angle: top ? 180 * scoreOf(p) / top : 0 })));
+      const tags = needleTags(players.map(p => p.id));
+      roster.style.display = "";
+      roster.innerHTML = players.map(p => {
+        const me = p.id === clientId && !isSoloPassAndPlay;
+        return `<li><span class="needle-key ${me ? "me" : ""}">${escapeHTML(tags[p.id])}</span><b>${escapeHTML(p.name)}</b>${me ? `<span class="note">you</span>` : ""}<span class="num">${scoreOf(p)}</span></li>`;
+      }).join("");
     } else {
-      const total = gameState.totalScore;
-      titleEl.innerText = "Telepathic Sync";
-      if (total >= 22) {
-        emojiEl.innerText = "🧠";
-        rankEl.innerText = `🌟 Galaxy Brain (${total} Pts)`;
-        summaryEl.innerText = "Incredible! Your minds are intertwined on an astronomical level.";
-      } else if (total >= 16) {
-        emojiEl.innerText = "🔮";
-        rankEl.innerText = `🔮 Mind Readers (${total} Pts)`;
-        summaryEl.innerText = "Great connection! You read each other with uncanny accuracy.";
-      } else if (total >= 10) {
-        emojiEl.innerText = "📻";
-        rankEl.innerText = `📻 Good Reception (${total} Pts)`;
-        summaryEl.innerText = "Solid telepathy! A few static frequencies, but overall on wavelength.";
-      } else {
-        emojiEl.innerText = "📉";
-        rankEl.innerText = `📡 Static on the Radio (${total} Pts)`;
-        summaryEl.innerText = "Lost in transmission! Play another match to recalibrate your antennas.";
-      }
+      const total = gameState.totalScore, most = 4 * (gameState.matchRounds || gameState.maxRounds);
+      text("gameover-points", total);
+      const [title, line] = total >= 22 ? ["One mind", "You barely need words any more."]
+        : total >= 16 ? ["Mind readers", "You know each other very well."]
+        : total >= 10 ? ["Good reception", "A bit of static, but you’re on the same station."]
+        : ["Mostly static", "You heard each other, just not very clearly."];
+      text("gameover-title", title);
+      text("gameover-summary", `Out of ${points(most)}. ${line}`);
+      text("final-pole-left", "Total strangers");
+      text("final-pole-right", "One mind");
+      dial.innerHTML = dialMarkup("-final", { bare: true }).replace('class="needle-group"', 'class="needle-group turn-to" style="transform: rotate(-90deg); transition-duration: 1.4s"');
+      if (isNew) dial.getBoundingClientRect(); // start from the left end
+      turnTo("needle-group-final", 180 * Math.min(1, total / most));
+      roster.style.display = "none"; // everyone has the same score
     }
 
-    // Scoreboard list
-    const sb = document.getElementById("gameover-roster-list");
-    if (sb) {
-      sb.innerHTML = "";
-      const sortedPlayers = Object.values(roomPlayers).sort((a, b) => {
-        if (gameState.mode === "competitive") {
-          return (gameState.scores[b.id] || 0) - (gameState.scores[a.id] || 0);
-        }
-        return 0;
-      });
-
-      sortedPlayers.forEach((p, idx) => {
-        const item = document.createElement("div");
-        item.className = "roster-player";
-        const score = (gameState.mode === "competitive") ? (gameState.scores[p.id] || 0) : gameState.totalScore;
-        const medal = idx === 0 ? "🥇 " : (idx === 1 ? "🥈 " : (idx === 2 ? "🥉 " : ""));
-        item.innerHTML = `
-          <div class="roster-player-info">
-            <span class="roster-avatar">${escapeHTML(p.avatar)}</span>
-            <span class="roster-name">${medal}${escapeHTML(p.name)}</span>
-          </div>
-          <span class="roster-tag" style="font-size: 0.85rem; color: var(--score-4);">${score} PTS</span>
-        `;
-        sb.appendChild(item);
-      });
-    }
-
-    launchConfetti();
+    document.getElementById("gameover-history").innerHTML = historyHTML();
+    updateHostButtons();
+    launchConfetti(2300);
   }
 
   function switchScreen(screenId) {
-    document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
     const target = document.getElementById(screenId);
+    if (target && target.classList.contains("active")) return;
+    document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
     if (target) target.classList.add("active");
+    window.scrollTo(0, 0);
   }
 
   /* ==========================================================================
@@ -3754,22 +2708,23 @@
      ========================================================================== */
   function showPassModal() {
     const modal = document.getElementById("pass-modal");
-    const avatar = document.getElementById("pass-modal-avatar");
-    const title = document.getElementById("pass-modal-title");
-    const desc = document.getElementById("pass-modal-desc");
     if (!modal) return;
+    const text = (id, t) => { document.getElementById(id).innerText = t; };
+    const psychic = roomPlayers[gameState.psychicId] || { name: "the psychic", avatar: AVATARS[1] };
 
     if (gameState.phase === "clue") {
-      const psychicPlayer = roomPlayers[gameState.psychicId] || { name: "Psychic", avatar: "🔮" };
-      avatar.innerText = psychicPlayer.avatar;
-      title.innerText = `Pass Phone to ${psychicPlayer.name}`;
-      desc.innerText = "Only the Psychic may look at the screen to see the secret target!";
+      text("pass-modal-avatar", psychic.avatar);
+      text("pass-modal-title", `Pass the phone to ${psychic.name}`);
+      text("pass-modal-desc", `Only ${psychic.name} may see the target. Everyone else, look away.`);
+      text("pass-modal-btn", "Show me the target");
     } else if (gameState.phase === "guess") {
-      avatar.innerText = "🎯";
-      title.innerText = "Pass Phone to Guessers";
-      desc.innerText = "The Psychic has locked in their clue. Teammates, tune the dial together!";
+      text("pass-modal-avatar", "");
+      text("pass-modal-title", "Pass the phone to the others");
+      text("pass-modal-desc", `${psychic.name}’s clue is in and the target is covered again.`);
+      text("pass-modal-btn", "Show the dial");
     }
     modal.classList.add("active");
+    document.getElementById("pass-modal-btn").focus();
   }
 
   function closePassModal() {
@@ -3780,67 +2735,27 @@
   /* ==========================================================================
      11. RULES MODAL
      ========================================================================== */
+  let rulesOpener = null;
   function openRulesModal() {
     const modal = document.getElementById("rules-modal");
-    if (modal) modal.classList.add("active");
+    if (!modal) return;
+    rulesOpener = document.activeElement;
+    modal.classList.add("active");
+    document.querySelector("#rules-modal .modal-card").focus({ preventScroll: true });
   }
 
   function closeRulesModal() {
     const modal = document.getElementById("rules-modal");
     if (modal) modal.classList.remove("active");
+    if (rulesOpener) rulesOpener.focus({ preventScroll: true });
+    rulesOpener = null;
   }
-
-  /* ==========================================================================
-     12. CONFETTI CELEBRATION EFFECT
-     ========================================================================== */
-  function launchConfetti() {
-    const canvas = document.getElementById("confetti-canvas");
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
-
-    const pieces = [];
-    const colors = ["#00f2fe", "#0a84ff", "#ffd60a", "#ff3b30", "#30d158", "#bf5af2"];
-
-    for (let i = 0; i < 90; i++) {
-      pieces.push({
-        x: Math.random() * canvas.width,
-        y: -20 - Math.random() * 50,
-        w: 8 + Math.random() * 8,
-        h: 6 + Math.random() * 6,
-        color: colors[Math.floor(Math.random() * colors.length)],
-        vx: (Math.random() - 0.5) * 5,
-        vy: 2.5 + Math.random() * 5,
-        rot: Math.random() * 360,
-        vRot: (Math.random() - 0.5) * 8
-      });
-    }
-
-    let frames = 0;
-    function renderConfetti() {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      pieces.forEach(p => {
-        p.x += p.vx;
-        p.y += p.vy;
-        p.rot += p.vRot;
-        ctx.save();
-        ctx.translate(p.x, p.y);
-        ctx.rotate((p.rot * Math.PI) / 180);
-        ctx.fillStyle = p.color;
-        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
-        ctx.restore();
-      });
-
-      frames++;
-      if (frames < 140) {
-        requestAnimationFrame(renderConfetti);
-      } else {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-      }
-    }
-    requestAnimationFrame(renderConfetti);
-  }
+  document.addEventListener("keydown", (e) => {
+    const rules = document.getElementById("rules-modal");
+    if (!rules.classList.contains("active")) return;
+    if (e.key === "Escape") closeRulesModal();
+    if (e.key === "Tab") { e.preventDefault(); document.getElementById("rules-close").focus(); } // the only thing in there to focus
+  });
 
   function escapeHTML(str) {
     if (!str) return "";
@@ -3853,11 +2768,11 @@
   }
 
   /* ==========================================================================
-     13. INITIALIZATION
+     12. INITIALIZATION
      ========================================================================== */
   window.addEventListener("DOMContentLoaded", () => {
+    drawDials();
     initLobbyUI();
-    renderTicks();
     setupDialInteraction();
     rejoinRoom("party_wavelength_room", () => {
       try { selectedAvatar = sessionStorage.getItem("party_wavelength_avatar") || selectedAvatar; } catch(e) {}
