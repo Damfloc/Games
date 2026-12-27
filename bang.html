@@ -1331,6 +1331,10 @@
       playSaloonChime();
     } else if (data.type === "GAME_STATE_UPDATE") {
       if (isLateFor(data)) return;
+      // Another phone finished starting this turn (a character who chooses what to draw): the turn change is over here too.
+      // Without this, "End turn" stays dead on our next turn.
+      if (data.state.turnPhase === "play" &&
+          (gameState.turnPhase !== "play" || gameState.activePlayerId !== data.state.activePlayerId)) isAdvancingTurn = false;
       gameState = data.state;
       if (data.players) mergePlayers(data.players);
       closeStaleModals();
