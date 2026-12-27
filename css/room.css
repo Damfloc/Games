@@ -1,0 +1,78 @@
+/* ==========================================================================
+   ROOM.CSS: the look of the parts js/shared/room.js fills, for every party game. Load after box.css.
+   Colors come only from the game's variables: --paper (panels, else --card), --ink, --soft, --accent,
+   plus --lettering and --width. A panel switches --soft and the text color by itself (box.css).
+   ========================================================================== */
+html, body { overflow-anchor: none; }
+.panel { background: var(--paper, var(--card)); --page: var(--paper, var(--card)); }
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.leave { display: block; margin: 26px auto 0; }
+.nav-controls { gap: 12px; }
+.nav-brand { font-size: 1.35rem; }
+
+/* ---------- Opening screen ---------- */
+.opening .title { overflow-wrap: anywhere; }
+.opening .entry-form { position: relative; margin-top: 24px; }
+.join button { flex: none; }
+
+/* ---------- Lobby: room code, who is in ---------- */
+.room-code-val { white-space: nowrap; font-size: clamp(1.5rem, 7.4vw, 3rem); }
+.room-code-display button { overflow-wrap: normal; }
+.people { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; margin: 12px 0 30px; }
+.people li { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 50px; line-height: 1.2; }
+.people li > svg, .people li > img { flex: none; width: 32px; height: auto; }
+.people div { min-width: 0; }
+.people b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.people span { display: block; color: var(--soft); }
+.people .is-away > :not(div) { opacity: .45; }
+.people .is-away b { font-weight: 400; }
+
+/* ---------- Lobby: settings and start ---------- */
+#lobby-settings { margin-bottom: 30px; }
+#lobby-settings h2 { margin-bottom: 14px; }
+.setting .hint { margin: -10px 0 18px; }
+.switch { display: grid; grid-template-columns: 1fr auto; gap: 2px 14px; align-items: center; width: 100%; min-height: 60px; padding: 12px 0; border: 0; border-top: 2px solid color-mix(in srgb, currentColor 18%, transparent); background: none; text-align: left; line-height: 1.3; }
+.switch b { grid-column: 1; font-weight: 700; }
+.switch span { grid-column: 1; color: var(--soft); }
+.switch i { grid-column: 2; grid-row: 1 / 3; position: relative; width: 58px; height: 34px; border: 2px solid var(--ink); border-radius: 6px; font-style: normal; }
+.switch i::after { content: ""; position: absolute; left: 3px; top: 3px; width: 22px; height: 24px; border-radius: 3px; background: var(--ink); transition: transform .15s; }
+.switch[aria-checked="true"] i { background: var(--accent); }
+.switch[aria-checked="true"] i::after { transform: translateX(26px); }
+.switch:disabled { cursor: default; }
+#lobby-actions .hint { margin-top: 10px; min-height: 2.8em; text-align: center; }
+#lobby-actions .note { margin-bottom: 14px; }
+
+/* ---------- How to play ---------- */
+.how { margin-top: 18px; }
+.how summary { min-height: 44px; padding: 8px 0; font-weight: 700; cursor: pointer; }
+.how ul { padding-left: 20px; }
+.how li { margin-bottom: 8px; color: var(--soft); text-wrap: pretty; }
+
+/* ---------- Playing: notes and clock ---------- */
+.note { padding: 10px 14px; border: 2px solid currentColor; border-radius: 6px; font-weight: 700; text-align: center; text-wrap: balance; }
+#room-note { margin-bottom: 12px; }
+[data-clock] { display: inline-block; min-width: 1.7em; padding: 0 4px; border-radius: 5px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
+[data-clock]:empty { display: none; }
+[data-clock].urgent { color: var(--paper, var(--card)); background: var(--ink); outline: 2px solid var(--paper, var(--card)); }
+[data-clock-bar] { display: block; height: 6px; border-radius: 3px; background: currentColor; transition: width .25s linear; }
+
+/* ---------- Results ---------- */
+.standings { list-style: none; margin-top: 6px; }
+.standings li { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 9px 0; border-top: 2px solid color-mix(in srgb, currentColor 25%, transparent); }
+.standings b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.standings span { flex: none; font-variant-numeric: tabular-nums; }
+#results-actions { display: grid; gap: 12px; margin-top: 26px; }
+#results-actions .hint { text-align: center; }
+
+@media (max-width: 420px) {
+  body:not(:has(.opening.active)) .nav-controls { gap: 9px; }
+  .nav-brand { font-size: 1.1rem; }
+  .top-navbar { gap: 8px; }
+}
+@media (max-width: 359px) {
+  body:not(:has(.opening.active)) .nav-brand { display: none; }
+  .room-code-display { gap: 10px; }
+  .room-code-display button { padding-inline: 10px; }
+  .people { gap: 8px 10px; }
+}

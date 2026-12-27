@@ -28,7 +28,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..800&display=swap">
 <!-- Box lettering: text= downloads only the letters used in the game names -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Bowlby+One&family=Bungee&family=Cabin+Sketch:wght@700&family=Corben:wght@700&family=DM+Serif+Display&family=Fontdiner+Swanky&family=Lilita+One&family=Limelight&family=Luckiest+Guy&family=Permanent+Marker&family=Righteous&family=Rye&family=Saira+Stencil+One&family=Shrikhand&display=swap&text=WavelengthBangMafiaApplestoHeadbandsCodenamesPictionaryUNOImposterBattleshipsCharadesDrawTelephoneFibbageTriviaMonopoly%20">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Bowlby+One&family=Bungee&family=Cabin+Sketch:wght@700&family=Cinzel:wght@700&family=Corben:wght@700&family=DM+Serif+Display&family=Fontdiner+Swanky&family=Lilita+One&family=Limelight&family=Luckiest+Guy&family=Permanent+Marker&family=Piedra&family=Righteous&family=Rye&family=Saira+Stencil+One&family=Shrikhand&display=swap&text=WavelengthBangMafiaApplestoHeadbandsCodenamesPictionaryUNOImposterBattleshipsCharadesDrawTelephoneFibbageTriviaMonopolyCoupSaboteur%20">
 
 <style>
   :root {
@@ -174,6 +174,10 @@
   .apples .name { font-family: Corben, Georgia, serif; font-weight: 700; font-size: 1.85rem; line-height: 1.15; letter-spacing: -.02em; }
   .uno { --lid: #18171c; --base: #e8b71a; --print: #ffffff; --h: 94px; }
   .uno .name { font-family: Shrikhand, Impact, sans-serif; font-size: 2.6rem; }
+  .coup { --lid: #c9ccd3; --base: #7a1730; --print: #2a0d16; --h: 102px; }
+  .coup .name { font-family: Cinzel, Georgia, serif; font-weight: 700; font-size: 2.3rem; }
+  .saboteur { --lid: #442a1b; --base: #e2a72e; --print: #fbe9c6; --h: 104px; }
+  .saboteur .name { font-family: Piedra, Impact, sans-serif; font-size: 2.5rem; line-height: .95; }
   .headbands { --lid: #f8c62e; --base: #e0552b; --print: #3a2204; --h: 96px; }
   .headbands .name { font-family: "Lilita One", Impact, sans-serif; }
   .codenames { --base: #ecdcba; --print: #fff; --h: 100px; background: linear-gradient(104deg, #b92a26 0 46%, #1c4a97 46.2%); }
@@ -229,6 +233,8 @@
     .imposter .name, .charades .name, .trivia .name { font-size: 1.6rem; }
     .apples .name { font-size: 1.5rem; }
     .uno .name { font-size: 2.2rem; }
+    .coup .name { font-size: 1.95rem; }
+    .saboteur .name { font-size: 2.1rem; }
     .telephone .name { font-size: 1.65rem; }
     .monopoly .name { font-size: 2.2rem; }
     .what { font-size: 1rem; }
@@ -325,6 +331,62 @@
         </svg>
         <h2 class="name">Apples to Apples</h2>
         <p class="what">Play the card that fits the word best, or funniest. The judge decides.</p>
+        <p class="seats">3 to 10 <span>own phones</span></p>
+      </a>
+    </li>
+    <li data-min="2" data-max="6" style="--w:91%;--x:4%">
+      <a class="box coup" href="coup.html">
+        <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
+          <g fill="none" stroke="#2a0d16" stroke-width="1.600"><path d="M20 14 34 4l14 10M70 14 84 4l16 13"/></g>
+          <g fill="#7a1730"><circle cx="34" cy="4" r="3"/><circle cx="84" cy="4" r="3"/></g>
+          <path d="M8 12h52v65H8z" fill="#f6f6f8" stroke="#2a0d16" stroke-width="2"/>
+          <path d="M12 16h44v57H12z" fill="#a5886a"/>
+          <path d="M19 23h30v18H19zm0 25h30v18H19z" fill="#d8cfc3"/>
+          <path d="M14 29c13 6 27 6 40 0" fill="none" stroke="#2a0d16" stroke-width="1.600"/>
+          <g transform="rotate(5 84 4)">
+          <path d="M60 12h52v65H60z" fill="#f6f6f8" stroke="#2a0d16" stroke-width="2"/>
+          <g transform="translate(64 16) scale(.88 .92)">
+            <path fill="#d5eadb" d="M0 0h50v62H0z"/>
+            <path fill="#2f8759" d="M5 62c0-9 5-14 11-15h18c6 1 11 6 11 15z"/>
+            <path fill="#7d4a30" d="M21 36h8v8c3 2 6 3 8 4-6 6-18 6-24 0 2-1 5-2 8-4z"/>
+            <path fill="#33171c" d="M14 27C6 21 10 14 13 13c-1-8 6-12 12-12s13 4 12 12c3 1 7 8-1 14z"/>
+            <path fill="#7d4a30" d="M17 21c4 0 6-2 8-4 2 2 4 4 8 4v9c0 6-4 9-8 9s-8-3-8-9z"/>
+            <path fill="none" stroke="#2a0d16" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" d="M19.500 26c1-1 3-1 4 0M26.500 26c1-1 3-1 4 0M23 33.500c1 1 3 1 4 0"/>
+            <g fill="#f7f3ee"><circle cx="16" cy="13" r="1.600"/><circle cx="20.500" cy="11" r="1.600"/><circle cx="25" cy="10.200" r="1.600"/><circle cx="29.500" cy="11" r="1.600"/><circle cx="34" cy="13" r="1.600"/><circle cx="16" cy="33" r="1.800"/><circle cx="34" cy="33" r="1.800"/></g>
+            <path fill="#ecbf4b" d="M25 62 5 50c3-5 7-8 11-9 2 2 4 2 5 0 3-1 5-1 8 0 1 2 3 2 5 0 4 1 8 4 11 9z"/>
+            <path fill="none" stroke="#2a0d16" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" d="M25 62 5 50c3-5 7-8 11-9 2 2 4 2 5 0 3-1 5-1 8 0 1 2 3 2 5 0 4 1 8 4 11 9zM25 62 13 45M25 62l-5-19M25 62l5-19M25 62l12-17"/>
+          </g>
+          </g>
+        </svg>
+        <h2 class="name">Coup</h2>
+        <p class="what">Say you’re any character you like, and hope nobody checks.</p>
+        <p class="seats">2 to 6 <span>own phones</span></p>
+      </a>
+    </li>
+    <li data-min="3" data-max="10" style="--w:95%;--x:3%">
+      <a class="box saboteur flip" href="saboteur.html">
+        <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
+          <path d="M4 5 40 2l42 2 34-1 3 36-3 37-42 3-38-2-34 1L1 40z" fill="#1d110a"/>
+          <path d="m9 12 7-4 8 3 1 7-9 3-8-3zM60 9l8-3 6 4-2 6-9 1zM8 66l8-5 8 4-1 8-9 2zM94 12l7-3 7 4-1 6-9 2z" fill="#35200f"/>
+          <g stroke-linejoin="round">
+            <path d="M-1 29l14 1 13-2 12 1 1 15 1 12 8 1 11-1 1 18-12 1-14-1-13-3-1-24-10-1-12 1z" fill="#74451c" stroke="#74451c" stroke-width="8"/>
+            <path d="M-1 29l14 1 13-2 12 1 1 15 1 12 8 1 11-1 1 18-12 1-14-1-13-3-1-24-10-1-12 1z" fill="#ffe6a6" stroke="#e08f2d" stroke-width="4"/>
+          </g>
+          <path d="M8 26v24M18 26v24M8 30h10M8 36h10M8 42h10" fill="none" stroke="#6b3d17" stroke-width="2.500" stroke-linecap="round" transform="translate(-3 0)"/>
+          <g stroke="#1d110a" stroke-width="2" stroke-linejoin="round"><path d="m66 55 7-9 12 1 9 8-3 13-13 5-12-6z" fill="#a39b94"/><path d="m74 47 5 10-6 8m6-8 11 2" fill="none" stroke-width="1.500"/></g>
+          <g stroke="#5a3608" stroke-width="1.800" stroke-linejoin="round"><path d="M98 64c-1-4 1-7 4-7 1-5 7-5 9-3 4-1 7 2 6 6 2 4 0 7-4 7-3 3-7 3-9 1-3 1-5-1-6-4z" fill="#ffc83d"/><path d="M103 61c1-2 3-3 5-3 0 2-2 4-5 3z" fill="#fff0b0" stroke="none"/></g>
+          <g transform="translate(47 1) scale(.78)">
+            <path d="M13 30h38v14c-4 12-12 17-19 17s-15-5-19-17z" fill="#d9a274" stroke="#1d110a" stroke-width="2.500"/>
+            <path d="M11 42l21-3 21 3c-1 11-9 20-21 20S12 53 11 42z" fill="#a52c1a" stroke="#1d110a" stroke-width="2.500" stroke-linejoin="round"/>
+            <path d="m50 43 11 2-7 5 6 6-11-2" fill="#a52c1a" stroke="#1d110a" stroke-width="2.200" stroke-linejoin="round"/>
+            <path d="M18 34l11 4c-3 3-9 2-11-4zM46 34l-11 4c3 3 9 2 11-4z" fill="#fff" stroke="#1d110a" stroke-width="1.800" stroke-linejoin="round"/><circle cx="25.500" cy="36.500" r="1.900" fill="#1d110a"/><circle cx="38.500" cy="36.500" r="1.900" fill="#1d110a"/>
+            <path d="M8 31C8 13 19 8 32 8s24 5 24 23z" fill="#c9812d" stroke="#1d110a" stroke-width="2.500" stroke-linejoin="round"/>
+            <path d="M5 28h54v5H5z" fill="#1d110a"/>
+            <circle cx="32" cy="19" r="8" fill="#1d110a"/><path d="m28 13 4 5-3 3 5 5" fill="none" stroke="#c9b9a4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+          </g>
+        </svg>
+        <h2 class="name">Saboteur</h2>
+        <p class="what">Dig to the gold together. Somebody would rather you didn’t.</p>
         <p class="seats">3 to 10 <span>own phones</span></p>
       </a>
     </li>

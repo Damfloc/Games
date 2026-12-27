@@ -1,0 +1,19 @@
+/* The zoomable board (js/shared/board.js). The page sizes the window; colors come from the game's variables. */
+:where(.board-window) { position: relative; min-height: 12rem; }
+.board-window { overflow: hidden; overflow: clip; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.board-window:focus-visible { outline: 3px solid var(--on-page, var(--ink, #1d1a3b)); outline-offset: -3px; }
+.board-movable { cursor: grab; }
+.board-movable:active { cursor: grabbing; }
+.board-window > .board-content { position: absolute; left: 0; top: 0; margin: 0; max-width: none; max-height: none; transform-origin: 0 0; }
+:where(.board-content > svg) { display: block; width: 100%; height: 100%; }
+.board-content > svg, svg.board-content { overflow: visible; }
+
+.board-bar { position: absolute; right: 6px; bottom: 6px; z-index: 10; display: flex; gap: 6px; }
+.board-bar button {
+  display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 12px;
+  border: 2px solid var(--ink, #1d1a3b); border-radius: 6px; background: var(--paper, var(--card, #fff)); color: var(--ink, #1d1a3b);
+  font: inherit; font-weight: 700; line-height: 1.2; cursor: pointer; touch-action: manipulation;
+}
+.board-bar button:focus-visible { outline: 3px solid var(--accent, #ffd84d); outline-offset: 1px; }
+.board-bar button[aria-disabled="true"] { opacity: .55; cursor: default; }
+.board-bar svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
