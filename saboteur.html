@@ -403,9 +403,10 @@
       <li>You all dig one tunnel from the start to three hidden goals. One hides gold, two are only stone.</li>
       <li>Most of you are diggers and want the gold. Some may be saboteurs, who don’t want you to get there. Roles stay secret until the round is over.</li>
       <li>On your turn, play one card or discard one. Then you get a new one while the pile lasts.</li>
-      <li>A tunnel card must join the lit tunnel, and all its sides must fit the cards next to it. You can turn it upside down. A dead end has a rock in the middle: nobody gets through.</li>
+      <li>A tunnel card must join the lit tunnel, and all its sides must fit the cards next to it. Tap “Turn it” to turn it upside down. A dead end has a rock in the middle: nobody gets through.</li>
       <li>Break someone’s pickaxe, lantern or cart, and they can’t lay tunnel cards until it’s repaired.</li>
-      <li>A map lets you look at one goal in secret. A cave-in removes a tunnel card.</li>
+      <li>A map lets you look at one goal in secret.</li>
+      <li>A cave-in collapses a tunnel card anywhere but the start and the goals, and leaves a gap. There are only three in the pile.</li>
       <li>The diggers win the round when the tunnel reaches the gold, and share it out. The saboteurs win if all the cards run out first.</li>
       <li>After three rounds, whoever has the most gold wins.</li>
     </ul>
@@ -754,7 +755,7 @@
     if (dig(k)) return broken.length ? (broken.length === 1 ? `Your ${TOOL[broken[0]]} is broken` : "Your tools are broken")
       : U.at ? "Lay it here?" : places(V, U).length ? "Pick a place in the mine" : "This card fits nowhere";
     if (k.type === "map") return U.goal === null ? "Look at which goal?" : `Look at the ${GOAL[U.goal]} goal?`;
-    if (k.type === "cave") return V.cells.length < 2 ? "There’s nothing to remove yet" : U.at ? "Remove this card?" : "Pick a card to remove";
+    if (k.type === "cave") return V.cells.length < 2 ? "There’s nothing to remove yet" : U.at ? "Remove this card?" : "Collapse which tunnel card?";
     if (k.type === "break") return U.to ? `Break ${of(U.to)} ${t}?` : crewOf(V).some(p => !isMe(V, p.id) && !p.broken.includes(k.tools[0])) ? `Whose ${t} do you break?` : `Every other ${t} is broken already`;
     if (U.to) return U.tool ? `Repair ${whose(V, U.to)} ${TOOL[U.tool]}?` : "Which one do you repair?";
     return crewOf(V).some(p => k.tools.some(x => p.broken.includes(x))) ? `Repair whose ${k.tools.map(x => TOOL[x]).join(" or ")}?` : `No ${k.tools.map(x => TOOL[x]).join(" or ")} is broken`;
@@ -770,6 +771,12 @@
       return mine ? `<button type="button" class="hold-card" data-k="card-${i}" onclick="tapCard(${i})" aria-pressed="${up}" aria-label="${cardName(c, up && U.flip)}" ${off()}>${pic}</button>`
         : `<div class="hold-card" role="img" aria-label="${cardName(c)}">${pic}</div>`;
     }).join("") + "</div>";
+  }
+
+  // A tunnel card I can lay and that looks different upside down
+  function turns(V, U) {
+    const c = V.me.hand[U.i], way = flip => card(c, flip).exits.split("").sort().join("");
+    return dig(card(c)) && way(false) !== way(true) && places(V, U).length > 0;
   }
 
   // The bar: my buttons, or the last thing that happened
@@ -794,7 +801,7 @@
     if (k.type === "cave" && U.at) return acts(back, b("play", "tapPlay()", "Remove it", main));
     if (k.type === "break" && U.to) return acts(back, b("play", "tapPlay()", "Break it", main));
     if (k.type === "fix" && U.to) return U.tool ? acts(back, b("play", "tapPlay()", "Repair it", main)) : acts(back, ...k.tools.map(t => b("tool-" + t, `tapTool('${t}')`, TOOL[t][0].toUpperCase() + TOOL[t].slice(1), "btn-primary")));
-    return acts(back, toss);
+    return acts(back, turns(V, U) ? b("turn", "tapTurn()", "Turn it", slim) : "", toss);
   }
 
   // The last thing that happened, the round and the pile
