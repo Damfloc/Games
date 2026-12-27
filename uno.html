@@ -258,6 +258,54 @@
     .shout { padding-inline: 10px; font-size: 1.125rem; }
     #g-turn.me { font-size: 1.5rem; }
   }
+
+  /* ---------- Packs (No Mercy) ---------- */
+  .tag { text-align: center; line-height: 1; }
+  .tag b { display: inline-block; padding: 2px 14px 1px; border-radius: 4px; font: 400 1rem/1.2 var(--lettering), Impact, sans-serif; color: #ffffff; background: #18171c; }
+  .tag[hidden] { display: none; }
+  .stacked strong { display: block; font: 400 calc(var(--big) * .55)/1.1 var(--lettering), Impact, sans-serif; }
+
+  /* Picking who to swap with: the table turns into their names */
+  .felt.picking { min-height: min(350px, calc(100vh - 56px)); min-height: min(350px, calc(100dvh - 56px)); }
+  .fields.people { grid-auto-rows: min-content; align-content: center; padding: 4px; overflow-y: auto; }
+  .fields.people p, .fields.roulette p { grid-column: 1 / -1; align-self: center; padding: 4px 8px; font-weight: 800; line-height: 1.2; text-align: center; color: #ffffff; }
+  .fields.people button { align-items: flex-start; gap: 0; min-width: 0; min-height: 48px; padding: 4px 10px; border-radius: 5px; font-size: 1rem; line-height: 1.2; color: #18171c; background: #ffffff; }
+  .fields.people b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fields.people span { font-size: .875rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .fields.people .never { grid-column: 1 / -1; align-items: center; color: #ffffff; background: #18171c; box-shadow: inset 0 0 0 2px #ffffff; }
+  .fields.people button:focus-visible { outline-color: #ffcf33; outline-offset: -5px; }
+  .fields.roulette { grid-template-rows: auto 1fr 1fr; }
+
+  /* Close to being knocked out, and knocked out: a shape and a word, not only color */
+  .held .near { border-style: double; border-width: 4px; line-height: 17px; }
+  .held .near::after { content: "!"; position: absolute; right: -8px; top: -9px; width: 15px; height: 15px; border: 1px solid #ffffff; border-radius: 50%; font-size: .75rem; line-height: 13px; color: #ffffff; background: #18171c; }
+  .held .knocked { min-width: 0; padding: 0 4px; border-style: dashed; border-color: currentColor; color: inherit; background: none; font-size: .8125rem; }
+  .warn { color: #ffcf33; }
+
+  /* A swap, a pass around, a roulette, a knock-out: shown over everything for a moment. A tap closes it */
+  .moment { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 16px; text-align: center; color: #ffffff; background: rgba(24, 23, 28, .96); }
+  .moment[hidden] { display: none; }
+  .moment strong { font: 400 clamp(2.6rem, 15vw, 5rem)/1 var(--lettering), Impact, sans-serif; color: #ffcf33; animation: slam .38s cubic-bezier(.2, 1.4, .4, 1) both; }
+  .moment span { max-width: 24em; font-size: 1.25rem; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; text-wrap: balance; }
+  .moment .card { width: 46px; }
+  .travel { position: relative; width: 240px; height: 92px; }
+  .travel i { position: absolute; left: 97px; top: 12px; animation: travel 1s ease-in-out .15s both; }
+  .travel i:nth-child(1) { --a: -90px; --b: 90px; top: 0; }
+  .travel i:nth-child(2) { --a: 90px; --b: -90px; top: 24px; }
+  .travel.round i { --a: -70px; --b: 0px; top: 12px; }
+  .travel.round i:nth-child(2) { --a: 0px; --b: 70px; top: 12px; }
+  .travel.round i:nth-child(3) { --a: 70px; --b: 96px; top: 12px; }
+  .travel.round.ccw { transform: scaleX(-1); }
+  @keyframes travel { from { transform: translateX(var(--a)); } to { transform: translateX(var(--b)); } }
+  .spun { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 440px; }
+  .spun i { animation: pop .22s ease-out var(--d) both; }
+  .spun .card { width: 34px; }
+  .spun i:last-child .card { width: 46px; }
+  @keyframes pop { from { opacity: 0; transform: translateX(30px); } to { opacity: 1; transform: none; } }
+  #g-hand.came { overflow-x: clip; }
+  #g-hand.came .hand { animation: came .5s ease-out both; }
+  @keyframes came { from { opacity: 0; transform: translateX(var(--from, 60px)); } }
+  @media (prefers-reduced-motion: reduce) { .moment strong, .travel i, .spun i, #g-hand.came .hand { animation: none; } }
 </style>
 </head>
 <body>
@@ -326,7 +374,7 @@
   <div id="lobby-actions"></div>
   <details class="how">
     <summary>How to play</summary>
-    <ul>
+    <ul id="how-classic">
       <li>On your turn, put down a card with the same color, number or symbol as the top card. If you can’t, or don’t want to, draw one. If that card fits, you may play it right away.</li>
       <li>Skip: the next player misses a turn. Reverse: play goes the other way. Draw Two: the next player draws two and misses a turn.</li>
       <li>Wild: goes on anything, and you pick the color.</li>
@@ -334,6 +382,7 @@
       <li>Tap “UNO!” before you play your second to last card, or right after. If you forget, anyone can catch you, and you draw two.</li>
       <li>The first player with no cards wins the round and scores what the others are still holding: numbers count as printed, Skip, Reverse and Draw Two 20, wilds 50.</li>
     </ul>
+    <ul id="how-pack" hidden></ul>
   </details>
   <button type="button" class="btn-text leave" onclick="leaveRoom()">Leave room</button>
 </div>
@@ -341,7 +390,8 @@
 <!-- SCREEN 3: GAME -->
 <div id="game-screen" class="screen">
   <div class="board">
-    <section class="felt" aria-label="Table">
+    <section class="felt" aria-label="Table" id="g-felt">
+      <p class="tag" id="g-pack" hidden><b></b></p>
       <ol class="others" id="g-others"></ol>
       <div class="middle">
         <button type="button" class="pile" id="g-pile" onclick="tapDraw()"></button>
@@ -379,6 +429,8 @@
 
 </main>
 
+<div class="moment" id="g-show" role="status" hidden onclick="closeMoment()"></div>
+
 <script>
   /* ==========================================================================
      1. CONSTANTS & HELPERS   (the deck and the rules are in js/uno-data.js)
@@ -392,9 +444,9 @@
   const MIN_PLAYERS = 2;
   const MAX_PLAYERS = 10;
   const NEXT_ROUND_MS = 25000;   // the next round starts by itself after this
+  const NEAR_OUT = 18;           // from this many cards on, No Mercy marks a hand as nearly out
   const KEEP_SEAT_MS = 120000;   // someone who is gone keeps their cards this long
   const REPORT_MS = 10000;       // a new host waits this long for a player's hand before making one up
-  const GOAL_CHOICES = [0, 200, 500];
   const CLOCK_CHOICES = [20, 40, 0];
 
   function escapeHTML(str) {
@@ -465,6 +517,8 @@
       turnSecs: 40,          // 0: no clock (a turn still ends after two minutes)
       stack: false,          // house rule: Draw Two on Draw Two, Draw Four on Draw Four
       keepDraw: false,       // house rule: keep drawing until you can play
+      pack: "classic",       // which deck and rules: a key of Uno.PACKS
+      need: 0, aside: [], out: [], moved: {}, order: [],   // No Mercy: stack value, cards laid aside, knocked out, hands that changed owner, seats at the deal
       players: {},           // { id: { id, name, score } } everybody who has played in this game
       seats: [],             // ids playing this round, in the order they sit
       round: 0,
@@ -497,6 +551,8 @@
   let picked = null;           // the card I lifted
   let pending = null;          // { action, at, tries } sent to the host, no answer yet
   let armed = false;           // tapped "Draw" while holding a card that fits: ask once more
+  let who7 = false;            // picking who to swap hands with
+  let askKey = "", askAt = 0;  // since when the buttons ask what they ask now
   let calling = null;          // { key, at, until } my Uno call, until the host has it
   let tip = "";                // an answer to my last tap
   let lastEv = -1;             // last thing on the table I have shown
@@ -909,8 +965,9 @@
 
   function startRound() {
     const st = gameState;
-    // Those who played stay in their seats, newcomers sit down after them
-    const ids = st.seats.filter(id => roomRoster[id]);
+    // Those who played stay in their seats (the knocked out too), newcomers sit down after them
+    const sat = st.out.length ? st.order.filter(id => st.seats.includes(id) || st.out.includes(id)) : st.seats;
+    const ids = sat.filter(id => roomRoster[id]);
     orderedRosterIds().forEach(id => { if (!ids.includes(id)) ids.push(id); });
     ids.length = Math.min(ids.length, MAX_PLAYERS);
     ids.forEach(id => {
@@ -930,6 +987,8 @@
   // Something may have ended the round: decide what comes next
   function settle() {
     const st = gameState;
+    // Somebody who was knocked out is still here: the last one standing has won the round, nobody "left"
+    if (st.status === "play" && st.seats.length === 1 && priv && st.out.some(id => !isAway(id))) Uno.win(st, priv, st.seats[0]);
     if (st.status === "play" && st.seats.length < 2) {
       const last = st.seats[0];
       if (!last) { returnToLobby(); return; }
@@ -945,7 +1004,7 @@
 
   function returnToLobby() {
     const st = gameState;
-    const keep = { goal: st.goal, turnSecs: st.turnSecs, stack: st.stack, keepDraw: st.keepDraw, room: st.room, evN: st.evN, seq: st.seq + 1 };
+    const keep = { pack: st.pack, goal: st.goal, turnSecs: st.turnSecs, stack: st.stack, keepDraw: st.keepDraw, room: st.room, evN: st.evN, seq: st.seq + 1 };
     gameState = freshState();
     Object.assign(gameState, keep);
     priv = null;
@@ -970,9 +1029,14 @@
   // After anything the rules did: next status, everyone informed
   function played() {
     settle();
+    // Where hands change owner the table goes out first: a phone never holds a hand the next host has not heard of
+    const first = Uno.pack(gameState).handMoves;
+    if (first) sendStateNow(null);
     pushHands();
-    commit(null);
+    if (first) { onTableChanged(); renderAll(); } else commit(null);
   }
+  // Hands can only change owner when everybody's is known here (or their phone is gone)
+  function handsMissing() { return !!Uno.pack(gameState).handMoves && !!priv && gameState.seats.some(id => !priv.hands[id] && !isAway(id)); }
 
   // A new host has the table but not the hands: every player tells their own (see Uno.recover)
   function takeOverGame() {
@@ -981,7 +1045,7 @@
     sentHands = {};
     recoverAt = Date.now();
     askedAt = 0;
-    if (myHand.key === st.key) Uno.report(st, priv, clientId, myHand.cards, myHand.drawn);
+    if (myHand.key === st.key) Uno.report(st, priv, clientId, myHand.cards, myHand.drawn, myHand.v);
     if (st.turnEnds) st.turnEnds = Math.max(st.turnEnds, recoverAt + 8000);
     st.turnAt = recoverAt;
     pushHands();
@@ -1026,6 +1090,8 @@
       if (quitters[id] || now - goneAt[id] > KEEP_SEAT_MS) left = Uno.leave(st, priv, id, now) || left;
     });
     if (left) { played(); if (gameState.status !== "play") return; }
+    askHands();               // also while waiting: the one who is here may be the only one who knows their hand
+    if (st.status !== "play" || !priv) return;
 
     // With only one player here the game waits (a locked phone must not cost anyone the round)
     if (hereIds().length < 2) {
@@ -1041,9 +1107,8 @@
       if (st.vuln) st.vuln.at += dt;
       commit(null);
     }
-    askHands();
-    if (st.status !== "play" || !priv) return;
     if (!priv.hands[st.turn] && !isAway(st.turn)) return;      // their hand is on its way
+    if (handsMissing()) return;
     if (Uno.tick(st, priv, now, isAway)) played();
   }
   setInterval(hostTick, 300);
@@ -1063,7 +1128,11 @@
 
     if (action.kind === "SETTINGS") {
       if (!fromHost || st.status !== "lobby") return;
-      if (GOAL_CHOICES.includes(action.goal)) st.goal = action.goal;
+      if (Object.prototype.hasOwnProperty.call(Uno.PACKS, action.pack)) {
+        st.pack = action.pack;
+        if (!Uno.pack(st).goals.includes(st.goal)) st.goal = Math.max(...Uno.pack(st).goals);
+      }
+      if (Uno.pack(st).goals.includes(action.goal)) st.goal = action.goal;
       if (CLOCK_CHOICES.includes(action.turnSecs)) st.turnSecs = action.turnSecs;
       if (typeof action.stack === "boolean") st.stack = action.stack;
       if (typeof action.keepDraw === "boolean") st.keepDraw = action.keepDraw;
@@ -1099,7 +1168,8 @@
     else {
       // Turn moves carry the number of the turn they were meant for, so a late or repeated one does nothing
       if (action.seq !== st.seq) return;
-      if (action.kind === "PLAY") ok = Uno.play(st, priv, senderId, action.card, action.color, now);
+      if (handsMissing()) { if (fromHost) { tip = "One moment, the cards are still coming back."; renderAll(); } return; }
+      if (action.kind === "PLAY") ok = Uno.play(st, priv, senderId, action.card, action.color, now, action.target);
       else if (action.kind === "DRAW") ok = Uno.draw(st, priv, senderId, now);
       else if (action.kind === "KEEP") ok = Uno.keep(st, priv, senderId, now);
       else if (action.kind === "CHALLENGE") ok = Uno.challenge(st, priv, senderId, now);
@@ -1114,8 +1184,10 @@
      ========================================================================== */
   function setMyHand(h) {
     if (!h || typeof h !== "object" || !Array.isArray(h.cards)) return;
-    const cards = h.cards.filter(c => Number.isInteger(c) && c >= 0 && c < 216);
-    if (h.key !== myHand.key) { fresh = []; picked = null; }
+    const cards = h.cards.filter(c => Number.isInteger(c) && c >= 0 && c < Uno.MAX_ID);
+    const since = h.key === gameState.key ? movedSince() : 0;
+    if (h.v < since) return;                                   // from before my hand changed owner
+    if (h.key !== myHand.key || myHand.v < since) { fresh = []; picked = null; }
     else {
       const added = cards.filter(c => !myHand.cards.includes(c));
       if (added.length) { fresh = added; if (added.length !== cards.length) playCardDraw(); }
@@ -1130,9 +1202,18 @@
     renderAll();
   }
 
+  function movedSince() { return (gameState.moved && gameState.moved[clientId]) || 0; }
+  // My hand went to somebody else (7 or 0): what this phone holds is theirs now, so it is forgotten
+  function dropOldHand() {
+    if (myHand.key !== gameState.key || myHand.v >= movedSince() || !myHand.cards.length) return;
+    myHand.cards = []; myHand.drawn = null; fresh = []; picked = null;
+    try { sessionStorage.setItem("uno_hand", JSON.stringify(myHand)); } catch (e) {}
+  }
+
   function resetLocal() {
     myHand = { key: "", v: 0, cards: [], drawn: null };
-    fresh = []; picked = null; pending = null; armed = false; calling = null; tip = "";
+    fresh = []; picked = null; pending = null; armed = false; who7 = false; calling = null; tip = "";
+    clearMoments(); hideBoom();
     lastEv = -1; lastTurnSeq = -1; badHandAt = 0; confettiFor = null;
   }
 
@@ -1180,10 +1261,11 @@
   // Compare the table with what this phone showed last: moves done, turns, big moments
   function onTableChanged() {
     const st = gameState;
+    dropOldHand();
     if (pending && (pending.action.seq !== st.seq || pending.action.key !== st.key)) pending = null;
     if (st.seq !== lastTurnSeq) {
       lastTurnSeq = st.seq;
-      armed = false; tip = "";
+      armed = false; who7 = false; tip = "";
       if (st.turn !== clientId) { fresh = fresh.filter(() => false); if (st.phase !== "drew") myHand.drawn = null; }
       if (st.status === "play" && st.turn === clientId) {
         if (picked !== null && !fits(picked)) picked = null;
@@ -1193,8 +1275,12 @@
     const news = lastEv < 0 ? [] : st.log.filter(e => e.i > lastEv);
     lastEv = st.evN;
     news.forEach(e => {
+      if (e.k === "roulette" || e.k === "mercy") { moment(e); return; }     // also when that ended the round
       if (st.status !== "play") return;
-      if (e.k === "play" && Uno.card(e.card).v === "w4") boom("+4", e.b === clientId ? "for you" : "for " + pname(e.b), false);
+      if (e.fx === "swap" || e.fx === "pass") { moment(e); return; }
+      const v = e.k === "play" ? Uno.card(e.card).v : "";
+      const loud = v === "w4" ? "+4" : e.fx === "facing" && (v === "rd4" || Uno.DRAWS[v] >= 6) ? "+" + e.n : "";
+      if (loud) boom(loud, e.b === clientId ? "for you" : "for " + pname(e.b), false);
       else if (e.k === "uno") boom("UNO!", e.a === clientId ? "You called it" : pname(e.a) + " called it", true);
       else if (e.k === "caught" || e.k === "guilty" || e.k === "innocent") playBuzzer();
       else if (e.k === "play") playTone(300, 0.07, "triangle", 0.16);
@@ -1202,8 +1288,9 @@
     if (st.status !== lastStatus) {
       const prev = lastStatus;
       lastStatus = st.status;
-      picked = null; armed = false; tip = "";
+      picked = null; armed = false; who7 = false; tip = "";
       if (st.status !== "play") hideBoom();
+      if (st.status === "lobby") clearMoments();
       if (st.status === "done" && prev === "play" && st.winner === clientId) playVictoryFanfare();
     }
   }
@@ -1220,6 +1307,61 @@
     boomTimer = setTimeout(hideBoom, 1300);
     if (uno) playSuccess();
     else { playTone(150, 0.3, "sawtooth", 0.2); setTimeout(() => playTone(110, 0.4, "sawtooth", 0.2), 120); }
+  }
+
+  /* ---------- Moments: who got whose hand, the roulette's cards, somebody knocked out ---------- */
+  let moments = [], momentTimer = null, momentNow = null;
+  function moment(e) {
+    if (!joined) return;
+    moments.push(e);
+    if (moments.length > 3) moments.shift();
+    if (!momentNow) nextMoment();
+  }
+  function nextMoment() {
+    const el = document.getElementById("g-show"), e = moments.shift(), st = gameState;
+    momentNow = e || null;
+    el.hidden = !e;
+    if (!e) return;
+    let h = "", ms = 1600;
+    const backs = n => `<i>${BACK}</i>`.repeat(n);
+    if (e.fx === "swap") {
+      const mine = e.a === clientId || e.b === clientId, other = e.a === clientId ? e.b : e.a;
+      h = `<strong>Swap!</strong><div class="travel" aria-hidden="true">${backs(2)}</div><span>${mine ? `You and ${bname(other)} swapped hands.` : `${bname(e.a)} and ${bname(e.b)} swapped hands.`}</span>`;
+      playCardDraw();
+    } else if (e.fx === "pass") {
+      h = `<strong>Pass it on!</strong><div class="travel round${st.dir < 0 ? " ccw" : ""}" aria-hidden="true">${backs(3)}</div><span>${st.seats.includes(clientId) && st.seats.length > 1 ? `Everyone passes their hand on. Yours went to ${bname(Uno.next(st, clientId))}.` : "Everyone passes their hand to the next player."}</span>`;
+      playCardDraw();
+    } else if (e.k === "roulette") {
+      const list = e.cards || [], step = Math.min(110, 1600 / Math.max(1, list.length));
+      h = `<strong>Roulette</strong><div class="spun" role="img" aria-label="${list.map(cardName).join(", ")}">${list.map((c, i) => `<i style="--d:${Math.round(i * step)}ms">${cardSVG(c)}</i>`).join("")}</div>` +
+        `<span>${bname(e.a)} picked ${COLOR_NAMES[e.col].toLowerCase()} and took ${cards(e.n)}.</span>`;
+      ms = 1700 + Math.round(list.length * step);
+    } else {
+      h = `<strong>No mercy</strong><span>${e.a === clientId ? "You’re out of this round." : `${bname(e.a)} is out of this round.`}</span>`;
+      ms = 1300;
+      playBuzzer();
+    }
+    el.innerHTML = h;
+    momentTimer = setTimeout(closeMoment, ms);
+  }
+  function closeMoment() {
+    if (momentTimer) { clearTimeout(momentTimer); momentTimer = null; }
+    const e = momentNow;
+    if (e && (e.fx === "pass" || (e.fx === "swap" && (e.a === clientId || e.b === clientId)))) slideHandIn();
+    nextMoment();
+  }
+  function clearMoments() {
+    moments = [];
+    if (momentTimer) { clearTimeout(momentTimer); momentTimer = null; }
+    momentNow = null;
+    document.getElementById("g-show").hidden = true;
+  }
+  // The new hand slides in from the side it came from
+  function slideHandIn() {
+    const box = document.getElementById("g-hand");
+    if (!box) return;
+    box.classList.add("came");
+    setTimeout(() => box.classList.remove("came"), 600);
   }
 
   function handleNetworkMessage(data) {
@@ -1319,10 +1461,10 @@
     } else if (data.type === "HANDS_PLEASE") {
       // A new host asks for my cards
       if (data.senderId === hostId && Array.isArray(data.ids) && data.ids.includes(clientId) && myHand.key === data.key)
-        publishMessage({ type: "MY_HAND", to: hostId, key: myHand.key, cards: myHand.cards, drawn: myHand.drawn });
+        publishMessage({ type: "MY_HAND", to: hostId, key: myHand.key, v: myHand.v, cards: myHand.cards, drawn: myHand.drawn });
     } else if (data.type === "MY_HAND") {
       if (isHost() && data.to === clientId && priv && data.key === priv.key && gameState.status === "play" &&
-          Uno.report(gameState, priv, data.senderId, data.cards, data.drawn)) played();
+          Uno.report(gameState, priv, data.senderId, data.cards, data.drawn, data.v)) played();
     }
   }
 
@@ -1354,7 +1496,8 @@
   function bname(id) { return id === clientId ? "You" : `<b>${escapeHTML(pname(id))}</b>`; }
   function has(id, you, other) { return id === clientId ? you : other; }
   const COLOR_NAMES = ["Red", "Yellow", "Green", "Blue"];
-  const VALUE_NAMES = { skip: "Skip", rev: "Reverse", d2: "Draw Two", wild: "Wild", w4: "Wild Draw Four" };
+  const VALUE_NAMES = { skip: "Skip", rev: "Reverse", d2: "Draw Two", wild: "Wild", w4: "Wild Draw Four",
+    d4: "Draw Four", discard: "Discard All", skipall: "Skip Everyone", rd4: "Wild Reverse Draw Four", d6: "Wild Draw Six", d10: "Wild Draw Ten", roulette: "Color Roulette" };
   function valueName(v) { return VALUE_NAMES[v] || v; }
   function cardName(id) { const x = Uno.card(id); return (x.c === Uno.WILD ? "" : COLOR_NAMES[x.c] + " ") + valueName(x.v); }
   function cards(n) { return n === 1 ? "a card" : n + " cards"; }
@@ -1366,12 +1509,22 @@
     const x = Uno.card(id);
     const sym = v => v === "skip" ? `<path class="line" d="M8 31C9 15 28 13 31 26M36 20l-4.500 7.500-7.500-4"/><circle class="mark" cx="20" cy="31" r="4.200"/>`
       : v === "rev" ? `<path class="line" d="M13 34V12M6.500 18.500 13 11l6.500 7.500M29 11v22M22.500 26.500 29 34l6.500-7.500"/>`
-      : `<text x="5" y="35" font-size="${v === "d2" ? 25 : v === "w4" ? 29 : 37}">${v === "d2" ? "+2" : v === "w4" ? "+4" : v}</text>`;
+      // Skip Everyone: the arrow goes all the way round, past three players
+      : v === "skipall" ? `<path class="line" d="M35 23a15 15 0 1 1-5-11.200M31.500 3.500 31 13l-9 .500"/><circle class="mark" cx="12.500" cy="23" r="3.200"/><circle class="mark" cx="20.500" cy="23" r="3.200"/><circle class="mark" cx="28.500" cy="23" r="3.200"/>`
+      // Discard All: a fan of cards going down
+      : v === "discard" ? `<path class="line" d="M6 13h13v21H6zM12 8h13v7M18 3.500h13v12M33 19v16M27 29l6 6.500 6-6.500"/>`
+      : v === "d2" || v === "d4" ? `<text x="5" y="35" font-size="25">+${v.slice(1)}</text>`
+      : v === "w4" || v === "d6" ? `<text x="5" y="35" font-size="29">+${v.slice(1)}</text>`
+      : v === "d10" ? `<text x="4" y="35" font-size="27">+10</text>`
+      : v === "rd4" ? `<text x="4" y="33" font-size="21">+4</text><path class="line" style="stroke-width:3.400" d="M42 32V12M38 16.500 42 12l4 4.500M52 12v20M48 27.500l4 4.500 4-4.500"/>`
+      : `<text x="5" y="35" font-size="37">${v}</text>`;
     if (x.c === Uno.WILD) {
       const four = (l, t, s, g) => [0, 1, 2, 3].map(c => `<use class="f${c}" href="#s${c}" x="${l + (c % 2) * (s + g)}" y="${t + (c > 1 ? s + g : 0)}" width="${s}" height="${s}"/>`).join("");
+      const band = `<path class="f0" d="M8 62h11v18H8z"/><path class="f1" d="M19 62h11v18H19z"/><path class="f2" d="M30 62h11v18H30z"/><path class="f3" d="M41 62h11v18H41z"/>`;
+      // Color Roulette: a wheel of the four colors with a pointer on it
+      const wheel = `<path class="f0" d="M30 34V10a24 24 0 0 1 24 24z"/><path class="f1" d="M30 34h24a24 24 0 0 1-24 24z"/><path class="f2" d="M30 34v24A24 24 0 0 1 6 34z"/><path class="f3" d="M30 34H6a24 24 0 0 1 24-24z"/><circle class="mark" cx="30" cy="34" r="6"/><path class="mark" d="M22 3h16l-8 14z" stroke="#18171c" stroke-width="2"/>`;
       return `<svg class="card w" viewBox="0 0 60 88" aria-hidden="true"><rect class="bg" x="1" y="1" width="58" height="86" rx="6"/>` +
-        (x.v === "wild" ? four(7, 7, 21, 4) + `<path class="f0" d="M8 62h11v18H8z"/><path class="f1" d="M19 62h11v18H19z"/><path class="f2" d="M30 62h11v18H30z"/><path class="f3" d="M41 62h11v18H41z"/>`
-          : sym("w4") + four(12, 44, 16, 4)) + `</svg>`;
+        (x.v === "wild" ? four(7, 7, 21, 4) + band : x.v === "roulette" ? wheel + band : sym(x.v) + four(12, 44, 16, 4)) + `</svg>`;
     }
     return `<svg class="card c${x.c}" viewBox="0 0 60 88" aria-hidden="true"><rect class="bg" x="1" y="1" width="58" height="86" rx="6"/>` +
       `<use class="art" href="#s${x.c}" x="13" y="42" width="42" height="42"/><use class="mark" href="#s${x.c}" x="42" y="6" width="12" height="12"/>${sym(x.v)}</svg>`;
@@ -1396,7 +1549,7 @@
   /* ---------- Lobby ---------- */
   function pillRow(label, name, vals, cur, host) {
     return `<p class="input-label" id="${name}-label">${label}</p><div class="pill-group" role="group" aria-labelledby="${name}-label">` + vals.map(([v, t]) =>
-      `<button type="button" class="pill-option${v === cur ? " selected" : ""}" data-k="${name}${v}" aria-pressed="${v === cur}" ${host ? `onclick="setOption('${name}',${v})"` : "disabled"}>${t}</button>`).join("") + `</div>`;
+      `<button type="button" class="pill-option${v === cur ? " selected" : ""}" data-k="${name}${v}" aria-pressed="${v === cur}" ${host ? `onclick="setOption('${name}',${typeof v === "string" ? `'${v}'` : v})"` : "disabled"}>${t}</button>`).join("") + `</div>`;
   }
   function switchRow(name, title, text, on, host) {
     return `<button type="button" class="switch" role="switch" data-k="${name}" aria-checked="${on}" ${host ? `onclick="setOption('${name}',${!on})"` : "disabled"}><b>${title}</b><span>${text}</span><i></i></button>`;
@@ -1406,13 +1559,20 @@
     const st = gameState;
     const host = isHost();
     const list = orderedRosterIds().map(id => roomRoster[id]);
+    const p = Uno.pack(st), must = p.playDrawn;
     setHTML(document.getElementById("lobby-settings"),
       `<div class="row"><h2>Settings</h2><span>${host ? "" : "The host picks these"}</span></div>` +
-      pillRow("Play", "goal", [[0, "One round"], [200, "First to 200"], [500, "First to 500"]], st.goal, host) +
+      pillRow("Pack", "pack", Object.keys(Uno.PACKS).map(k => [k, Uno.PACKS[k].name]), st.pack, host) +
+      `<p class="hint">${p.note}</p>` +
+      pillRow("Play", "goal", p.goals.map(g => [g, g ? `First to ${g}` : "One round"]), st.goal, host) +
       pillRow("Time per turn", "turnSecs", [[20, "20&nbsp;sec"], [40, "40&nbsp;sec"], [0, "No clock"]], st.turnSecs, host) +
-      `<p class="hint">${st.turnSecs ? "Out of time: you draw a card and the next player goes." : "Take your time. After two minutes you draw a card and the next player goes."}</p>` +
-      switchRow("stack", "Stack draw cards", "Hit by a Draw Two? Add your own and pass the total on. Same for a Draw Four, but only the first one can be challenged.", st.stack, host) +
-      switchRow("keepDraw", "Keep drawing until you can play", "If you draw, you go on until you get a card that fits.", st.keepDraw, host));
+      `<p class="hint">${st.turnSecs ? (must ? "Out of time: you draw, and a card that fits is played for you." : "Out of time: you draw a card and the next player goes.") : (must ? "Take your time. After two minutes you draw, and a card that fits is played for you." : "Take your time. After two minutes you draw a card and the next player goes.")}</p>` +
+      // A house rule that is part of the pack is told in its note, not offered as a switch
+      ("stack" in p ? "" : switchRow("stack", "Stack draw cards", "Hit by a Draw Two? Add your own and pass the total on. Same for a Draw Four, but only the first one can be challenged.", st.stack, host)) +
+      ("keepDraw" in p ? "" : switchRow("keepDraw", "Keep drawing until you can play", "If you draw, you go on until you get a card that fits.", st.keepDraw, host)));
+    document.getElementById("how-classic").hidden = !!p.how;
+    document.getElementById("how-pack").hidden = !p.how;
+    setHTML(document.getElementById("how-pack"), (p.how || []).map(t => `<li>${t}</li>`).join(""));
 
     document.getElementById("lobby-count-title").textContent = list.length > MAX_PLAYERS ? `${MAX_PLAYERS} play, ${list.length - MAX_PLAYERS} watching` : `${list.length} of ${MAX_PLAYERS} players`;
     setHTML(document.getElementById("lobby-roster"), list.map((p, i) => {
@@ -1446,7 +1606,13 @@
     if (e.k === "color") return `${A} picked ${COLOR_NAMES[e.col].toLowerCase()}.`;
     if (e.k === "play") {
       const x = Uno.card(e.card);
-      let t = `${A} played ${x.c === Uno.WILD ? "a " : ""}${cardName(e.card)}${x.c === Uno.WILD ? ` and picked ${COLOR_NAMES[e.col].toLowerCase()}` : ""}.`;
+      let t = `${A} played ${x.c === Uno.WILD ? "a " : ""}${cardName(e.card)}${x.c === Uno.WILD && e.col !== null ? ` and picked ${COLOR_NAMES[e.col].toLowerCase()}` : ""}.`;
+      if (x.v === "discard" && e.n) t = `${A} played ${cardName(e.card)}, and ${e.n} more ${COLOR_NAMES[x.c].toLowerCase()} ${e.n === 1 ? "card" : "cards"} went with it.`;
+      if (e.fx === "swap") return t.slice(0, -1) + ` and swapped hands with ${has(e.b, "you", B)}.`;
+      if (e.fx === "pass") return t + " Everyone passed their hand on.";
+      if (e.fx === "skipall") return t + ` Everyone is skipped: ${has(e.a, "you go", `${A} goes`)} again.`;
+      if (e.fx === "roulette") return t + ` ${B} ${has(e.b, "pick", "picks")} a color.`;
+      if (e.fx === "facing" && Uno.pack(gameState).stackDraws) return t + (x.v === "rd4" ? " Play turns round." : "") + ` ${B} can add +${Uno.DRAWS[x.v]} or higher, or draw ${e.n}.`;
       if (e.fx === "skip") t += ` ${missB}.`;
       else if (e.fx === "rev") t += " Play goes the other way.";
       else if (e.fx === "draw") t += ` ${drawB} and ${has(e.b, "miss", "misses")} a turn.`;
@@ -1456,7 +1622,9 @@
     const why = e.why === "time" ? `${A} ran out of time and drew ` : e.why === "away" ? `${A} ${has(e.a, "were", "is")} away and drew ` : `${A} drew `;
     if (e.k === "drew") return why + cards(e.n) + ".";
     if (e.k === "took") return why + `${cards(e.n)} and ${has(e.a, "miss", "misses")} a turn.`;
-    if (e.k === "kept") return `${A} kept the card.`;
+    if (e.k === "kept") return Uno.pack(gameState).playDrawn ? `${A} passed.` : `${A} kept the card.`;
+    if (e.k === "roulette") return `${A} picked ${COLOR_NAMES[e.col].toLowerCase()} and took ${cards(e.n)}. ${missA}.`;
+    if (e.k === "mercy") return `No mercy: ${has(e.a, "you are", A + " is")} out of this round.`;
     if (e.k === "nodraw") return `No cards left to draw. ${A} passed.`;
     if (e.k === "guilty") return `${B} challenged and ${has(e.b, "were", "was")} right: ${has(e.a, "you", A)} had ${COLOR_NAMES[e.col].toLowerCase()}. ${A} ${has(e.a, "draw", "draws")} ${e.n}.`;
     if (e.k === "innocent") return `${B} challenged, but ${has(e.a, "you", A)} had to play it. ${drawB} and ${has(e.b, "miss", "misses")} a turn.`;
@@ -1469,13 +1637,18 @@
   /* ---------- Game ---------- */
   function seated() { return gameState.seats.includes(clientId); }
   function myTurnNow() { const st = gameState; return st.status === "play" && st.turn === clientId && !st.paused; }
-  function handOk() { return myHand.key === gameState.key; }
+  function handOk() { return myHand.key === gameState.key && myHand.v >= movedSince(); }
   function fits(id) { return Uno.canPlay(gameState, id, myHand.drawn); }
+  function asksFor(id) { return Uno.asks(gameState, id, myHand.cards.length); }     // 'color', 'player' or nothing
+  // Where a drawn card must be played: is there really none? (Only a new host's made-up hand can leave it so)
+  function nothingDrawn() { return !!Uno.pack(gameState).playDrawn && handOk() && myHand.v === gameState.hv[clientId] && myHand.drawn === null; }
   function isWild(id) { return Uno.card(id).c === Uno.WILD; }
+  // Would playing one of my cards leave me with a single one?
+  function downToOne() { const h = myHand.cards; return h.some(c => fits(c) && Uno.leaves(h, c) === 1 && (h.length === 2 || Uno.card(c).v === "discard")); }
   function canCallUno() {
-    const st = gameState, n = myHand.cards.length;
+    const st = gameState;
     if (st.status !== "play" || !seated() || !handOk() || st.called[clientId]) return false;
-    return (st.vuln && st.vuln.id === clientId) || (myTurnNow() && n === 2 && myHand.cards.some(fits));
+    return (st.vuln && st.vuln.id === clientId) || (myTurnNow() && downToOne());
   }
   function catchable() {
     const st = gameState;
@@ -1483,8 +1656,9 @@
   }
   function pickingColor() {
     if (!myTurnNow() || pending) return false;
-    return gameState.phase === "color" || (picked !== null && isWild(picked) && fits(picked));
+    return gameState.phase === "color" || gameState.phase === "roulette" || (picked !== null && fits(picked) && asksFor(picked) === "color");
   }
+  function pickingPlayer() { return who7 && myTurnNow() && !pending && handOk() && picked !== null && fits(picked) && asksFor(picked) === "player"; }
 
   function renderGame() {
     const st = gameState;
@@ -1493,8 +1667,14 @@
     const hand = handOk() ? myHand.cards : [];
 
     // The others, from the player after me on
-    const at = st.seats.indexOf(clientId);
-    const others = st.seats.map((_, i) => st.seats[(i + at + 1 + st.seats.length) % st.seats.length]).filter(id => id !== clientId);
+    const p = Uno.pack(st);
+    // (knocked out players keep their place in the row)
+    const ring = st.out.length ? st.order.filter(id => st.seats.includes(id) || st.out.includes(id)) : st.seats;
+    const at = ring.indexOf(clientId);
+    const others = ring.map((_, i) => ring[(i + at + 1 + ring.length) % ring.length]).filter(id => id !== clientId);
+    const tag = document.getElementById("g-pack");
+    tag.hidden = p === Uno.PACKS.classic;
+    setHTML(tag, `<b>${p.name}</b>`);
     const list = document.getElementById("g-others");
     const few = others.length <= 3;
     list.className = "others" + (few ? " few" : "") + (others.length === 3 ? " three" : "") + (st.dir < 0 ? " back" : "");
@@ -1503,31 +1683,47 @@
     const way = `<svg class="way" viewBox="0 0 13 18" aria-hidden="true"><path d="m4 4 5 5-5 5"/></svg>`;
     setHTML(list, others.map(id => {
       const n = st.counts[id], on = st.turn === id;
+      if (st.out.includes(id)) return `<li>${way}<div class="seat gone"><span class="who-seat"><b>${escapeHTML(pname(id))}</b></span><span class="held" role="img" aria-label="knocked out"><em class="knocked">out</em></span></div></li>`;
+      const near = !!p.mercy && n >= NEAR_OUT;
       return `<li>${way}<div class="seat${on ? " on" : ""}${isAway(id) ? " gone" : ""}"${on ? ' aria-current="true"' : ""}><span class="who-seat"><b>${escapeHTML(pname(id))}</b>${isAway(id) ? "<small>away</small>" : ""}</span>` +
-        `<span class="held" role="img" aria-label="${n === 1 ? "1 card" : n + " cards"}">${few ? "<i></i>".repeat(Math.min(others.length === 3 ? 4 : 6, n - 1)) : ""}<em class="${n === 1 ? "one" : ""}">${n}</em></span></div></li>`;
+        `<span class="held" role="img" aria-label="${n === 1 ? "1 card" : n + " cards"}${near ? ", nearly out" : ""}">${few ? "<i></i>".repeat(Math.min(others.length === 3 ? 4 : 6, n - 1)) : ""}<em class="${n === 1 ? "one" : near ? "near" : ""}">${n}</em></span></div></li>`;
     }).join(""));
 
     // Piles, and what has to be matched
     const top = Uno.top(st), tv = Uno.card(top);
-    const canDraw = mine && !pending && st.phase !== "color" && st.phase !== "drew";
+    const canDraw = mine && !pending && st.phase !== "color" && st.phase !== "drew" && st.phase !== "roulette";
     const pile = document.getElementById("g-pile");
     setHTML(pile, `${BACK}${BACK}<strong>${st.pile}<br>left</strong>`);
     pile.disabled = !canDraw;
     pile.setAttribute("aria-label", `Draw. ${st.pile} cards left in the pile`);
     setHTML(document.getElementById("g-top"), `<div role="img" aria-label="Top card: ${cardName(top)}">${cardSVG(top)}</div>`);
-    setHTML(document.getElementById("g-need"), st.color === null ? "" :
-      shape(st.color) + `<span>${COLOR_NAMES[st.color]}${tv.c === Uno.WILD ? "" : ` or ${valueName(tv.v)}`}</span>`);
+    setHTML(document.getElementById("g-need"),
+      st.phase === "stack" && p.stackDraws ? `<div class="stacked"><strong>+${st.pend}</strong><span>+${st.need} or higher</span></div>`
+      : st.phase === "roulette" ? "<span>Color Roulette</span>"
+      : st.color === null ? "" : shape(st.color) + `<span>${COLOR_NAMES[st.color]}${tv.c === Uno.WILD ? "" : ` or ${valueName(tv.v)}`}</span>`);
     setHTML(document.getElementById("g-talk"), st.paused ? "<p>Waiting for the others to come back…</p>" : st.log.slice(-2).map(e => `<p>${tell(e)}</p>`).join(""));
 
-    const picking = pickingColor();
+    const colors = pickingColor(), people = !colors && pickingPlayer();
+    if (!people) who7 = false;
+    const picking = colors || people;
     const fields = document.getElementById("g-fields");
-    // The keyboard goes to the colors when they open, and back to my cards when they close
+    // The keyboard goes to the colors (or names) when they open, and back to my cards when they close
     const at2 = document.activeElement;
     const toColors = picking && fields.hidden && !!(at2 && at2.closest && at2.closest("#g-hand, #g-bar"));
     const fromColors = !picking && !fields.hidden && fields.contains(at2);
     fields.hidden = !picking;
-    if (picking) setHTML(fields, [0, 1, 2, 3].map(c => `<button type="button" class="c${c}" data-k="col${c}" onclick="tapColor(${c})">${shape(c)}${COLOR_NAMES[c]}</button>`).join(""));
+    fields.classList.toggle("people", people);
+    fields.classList.toggle("roulette", colors && st.phase === "roulette");
+    fields.setAttribute("aria-label", people ? "Pick who to swap hands with" : "Pick a color");
+    document.getElementById("g-felt").classList.toggle("picking", picking && !!p.handMoves);
+    if (colors) setHTML(fields, (st.phase === "roulette" ? "<p>Color Roulette: pick a color</p>" : "") + [0, 1, 2, 3].map(c => `<button type="button" class="c${c}" data-k="col${c}" onclick="tapColor(${c})">${shape(c)}${COLOR_NAMES[c]}</button>`).join(""));
+    if (people) setHTML(fields, `<p>Swap hands with whom?</p>` + others.filter(id => st.seats.includes(id)).map(id =>
+      `<button type="button" data-k="who${escapeHTML(id)}" data-who="${escapeHTML(id)}" onclick="tapWho(this.dataset.who)"><b>${escapeHTML(pname(id))}</b><span>${cards(st.counts[id]).replace(/^a /, "1 ")}</span></button>`).join("") +
+      `<button type="button" class="never" data-k="never" onclick="cancelWho()">Not yet</button>`);
     if (toColors) focusIn(fields, "button");
+    // What the buttons ask right now: a tap that was meant for the question before is not taken
+    const asking = [st.key, st.seq, st.phase, mine, colors, people, armed].join();
+    if (asking !== askKey) { askKey = asking; askAt = Date.now(); }
 
     // My half
     const turnEl = document.getElementById("g-turn");
@@ -1558,7 +1754,7 @@
     const st = gameState, who = catchable();
     let h = "";
     if (canCallUno()) h = `<button type="button" class="shout" data-k="uno" onclick="tapUno()" ${calling ? "disabled" : ""}>UNO!</button>`;
-    else if (st.called[clientId] && seated() && myTurnNow() && myHand.cards.length === 2) h = `<button type="button" class="shout" disabled>UNO!</button>`;
+    else if (st.called[clientId] && seated() && myTurnNow() && (myHand.cards.length === 2 || downToOne())) h = `<button type="button" class="shout" disabled>UNO!</button>`;
     else if (who) h = `<button type="button" class="shout" data-k="catch" onclick="tapCatch()" aria-label="Catch ${escapeHTML(pname(who))}, who didn’t call it">Catch!</button>`;
     setHTML(document.getElementById("g-shout"), h);
   }
@@ -1570,26 +1766,44 @@
 
   // One line of help for what I can do now
   function tipText() {
-    const st = gameState;
+    const st = gameState, p = Uno.pack(st), n = myHand.cards.length;
     if (!seated()) return "";
+    const warn = p.mercy && handOk() && n >= NEAR_OUT ? `<b class="warn">${p.mercy - n} more and you’re out.</b> ` : "";
+    return warn + adviceText();
+  }
+  function adviceText() {
+    const st = gameState, p = Uno.pack(st);
     if (tip) return escapeHTML(tip);
     const who = catchable();
     if (!myTurnNow()) {
       if (st.paused) return "The game goes on when at least two of you are here.";
+      if (st.phase === "roulette") return `${escapeHTML(pname(st.turn))} picks a color, then turns cards until it comes.`;
       if (st.vuln && st.vuln.id === clientId) return "Call it now, before someone catches you!";
       if (who) return `${escapeHTML(pname(who))} has one card left and didn’t call it.`;
       return Uno.next(st, st.turn) === clientId ? "You’re next. You can already lift a card." : "";
     }
     if (pending) return "";
     if (!handOk()) return "Getting your cards…";
-    if (st.phase === "color") return "You start. Pick the color to play.";
+    if (st.phase === "color") return p === Uno.PACKS.classic ? "You start. Pick the color to play." : "Pick the color to play.";
+    if (st.phase === "roulette") return "Color Roulette: pick a color. You turn cards until it comes, and keep them all.";
+    if (pickingPlayer()) return "Pick who gets your hand. You get theirs.";
+    if (st.phase === "drew" && nothingDrawn()) return "You have nothing to play after all. Press Pass.";
     if (picked !== null && fits(picked)) {
-      const x = Uno.card(picked), nx = Uno.next(st, clientId), who2 = escapeHTML(pname(nx));
+      const x = Uno.card(picked), nx = Uno.next(st, clientId), who2 = escapeHTML(pname(nx)), n = myHand.cards.length;
+      const drew = st.phase === "drew" && p.playDrawn ? `You drew ${cardName(picked)}. ` : "";
       if (x.v === "w4" && st.phase !== "challenge" && myHand.cards.some(c => Uno.card(c).c === st.color)) return `Pick a color. Careful: you still have ${COLOR_NAMES[st.color].toLowerCase()}, so if ${who2} challenges, you draw 4.`;
-      if (x.c === Uno.WILD) return "Pick a color to play it, or tap the card to put it back.";
+      if (asksFor(picked) === "color") return drew + "Pick a color to play it" + (drew ? "." : ", or tap the card to put it back.");
+      if (asksFor(picked) === "player") return `${drew || cardName(picked) + ". "}Press Play, then pick who to swap hands with.`;
+      if (p.handMoves && x.v === "0" && n > 1) return `${drew || cardName(picked) + ". "}Everyone passes their hand on, you too. Press Play.`;
+      if (x.v === "roulette" && n > 1) return `${drew || cardName(picked) + ". "}${who2} picks a color and turns cards until it comes. Press Play.`;
+      const along = x.v === "discard" ? n - 1 - Uno.leaves(myHand.cards, picked) : 0;
+      if (along) return `${drew || cardName(picked) + ". "}Your other ${along} ${COLOR_NAMES[x.c].toLowerCase()} ${along === 1 ? "card goes" : "cards go"} with it. Press Play.`;
+      if (drew) return drew + "Play it.";
       if (st.phase === "drew") return `You drew ${cardName(picked)}. Play it or keep it.`;
       return `${cardName(picked)}. Tap it again or press Play.`;
     }
+    if (st.phase === "drew" && p.playDrawn) return "Lift the card you drew and play it.";
+    if (st.phase === "stack" && p.stackDraws) return myHand.cards.some(fits) ? `Add a +${st.need} or higher, or draw ${st.pend}.` : `You have no +${st.need} or higher, so draw ${st.pend}.`;
     if (st.phase === "challenge") {
       const add = st.stack && myHand.cards.some(fits) ? " Or add your own." : "";
       // fits() is false for every card unless stacking is on and I hold another Wild Draw Four
@@ -1600,7 +1814,7 @@
     if (who && !armed) return `${escapeHTML(pname(who))} has one card left and didn’t call it.`;
     if (armed) return `You have a card that fits. Tap again to draw anyway.`;
     if (myHand.cards.some(fits)) return `Lift a card: ${needText()}.`;
-    return `Nothing fits ${needText()}. Draw ${st.keepDraw ? "until something does" : "a card"}.`;
+    return `Nothing fits ${needText()}. Draw ${Uno.rule(st, "keepDraw") ? "until something does" : "a card"}.`;
   }
 
   // Sizes: as large as fits a third of the screen, never narrower than 44 px, so 20 cards stay readable and tappable
@@ -1620,6 +1834,7 @@
   function renderHand(hand, mine, me) {
     const box = document.getElementById("g-hand");
     if (!me) {
+      if (gameState.out.includes(clientId)) { setHTML(box, `<p class="watching">No mercy: you’re out of this round. Watch how it ends, you’re dealt in again next ${gameState.goal ? "round" : "game"}.</p>`); return; }
       setHTML(box, `<p class="watching">${gameState.seats.length >= MAX_PLAYERS ? "The table is full, so you’re watching." : gameState.goal ? "You’re watching this round. You get cards in the next one." : "This game started without you, so you’re watching. You’re in the next one."}</p>`);
       return;
     }
@@ -1649,11 +1864,12 @@
     let h = "";
     if (me) {
       const btn = (cls, text, fn, on) => `<button type="button" class="${cls}" data-k="${cls}" onclick="${fn}" ${on && !pending ? "" : "disabled"}>${text}</button>`;
-      const ready = mine && picked !== null && fits(picked);
-      const playBtn = btn("btn-primary", ready && isWild(picked) ? "Pick a color" : "Play", "tapPlay()", ready && !isWild(picked));
+      const ready = mine && picked !== null && fits(picked), color = ready && asksFor(picked) === "color", names = ready && pickingPlayer();
+      const playBtn = btn("btn-primary", color ? "Pick a color" : names ? "Pick a player" : "Play", "tapPlay()", ready && !color && !names);
       if (!mine) h = btn("btn-secondary", "Draw", "", false) + btn("btn-primary", "Play", "", false);
-      else if (st.phase === "color") h = btn("btn-secondary", "Draw", "", false) + btn("btn-primary", "Pick a color", "", false);
-      else if (st.phase === "drew") h = btn("btn-secondary", "Keep it", "tapKeep()", true) + playBtn;
+      else if (st.phase === "color" || st.phase === "roulette") h = btn("btn-secondary", "Draw", "", false) + btn("btn-primary", "Pick a color", "", false);
+      else if (st.phase === "drew") h = (!Uno.pack(st).playDrawn ? btn("btn-secondary", "Keep it", "tapKeep()", true)
+        : nothingDrawn() ? btn("btn-secondary", "Pass", "tapKeep()", true) : btn("btn-secondary", "Draw", "", false)) + playBtn;
       else if (st.phase === "challenge") h = btn("btn-secondary", `Draw ${st.pend}`, "tapDraw()", true) + (ready || !st.canCh ? playBtn : btn("btn-primary", "Challenge", "tapChallenge()", true));
       else if (st.phase === "stack") h = btn("btn-secondary", `Draw ${st.pend}`, "tapDraw()", true) + playBtn;
       else h = btn("btn-secondary", armed ? "Draw anyway" : "Draw", "tapDraw()", true) + playBtn;
@@ -1681,41 +1897,49 @@
     sendAction(action);
     renderAll();
   }
+  // In packs where a double tap could answer the next question, a move is only taken once it has stood for a moment
+  function tooSoon() { const g = Uno.pack(gameState).tapGuard; return !!g && Date.now() - askAt < g; }
   function tapCard(id) {
     if (!handOk() || pending || !myHand.cards.includes(id)) return;
     const st = gameState, mine = myTurnNow();
-    armed = false; tip = "";
-    if (st.phase === "color" && mine) return;
+    armed = false; who7 = false; tip = "";
+    if ((st.phase === "color" || st.phase === "roulette") && mine) return;
     if (mine && !fits(id)) {
       picked = null;
-      tip = st.phase === "drew" ? `Now you can only play the card you drew.` : st.phase === "stack" ? "Only a Draw Two can go here." : st.phase === "challenge" ? `First deal with the Wild Draw Four.` : `${cardName(id)} doesn’t fit. You need ${needText()}.`;
+      tip = st.phase === "drew" ? `Now you can only play the card you drew.` : st.phase === "stack" ? (Uno.pack(st).stackDraws ? `Only a +${st.need} or higher can go here.` : "Only a Draw Two can go here.") : st.phase === "challenge" ? `First deal with the Wild Draw Four.` : `${cardName(id)} doesn’t fit. You need ${needText()}.`;
       if (st.phase === "drew" && myHand.drawn !== null) picked = myHand.drawn;
       renderAll();
       return;
     }
     if (picked === id) {
-      if (mine && !isWild(id)) { tapPlay(); return; }
+      if (mine && asksFor(id) !== "color") { tapPlay(); return; }
       picked = null;
     } else picked = id;
     renderAll();
   }
   function tapPlay() {
-    if (!myTurnNow() || pending || picked === null || !fits(picked) || isWild(picked)) return;
+    if (!myTurnNow() || pending || picked === null || !fits(picked) || tooSoon()) return;
+    const choose = asksFor(picked);
+    if (choose === "color") return;
+    if (choose === "player") { who7 = true; tip = ""; renderAll(); return; }
     send({ kind: "PLAY", card: picked });
   }
+  function tapWho(id) { if (pickingPlayer() && !tooSoon()) { who7 = false; send({ kind: "PLAY", card: picked, target: id }); } }
+  function cancelWho() { who7 = false; renderAll(); }
   function tapColor(c) {
-    if (!pickingColor()) return;
-    if (gameState.phase === "color") send({ kind: "COLOR", color: c });
+    if (!pickingColor() || tooSoon()) return;
+    if (gameState.phase === "color" || gameState.phase === "roulette") send({ kind: "COLOR", color: c });
     else send({ kind: "PLAY", card: picked, color: c });
   }
   function tapDraw() {
     const st = gameState;
-    if (!myTurnNow() || pending || !handOk() || st.phase === "color" || st.phase === "drew") return;
+    if (!myTurnNow() || pending || !handOk() || st.phase === "color" || st.phase === "drew" || st.phase === "roulette" || tooSoon()) return;
+    who7 = false;
     if (st.phase === "turn" && !armed && myHand.cards.some(fits)) { armed = true; picked = null; tip = ""; renderAll(); return; }   // a slip must not cost a card
     picked = null;
     send({ kind: "DRAW" });
   }
-  function tapKeep() { if (myTurnNow() && !pending && gameState.phase === "drew") { picked = null; send({ kind: "KEEP" }); } }
+  function tapKeep() { if (myTurnNow() && !pending && gameState.phase === "drew" && !tooSoon()) { picked = null; send({ kind: "KEEP" }); } }
   function tapChallenge() { if (myTurnNow() && !pending && gameState.phase === "challenge" && gameState.canCh) send({ kind: "CHALLENGE" }); }
   function tapUno() {
     if (!canCallUno()) return;
@@ -1731,7 +1955,9 @@
     if (!seated() || confirm("Leave this game? Your cards go back into the pile.")) leaveRoom();
   }
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && picked !== null && myHand.drawn === null) { picked = null; renderAll(); }
+    if (e.key !== "Escape") return;
+    if (who7) cancelWho();
+    else if (picked !== null && myHand.drawn === null) { picked = null; renderAll(); }
   });
   window.addEventListener("resize", () => { if (joined && gameState.status === "play") renderAll(); });
 
@@ -1744,6 +1970,7 @@
     let name = w, line;
     if (st.notice) line = escapeHTML(st.notice);
     else if (st.stuck) line = `Nobody could play and there was nothing left to draw. ${w === clientId ? "Yours was" : "This was"} the lightest hand: ${st.gained} points.`;
+    else if (st.out.length) line = st.seats.length === 1 ? `Everyone else was knocked out: ${st.gained} points.` : `${st.gained} points, ${st.out.length * Uno.pack(st).outPoints} of them for the ${st.out.length} knocked out.`;
     else line = `${st.gained} ${st.gained === 1 ? "point" : "points"} for the cards the others still had.`;
     if (total && st.final && !st.notice) {
       name = Object.keys(st.players).sort((a, b) => st.players[b].score - st.players[a].score)[0];
@@ -1753,10 +1980,11 @@
     setHTML(document.getElementById("r-banner"),
       `<div class="champ ${st.color === null ? "" : "c" + st.color}"><h1 style="--em:${lettersWide(nm)}">${escapeHTML(nm)} wins${total && !st.final ? "" : "!"}</h1>${st.discard.length ? cardSVG(Uno.top(st)) : ""}<p>${line}</p></div>`);
     const pts = id => Uno.handPoints(left[id] || []);
-    const ids = Object.keys(st.players).filter(id => total || left[id] || id === w).sort((a, b) => total ? st.players[b].score - st.players[a].score || pts(a) - pts(b) : (b === w) - (a === w) || pts(a) - pts(b));
+    const ids = Object.keys(st.players).filter(id => total || left[id] || id === w || st.out.includes(id)).sort((a, b) => total ? st.players[b].score - st.players[a].score || pts(a) - pts(b) : (b === w) - (a === w) || pts(a) - pts(b));
     setHTML(document.getElementById("r-board"), st.notice && !total ? "" : `<div class="row"><h2>${total ? "Points" : "What was left"}</h2></div><ul class="leftover">` + ids.map(id => {
       const c = left[id] || [];
-      const note = id === w && !c.length ? (total ? `+${st.gained}` : "All gone") : c.length ? `${pts(id)} in hand` : "Left";
+      const note = id === w && !c.length ? (total ? `+${st.gained}` : "All gone") : st.out.includes(id) ? "Knocked out"
+        : id === w && st.out.length && st.seats.length === 1 ? (total ? `+${st.gained}` : "Last one in") : c.length ? `${pts(id)} in hand` : "Left";
       return `<li><div class="who"><b>${escapeHTML(pname(id))}${id === clientId ? " (you)" : ""}</b><span>${note}${total ? ` &nbsp;<span class="sum">${st.players[id].score}</span>` : ""}</span></div>` +
         (c.length ? `<div class="minis" role="img" aria-label="${c.map(cardName).join(", ")}">${c.map(cardSVG).join("")}</div>` : "") + `</li>`;
     }).join("") + `</ul>`);
