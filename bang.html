@@ -2302,13 +2302,17 @@
     return { id: clientId, name: playerName || me.name, avatar: me.avatar || getPlayerAvatar(playerName), isHost: isRoomHost(), isBot: false, hand: [], inPlay: [] };
   }
 
+  const listedAt = {};      // playerId -> when we first listed someone we have not heard from ourselves
   function isQuiet(id) {
     const p = roomPlayers[id];
-    return !isSoloMode && !!p && !p.isBot && id !== clientId && !!lastSeen[id] && Date.now() - lastSeen[id] > PRESENCE_TIMEOUT_MS;
+    if (isSoloMode || !p || p.isBot || id === clientId) return false;
+    // Their phone may have locked before we ever heard from it: count from when we first saw their name
+    if (!lastSeen[id] && !listedAt[id]) listedAt[id] = Date.now();
+    return Date.now() - (lastSeen[id] || listedAt[id]) > PRESENCE_TIMEOUT_MS;
   }
 
   // We were asleep or offline and heard nobody: that doesn't mean they all left
-  function lostTouch() { Object.keys(lastSeen).forEach(id => { lastSeen[id] = Date.now(); }); }
+  function lostTouch() { [lastSeen, listedAt].forEach(times => Object.keys(times).forEach(id => { times[id] = Date.now(); })); }
   const checkSlept = watchSleep(lostTouch);
   let liveRoom = null;      // the room we have been connected to at least once
 

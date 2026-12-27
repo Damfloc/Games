@@ -1771,7 +1771,7 @@
     const message = new Paho.MQTT.Message(JSON.stringify(payload));
     message.destinationName = `games/headbands/${currentRoom}`;
     message.qos = 1;
-    client.send(message);
+    try { client.send(message); } catch (e) {}   // mid-reconnect: everything is synced again once connected
   }
 
   function onMessageArrived(message) {

@@ -941,6 +941,19 @@
   </div>
 </div>
 
+<!-- Someone is away: start without them? Not the browser's own pop-up, which would freeze this phone's connection -->
+<div id="start-ask-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="start-ask-title">
+  <div class="modal-card">
+    <div class="modal-gavel-icon">💤</div>
+    <div class="modal-title" id="start-ask-title">Start without them?</div>
+    <div class="modal-body" id="start-ask-body"></div>
+    <div style="display: flex; gap: 10px;">
+      <button class="btn-secondary" id="start-ask-wait" style="flex: 1;" onclick="closeStartQuestion()">Wait</button>
+      <button class="btn-primary" id="start-ask-go" style="flex: 1;" onclick="requestStartGame(true)">Start anyway</button>
+    </div>
+  </div>
+</div>
+
 <!-- Synchronized Day Verdict Modal -->
 <div id="verdict-modal" class="modal-overlay">
   <div class="modal-card">
@@ -1492,7 +1505,7 @@
       }
 
       if (data.senderId === clientId) return; // avoid self-echo
-      if (data.senderId && data.type !== "PLAYER_LEAVE") { lastSeen[data.senderId] = Date.now(); delete dropped[data.senderId]; }
+      if (data.senderId && data.type !== "PLAYER_LEAVE") { lastSeen[data.senderId] = Date.now(); delete dropped[data.senderId]; backWhileAsking(data.senderId); }
       handleNetworkMessage(data);
     } catch (e) {}
   }
@@ -1791,17 +1804,45 @@
   /* ==========================================================================
      5. START GAME & ROLE ASSIGNMENT
      ========================================================================== */
-  function requestStartGame() {
-    if (!isCurrentUserHost()) return;
+  const askedAbout = new Set();   // away players named in the open "Start without them?" question, until we hear from them
+
+  function closeStartQuestion() {
+    askedAbout.clear();
+    document.getElementById("start-ask-modal").classList.remove("active");
+  }
+
+  function askToStartWithout(asleep) {
+    askedAbout.clear();
+    asleep.forEach(p => askedAbout.add(p.id));
+    document.getElementById("start-ask-body").textContent =
+      `${asleep.map(p => p.name).join(", ")} ${asleep.length > 1 ? "are" : "is"} away (phone locked?) and won't be in this game.`;
+    document.getElementById("start-ask-modal").classList.add("active");
+  }
+
+  // Someone named in the question is back: they can play after all
+  function backWhileAsking(id) {
+    if (!askedAbout.delete(id)) return;
+    const stillAway = [...askedAbout].map(i => roomRoster[i]).filter(Boolean);
+    if (stillAway.length) { askToStartWithout(stillAway); return; }
+    closeStartQuestion();
+    showToast(`${roomRoster[id] ? roomRoster[id].name : "Everyone"} is back`);
+  }
+
+  function requestStartGame(confirmed) {
+    if (confirmed !== true) askedAbout.clear();
+    if (!isCurrentUserHost()) { closeStartQuestion(); return; }
     // Roles only go to people who are here
-    const asleep = Object.values(roomRoster).filter(p => !isPresent(p.id));
-    const players = Object.values(roomRoster).filter(p => isPresent(p.id));
+    const isAsleep = p => !isPresent(p.id) || askedAbout.has(p.id);
+    const asleep = Object.values(roomRoster).filter(isAsleep);
+    const players = Object.values(roomRoster).filter(p => !isAsleep(p));
     if (players.length < 4) {
+      closeStartQuestion();
       alert("At least 4 players are required to start Mafia!" + (asleep.length ? ` (${asleep.map(p => p.name).join(", ")} away)` : ""));
       return;
     }
-    if (asleep.length && !confirm(`${asleep.map(p => p.name).join(", ")} ${asleep.length > 1 ? "are" : "is"} away (phone locked?) and won't be in this game. Start anyway?`)) return;
-    checkSlept();   // we heard nobody while the question was open; settle that now, before the game starts
+    if (asleep.some(p => !askedAbout.has(p.id))) { askToStartWithout(asleep); return; }
+    if (!isConnected) { showToast("Reconnecting… try again in a moment"); return; }
+    closeStartQuestion();
     asleep.forEach(p => { delete roomRoster[p.id]; });
 
     const assignedRoles = getRolesForPlayerCount(players.length);
@@ -1840,6 +1881,7 @@
   }
 
   function startRoleRevealPhase() {
+    closeStartQuestion();
     switchScreen("role-reveal-screen");
     localPhaseKey = phaseKey(gameState);
     lastDoctorSelfHealNight = null; // reset per game (rematch)
