@@ -17,6 +17,7 @@
       toast = document.createElement('div');
       toast.id = 'toast';
       toast.className = 'toast-notification';
+      toast.setAttribute('role', 'status');
       document.body.appendChild(toast);
     }
     toast.innerText = msg;

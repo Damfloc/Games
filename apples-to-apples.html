@@ -1,0 +1,1849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Apples to Apples - Online Card Game for 3-10 Players</title>
+<meta name="description" content="A party card game to play online with friends. Play the card that fits the word best, or funniest, and let the judge decide. Free, for 3 to 10 players on their own phones.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="manifest" href="site.webmanifest">
+<meta name="theme-color" content="#7dbb3c">
+
+<!-- Open Graph / Social Previews -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Apples to Apples - Join Room">
+<meta property="og:description" content="You’re invited to Apples to Apples. Play the card that fits the word best, or funniest.">
+<meta property="og:image" content="favicon.svg">
+
+<!-- Twitter Card -->
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Apples to Apples - Join Room">
+<meta name="twitter:description" content="A party card game for 3 to 10 friends, each on their own phone.">
+<meta name="twitter:image" content="favicon.svg">
+
+<!-- iOS Mobile Web App -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Apples to Apples">
+
+<!-- Paho MQTT for Serverless Real-Time WebSockets on GitHub Pages -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Corben:wght@700&family=Gabarito:wght@400..800&display=swap">
+<link rel="stylesheet" href="css/box.css">
+
+<!-- Shared Modular Libraries -->
+<script src="js/shared/ui.js"></script>
+<script src="js/shared/audio.js"></script>
+<script src="js/shared/network.js"></script>
+<script src="js/apples-data.js"></script>
+<style>
+  /* Apples to Apples: the apple-green box from the home page, opened. Every player is a basket, and each green card
+     they win drops a green apple in it. Red cards are square and plain; the green card has a stem and a leaf and
+     always lies above them. The card the judge picks is the only one with a bite in it. */
+  :root {
+    --lid: #7dbb3c;
+    --print: #14290a;
+    --print-soft: #24400f;
+    --card: #fffcf2;
+    --ink: #14290a;
+    --ink-soft: #4d5a3c;
+    --base: #c5281c;
+    --accent: #d9ef8f;
+    --on-accent: #14290a;
+    --lettering: Corben;
+    --green: #d9ef8f;
+    --red: #c5281c;
+    --red-dark: #8e1a11;
+  }
+  html, body { overflow-anchor: none; }
+  .wordmark, .room-code-val, .word { font-weight: 700; letter-spacing: -.02em; }
+  .title { font-size: clamp(2.5rem, 13.4vw, 4.6rem); line-height: 1.02; text-wrap: balance; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .leave { display: block; margin: 26px auto 0; }
+
+  /* ---------- Opening screen: two apples, one joke, and you know the game ---------- */
+  .hero { display: block; width: 100%; max-width: 440px; height: auto; margin: 14px auto -16px; overflow: visible; }
+  .hero text { font: 700 25px Corben, Georgia, serif; letter-spacing: -.4px; text-anchor: middle; }
+
+  /* ---------- Baskets: one row per player ---------- */
+  .baskets { list-style: none; }
+  .baskets li { display: flex; align-items: center; gap: 10px; min-height: 72px; padding: 4px 0; }
+  .basket { flex: none; display: block; width: 75px; height: 60px; overflow: visible; }
+  .baskets .who { flex: 1; min-width: 0; line-height: 1.25; }
+  .baskets b { display: block; overflow-wrap: anywhere; font-weight: 700; }
+  .baskets .note { color: var(--soft); }
+  .baskets .score { flex: none; min-width: 1em; font: 700 1.6rem/1 var(--lettering), Georgia, serif; text-align: right; font-variant-numeric: tabular-nums; }
+  .baskets .is-away .basket { opacity: .5; }
+  .baskets-head { margin: 30px 0 6px; }
+
+  /* ---------- Room ---------- */
+  .room-code-val { white-space: nowrap; font-size: clamp(1.4rem, 7.2vw, 3rem); line-height: 1.15; }
+  .room-code-display button { min-width: 7.2em; padding-inline: 12px; overflow-wrap: normal; }
+  #lobby-settings { margin: 26px 0 30px; }
+  #lobby-settings h2 { margin-bottom: 14px; }
+  #lobby-settings .hint { margin: -10px 0 18px; }
+  #lobby-settings .hint:last-child { margin-bottom: 0; min-height: 2.8em; }
+  #lobby-actions .hint { margin-top: 10px; min-height: 2.8em; text-align: center; }
+
+  /* ---------- Playing ---------- */
+  #g-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 54px; }
+  #g-banner p { min-width: 0; line-height: 1.25; }
+  #g-banner b { font-size: 1.1875rem; font-weight: 700; }
+  .timer { flex: none; min-width: 1.9em; padding: 4px 8px; border-radius: 6px; font: 700 2rem/1.15 var(--lettering), Georgia, serif; text-align: center; font-variant-numeric: tabular-nums; }
+  .timer:empty { visibility: hidden; }
+  .timer.urgent { color: #fff; background: var(--red); }
+
+  /* The green card: stem, leaf, one big word. It stays in sight while the cards below scroll */
+  .green-wrap { position: sticky; top: calc(56px + env(safe-area-inset-top)); z-index: 100; margin: 0 -16px; padding: 24px 16px 10px; background: var(--lid); }
+  .green { position: relative; padding: 14px 16px 12px; text-align: center; color: var(--ink); background: var(--green); border-radius: 26px 26px 30px 30px; }
+  .green svg { position: absolute; left: 50%; top: -23px; width: 58px; height: 34px; margin-left: -12px; }
+  .green .word { font: 700 2.7rem/1.15 var(--lettering), Georgia, serif; font-size: min(2.7rem, 11vw, (min(100vw, 592px) - 60px) / var(--n) / .8); padding-bottom: .14em; letter-spacing: -.03em; overflow-wrap: normal; }
+  .green { display: flex; flex-direction: column; justify-content: center; min-height: 96px; }
+  .green .means { min-height: 1.4em; line-height: 1.25; color: #3d5220; text-wrap: balance; }
+  #g-msg { display: flex; align-items: center; min-height: 3em; padding-bottom: 8px; line-height: 1.25; font-weight: 600; text-wrap: pretty; }
+
+  /* Red cards: the hand, and the table. All of them look the same to everyone */
+  .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; list-style: none; }
+  .red { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 80px; padding: 8px 9px; border: 0; border-radius: 6px; font-size: 1.1875rem; font-weight: 700; line-height: 1.14; text-align: center; text-wrap: balance; color: #fff; background: var(--red); box-shadow: 0 4px 0 var(--red-dark); }
+  button.red { transition: transform .12s; }
+  .red.sel { color: var(--ink); background: #fff; box-shadow: inset 0 0 0 4px var(--red), 0 8px 0 var(--red-dark); transform: translateY(-4px); }
+  .red .in { position: absolute; right: 6px; bottom: 5px; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  .red:focus-visible, .swap:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+  .swap { width: 100%; min-height: 80px; padding: 8px; border: 2px dashed var(--ink); border-radius: 6px; background: none; font-weight: 600; line-height: 1.2; }
+  .swap.armed { background: var(--green); border-style: solid; }
+  .swap:disabled { border-color: transparent; color: var(--soft); cursor: default; }
+  .back { min-height: 80px; border-radius: 6px; border: 2px dashed var(--ink); display: flex; align-items: center; justify-content: center; }
+  .back.down { border: 0; background: var(--red); box-shadow: 0 4px 0 var(--red-dark); }
+  .back svg { width: 44px; height: 44px; }
+  .back:not(.down) svg { display: none; }
+
+  .bar { position: sticky; bottom: 0; z-index: 90; margin: 8px -16px 0; padding: 10px 16px max(12px, env(safe-area-inset-bottom)); background: var(--lid); }
+  .bar:empty { display: none; }
+  .bar .btn-primary { min-height: 56px; }
+  /* Nothing to confirm yet: looks disabled but keeps the keyboard's place */
+  .bar .btn-primary[aria-disabled="true"] { font-weight: 600; color: var(--on-page); background: transparent; border-color: var(--on-page); border-style: dashed; cursor: default; transform: none; }
+  #g-host { min-height: 44px; text-align: center; }
+  #g-host:empty { display: none; }
+  #g-host .btn-primary { margin-top: 20px; }
+
+  /* ---------- The judge has picked ---------- */
+  .winner-card { position: relative; overflow: hidden; display: flex; align-items: center; min-height: 128px; padding: 18px 92px 18px 20px; border-radius: 6px 0 6px 6px; font-size: clamp(1.6rem, 7.6vw, 2.2rem); font-weight: 800; line-height: 1.08; color: #fff; background: var(--red); text-wrap: balance; }
+  .winner-card svg { position: absolute; right: 0; top: 0; width: 96px; height: 116px; }
+  .prize { display: flex; align-items: center; gap: 16px; min-height: 124px; margin-top: 14px; }
+  .prize .basket { width: 130px; height: 104px; }
+  .prize h2 { font-size: 1.5rem; }
+  .prize p { margin-top: 2px; color: var(--soft); }
+  .rest { margin-top: 14px; line-height: 1.35; }
+  .new-apple { animation: drop .7s cubic-bezier(.4, 0, .7, 1) .35s backwards; }
+  @keyframes drop { from { transform: translateY(-46px); } 70% { transform: none; } 84% { transform: translateY(-5px); } }
+  .winner-card.now svg { animation: bite .18s steps(2, end) .1s backwards; }
+  @keyframes bite { from { transform: translate(100%, -40%); } }
+
+  /* ---------- The end ---------- */
+  .champ { display: flex; justify-content: center; gap: 12px; padding-top: 22px; }
+  .champ .basket { width: min(240px, 70vw); height: auto; }
+  .champ.many .basket { width: min(150px, 42vw); }
+  #r-banner { text-align: center; }
+  #r-banner h1 { margin-top: 10px; font: 700 clamp(2rem, 10vw, 3.4rem)/1.1 var(--lettering), Georgia, serif; font-size: clamp(.9rem, min(10vw, (100vw - 32px) / var(--letters)), 3.4rem); }
+  #r-banner .subtitle { margin-inline: auto; }
+  #r-board li { align-items: flex-start; padding: 8px 0; }
+  #r-board .who { padding-top: 8px; }
+  #r-board .score { padding-top: 12px; }
+  #r-actions { display: grid; gap: 12px; margin-top: 30px; }
+
+  @media (min-width: 560px) {
+    .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .red, .swap, .back { min-height: 112px; }
+  }
+  @media (max-width: 420px) { body:not(:has(.opening.active)) .nav-controls { gap: 10px; } .nav-brand { font-size: 1rem; } }
+  @media (max-width: 400px) { body:not(:has(.opening.active)) .nav-brand { display: none; } }
+  @media (max-width: 359px) {
+    .red { font-size: 1.0625rem; padding-inline: 6px; }
+    .room-code-display { gap: 10px; }
+    .room-code-display button { min-width: 6.3em; padding-inline: 8px; font-size: 1rem; }
+    .basket { width: 70px; height: 56px; }
+    .baskets li { gap: 10px; }
+    .baskets b { font-size: 1rem; }
+    .prize .basket { width: 110px; height: 88px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+<nav class="top-navbar">
+  <a href="index.html" class="wordmark nav-brand" aria-label="Apples to Apples, back to all games">Apples to Apples</a>
+  <div class="nav-controls">
+    <button type="button" class="nav-room nav-btn" onclick="shareLink({})" aria-label="Copy invite link">
+      <span class="network-status-dot disconnected" id="hud-status-dot"></span>
+      <span id="hud-room-code-text" translate="no">No room yet</span>
+    </button>
+    <button type="button" class="nav-btn sound-btn" onclick="toggleMute()" id="sound-btn" aria-label="Sound" aria-pressed="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 19V5L7.500 9.500z"/><path class="on" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="off" d="m16 9.500 5 5m0-5-5 5"/></svg>
+    </button>
+    <a href="index.html" class="nav-btn">All games</a>
+  </div>
+</nav>
+
+<main>
+
+<!-- SCREEN 1: OPENING -->
+<div id="landing-screen" class="screen opening active">
+  <h1 class="wordmark title">Apples to Apples</h1>
+  <p class="subtitle">A green card shows a word. Everyone plays the red card that fits it best, or funniest, and one player judges. For 3 to 10 players.</p>
+
+  <svg class="hero" viewBox="0 0 343 196" aria-hidden="true">
+    <path d="M94 62C88 30 98 16 116 4" fill="none" stroke="#14290a" stroke-width="10" stroke-linecap="round"/>
+    <path d="M94 58C74 38 4 38 4 104c0 54 34 90 58 90 12 0 18-6 32-6s20 6 32 6c24 0 58-36 58-90 0-66-70-66-90-46z" fill="#c5281c"/>
+    <path d="M24 98c0-18 8-28 24-32" fill="none" stroke="#f08a7c" stroke-width="9" stroke-linecap="round"/>
+    <text x="94" y="118" fill="#fff">Fuzzy</text><text x="94" y="148" fill="#fff">slippers</text>
+    <path d="M262 82c-3-22 3-34 14-46" fill="none" stroke="#14290a" stroke-width="9" stroke-linecap="round"/>
+    <path d="M274 62c5-26 26-34 54-30-2 28-26 40-54 30z" fill="#14290a"/>
+    <path d="M262 82c-17-15-74-15-74 38 0 44 27 74 47 74 10 0 15-5 27-5s17 5 27 5c20 0 47-30 47-74 0-53-57-53-74-38z" fill="#d9ef8f"/>
+    <text x="262" y="144" fill="#14290a">Heroic</text>
+  </svg>
+
+  <div class="panel entry-form" id="entry-form">
+    <div>
+      <label class="input-label" for="player-name-input">Your name</label>
+      <input type="text" class="text-input" id="player-name-input" name="player-name" maxlength="16" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false">
+    </div>
+    <button type="button" class="btn-primary create" id="create-btn" onclick="createRoom()">Make a room</button>
+    <div class="or" id="or-text">or join your friends</div>
+    <div class="join">
+      <div>
+        <label class="input-label" for="room-code-input">Room code</label>
+        <input type="text" class="text-input code-input" id="room-code-input" name="room-code" maxlength="12" placeholder="APL-…" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+      </div>
+      <button type="button" class="btn-secondary" id="join-btn" onclick="joinEnteredRoom()">Join</button>
+    </div>
+  </div>
+</div>
+
+<!-- SCREEN 2: ROOM -->
+<div id="lobby-screen" class="screen">
+  <div class="room-code-display">
+    <div>
+      <p>Room code</p>
+      <div class="room-code-val" id="lobby-room-code-display" translate="no">----</div>
+    </div>
+    <button type="button" class="btn-secondary" onclick="shareLink(event)">Copy invite link</button>
+  </div>
+  <div class="row">
+    <h2>Who’s in</h2>
+    <span id="lobby-count-title"></span>
+  </div>
+  <ul class="baskets" id="lobby-roster"></ul>
+  <div class="panel" id="lobby-settings"></div>
+  <div id="lobby-actions"></div>
+  <button type="button" class="btn-text leave" onclick="leaveRoom()">Leave room</button>
+</div>
+
+<!-- SCREEN 3: GAME -->
+<div id="game-screen" class="screen">
+  <div id="g-banner"></div>
+  <section aria-label="This round">
+    <div class="green-wrap" id="g-green"></div>
+    <p id="g-msg" aria-live="polite"></p>
+    <div id="g-main"></div>
+    <div class="bar" id="g-bar"></div>
+  </section>
+  <div id="g-host"></div>
+  <div class="row baskets-head">
+    <h2>Baskets</h2>
+    <span id="g-count"></span>
+  </div>
+  <ul class="baskets" id="g-players"></ul>
+  <button type="button" class="btn-text leave" onclick="leaveRoom()">Leave room</button>
+</div>
+
+<!-- SCREEN 4: RESULTS -->
+<div id="results-screen" class="screen">
+  <div id="r-banner" aria-live="polite"></div>
+  <div class="row baskets-head">
+    <h2>What their cards say</h2>
+  </div>
+  <ol class="baskets" id="r-board"></ol>
+  <div id="r-actions"></div>
+  <button type="button" class="btn-text leave" onclick="leaveRoom()">Leave room</button>
+</div>
+
+</main>
+
+<script>
+  /* ==========================================================================
+     1. CONSTANTS & HELPERS
+     ========================================================================== */
+  window.CONFETTI_COLORS = ["#d9ef8f", "#c5281c", "#fffcf2", "#14290a", "#f08a7c"];
+  const HEARTBEAT_MS = 5000;
+  const STALE_MS = 17000;        // presence timeout: a silent player is dropped from the roster
+  const DROPPED_MS = 8000;       // same, once their connection is known to have dropped
+  const LOBBY_KEEP_MS = 5 * 60 * 1000;   // in the lobby a locked phone keeps its place this long
+  const LOBBY_HOST_MS = 30000;   // ... but a silent host hands over sooner, so the others can start
+  const MIN_PLAYERS = 3;
+  const MAX_PLAYERS = 10;
+  const HAND_SIZE = 7;
+  const GOAL_CHOICES = [3, 5, 7];
+  const TIME_CHOICES = [45, 90, 0];      // seconds to play or to judge; 0 is "no limit"
+  const RELAXED_MS = 5 * 60 * 1000;      // "no limit" still goes on by itself after this, so a forgotten phone can't freeze the game
+  const VOTE_MS = 30000;
+  const RESULT_MS = 12000;               // how long the picked card stays before the next round
+  const ALLIN_GRACE_MS = 2500;           // everyone is in: a moment to change your mind
+  const JUDGE_AWAY_MS = 8000;            // long enough for the judge to reload the page
+  const HAND_WAIT_MS = 4000;             // how long a new host waits for a player to say what they hold
+  const KEEP_HAND_MS = 60000;            // cards of someone who left go back in the deck after this
+  const PAUSE_GRACE_MS = 120000;
+
+  function escapeHTML(str) {
+    if (str === null || str === undefined) return "";
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+
+  function toggleMute() {
+    const muted = toggleAudioMuted();
+    const btn = document.getElementById("sound-btn");
+    btn.classList.toggle("muted", muted);
+    btn.setAttribute("aria-pressed", String(!muted));
+  }
+
+  function makeRandomId(prefix) {
+    return prefix + Math.random().toString(36).substring(2, 9) + Date.now().toString(36).substring(4);
+  }
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  /* ==========================================================================
+     2. IDENTITY, ROOM & GAME STATE
+     ========================================================================== */
+  let client = null;
+  let currentRoom = null;
+  let isConnected = false;
+  let isConnecting = false;
+  let connectionGen = 0;
+  let reconnectTimer = null;
+  let subscribedTopic = null;
+  let connectingRoom = null;
+  let joined = false;
+
+  // Per-tab identity (sessionStorage survives reloads of this tab but is not shared between tabs)
+  let clientId;
+  try {
+    clientId = sessionStorage.getItem("apples_tab_client_id");
+    if (!clientId) {
+      clientId = makeRandomId("client_");
+      sessionStorage.setItem("apples_tab_client_id", clientId);
+    }
+  } catch (e) {
+    clientId = makeRandomId("client_");
+  }
+  let playerName = "";
+  try { playerName = localStorage.getItem("apples_player_name") || ""; } catch (e) {}
+
+  // Roster: { [clientId]: { id, name } }
+  let roomRoster = {};
+  const lastSeen = {};
+  let hostId = null;
+  let hasSynced = false;
+  let syncWaitTimer = null;
+  let syncTries = 0;
+  let syncWaitMs = 4000;       // how long to listen for an existing host before taking over
+  let lastSyncAsk = 0;
+  function isHost() { return hostId === clientId; }
+
+  // Everything in here is sent to every phone. Cards are numbers: places in APPLES_RED and APPLES_GREEN
+  function freshState() {
+    return {
+      room: "", gameId: null,
+      status: "lobby",       // 'lobby' | 'play' | 'judge' | 'vote' | 'result' | 'over'
+      goalPick: 0,           // green cards needed to win, chosen by the host; 0: by the number of players
+      goal: 5,
+      secs: 45,              // time to play and to judge; 0: no limit
+      players: {},           // { id: { id, name, won: [green cards], swapped } }
+      order: [],             // ids of the people playing this game; the judge goes round in this order
+      judge: null,
+      round: 0,
+      green: -1,
+      qKey: "",              // changes every round
+      phaseEnds: 0,          // host-clock timestamp
+      relaxed: false,        // no time limit in this phase
+      hostNow: 0,
+      played: {},            // { id: true } who has played (never which card)
+      voted: {},             // { id: true } who has voted (never for what)
+      table: [],             // the played cards, shuffled, once everyone has played. NO names
+      result: null,          // { card, winner, how: 'judge' | 'votes' | 'tie' | 'luck' }
+      why: "",               // why there is a vote: 'away' | 'late'
+      nextAt: 0,
+      disc: [],              // red cards thrown away after earlier rounds
+      usedG: [],             // green cards already shown
+      notice: "",
+      paused: false,         // true while too few players are present
+      winners: []
+    };
+  }
+  let gameState = freshState();
+  let clockOff = 0;            // host clock minus our clock
+  function loc(ts) { return ts ? ts - clockOff : 0; }   // host timestamp -> this device's clock
+
+  // Host-only secrets, never sent out: { gameId, deck, hands: {id: [cards]}, plays: {id: card}, votes: {id: card}, auto, asked, goneAt }
+  let priv = null;
+
+  // My own cards, as the host last sent them. Kept through a reload, so a new host can be told what I hold
+  const NO_HAND = { gameId: null, key: "", cards: [], played: null, auto: false };
+  let mine = NO_HAND;
+  try { mine = JSON.parse(sessionStorage.getItem("apples_hand") || "null") || NO_HAND; } catch (e) {}
+
+  // Local (per-device) round state
+  let sel = -1;                // the card that is lifted, not yet played
+  let pending = -1;            // sent to the host, not yet confirmed
+  let lastSend = 0;
+  let lastHandAsk = 0;
+  let armed = "";              // a button that needs a second tap
+  let armedTimer = null;
+  let localKey = "";
+  let lastStatus = "";
+  let confettiFor = null;
+  let lastTickSec = -1;
+
+  /* ==========================================================================
+     3. NETWORKING (MQTT room, presence, host authority)
+     ========================================================================== */
+  function roomTopic() { return `damfloc/apples/${currentRoom}`; }
+
+  function teardownClient() {
+    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+    const old = client;
+    client = null;
+    isConnected = false;
+    if (!old) return;
+    old.onConnectionLost = function() {};
+    old.onMessageArrived = function() {};
+    try {
+      if (old.isConnected()) {
+        if (subscribedTopic) { try { old.unsubscribe(subscribedTopic); } catch (e) {} }
+        old.disconnect();
+      }
+    } catch (e) {}
+    subscribedTopic = null;
+  }
+
+  function scheduleReconnect(delay) {
+    if (reconnectTimer) clearTimeout(reconnectTimer);
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      if (currentRoom && joined && !isConnected && !isConnecting) connectToRoom(currentRoom);
+    }, delay);
+  }
+
+  function setStatusDot(ok) {
+    const d = document.getElementById("hud-status-dot");
+    if (d) d.className = "network-status-dot" + (ok ? "" : " disconnected");
+  }
+
+  function connectToRoom(roomCode) {
+    initAudio();
+    const newRoom = roomCode.toUpperCase().trim();
+    if (isConnecting && connectingRoom === newRoom) return;
+    if (client && isConnected && client.isConnected() && subscribedTopic === `damfloc/apples/${newRoom}`) return;
+
+    if (liveRoom === newRoom) lostTouch();   // reconnecting
+    teardownClient();
+    currentRoom = newRoom;
+    gameState.room = currentRoom;
+    document.getElementById("hud-room-code-text").innerText = currentRoom;
+    document.getElementById("lobby-room-code-display").innerText = currentRoom;
+    setStatusDot(false);
+
+    try {
+      if (typeof Paho !== "undefined" && Paho.MQTT) {
+        const gen = ++connectionGen;
+        isConnecting = true;
+        connectingRoom = currentRoom;
+        // Unique MQTT connection id per attempt so a stale session never kicks us off
+        const c = new Paho.MQTT.Client("broker.hivemq.com", 8884, "/mqtt", clientId + "_" + Math.random().toString(36).substring(2, 8));
+        client = c;
+        c.onConnectionLost = (resp) => { if (gen === connectionGen) onConnectionLost(resp); };
+        c.onMessageArrived = (msg) => { if (gen === connectionGen) onMessageArrived(msg); };
+
+        const will = new Paho.MQTT.Message(JSON.stringify({
+          type: "PLAYER_LEAVE", room: currentRoom, senderId: clientId, playerId: clientId, away: true,
+          msgId: `${clientId}_will_${Date.now()}`
+        }));
+        will.destinationName = roomTopic();
+        will.qos = 0;
+
+        c.connect({
+          useSSL: true,
+          timeout: 15,
+          keepAliveInterval: 30,
+          cleanSession: true,
+          willMessage: will,
+          onSuccess: () => {
+            if (gen !== connectionGen) return;
+            isConnecting = false;
+            onConnectSuccess();
+          },
+          onFailure: (err) => {
+            if (gen !== connectionGen) return;
+            isConnecting = false;
+            onConnectFailure(err);
+          }
+        });
+      } else {
+        console.warn("Paho MQTT library not ready yet.");
+        scheduleReconnect(1500);
+      }
+    } catch (e) {
+      isConnecting = false;
+      console.warn("MQTT connection error:", e);
+    }
+  }
+
+  function myRosterEntry() {
+    if (!roomRoster[clientId]) {
+      roomRoster[clientId] = { id: clientId, name: playerName };
+    }
+    roomRoster[clientId].name = playerName;
+    return roomRoster[clientId];
+  }
+
+  function onConnectSuccess() {
+    isConnected = true;
+    setStatusDot(true);
+    subscribedTopic = roomTopic();
+    client.subscribe(subscribedTopic, { qos: 1 });
+    liveRoom = currentRoom;
+
+    const me = myRosterEntry();
+    lastSeen[clientId] = Date.now();
+
+    publishMessage({ type: "PLAYER_JOIN", player: me });
+    publishMessage({ type: "REQUEST_SYNC" });
+
+    // If no host answers for a while and nobody else is around, we are alone in the room: become host.
+    if (!hasSynced && wasHost) {
+      waitForOtherHost();
+    } else if (!hasSynced && !isHost()) {
+      if (syncWaitTimer) clearTimeout(syncWaitTimer);
+      syncWaitTimer = setTimeout(syncTimeout, syncWaitMs);
+    } else if (isHost()) {
+      broadcastState(null);
+    }
+    renderAll();
+  }
+
+  function syncTimeout() {
+    syncWaitTimer = null;
+    if (hasSynced || !joined) return;
+    if (madeThisRoom()) {
+      // We made this room and nobody hosts it yet: it is ours, also when friends were quick to join
+      hostId = clientId; hasSynced = true;
+      broadcastState(null);
+      renderAll();
+      return;
+    }
+    const now = Date.now();
+    const others = Object.keys(roomRoster).filter(id => id !== clientId && now - (lastSeen[id] || 0) < STALE_MS);
+    if (others.length && syncTries < 4) {
+      // Other players are present (e.g. the host is reloading or about to answer): keep asking, never self-elect
+      syncTries++;
+      publishMessage({ type: "REQUEST_SYNC" });
+      syncWaitTimer = setTimeout(syncTimeout, 3000);
+      return;
+    }
+    if (others.length) { hostId = null; hasSynced = true; electHostIfNeeded(); }   // nobody hosts: deterministic election
+    else { hostId = clientId; hasSynced = true; }
+    if (isHost()) broadcastState(null);
+    renderAll();
+  }
+
+  function onConnectFailure() {
+    isConnected = false;
+    setStatusDot(false);
+    scheduleReconnect(2000);
+  }
+
+  function onConnectionLost() {
+    isConnected = false;
+    subscribedTopic = null;
+    setStatusDot(false);
+    scheduleReconnect(1200);
+  }
+
+  function checkAndRestoreConnection() {
+    checkSlept();
+    if (!currentRoom || !joined || isConnecting) return;
+    if (!isConnected || !client || (typeof client.isConnected === "function" && !client.isConnected())) {
+      connectToRoom(currentRoom);
+    } else {
+      publishMessage({ type: "PLAYER_JOIN", player: myRosterEntry() });
+      publishMessage({ type: "REQUEST_SYNC" });
+    }
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") checkAndRestoreConnection();
+  });
+  window.addEventListener("focus", checkAndRestoreConnection);
+  window.addEventListener("pageshow", checkAndRestoreConnection);
+  window.addEventListener("pagehide", (e) => {
+    // A reload keeps the room in sessionStorage, so we rejoin as the same player.
+    if (isConnected && joined) publishMessage({ type: "PLAYER_LEAVE", playerId: clientId, away: !!(e && e.persisted) });
+  });
+
+  // Heartbeat + stale-player pruning
+  setInterval(() => {
+    checkSlept();
+    if (!currentRoom || !isConnected || !joined) return;
+    lastSeen[clientId] = Date.now();
+    publishMessage({ type: "HEARTBEAT", player: myRosterEntry(), hostId: isHost() ? clientId : undefined });
+    pruneStalePlayers();
+  }, HEARTBEAT_MS);
+
+  /* ---- Locked phones ----
+     A phone that locks goes silent and loses its connection. In the lobby it keeps its place (shown as
+     away); in a game it counts as gone until it is back. The phone itself, on waking, must not believe
+     that everybody else left, nor that it is still host. */
+  const dropped = {};          // id -> true: their connection broke and we have not heard from them since
+  let liveRoom = null;         // the room we have been connected to at least once
+  let wasHost = false;         // we hosted before losing touch
+  let quietKey = "";
+  let madeRoom = null;         // the room this device created: in the lobby its host place is kept for it
+  function madeThisRoom() { return !!currentRoom && madeRoom === currentRoom; }
+
+  function silence(id) { return id === clientId ? 0 : Date.now() - (lastSeen[id] || 0); }
+  function isQuiet(id) { return silence(id) > (dropped[id] ? DROPPED_MS : STALE_MS); }
+  function hostMissing() {
+    if (!hostId || !roomRoster[hostId]) return true;
+    return gameState.status === "lobby" && silence(hostId) > LOBBY_HOST_MS;
+  }
+
+  // We were asleep or offline: give everyone a fresh start, and check whether somebody took over hosting
+  function lostTouch() {
+    const now = Date.now();
+    Object.keys(roomRoster).forEach(id => { lastSeen[id] = now; delete dropped[id]; });
+    quietKey = "?";
+    if (!isHost() || !currentRoom || !joined) return;
+    wasHost = true;
+    hostId = null;
+    hasSynced = false;
+    waitForOtherHost();
+    publishMessage({ type: "REQUEST_SYNC" });
+  }
+  const checkSlept = watchSleep(lostTouch);
+
+  function waitForOtherHost() {
+    if (syncWaitTimer) clearTimeout(syncWaitTimer);
+    syncWaitTimer = setTimeout(takeHostBack, 3000);
+  }
+  function takeHostBack() {
+    syncWaitTimer = null;
+    if (hasSynced || !wasHost || !joined) return;
+    if (!isConnected) return;   // reconnecting starts the wait again
+    wasHost = false;
+    if (hostId && hostId !== clientId && roomRoster[hostId]) return;
+    hostId = clientId;
+    hasSynced = true;
+    broadcastState(null);
+    renderAll();
+  }
+
+  function removePlayer(id) {
+    if (!id || id === clientId || !roomRoster[id]) return false;
+    delete roomRoster[id];
+    delete lastSeen[id];
+    return true;
+  }
+
+  function pruneStalePlayers() {
+    const now = Date.now();
+    let changed = false;
+    const lobby = gameState.status === "lobby";
+    Object.keys(roomRoster).forEach(id => {
+      if (id === clientId) return;
+      if (!lastSeen[id]) lastSeen[id] = now;
+      if (lobby ? silence(id) > LOBBY_KEEP_MS : isQuiet(id)) changed = removePlayer(id) || changed;
+    });
+    const key = Object.keys(roomRoster).filter(isQuiet).join();
+    if (key !== quietKey) { quietKey = key; changed = true; }   // refresh the "away" tags
+    if (changed || (hasSynced && hostMissing())) onRosterChanged();
+  }
+
+  // If we become host, our copy of the host-clock timestamps must be re-expressed on our own clock
+  function rebaseTimes() {
+    const st = gameState;
+    st.phaseEnds = loc(st.phaseEnds);
+    st.nextAt = loc(st.nextAt);
+    clockOff = 0;
+    priv = null; pausedAt = 0; holdAt = 0; allInAt = 0; judgeGoneAt = 0;   // whatever we knew as an earlier host is out of date
+  }
+
+  function electHostIfNeeded() {
+    if (!hostMissing()) return;
+    if (!hasSynced) return;
+    const ids = Object.keys(roomRoster).filter(id => !isQuiet(id)).sort();
+    hostId = ids[0] || clientId;
+    if (isHost()) {
+      rebaseTimes();
+      broadcastState(null);
+    }
+  }
+
+  function onRosterChanged() {
+    electHostIfNeeded();
+    if (isHost()) broadcastState(null);
+    renderAll();
+  }
+
+  const seenMessageIds = new Set();
+
+  /* Missed-update safety net: the host numbers every STATE and repeats the latest number in its
+     heartbeat, so a phone that missed one notices within seconds and asks for a fresh copy. */
+  let sentRev = 0;
+  const hostRev = { id: null, rev: 0 };
+  function noteHostRev(data) {
+    if (typeof data.rev === "number") { hostRev.id = data.senderId; hostRev.rev = data.rev; }
+  }
+  function checkHostRev(data) {
+    if (isHost() || !data.rev || data.senderId !== hostId) return;
+    if (hostRev.id !== data.senderId || hostRev.rev !== data.rev) publishMessage({ type: "REQUEST_SYNC" });
+  }
+
+  let roomKnown = null;   // the room we already have real state for
+  function publishMessage(payload) {
+    if (hasSynced) roomKnown = currentRoom;
+    if (payload.type === "REQUEST_SYNC" && roomKnown !== currentRoom) payload.fresh = true;
+    if (payload.type === "STATE") { payload.rev = ++sentRev; payload.maker = madeThisRoom(); }
+    else if (payload.type === "HEARTBEAT" && isHost()) payload.rev = sentRev;
+    if (!client || !isConnected) return;
+    try {
+      payload.senderId = clientId;
+      payload.room = currentRoom;
+      payload.msgId = `${clientId}_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+      const message = new Paho.MQTT.Message(JSON.stringify(payload));
+      message.destinationName = roomTopic();
+      message.qos = 1;
+      client.send(message);
+    } catch (e) {}
+  }
+
+  function onMessageArrived(message) {
+    checkSlept();
+    try {
+      handleNetworkMessage(JSON.parse(message.payloadString));
+    } catch (e) {}
+  }
+
+  // Host: broadcast the authoritative roster + game state (no secrets in here)
+  // Changes within STATE_MIN_MS are coalesced; the lists of used cards only go out now and then (they are for the next host)
+  const STATE_MIN_MS = 250;
+  let stateTimer = null, lastStateAt = 0, stateSeq = 0;
+  function broadcastState(action, full) {
+    if (!isHost()) return;
+    const wait = STATE_MIN_MS - (Date.now() - lastStateAt);
+    if (full || wait <= 0) { sendStateNow(action, full); return; }
+    if (!stateTimer) stateTimer = setTimeout(() => { stateTimer = null; sendStateNow(null, false); }, wait);
+  }
+  function sendStateNow(action, full) {
+    if (stateTimer) { clearTimeout(stateTimer); stateTimer = null; }
+    if (!isHost()) return;
+    lastStateAt = Date.now();
+    gameState.hostNow = lastStateAt;
+    clockOff = 0;
+    stateSeq++;
+    const st = Object.assign({}, gameState);
+    if (!(full || stateSeq % 8 === 0)) { delete st.usedG; delete st.disc; }
+    publishMessage({
+      type: "STATE",
+      hostId: clientId,
+      roster: roomRoster,
+      state: st,
+      action: action || null
+    });
+  }
+
+  // Host-side: push local changes to everyone and refresh our own UI
+  function commit(action) {
+    broadcastState(action);
+    if (gameState.qKey !== localKey) { localKey = gameState.qKey; resetLocalRound(); }
+    onStatusChanged();
+    renderAll();
+  }
+
+  // Send an action to the host (or process it directly if we are the host)
+  function sendAction(action) {
+    if (isHost()) {
+      hostHandleAction(clientId, action);
+    } else {
+      publishMessage({ type: "ACTION", action });
+    }
+  }
+
+  /* ==========================================================================
+     4. HOST AUTHORITY: DEALING, PLAYING, JUDGING
+     Only the host changes gameState. Hands, the deck, who played which card and who voted for what live in `priv`,
+     which is never sent out. A phone that takes over as host has no `priv`: it builds the deck from what is public
+     and asks every player for their own hand and played card (ASK_HAND / MY_HAND), and the round goes on.
+     ========================================================================== */
+  let allInAt = 0;          // when everybody had played / voted (the phase ends shortly after, unless someone changes)
+  let pausedAt = 0;         // when the game ran short of players
+  let holdAt = 0;           // when we started waiting for a player's hand
+  let judgeGoneAt = 0;
+  let voteWhy = "";
+
+  const inGame = () => ["play", "judge", "vote", "result"].includes(gameState.status);
+  const has = (obj, id) => Object.prototype.hasOwnProperty.call(obj, id);
+  function presentIds() {
+    return gameState.order.filter(id => !!roomRoster[id]);
+  }
+  function autoGoal(n) { return n <= 5 ? 5 : 3; }
+
+  // The host first, then everyone else in join order; only the first MAX_PLAYERS take part
+  function orderedRosterIds() {
+    const ids = Object.keys(roomRoster);
+    return ids.filter(id => id === hostId).concat(ids.filter(id => id !== hostId));
+  }
+
+  /* ---------- Cards ---------- */
+  function makePriv() {
+    const st = gameState;
+    const out = new Set(st.disc.concat(st.table));
+    priv = { gameId: st.gameId, deck: shuffle(APPLES_RED.map((t, i) => i).filter(i => !out.has(i))), hands: {}, plays: {}, votes: {}, auto: {}, asked: {}, goneAt: {} };
+  }
+  function draw() {
+    if (!priv.deck.length) { priv.deck = shuffle(gameState.disc); gameState.disc = []; }
+    return priv.deck.length ? priv.deck.pop() : -1;
+  }
+  function fillHand(id) {
+    const hand = priv.hands[id] || (priv.hands[id] = []);
+    while (hand.length < HAND_SIZE) {
+      const c = draw();
+      if (c < 0) break;
+      hand.push(c);
+    }
+  }
+  function putBack(cards) { priv.deck = shuffle(priv.deck.concat(cards)); }
+
+  // Each hand goes out in a message for its owner only; other phones ignore it
+  function sendHand(id) {
+    if (!priv || !priv.hands[id]) return;
+    const msg = { type: "HAND", to: id, gameId: gameState.gameId, key: gameState.qKey, cards: priv.hands[id].slice(), played: has(priv.plays, id) ? priv.plays[id] : null, auto: !!priv.auto[id] };
+    if (id === clientId) setHand(msg);
+    else if (roomRoster[id]) publishMessage(msg);
+  }
+
+  // A player tells a new host what they hold. A card only counts if nobody else has it and it was not thrown away
+  function claimHand(id, d) {
+    const st = gameState;
+    if (!priv || !inGame() || !st.players[id]) return;
+    if (priv.hands[id]) { sendHand(id); return; }
+    const mine = [];
+    if (d && d.gameId === st.gameId && Array.isArray(d.cards)) {
+      d.cards.slice(0, HAND_SIZE).forEach(c => {
+        const i = priv.deck.indexOf(c);
+        if (i >= 0) { priv.deck.splice(i, 1); mine.push(c); }
+      });
+      if (d.key === st.qKey && Number.isInteger(d.played)) {
+        if (st.status === "play" && id !== st.judge && mine.includes(d.played)) { priv.plays[id] = d.played; st.played[id] = true; }
+        else if (st.status !== "play" && st.table.includes(d.played) && ownerOf(d.played, true) === null) priv.plays[id] = d.played;
+      }
+    }
+    priv.hands[id] = mine;
+    if (st.status === "play") fillHand(id);
+    sendHand(id);
+  }
+
+  // Who played this card? After a change of host one card can be left without a name: it belongs to the one player who did not answer
+  function ownerOf(card, sureOnly) {
+    const st = gameState;
+    const sure = Object.keys(priv.plays).find(id => priv.plays[id] === card);
+    if (sure) return sure;
+    if (sureOnly) return null;
+    const known = Object.keys(priv.plays).map(id => priv.plays[id]);
+    const cards = st.table.filter(c => !known.includes(c));
+    const ids = Object.keys(st.played).filter(id => !has(priv.plays, id) && st.players[id]);
+    return cards.length === 1 && cards[0] === card && ids.length === 1 ? ids[0] : null;
+  }
+
+  /* ---------- Rounds ---------- */
+  function startGame() {
+    const st = gameState;
+    st.gameId = makeRandomId("g_");
+    st.players = {};
+    st.order = [];
+    st.round = 0;
+    st.judge = null;
+    st.winners = [];
+    st.table = [];
+    st.disc = [];
+    makePriv();
+    const ids = orderedRosterIds().slice(0, MAX_PLAYERS);
+    ids.forEach(addPlayer);
+    st.goal = st.goalPick || autoGoal(ids.length);
+    beginRound();
+  }
+  function addPlayer(id) {
+    gameState.players[id] = { id, name: roomRoster[id].name, won: [], swapped: false };
+    gameState.order.push(id);
+    priv.hands[id] = [];
+  }
+  function releaseHand(id) {
+    if (!priv.hands[id]) return;
+    putBack(priv.hands[id]);
+    delete priv.hands[id];
+    delete priv.asked[id];
+  }
+  // People who came in during the last round. A full table makes room by dropping someone who left without an apple
+  function letNewcomersIn() {
+    const st = gameState;
+    orderedRosterIds().filter(id => !st.players[id]).forEach(id => {
+      if (st.order.length >= MAX_PLAYERS) {
+        const gone = st.order.find(x => !roomRoster[x] && !st.players[x].won.length);
+        if (!gone) return;
+        releaseHand(gone);
+        st.order.splice(st.order.indexOf(gone), 1);
+        delete st.players[gone];
+      }
+      addPlayer(id);
+    });
+  }
+  function nextJudge() {
+    const st = gameState;
+    const present = presentIds();
+    if (!present.length) return st.order[0];
+    if (!st.judge) return present[Math.floor(Math.random() * present.length)];
+    const from = st.order.indexOf(st.judge);
+    for (let i = 1; i <= st.order.length; i++) {
+      const id = st.order[(from + i) % st.order.length];
+      if (roomRoster[id]) return id;
+    }
+    return present[0];
+  }
+
+  function beginRound() {
+    const st = gameState;
+    st.judge = nextJudge();
+    letNewcomersIn();
+    st.disc = st.disc.concat(st.table);
+    st.table = [];
+    st.round++;
+    let pool = APPLES_GREEN.map((g, i) => i).filter(i => !st.usedG.includes(i));
+    if (!pool.length) {
+      // Every word has been seen: start over, without the ones already lying in a basket
+      st.usedG = [].concat(...st.order.map(id => st.players[id].won));
+      pool = APPLES_GREEN.map((g, i) => i).filter(i => !st.usedG.includes(i));
+    }
+    st.green = pool[Math.floor(Math.random() * pool.length)];
+    st.usedG.push(st.green);
+    st.qKey = `${st.gameId}:${st.round}:${Date.now()}`;
+    st.status = "play";
+    st.played = {}; st.voted = {}; st.result = null; st.nextAt = 0; st.why = "";
+    priv.plays = {}; priv.votes = {}; priv.auto = {};
+    allInAt = 0; judgeGoneAt = 0;
+    setClock();
+    presentIds().forEach(id => { if (priv.hands[id]) { fillHand(id); sendHand(id); } });
+  }
+  function setClock() {
+    const st = gameState;
+    st.phaseEnds = Date.now() + (st.secs ? st.secs * 1000 : RELAXED_MS);
+    st.relaxed = !st.secs;
+  }
+
+  // Time is up or everyone has played: cards go on the table, shuffled, without names
+  function endPlay() {
+    const st = gameState;
+    presentIds().forEach(id => {
+      if (id === st.judge || has(priv.plays, id) || !priv.hands[id].length) return;
+      priv.plays[id] = priv.hands[id][Math.floor(Math.random() * priv.hands[id].length)];
+      priv.auto[id] = true;
+    });
+    const ids = Object.keys(priv.plays);
+    ids.forEach(id => {
+      priv.hands[id] = priv.hands[id].filter(c => c !== priv.plays[id]);
+      st.played[id] = true;
+    });
+    st.table = shuffle(ids.map(id => priv.plays[id]));
+    st.status = "judge";
+    allInAt = 0; judgeGoneAt = 0;
+    setClock();
+    ids.forEach(sendHand);
+  }
+
+  // The judge is away or ran out of time: the others vote. With two cards everyone could only vote for the other one, so then it is luck
+  function openVote(why) {
+    const st = gameState;
+    st.why = why;
+    if (st.table.length < 3) { finishRound(st.table[Math.floor(Math.random() * st.table.length)], "luck"); return; }
+    st.status = "vote";
+    st.voted = {}; priv.votes = {};
+    allInAt = 0;
+    st.relaxed = false;
+    st.phaseEnds = Date.now() + VOTE_MS;
+  }
+  function endVote() {
+    const st = gameState;
+    const n = {};
+    Object.keys(priv.votes).forEach(id => { n[priv.votes[id]] = (n[priv.votes[id]] || 0) + 1; });
+    const most = Math.max(0, ...Object.keys(n).map(c => n[c]));
+    const top = most ? st.table.filter(c => n[c] === most) : st.table;
+    finishRound(top[Math.floor(Math.random() * top.length)], !most ? "luck" : top.length > 1 ? "tie" : "votes");
+  }
+
+  function finishRound(card, how) {
+    const st = gameState;
+    const winner = ownerOf(card);
+    if (winner) st.players[winner].won.push(st.green);
+    st.result = { card, winner, how };
+    st.status = "result";
+    st.phaseEnds = 0;
+    st.nextAt = Date.now() + RESULT_MS;
+    allInAt = 0;
+  }
+  function goalReached() { return gameState.order.some(id => gameState.players[id].won.length >= gameState.goal); }
+  function advanceRound() {
+    if (goalReached()) finishGame("");
+    else beginRound();
+    commit(null);
+  }
+
+  function finishGame(note) {
+    const st = gameState;
+    const best = Math.max(0, ...st.order.map(id => st.players[id].won.length));
+    st.winners = best ? st.order.filter(id => st.players[id].won.length === best) : [];
+    st.status = "over";
+    st.phaseEnds = 0; st.nextAt = 0; st.paused = false;
+    st.disc = []; st.table = [];
+    st.notice = note;
+    priv = null; pausedAt = 0; holdAt = 0;
+  }
+
+  function returnToLobby() {
+    const st = gameState;
+    const keep = { goalPick: st.goalPick, secs: st.secs, room: st.room, usedG: st.usedG };
+    gameState = freshState();
+    Object.assign(gameState, keep);
+    priv = null;
+    pausedAt = 0; holdAt = 0;
+    commit(null);
+  }
+  function endEarly() {
+    if (!gameState.order.some(id => gameState.players[id].won.length)) { returnToLobby(); return; }
+    finishGame("The game stopped early because too many players left.");
+    commit(null);
+  }
+
+  function pushClocks(dt, atLeast) {
+    const st = gameState, now = Date.now();
+    if (st.phaseEnds) st.phaseEnds = Math.max(st.phaseEnds + dt, now + atLeast);
+    if (st.nextAt) st.nextAt += dt;
+    allInAt = 0;
+    if (judgeGoneAt) judgeGoneAt += dt;
+  }
+
+  // True while we wait for the hand of a player who is here (after a change of host, or back after a long time)
+  function waitingForHands(present, now) {
+    const st = gameState;
+    const missing = present.filter(id => !priv.hands[id]);
+    const ask = [];
+    missing.forEach(id => {
+      if (id === clientId) { claimHand(id, myHandMessage()); return; }
+      const a = priv.asked[id] || (priv.asked[id] = { first: now, last: 0 });
+      if (now - a.first >= HAND_WAIT_MS) claimHand(id, null);     // no answer: they get new cards
+      else if (now - a.last >= 1200) { a.last = now; ask.push(id); }
+    });
+    if (ask.length) publishMessage({ type: "ASK_HAND", to: ask, gameId: st.gameId });
+    if (present.some(id => !priv.hands[id])) { if (!holdAt) holdAt = now; return true; }
+    if (holdAt || missing.length) {
+      pushClocks(holdAt ? now - holdAt : 0, 10000);
+      holdAt = 0;
+      if (st.status === "play") {
+        st.played = {};
+        Object.keys(priv.plays).forEach(id => { st.played[id] = true; });
+      }
+      commit(null);
+    }
+    return false;
+  }
+
+  function hostTick() {
+    if (!isHost() || !hasSynced || !joined || !inGame()) return;
+    const st = gameState;
+    const now = Date.now();
+    const present = presentIds();
+
+    // The game is already won: show the final baskets, however many are still here
+    if (st.status === "result" && goalReached()) { if (now >= st.nextAt) advanceRound(); return; }
+
+    if (present.length < MIN_PLAYERS) {
+      // Pause (a brief disconnect must not end the game); give up only after a long grace period
+      if (!pausedAt) { pausedAt = now; st.paused = true; commit(null); }
+      else if (now - pausedAt > PAUSE_GRACE_MS) endEarly();
+      return;
+    }
+    if (pausedAt || st.paused) {
+      const dt = pausedAt ? now - pausedAt : 0;
+      pausedAt = 0;
+      st.paused = false;
+      pushClocks(dt, 5000);
+      commit(null);
+    }
+
+    if (!priv || priv.gameId !== st.gameId) makePriv();     // we have just taken over
+    if (waitingForHands(present, now)) return;
+
+    // Cards of players who stay away go back in the deck; whoever is here has a full hand
+    st.order.forEach(id => {
+      if (roomRoster[id]) { delete priv.goneAt[id]; return; }
+      if (!priv.goneAt[id]) priv.goneAt[id] = now;
+      if (now - priv.goneAt[id] > KEEP_HAND_MS && !(st.status === "play" && has(priv.plays, id))) releaseHand(id);
+    });
+    if (st.status === "play") present.forEach(id => { if (priv.hands[id].length < HAND_SIZE) { fillHand(id); sendHand(id); } });
+
+    if (st.status === "play") {
+      const allIn = present.every(id => id === st.judge || has(priv.plays, id));
+      if (allIn) { if (!allInAt) allInAt = now; } else allInAt = 0;
+      if ((allInAt && now - allInAt >= ALLIN_GRACE_MS) || now >= st.phaseEnds) { endPlay(); commit(null); }
+    } else if (st.status === "judge") {
+      if (roomRoster[st.judge]) judgeGoneAt = 0;
+      else if (!judgeGoneAt) judgeGoneAt = now;
+      if (judgeGoneAt && now - judgeGoneAt >= JUDGE_AWAY_MS) { openVote("away"); commit(null); }
+      else if (now >= st.phaseEnds) { openVote("late"); commit(null); }
+    } else if (st.status === "vote") {
+      const allIn = present.every(id => has(priv.votes, id));
+      if (allIn) { if (!allInAt) allInAt = now; } else allInAt = 0;
+      if ((allInAt && now - allInAt >= ALLIN_GRACE_MS) || now >= st.phaseEnds) { endVote(); commit(null); }
+    } else if (st.status === "result") {
+      if (now >= st.nextAt) advanceRound();
+    }
+  }
+  setInterval(hostTick, 500);
+
+  function hostHandleAction(senderId, action) {
+    if (!isHost() || !action || typeof action !== "object") return;
+    const st = gameState;
+    if (!roomRoster[senderId]) {
+      // Pruned by a heartbeat gap but still part of this game: bring them back instead of dropping the action
+      const gp = has(st.players, senderId) ? st.players[senderId] : null;
+      if (!gp) return;
+      roomRoster[senderId] = { id: senderId, name: gp.name };
+      lastSeen[senderId] = Date.now();
+    }
+    const fromHost = senderId === clientId;
+    const kind = action.kind;
+
+    if (kind === "SETTINGS") {
+      if (!fromHost || st.status !== "lobby") return;
+      if (GOAL_CHOICES.includes(action.goal)) st.goalPick = action.goal;
+      if (TIME_CHOICES.includes(action.secs)) st.secs = action.secs;
+      commit(null);
+      return;
+    }
+    if (kind === "START_GAME" || kind === "NEW_GAME") {
+      if (!fromHost || st.status !== (kind === "START_GAME" ? "lobby" : "over")) return;
+      if (Object.keys(roomRoster).length < MIN_PLAYERS) { showToast(`You need at least ${MIN_PLAYERS} players.`); return; }
+      st.notice = "";
+      startGame();
+      commit(null);
+      return;
+    }
+    if (kind === "RETURN_TO_LOBBY") {
+      if (fromHost && st.status === "over") returnToLobby();
+      return;
+    }
+    if (kind === "END_GAME") {
+      if (fromHost && inGame() && st.paused) endEarly();
+      return;
+    }
+
+    // From here on: moves in the round that is on the table now
+    if (!priv || action.key !== st.qKey || !has(st.players, senderId)) return;
+    if (kind === "REQUEST_HAND") { sendHand(senderId); return; }
+    if (kind === "PLAY") {
+      const hand = priv.hands[senderId];
+      if (st.status !== "play" || senderId === st.judge || !hand || !hand.includes(action.card)) return;
+      if (priv.plays[senderId] === action.card) { sendHand(senderId); return; }   // a resend we already hold
+      priv.plays[senderId] = action.card;
+      st.played[senderId] = true;
+      allInAt = 0;
+      sendHand(senderId);
+      commit(null);
+      return;
+    }
+    if (kind === "SWAP") {
+      const old = priv.hands[senderId];
+      if (st.status !== "play" || senderId === st.judge || !old || has(priv.plays, senderId) || st.players[senderId].swapped) return;
+      st.players[senderId].swapped = true;
+      priv.hands[senderId] = [];
+      fillHand(senderId);
+      putBack(old);
+      if (priv.hands[senderId].length < HAND_SIZE) fillHand(senderId);
+      sendHand(senderId);
+      commit(null);
+      return;
+    }
+    if (kind === "PICK") {
+      if (st.status !== "judge" || senderId !== st.judge || !st.table.includes(action.card)) return;
+      finishRound(action.card, "judge");
+      commit(null);
+      return;
+    }
+    if (kind === "VOTE") {
+      if (st.status !== "vote" || !st.table.includes(action.card) || ownerOf(action.card) === senderId) return;
+      if (priv.votes[senderId] !== action.card) allInAt = 0;
+      priv.votes[senderId] = action.card;
+      st.voted[senderId] = true;
+      commit(null);
+      return;
+    }
+    if (!fromHost) return;
+    if (kind === "SKIP") {        // no time limit: the host can stop the waiting
+      if (st.secs || st.paused || waitingForHands(presentIds(), Date.now())) return;
+      if (st.status === "play") endPlay();
+      else if (st.status === "judge") openVote("late");
+      else return;
+      commit(null);
+      return;
+    }
+    if (kind === "NEXT") {
+      if (st.status === "result" && (goalReached() || (!st.paused && !waitingForHands(presentIds(), Date.now())))) advanceRound();
+    }
+  }
+
+  /* ==========================================================================
+     5. CLIENT: APPLY HOST STATE & MESSAGES
+     ========================================================================== */
+  function setHand(d) {
+    if (!d || !Array.isArray(d.cards)) return;
+    mine = {
+      gameId: d.gameId, key: d.key,
+      cards: d.cards.filter(c => APPLES_RED[c] !== undefined).slice(0, HAND_SIZE),
+      played: Number.isInteger(d.played) ? d.played : null,
+      auto: !!d.auto
+    };
+    try { sessionStorage.setItem("apples_hand", JSON.stringify(mine)); } catch (e) {}
+    if (pending === mine.played) pending = -1;
+    if (!mine.cards.includes(sel) && !gameState.table.includes(sel)) sel = -1;
+    renderAll();
+  }
+  function myHandMessage() {
+    return { type: "MY_HAND", gameId: mine.gameId, key: mine.key, cards: mine.cards, played: mine.played };
+  }
+  function handIsCurrent() { return mine.gameId === gameState.gameId && mine.key === gameState.qKey; }
+  function myPlayed() { return handIsCurrent() ? mine.played : null; }
+
+  function resetLocalRound() {
+    sel = -1; pending = -1; lastSend = 0; armed = "";
+    lastHandAsk = Date.now();     // the host sends the new cards by itself: give it a moment before asking
+  }
+
+  function applyHostState(data) {
+    hostId = data.hostId;
+    hasSynced = true;
+    wasHost = false;
+    priv = null;
+    if (syncWaitTimer) { clearTimeout(syncWaitTimer); syncWaitTimer = null; }
+
+    if (data.roster && typeof data.roster === "object") {
+      const mineEntry = myRosterEntry();
+      const next = {};
+      const now = Date.now();
+      // Keep the host's order so every device lists (and marks "Watching") the same way
+      Object.keys(data.roster).forEach(id => {
+        const p = data.roster[id];
+        if (!p) return;
+        if (id === clientId) { next[id] = mineEntry; return; }
+        next[id] = { id, name: String(p.name || "Player").substring(0, 16) };
+        if (!lastSeen[id]) lastSeen[id] = now;
+      });
+      next[clientId] = mineEntry;
+      roomRoster = next;
+      if (!data.roster[clientId]) publishMessage({ type: "PLAYER_JOIN", player: mineEntry });
+    }
+
+    if (data.state && typeof data.state === "object") {
+      const prev = gameState;
+      const st = gameState = Object.assign(freshState(), data.state);
+      ["usedG", "disc"].forEach(k => { if (!Array.isArray(data.state[k])) st[k] = prev[k]; });
+      ["order", "table", "winners"].forEach(k => { if (!Array.isArray(st[k])) st[k] = []; });
+      ["players", "played", "voted"].forEach(k => { if (!st[k] || typeof st[k] !== "object") st[k] = {}; });
+      st.order = st.order.filter(id => st.players[id]);
+      st.order.forEach(id => { if (!Array.isArray(st.players[id].won)) st.players[id].won = []; });
+      st.room = currentRoom;
+      clockOff = (st.hostNow || Date.now()) - Date.now();
+    }
+
+    if (gameState.qKey !== localKey) { localKey = gameState.qKey; resetLocalRound(); }
+    onStatusChanged();
+    renderAll();
+  }
+
+  // The same sounds on every phone, whatever you hold or played
+  function onStatusChanged() {
+    const s = gameState.status;
+    const k = s + gameState.qKey;
+    if (k === lastStatus) return;
+    lastStatus = k;
+    sel = -1; pending = -1; armed = ""; lastTickSec = -1;
+    if (s === "play") { playTone(520, 0.12, "triangle", 0.15); setTimeout(() => playTone(660, 0.18, "triangle", 0.15), 110); window.scrollTo({ top: 0 }); }
+    else if (s === "judge" || s === "vote") { [440, 550, 660].forEach((f, i) => setTimeout(() => playTone(f, 0.12, "triangle", 0.15), i * 100)); window.scrollTo({ top: 0 }); }
+    else if (s === "result") {
+      // A bite
+      [0, 70, 160].forEach((t, i) => setTimeout(() => playTone(210 - i * 40, 0.06, "sawtooth", 0.16), t));
+      if (gameState.result && gameState.result.winner === clientId) setTimeout(playSuccess, 550);
+      window.scrollTo({ top: 0 });
+    } else if (s === "over" && gameState.winners.includes(clientId)) playVictoryFanfare();
+  }
+
+  function handleNetworkMessage(data) {
+    if (!data || typeof data !== "object") return;
+    if (data.room !== currentRoom) return;
+
+    if (data.msgId) {
+      if (seenMessageIds.has(data.msgId)) return;
+      seenMessageIds.add(data.msgId);
+      if (seenMessageIds.size > 300) {
+        seenMessageIds.delete(seenMessageIds.values().next().value);
+      }
+    }
+
+    if (data.senderId === clientId) return; // ignore self-echo
+    if (data.senderId && data.type !== "PLAYER_LEAVE") {
+      if (isQuiet(data.senderId)) quietKey = "?";   // they are back: redraw their "away" tag at the next heartbeat
+      lastSeen[data.senderId] = Date.now();
+      delete dropped[data.senderId];
+    }
+
+    const upsertPeer = (p) => {
+      if (!p || !p.id || p.id === clientId || p.id !== data.senderId) return false;
+      const existing = roomRoster[p.id];
+      const name = String(p.name || "Player").substring(0, 16);
+      if (existing) {
+        const changed = existing.name !== name;
+        existing.name = name;
+        return changed;
+      }
+      roomRoster[p.id] = { id: p.id, name };
+      return true;
+    };
+
+    if (data.type === "REQUEST_SYNC") {
+      // Our host reloaded and lost everything: someone who still has the room takes over
+      if (data.fresh && data.senderId === hostId && hasSynced && removePlayer(hostId)) onRosterChanged();
+      if (isHost()) {
+        broadcastState(null, true);
+        if (inGame() && gameState.players[data.senderId]) sendHand(data.senderId);
+      }
+    } else if (data.type === "STATE") {
+      if (data.senderId !== data.hostId) return;
+      const theirLobby = !!data.state && data.state.status === "lobby", ourLobby = gameState.status === "lobby";
+      if (hasSynced && !ourLobby && theirLobby && data.hostId !== hostId) {
+        // An empty room with our code must not wipe out a game that is being played
+        if (isHost()) { broadcastState(null); return; }
+        if (hostId && roomRoster[hostId] && !isQuiet(hostId)) return;
+      }
+      if (isHost() && ourLobby && !theirLobby) { madeRoom = null; applyHostState(data); return; }
+      noteHostRev(data);
+      if (gameState.status === "lobby" && data.state && data.state.status === "lobby") {
+        // In the lobby the room's creator always hosts; whoever stood in while their phone was asleep gives way
+        if (madeThisRoom() && !hasSynced && (wasHost || !data.maker)) {
+          Object.keys(data.roster || {}).forEach(id => {
+            if (id === clientId || !data.roster[id]) return;
+            roomRoster[id] = data.roster[id];
+            if (!lastSeen[id]) lastSeen[id] = Date.now();
+          });
+          if (syncWaitTimer) clearTimeout(syncWaitTimer);
+          hostId = null;
+          wasHost = true;
+          takeHostBack();
+          return;
+        }
+        // Two rooms were created with the same code: lowest id keeps hosting, or both would answer each other forever
+        const outranked = data.maker && data.hostId < clientId;
+        if (isHost() && madeThisRoom() && !outranked) { broadcastState(null); return; }
+        if (isHost() && data.maker) { madeRoom = null; applyHostState(data); return; }
+      }
+      if (isHost() && data.hostId !== clientId) {
+        // Two hosts (e.g. after a split): lowest id wins
+        if (data.hostId < clientId) applyHostState(data);
+        else broadcastState(null);
+        return;
+      }
+      applyHostState(data);
+    } else if (data.type === "PLAYER_JOIN") {
+      const changed = upsertPeer(data.player);
+      if (isHost()) broadcastState(null);
+      if (changed) renderAll();
+    } else if (data.type === "HEARTBEAT") {
+      checkHostRev(data);
+      if (!roomRoster[data.senderId]) {
+        upsertPeer(data.player);
+        onRosterChanged();
+      }
+      if (data.hostId && !hasSynced) {
+        // A host is alive (e.g. we just reloaded): adopt its state instead of starting our own
+        if (!hostId) hostId = data.hostId;
+        if (Date.now() - lastSyncAsk > 1500) { lastSyncAsk = Date.now(); publishMessage({ type: "REQUEST_SYNC" }); }
+      } else if (data.hostId && !hostId) hostId = data.hostId;
+    } else if (data.type === "PLAYER_LEAVE") {
+      if (data.playerId !== data.senderId) return;
+      // A dropped connection (locked phone) is not goodbye; this may even be about a connection they already replaced
+      if (data.away) dropped[data.playerId] = true;
+      else if (removePlayer(data.playerId)) onRosterChanged();
+    } else if (data.type === "ACTION") {
+      if (isHost()) hostHandleAction(data.senderId, data.action);
+    } else if (data.type === "MY_HAND") {
+      if (isHost() && has(gameState.players, data.senderId)) claimHand(data.senderId, data);
+    } else if (data.senderId !== hostId) {
+      return;   // the rest only counts when it comes from the host
+    } else if (data.type === "HAND") {
+      if (data.to === clientId) setHand(data);
+    } else if (data.type === "ASK_HAND") {
+      if (Array.isArray(data.to) && data.to.includes(clientId)) publishMessage(myHandMessage(data.gameId));
+    }
+  }
+
+  /* ==========================================================================
+     6. RENDERING
+     ========================================================================== */
+  function switchScreen(id) {
+    const t = document.getElementById(id);
+    if (!t || t.classList.contains("active")) return;   // already showing: never re-trigger scroll
+    document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+    t.classList.add("active");
+    window.scrollTo({ top: 0 });
+  }
+
+  function pname(id) {
+    const gp = gameState.players[id];
+    if (gp) return gp.name;
+    const r = roomRoster[id];
+    return r ? r.name : "Player";
+  }
+  const bold = id => `<b>${escapeHTML(pname(id))}</b>`;
+  const redText = c => escapeHTML(APPLES_RED[c] || "");
+  const greenWord = g => escapeHTML((APPLES_GREEN[g] || [""])[0]);
+  function andList(arr) { return arr.length < 2 ? arr.join("") : arr.slice(0, -1).join(", ") + " and " + arr[arr.length - 1]; }
+
+  // Stable: only touch the DOM when the markup actually changed (keeps scroll and animations steady), and keep the keyboard's place
+  function setHTML(el, html) {
+    if (!el || el._h === html) return;
+    el._h = html;
+    const f = document.activeElement, key = f && f.dataset && el.contains(f) ? f.dataset.k : "";
+    el.innerHTML = html;
+    if (key) { const again = el.querySelector(`[data-k="${key}"]`); if (again) again.focus({ preventScroll: true }); }
+  }
+
+  /* ---------- Drawings ---------- */
+  const APPLE = `<path d="M0-6c0-4 1-7 4-9" fill="none" stroke="#14290a" stroke-width="2.200" stroke-linecap="round"/><path d="M0-6c-3-3-11-2-11 6 0 7 5 11 8 11 1 0 2-1 3-1s2 1 3 1c3 0 8-4 8-11 0-8-8-9-11-6z" fill="#d9ef8f" stroke="#14290a" stroke-width="1.800"/>`;
+  const SPOTS = [[47, 27], [32, 27], [60, 28], [20, 28], [40, 14], [54, 15], [26, 15]];
+  const BACK_ROW_FIRST = [4, 5, 6, 0, 1, 2, 3];
+  // Every basket has a cloth of its own color, by place in the list
+  const CLOTHS = ["#c5281c", "#fffcf2", "#24489c", "#f2b81f", "#e58aa8", "#14290a", "#7fc4e8", "#e8702a", "#7a4a9c", "#8a8f86"];
+  function basket(id, n, dropping) {
+    const ids = gameState.order.length ? gameState.order : orderedRosterIds();
+    const cloth = CLOTHS[Math.max(0, ids.indexOf(id)) % CLOTHS.length];
+    const apples = BACK_ROW_FIRST.filter(i => i < n).map(i =>
+      `<g transform="translate(${SPOTS[i][0]} ${SPOTS[i][1]})"><g${dropping && i === n - 1 ? ` class="new-apple"` : ""}>${APPLE}</g></g>`).join("");
+    return `<svg class="basket" viewBox="0 0 80 64" aria-hidden="true"><path d="M10 34C10-4 70-4 70 34" fill="none" stroke="#6b3f17" stroke-width="4.500"/>${apples}` +
+      `<path d="M9 35h62l-6 24a4 4 0 0 1-4 3H19a4 4 0 0 1-4-3z" fill="#b8793a"/><path d="M12 47h56M15 55h50M26 38l2 24M40 38v24M54 38l-2 24" stroke="#7d4d1f" stroke-width="2.200" fill="none"/>` +
+      `<path d="M7 32h66v7l-6 6-6.500-6-6.500 6-7-6-7 6-7-6-7 6-6.500-6-6.500 6-6-6z" fill="${cloth}" stroke="#14290a" stroke-width="1.500" stroke-linejoin="round"/></svg>`;
+  }
+  // Roughly how many ems a name takes in the box lettering, so it always fits on one line
+  function lettersWide(s) { return [...s].reduce((n, c) => n + (/[wmWM@]/.test(c) ? 1.25 : /[A-Z]/.test(c) ? 0.95 : /[iljt .,'!1]/.test(c) ? 0.5 : 0.78), 0).toFixed(1); }
+  function basketRow(id, name, note, n, away) {
+    return `<li class="${away ? "is-away" : ""}">${basket(id, n)}<div class="who"><b>${escapeHTML(name)}</b><span class="note">${note}</span></div>` +
+      (n === undefined ? "" : `<span class="score">${n}<span class="sr"> green ${n === 1 ? "card" : "cards"}</span></span>`) + `</li>`;
+  }
+  const STEM = `<svg viewBox="0 0 58 34" aria-hidden="true"><path d="M12 32C11 20 14 10 21 4" fill="none" stroke="#14290a" stroke-width="5" stroke-linecap="round"/><path d="M20 17C24 3 37-1 54 2c-1 15-16 22-34 15z" fill="#14290a"/></svg>`;
+  const TICK = `<svg class="in" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8 4 4 6-8"/></svg>`;
+  const BITE = `<svg viewBox="0 0 96 116" aria-hidden="true"><path d="M20-6c-10 14-2 27 10 28-6 14 4 27 18 24-3 14 8 24 21 20 1 13 14 20 33 14V-6z" fill="#fdf0c4"/><path d="M32-6c-9 12-2 21 9 22-5 12 4 22 16 19-2 12 8 20 19 16 2 11 12 15 26 10V-6z" fill="#7dbb3c"/></svg>`;
+
+  function renderAll() {
+    if (!joined) { switchScreen("landing-screen"); return; }
+    const st = gameState.status;
+    if (st === "lobby") { renderLobby(); switchScreen("lobby-screen"); }
+    else if (st === "over") { renderResults(); switchScreen("results-screen"); }
+    else { renderGame(); switchScreen("game-screen"); }
+  }
+
+  // Buttons that would be a pity to hit by accident ask for a second tap
+  function twice(name, fn) {
+    if (armedTimer) clearTimeout(armedTimer);
+    if (armed === name) { armed = ""; fn(); }
+    else { armed = name; armedTimer = setTimeout(() => { armed = ""; renderAll(); }, 4000); }
+    renderAll();
+  }
+
+  /* ---------- Lobby ---------- */
+  function pillRow(label, vals, cur, fnName, text, host) {
+    return `<p class="input-label" id="${fnName}-label">${label}</p><div class="pill-group" role="group" aria-labelledby="${fnName}-label">` + vals.map(v =>
+      `<button type="button" class="pill-option${v === cur ? " selected" : ""}" data-k="${fnName}${v}" aria-pressed="${v === cur}" ${host ? `onclick="${fnName}(${v})"` : "disabled"}>${text(v)}</button>`).join("") + `</div>`;
+  }
+
+  function renderLobby() {
+    const st = gameState;
+    const host = isHost();
+    const list = orderedRosterIds().map(id => roomRoster[id]);
+
+    setHTML(document.getElementById("lobby-settings"),
+      `<div class="row"><h2>Settings</h2><span>${host ? "" : "The host picks these"}</span></div>` +
+      pillRow("Green cards needed to win", GOAL_CHOICES, st.goalPick || autoGoal(list.length), "setGoal", v => v, host) +
+      pillRow("Time to play or judge", TIME_CHOICES, st.secs, "setSecs", v => v ? v + "&nbsp;sec" : "No limit", host) +
+      `<p class="hint">${st.secs ? "Too slow? A random card from your hand is played. If the judge is too slow, everyone votes." : "The host can move things along when someone takes forever."}</p>`);
+
+    document.getElementById("lobby-count-title").textContent = list.length > MAX_PLAYERS ? `${MAX_PLAYERS} play, ${list.length - MAX_PLAYERS} watching` : `${list.length} of ${MAX_PLAYERS} players`;
+    setHTML(document.getElementById("lobby-roster"), list.map((p, i) => {
+      const away = isQuiet(p.id);
+      const note = [p.id === clientId ? "You" : "", p.id === hostId ? "Host" : "", i >= MAX_PLAYERS ? "Watching" : "", away ? "Away" : ""].filter(Boolean).join(", ");
+      return basketRow(p.id, p.name, note, undefined, away);
+    }).join(""));
+
+    const missing = MIN_PLAYERS - list.length;
+    setHTML(document.getElementById("lobby-actions"), host
+      ? `<button type="button" class="btn-primary" data-k="start" onclick="requestStart()" ${missing > 0 ? "disabled" : ""}>Start game</button>` +
+        `<p class="hint">${missing > 0 ? `You need ${missing} more ${missing > 1 ? "players" : "player"} to start.` : "Start when everyone is in."}</p>`
+      : `<p class="hint">Waiting for the host to start…</p>`);
+  }
+
+  function setGoal(v) { sendAction({ kind: "SETTINGS", goal: v }); }
+  function setSecs(v) { sendAction({ kind: "SETTINGS", secs: v }); }
+  function requestStart() {
+    if (Object.keys(roomRoster).length < MIN_PLAYERS) { showToast(`You need at least ${MIN_PLAYERS} players.`); return; }
+    sendAction({ kind: "START_GAME" });
+  }
+
+  /* ---------- Game ---------- */
+  function secondsLeft() {
+    const st = gameState;
+    return Math.max(0, Math.ceil((loc(st.status === "result" ? st.nextAt : st.phaseEnds) - Date.now()) / 1000));
+  }
+  function updateTimer() {
+    const st = gameState;
+    const el = document.getElementById("g-timer");
+    if (!el) return;
+    const left = secondsLeft();
+    el.textContent = st.paused || (st.relaxed && left > 30 && st.status !== "result") ? "" : String(left);
+    el.classList.toggle("urgent", !st.paused && st.status !== "result" && left <= 5);
+  }
+
+  // What is asked of me right now: "play", "pick", "vote", or "" (nothing to do but watch)
+  function myJob() {
+    const st = gameState;
+    if (!st.players[clientId] || st.paused) return "";
+    if (st.status === "play") return st.judge === clientId ? "" : "play";
+    if (st.status === "judge") return st.judge === clientId ? "pick" : "";
+    return st.status === "vote" ? "vote" : "";
+  }
+
+  function cardButton(c, inNow) {
+    return `<li><button type="button" class="red${c === sel ? " sel" : ""}" data-k="c${c}" aria-pressed="${c === sel}" onclick="tapCard(${c})"><span>${redText(c)}</span>${inNow ? TICK + `<span class="sr">, your card</span>` : ""}</button></li>`;
+  }
+
+  function renderGame() {
+    const st = gameState;
+    const me = st.players[clientId] || null;
+    const iJudge = st.judge === clientId;
+    const job = myJob();
+    const sent = pending >= 0 ? pending : st.status === "play" ? myPlayed() : null;
+    const res = st.status === "result" ? st.result : null;
+
+    setHTML(document.getElementById("g-banner"),
+      `<p>Round ${st.round}${iJudge ? "<br><b>You’re the judge</b>" : ". The judge is<br>" + bold(st.judge)}</p>` +
+      `<span class="timer" id="g-timer" role="timer"${res ? ` aria-label="Seconds until the next round"` : ""}></span>`);
+
+    const g = APPLES_GREEN[st.green] || ["", ""];
+    setHTML(document.getElementById("g-green"), `<div class="green">${STEM}<h1 class="word" style="--n:${Math.max(6, ...g[0].split(" ").map(w => w.length))}">${escapeHTML(g[0])}</h1><p class="means">${escapeHTML(g[1])}</p></div>`);
+
+    // One line that says what to do, always in the same place
+    let msg = "";
+    if (st.paused) msg = "Waiting for players. The game goes on when at least three of you are here.";
+    else if (!me && st.status !== "result") msg = st.order.length >= MAX_PLAYERS ? "The table is full, so you’re watching for now." : "You get cards when the next round starts.";
+    else if (st.status === "play") msg = iJudge ? "The others are choosing a card. You’ll judge them."
+      : sent !== null ? "Your card is in. You can change it until everyone is done." : "Play the card that fits best, or is the funniest.";
+    else if (st.status === "judge") msg = iJudge ? "Read them all out loud, then pick your favorite."
+      : handIsCurrent() && mine.auto ? "Your time was up, so a random card from your hand was played." : `${bold(st.judge)} is picking. Don’t say which one is yours.`;
+    else if (st.status === "vote") msg = `${bold(st.judge)} ${st.why === "away" ? "is away" : "ran out of time"}, so everyone votes. Not for your own card.`;
+    else if (res) msg = { judge: `${iJudge ? "You" : bold(st.judge)} picked this one.`, votes: "The most votes went to this one.", tie: "The votes were tied, so luck picked this one.", luck: "Nobody picked in time, so luck did." }[res.how] || "";
+    // Screen readers hear the word, and at the end of a round which card won and for whom
+    const won = res ? ` Winning card: ${redText(res.card)}. ${res.winner && st.players[res.winner] ? (res.winner === clientId ? "You get" : escapeHTML(pname(res.winner)) + " gets") : "Nobody gets"} the green card.` : "";
+    setHTML(document.getElementById("g-msg"), `<span class="sr">Green card: ${greenWord(st.green)}. </span><span>${msg}</span><span class="sr">${won}</span>`);
+
+    let main = "", bar = "", host = "";
+    if (st.status === "play") {
+      if (me && !iJudge) {
+        const canSwap = !me.swapped && sent === null && !st.paused;
+        main = `<ul class="cards">` + (mine.gameId === st.gameId ? mine.cards : []).map(c => cardButton(c, c === sent)).join("") +
+          `<li><button type="button" class="swap${armed === "swap" ? " armed" : ""}" data-k="swap" onclick="twice('swap', swapHand)" ${canSwap ? "" : "disabled"}>` +
+          `${me.swapped ? "You’ve swapped your hand" : armed === "swap" ? "Tap again to swap" : "Swap all my cards, once a game"}</button></li></ul>`;
+      } else {
+        // Face down, and only how many: nothing about who is quick
+        const n = st.order.filter(id => id !== st.judge && (roomRoster[id] || st.played[id])).length;
+        const k = st.order.filter(id => st.played[id]).length;
+        main = `<ul class="cards" aria-label="${k} of ${n} cards played">` + Array.from({ length: n }, (x, i) =>
+          `<li class="back${i < k ? " down" : ""}"><svg viewBox="-16 -18 32 32" aria-hidden="true"><path d="M0-6c0-4 1-7 4-9" fill="none" stroke="#fff" stroke-width="2.500" stroke-linecap="round"/><path d="M0-6c-3-3-11-2-11 6 0 7 5 11 8 11 1 0 2-1 3-1s2 1 3 1c3 0 8-4 8-11 0-8-8-9-11-6z" fill="#fff"/></svg></li>`).join("") + `</ul>`;
+      }
+    } else if (st.status === "judge" || st.status === "vote") {
+      // The same order and the same look on every phone. Nothing marks your own card
+      main = `<ul class="cards">` + st.table.map(c => job ? cardButton(c, st.status === "vote" && c === pending) : `<li class="red"><span>${redText(c)}</span></li>`).join("") + `</ul>`;
+    } else if (res) {
+      const w = res.winner;
+      const n = w && st.players[w] ? st.players[w].won.length : 0;
+      const rest = st.table.filter(c => c !== res.card).map(c => `<b>${redText(c)}</b>`);
+      main = `<div class="winner-card now"><span>${redText(res.card)}</span>${BITE}</div>` +
+        (w ? `<div class="prize">${basket(w, n, true)}<div><h2>${w === clientId ? "You get" : escapeHTML(pname(w)) + " gets"} the green card</h2><p>${n >= st.goal ? "And that wins the game." : `${n} of the ${st.goal} needed to win.`}</p></div></div>`
+          : `<div class="prize"><h2>Whoever played this has left, so nobody gets the green card</h2></div>`) +
+        (rest.length ? `<p class="rest">Also played: ${andList(rest)}.</p>` : "");
+    }
+    setHTML(document.getElementById("g-main"), main);
+
+    if (job) {
+      const word = { play: "Play", pick: "Pick", vote: "Vote for" }[job];
+      const fresh = sel >= 0 && sel !== sent;
+      const idle = job === "play" ? (sent !== null ? "Tap another card to change it" : "Tap a card") : job === "vote" ? (st.voted[clientId] || pending >= 0 ? "Your vote is in" : "Tap a card") : "Tap your favorite";
+      bar = `<button type="button" class="btn-primary" data-k="go" onclick="confirmCard()" ${fresh ? "" : `aria-disabled="true"`}>${fresh ? (job === "play" && sent !== null ? "Play this one instead" : `${word} this card`) : idle}</button>`;
+    }
+    setHTML(document.getElementById("g-bar"), bar);
+
+    if (isHost()) {
+      if (st.paused && !(res && goalReached())) host = `<button type="button" class="btn-text" data-k="end" onclick="twice('end', endGame)">${armed === "end" ? "Tap again to end it" : "End the game now"}</button>`;
+      else if (res) host = `<button type="button" class="btn-primary" data-k="next" onclick="nextRound()">${goalReached() ? "See the final baskets" : "Next round"}</button>`;
+      else if (st.relaxed) host = `<button type="button" class="btn-text" data-k="skip" onclick="twice('skip', skipWait)">${armed === "skip" ? "Tap again to stop waiting" : st.status === "play" ? "Play a random card for the others" : "Let everyone vote instead"}</button>`;
+    }
+    setHTML(document.getElementById("g-host"), host);
+
+    document.getElementById("g-count").textContent = `First to ${st.goal} green cards`;
+    setHTML(document.getElementById("g-players"), st.order.map(id => {
+      const p = st.players[id];
+      const away = !roomRoster[id];
+      const did = st.status === "play" && st.played[id] ? "Played" : st.status === "vote" && st.voted[id] ? "Voted" : "";
+      const note = [id === clientId ? "You" : "", away ? "Away" : id === st.judge ? "Judge" : did].filter(Boolean).join(", ");
+      return basketRow(id, p.name, note, p.won.length, away);
+    }).join(""));
+    updateTimer();
+  }
+
+  function tapCard(c) {
+    const job = myJob();
+    if (!job) return;
+    armed = "";
+    if (job === "vote" && !handIsCurrent()) { askForHand(); showToast("One moment…"); return; }
+    if (job === "vote" && c === myPlayed()) { showToast("You can’t vote for your own card."); return; }
+    sel = sel === c ? -1 : c;
+    playTone(480, 0.05, "triangle", 0.1);
+    renderAll();
+  }
+  function confirmCard() {
+    const job = myJob();
+    if (!job || sel < 0) return;
+    const c = sel;
+    sel = -1;
+    pending = c;
+    lastSend = Date.now();
+    playTone(600, 0.1, "triangle", 0.14);
+    sendCard();
+    renderAll();
+  }
+  function sendCard() {
+    const kind = { play: "PLAY", judge: "PICK", vote: "VOTE" }[gameState.status];
+    if (kind && pending >= 0) sendAction({ kind, card: pending, key: gameState.qKey });
+  }
+  function askForHand() {
+    lastHandAsk = Date.now();
+    sendAction({ kind: "REQUEST_HAND", key: gameState.qKey });
+  }
+  function swapHand() { sel = -1; sendAction({ kind: "SWAP", key: gameState.qKey }); }
+  function skipWait() { sendAction({ kind: "SKIP", key: gameState.qKey }); }
+  function nextRound() { sendAction({ kind: "NEXT", key: gameState.qKey }); }
+  function endGame() { sendAction({ kind: "END_GAME" }); }
+
+  /* ---------- Results ---------- */
+  function renderResults() {
+    const st = gameState;
+    const ids = st.order.slice().sort((a, b) => st.players[b].won.length - st.players[a].won.length);
+    const winners = st.winners.filter(id => st.players[id]);
+    const iWon = winners.includes(clientId);
+    const many = winners.length > 1;
+    setHTML(document.getElementById("r-banner"),
+      `<div class="champ${many ? " many" : ""}">${winners.slice(0, 2).map(id => basket(id, st.players[id].won.length)).join("")}</div>` +
+      `<h1 style="--letters:${Math.max(6, ...winners.map(id => lettersWide(pname(id))))}">${winners.length ? andList(winners.map(id => escapeHTML(pname(id)))) : "Nobody"} ${many ? "tie" : "wins"}</h1>` +
+      `<p class="subtitle">${st.notice ? escapeHTML(st.notice) : iWon ? "You have the fullest basket." : "The fullest basket at the table."}</p>`);
+    setHTML(document.getElementById("r-board"), ids.map(id => {
+      const won = st.players[id].won;
+      const words = andList(won.map(g => greenWord(g).toLowerCase()));
+      return basketRow(id, st.players[id].name, won.length ? `${id === clientId ? "You are" : "Is"} ${words}.` : "No green cards this time.", won.length, !roomRoster[id]);
+    }).join(""));
+    setHTML(document.getElementById("r-actions"), isHost()
+      ? `<button type="button" class="btn-primary" data-k="again" onclick="sendAction({kind:'NEW_GAME'})">Play again</button>` +
+        `<button type="button" class="btn-secondary" data-k="lobby" onclick="sendAction({kind:'RETURN_TO_LOBBY'})">Back to the lobby</button>`
+      : `<p class="hint center">Waiting for the host to start another game…</p>`);
+    if (confettiFor !== st.gameId) {
+      confettiFor = st.gameId;
+      if (iWon) launchConfetti(4000);
+    }
+  }
+
+  /* ---------- Ticking (clock, and repeating what the host did not confirm) ---------- */
+  function tickUI() {
+    const st = gameState;
+    if (!joined || !inGame()) return;
+    updateTimer();
+    const now = Date.now();
+    const job = myJob();
+    const left = secondsLeft();
+    const waitingForMe = job === "pick" || (job === "play" && !st.played[clientId]) || (job === "vote" && !st.voted[clientId]);
+    if (waitingForMe && left <= 5 && left > 0 && left !== lastTickSec) { lastTickSec = left; playTone(880, 0.06, "square", 0.08); }
+    if (isHost() || !st.players[clientId]) return;
+    if (pending >= 0 && job && now - lastSend > 2500) {
+      if (job === "vote" && st.voted[clientId] && now - lastSend < 6000) return;   // confirmed: only repeat now and then, for a change that got lost
+      lastSend = now; sendCard();
+    }
+    // Our cards did not arrive (or the host has our card but we don't know which): ask again
+    if ((!handIsCurrent() || (st.played[clientId] && mine.played === null)) && now - lastHandAsk > 2500) askForHand();
+  }
+  setInterval(tickUI, 250);
+
+  /* ==========================================================================
+     7. ENTERING / LEAVING ROOMS
+     ========================================================================== */
+  function readName() {
+    const input = document.getElementById("player-name-input");
+    let v = input ? input.value.trim().substring(0, 16) : "";
+    if (!v) {
+      v = "Player " + Math.floor(100 + Math.random() * 900);
+      if (input) input.value = v;
+    }
+    return v;
+  }
+
+  function enterRoom(code, creator) {
+    initAudio();
+    playerName = readName();
+    try { localStorage.setItem("apples_player_name", playerName); } catch (e) {}
+    resetForRoom(code);
+    joined = true;
+    madeRoom = creator ? code : null;
+    try { sessionStorage.setItem("apples_session", JSON.stringify({ room: code, name: playerName })); } catch (e) {}
+    syncWaitMs = creator ? 1500 : 4000;   // a creator listens briefly for an existing host (code clash) before hosting
+    myRosterEntry();
+    document.getElementById("lobby-room-code-display").innerText = code;
+    document.getElementById("hud-room-code-text").innerText = code;
+    renderAll();
+    connectToRoom(code);
+  }
+
+  function resetForRoom(code) {
+    wasHost = false; liveRoom = null;
+    teardownClient();
+    currentRoom = code;
+    roomRoster = {};
+    hostId = null;
+    hasSynced = false;
+    syncTries = 0;
+    if (syncWaitTimer) { clearTimeout(syncWaitTimer); syncWaitTimer = null; }
+    pausedAt = 0; allInAt = 0; holdAt = 0; judgeGoneAt = 0;
+    gameState = freshState();
+    gameState.room = code;
+    clockOff = 0;
+    priv = null;
+    localKey = ""; lastStatus = ""; confettiFor = null;
+    resetLocalRound();
+  }
+
+  function createRoom() {
+    const abc = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+    let code = "APL-";
+    for (let i = 0; i < 5; i++) code += abc[Math.floor(Math.random() * abc.length)];
+    enterRoom(code, true);
+  }
+
+  function joinEnteredRoom() {
+    const codeInput = document.getElementById("room-code-input");
+    const code = codeInput ? codeInput.value.trim().toUpperCase() : "";
+    if (!code) {
+      showToast("Type a room code first.");
+      if (codeInput) codeInput.focus();
+      return;
+    }
+    enterRoom(code, false);
+  }
+
+  function leaveRoom() {
+    if (isConnected) publishMessage({ type: "PLAYER_LEAVE", playerId: clientId });
+    joined = false;
+    wasHost = false; liveRoom = null;
+    teardownClient();
+    currentRoom = null;
+    roomRoster = {};
+    hostId = null;
+    hasSynced = false;
+    gameState = freshState();
+    priv = null;
+    resetLocalRound();
+    try { sessionStorage.removeItem("apples_session"); } catch (e) {}
+    document.getElementById("hud-room-code-text").innerText = "No room yet";
+    setStatusDot(false);
+    renderAll();
+  }
+
+  function shareLink(evt) {
+    if (!currentRoom) return;
+    copyRoomLink(currentRoom, "Apples to Apples", evt);
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    const nameInput = document.getElementById("player-name-input");
+    const codeInput = document.getElementById("room-code-input");
+    if (nameInput) nameInput.value = "";
+    [nameInput, codeInput].forEach(inp => {
+      if (inp) {
+        inp.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            if (codeInput && codeInput.value.trim()) joinEnteredRoom();
+            else createRoom();
+          }
+        });
+      }
+    });
+
+    // Auto-rejoin after a reload in the same tab
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem("apples_session") || "null"); } catch (e) {}
+    const roomParam = new URLSearchParams(window.location.search).get("room");
+    if (saved && saved.room && saved.name && (!roomParam || roomParam.trim().toUpperCase() === saved.room)) {
+      if (nameInput) nameInput.value = saved.name;
+      enterRoom(saved.room, false);
+      return;
+    }
+
+    try { if (nameInput && playerName) nameInput.value = playerName; } catch (e) {}
+    if (roomParam) {
+      const formatted = roomParam.trim().toUpperCase();
+      if (codeInput) codeInput.value = formatted;
+      const subtitle = document.querySelector("#landing-screen .subtitle");
+      if (subtitle) {
+        subtitle.innerHTML = `You’re invited to room <b translate="no">${escapeHTML(formatted)}</b>. A green card shows a word. Play the red card that fits it best, or funniest.`;
+      }
+      document.getElementById("entry-form").classList.add("invited");
+      document.getElementById("join-btn").className = "btn-primary";
+      document.getElementById("create-btn").className = "btn-secondary create";
+      document.getElementById("or-text").textContent = "or start your own";
+      if (nameInput) setTimeout(() => nameInput.focus(), 250);
+    }
+  });
+</script>
+</body>
+</html>
