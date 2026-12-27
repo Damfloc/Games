@@ -213,6 +213,19 @@
     }
   }
 
+  /* The message library keeps a copy of every unanswered message in localStorage and only looks for it again
+     under the same connection id. We use a new id for each connection, so the copies left by a dropped one are
+     never used or removed. If they filled the storage, sending would fail without a word: clear them. */
+  function clearLeftoverMessages() {
+    try {
+      Object.keys(global.localStorage)
+        .filter(k => DEFAULT_BROKERS.some(b => k.startsWith('Sent:' + b.host) || k.startsWith('Received:' + b.host)))
+        .forEach(k => global.localStorage.removeItem(k));
+    } catch (e) {}
+  }
+  clearLeftoverMessages();
+  setInterval(clearLeftoverMessages, 60000);
+
   // Global exports
   global.DEFAULT_MQTT_BROKERS = DEFAULT_BROKERS;
   global.generateRoomCode = generateRoomCode;
