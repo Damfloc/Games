@@ -1822,6 +1822,8 @@
       if (data.senderId !== data.hostId) return;
       noteHostRev(data);
       if (gameState.status === "lobby" && data.state && data.state.status === "lobby") {
+        // Count on from their version, or the others would take our next state for an old one and ignore it
+        stateSeq = Math.max(stateSeq, Number(data.state.stateVersion) || 0);
         // In the lobby the room's creator always hosts; whoever stood in while their phone was asleep gives way
         if (madeThisRoom() && !hasSynced && wasHost) {
           Object.keys(data.roster || {}).forEach(id => {

@@ -2,494 +2,510 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Game Night Hub - Play Free Party Games Online</title>
-<meta name="description" content="Play real-time online party games with friends! Featuring Codenames Online, The Imposter, Headbands, Ultimate Charades, and Trivia.">
+<meta name="description" content="Free party games for your phones. Say how many of you there are and pick a game.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="manifest" href="site.webmanifest">
-<meta name="theme-color" content="#0d0e12">
+<meta name="theme-color" content="#c3cbea">
 
-<!-- Open Graph / Social Previews -->
+<!-- Link previews -->
 <meta property="og:type" content="website">
 <meta property="og:title" content="Game Night Hub - Play Free Party Games Online">
-<meta property="og:description" content="Instant real-time party games on phone & desktop: Codenames, The Imposter, Headbands, Charades, and Trivia!">
+<meta property="og:description" content="Free party games for your phones. Say how many of you there are and pick a game.">
 <meta property="og:image" content="favicon.svg">
-
-<!-- Twitter Card -->
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Game Night Hub - Play Free Party Games Online">
-<meta name="twitter:description" content="Play online party games with friends: Codenames, The Imposter, Headbands, Charades, and Trivia!">
+<meta name="twitter:description" content="Free party games for your phones. Say how many of you there are and pick a game.">
 <meta name="twitter:image" content="favicon.svg">
 
-<!-- iOS Mobile Web App -->
+<!-- Added to an iPhone home screen -->
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Game Night">
 
-<!-- Shared Design System -->
-<link rel="stylesheet" href="css/common.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..800&display=swap">
+<!-- Box lettering: text= downloads only the letters used in the game names -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Bowlby+One&family=Bungee&family=Cabin+Sketch:wght@700&family=DM+Serif+Display&family=Fontdiner+Swanky&family=Lilita+One&family=Limelight&family=Luckiest+Guy&family=Permanent+Marker&family=Righteous&family=Rye&family=Saira+Stencil+One&display=swap&text=WavelengthBangMafiaHeadbandsCodenamesPictionaryImposterBattleshipsCharadesDrawTelephoneFibbageTriviaMonopoly%20">
 
-<!-- Shared Modular Libraries -->
-<script src="js/shared/ui.js"></script>
 <style>
-  * {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
+  :root {
+    --wall: #c3cbea;
+    --ink: #1d1a3b;
+    --ink-soft: #45426a;
+    --table: #8d5b3f;
+    --table-edge: #6f442d;
+    --pawn: #d8342b;
   }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { background: var(--table); -webkit-text-size-adjust: 100%; }
 
   body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    background: #0d0e12;
-    background-image: 
-      radial-gradient(circle at 20% 20%, rgba(10, 132, 255, 0.12) 0%, transparent 45%),
-      radial-gradient(circle at 80% 80%, rgba(255, 59, 48, 0.10) 0%, transparent 45%);
-    color: #f5f5f7;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 40px 20px 60px;
+    font-family: Gabarito, "Trebuchet MS", sans-serif;
+    font-size: 1.0625rem;
+    line-height: 1.45;
+    color: var(--ink);
+    background: var(--wall);
+    -webkit-tap-highlight-color: transparent;
   }
 
-  header {
-    text-align: center;
-    max-width: 680px;
-    margin-bottom: 40px;
+  /* ---------- Page: question on the left, boxes on the right ---------- */
+  .room {
+    display: grid;
+    grid-template-columns: minmax(300px, 380px) minmax(0, 780px);
+    justify-content: center;
+    gap: clamp(40px, 6vw, 96px);
+    padding: 64px max(32px, env(safe-area-inset-right)) 0 max(32px, env(safe-area-inset-left));
+    min-height: calc(100vh - 92px);
   }
 
-  .pill-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 14px;
-    font-size: 0.85rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 999px;
-    color: #0A84FF;
-    margin-bottom: 16px;
-  }
+  .ask { position: sticky; top: 64px; align-self: start; }
 
   h1 {
-    font-size: clamp(2.2rem, 5vw, 3.2rem);
+    font-size: clamp(2.6rem, 4.6vw, 3.9rem);
     font-weight: 800;
-    letter-spacing: -0.03em;
-    margin-bottom: 12px;
-    background: linear-gradient(180deg, #ffffff 0%, #a1a1a6 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
+    line-height: 0.98;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
   }
 
-  p.subtitle {
-    font-size: clamp(1rem, 2.5vw, 1.2rem);
-    color: #86868b;
-    line-height: 1.5;
-  }
+  .how { margin-top: 20px; max-width: 34ch; color: var(--ink-soft); }
 
-  .game-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-    gap: 28px;
-    width: 100%;
-    max-width: 1040px;
-  }
-
-  .game-card {
-    background: #17181e;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 24px;
-    padding: 32px 28px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    text-decoration: none;
-    color: inherit;
+  /* ---------- Player picker: a row of pawns ---------- */
+  .picker { border: 0; margin-top: 36px; }
+  .picker legend { font-size: 1.25rem; font-weight: 700; }
+  .pawns { display: flex; margin: 10px 0 0 -4px; }
+  .pawns label {
     position: relative;
-    overflow: hidden;
-    transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), 
-                box-shadow 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
-                border-color 0.25s ease;
-  }
-
-  .game-card:hover {
-    transform: translateY(-6px);
-    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5), 0 0 35px rgba(10, 132, 255, 0.2);
-    border-color: rgba(10, 132, 255, 0.45);
-  }
-
-  .card-top {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    margin-bottom: 20px;
-  }
-
-  .game-icon {
-    width: 68px;
-    height: 68px;
-    border-radius: 20px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 2.4rem;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
-  }
-
-  .game-icon.bang      { background: linear-gradient(135deg, rgba(245,158,11,0.4), rgba(180,83,9,0.6)); }
-  .game-icon.mafia     { background: linear-gradient(135deg, rgba(255,59,48,0.4), rgba(20,20,25,0.6)); }
-  .game-icon.codenames { background: linear-gradient(135deg, rgba(255,59,48,0.25), rgba(10,132,255,0.25)); }
-  .game-icon.imposter  { background: linear-gradient(135deg, rgba(255,59,48,0.3), rgba(191,90,242,0.3)); }
-  .game-icon.charades  { background: linear-gradient(135deg, rgba(10,132,255,0.25), rgba(94,92,230,0.25)); }
-  .game-icon.headbands { background: linear-gradient(135deg, rgba(255,159,10,0.3), rgba(255,214,10,0.25)); }
-  .game-icon.trivia    { background: linear-gradient(135deg, rgba(50,215,75,0.25), rgba(10,132,255,0.25)); }
-  .game-icon.seabattle { background: linear-gradient(135deg, rgba(0,242,254,0.25), rgba(10,132,255,0.35)); }
-  .game-icon.pictionary { background: linear-gradient(135deg, rgba(255,214,10,0.3), rgba(48,209,88,0.3)); }
-  .game-icon.drawtel   { background: linear-gradient(135deg, rgba(191,90,242,0.3), rgba(255,159,10,0.3)); }
-  .game-icon.fibbage   { background: linear-gradient(135deg, rgba(94,92,230,0.35), rgba(50,215,75,0.25)); }
-  .game-icon.monopoly  { background: linear-gradient(135deg, rgba(50,215,75,0.3), rgba(255,214,10,0.3)); }
-  .game-icon.wavelength { background: linear-gradient(135deg, rgba(0,242,254,0.35), rgba(255,126,64,0.35)); }
-
-  .status-badge {
-    font-size: 0.75rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    padding: 6px 12px;
-    border-radius: 999px;
-    background: rgba(50, 215, 75, 0.15);
-    color: #32D74B;
-    border: 1px solid rgba(50, 215, 75, 0.3);
-  }
-  .status-badge.multi {
-    background: rgba(10, 132, 255, 0.15);
-    color: #0A84FF;
-    border: 1px solid rgba(10, 132, 255, 0.3);
-  }
-
-  .game-title {
-    font-size: 1.65rem;
-    font-weight: 700;
-    margin-bottom: 10px;
-    letter-spacing: -0.01em;
-  }
-
-  .game-desc {
-    font-size: 0.98rem;
-    color: #8e8e93;
-    line-height: 1.55;
-    margin-bottom: 24px;
-    min-height: 48px;
-  }
-
-  .tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-bottom: 24px;
-  }
-
-  .tag {
-    font-size: 0.8rem;
-    font-weight: 500;
-    color: #a1a1a6;
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.06);
-    padding: 5px 12px;
-    border-radius: 8px;
-  }
-
-  .card-action {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    width: 100%;
-    padding: 14px 20px;
-    font-size: 1.05rem;
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 38px;
+    padding: 6px 2px 4px;
+    white-space: nowrap;
+    text-align: center;
     font-weight: 600;
-    border-radius: 14px;
-    background: #0A84FF;
-    color: #fff;
-    border: none;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-soft);
     cursor: pointer;
-    transition: background 0.2s, transform 0.15s;
-    text-align: center;
+    touch-action: manipulation;
+    border-radius: 6px;
   }
-  .game-card:hover .card-action {
-    background: #0071e3;
+  .pawns input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .pawns svg { display: block; width: 100%; max-width: 30px; height: auto; margin: 0 auto 2px; fill: rgba(29, 26, 59, .2); }
+  .pawns label.in svg { fill: var(--pawn); }
+  .pawns label.on { color: var(--ink); font-weight: 800; }
+  .pawns label:hover svg { fill: rgba(29, 26, 59, .42); }
+  .pawns label.in:hover svg { fill: #b3231b; }
+  .pawns label:focus-within:has(:focus-visible) { outline: 3px solid var(--ink); }
+
+  .result { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: center; margin-top: 8px; min-height: 44px; }
+  .result button {
+    font: inherit;
+    font-weight: 700;
+    color: var(--ink);
+    background: none;
+    border: 0;
+    padding: 8px 0;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+    cursor: pointer;
+  }
+  .result button:hover { color: var(--pawn); }
+  .result button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+  /* ---------- The stack ---------- */
+  .stack { list-style: none; align-self: end; }
+  .stack li { width: var(--w, 100%); margin-left: var(--x, 0); }
+
+  .box {
+    --lid: #fff;
+    --base: #ccc;
+    --print: var(--ink);
+    position: relative;
+    display: grid;
+    grid-template: "art name seats" auto "art what seats" auto / 132px minmax(0, 1fr) 104px;
+    align-content: center;
+    column-gap: 20px;
+    min-height: var(--h, 96px);
+    margin-bottom: 8px;
+    padding: 10px 20px 10px 14px;
+    color: var(--print);
+    background: var(--lid);
+    border-radius: 4px 4px 2px 2px;
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, .28), inset 0 -2px 0 rgba(0, 0, 0, .14);
+    text-decoration: none;
+    touch-action: manipulation;
+    transition: transform .22s cubic-bezier(.2, .8, .3, 1);
+  }
+  /* The bottom half of the box, showing under its lid */
+  .box::after {
+    content: "";
+    position: absolute;
+    inset: 100% 5px auto;
+    height: 8px;
+    background: var(--base);
+    box-shadow: inset 0 3px 0 rgba(0, 0, 0, .28);
+  }
+  .box.flip { grid-template: "name art seats" auto "what art seats" auto / minmax(0, 1fr) 132px 104px; padding-left: 24px; }
+
+  .name { grid-area: name; align-self: end; font-size: 2.15rem; font-weight: 400; line-height: 1.05; }
+  .what { grid-area: what; margin-top: 3px; line-height: 1.3; text-wrap: pretty; }
+  .seats { grid-area: seats; align-self: center; text-align: right; line-height: 1.25; font-weight: 700; }
+  .seats span { display: block; font-weight: 400; }
+  .art { grid-area: art; align-self: center; width: 100%; height: calc(var(--h, 96px) - 14px); }
+
+  .box:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; z-index: 2; }
+  @media (hover: hover) { .box:hover { transform: translateX(-22px); } }
+  .box:active { transform: translateX(-10px); }
+
+  /* ---------- One look per game ---------- */
+  .wavelength { --lid: #0c6470; --base: #f0a23b; --print: #fdf3dc; --h: 104px; }
+  .wavelength .name { font-family: Righteous, "Trebuchet MS", sans-serif; }
+  .bang { --lid: #dba862; --base: #7a3a1a; --print: #43190a; --h: 92px; }
+  .bang .name { font-family: Rye, Georgia, serif; }
+  .mafia { --lid: #5c1020; --base: #1f0b10; --print: #f8e6d8; --h: 100px; }
+  .mafia .name { font-family: Limelight, Georgia, serif; }
+  .headbands { --lid: #f8c62e; --base: #e0552b; --print: #3a2204; --h: 96px; }
+  .headbands .name { font-family: "Lilita One", Impact, sans-serif; }
+  .codenames { --base: #ecdcba; --print: #fff; --h: 100px; background: linear-gradient(104deg, #b92a26 0 46%, #1c4a97 46.2%); }
+  .codenames .name { font-family: "Saira Stencil One", Impact, sans-serif; }
+  .pictionary { --lid: #fcfcf8; --base: #2f7fd1; --print: #1b2a52; --h: 90px; }
+  .pictionary .name { font-family: "Permanent Marker", "Segoe Print", cursive; }
+  .imposter { --lid: #f47a5b; --base: #2c1738; --print: #2c1230; --h: 100px; }
+  .imposter .name { font-family: "Bowlby One", Impact, sans-serif; font-size: 1.9rem; }
+  .imposter .name i { font: 400 1.32em/0 "DM Serif Display", Georgia, serif; }
+  .battleship { --lid: #12315a; --base: #7c93ab; --print: #e9f1f8; --h: 92px; }
+  .battleship .name { font-family: "Black Ops One", Impact, sans-serif; }
+  .charades { --lid: #c62a68; --base: #ffd3a8; --print: #fff4e6; --h: 100px; }
+  .charades .name { font-family: "Fontdiner Swanky", Georgia, serif; font-size: 1.95rem; }
+  .telephone { --lid: #a5dfc2; --base: #f2f2ea; --print: #143c30; --h: 92px; }
+  .telephone .name { font-family: "Cabin Sketch", "Segoe Print", cursive; font-size: 2.35rem; font-weight: 700; color: #06231b; -webkit-text-stroke: .6px; }
+  .fibbage { --lid: #3d2f8f; --base: #c5e04c; --print: #f4f1ff; --h: 98px; }
+  .fibbage .name { font-family: "Luckiest Guy", Impact, sans-serif; padding-top: 6px; }
+  .trivia { --lid: #58b4e6; --base: #ffffff; --print: #0b2740; --h: 84px; }
+  .trivia .name { font-family: Bungee, Impact, sans-serif; font-size: 1.9rem; }
+  .monopoly { --lid: #1a5740; --base: #f3ead2; --print: #f8f0da; --h: 118px; }
+  .monopoly .name { font-family: "DM Serif Display", Georgia, serif; font-size: 2.6rem; }
+
+  /* ---------- The table everything stands on ---------- */
+  .table {
+    text-wrap: balance;
+    min-height: 92px;
+    padding: 34px max(32px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(32px, env(safe-area-inset-left));
+    background: var(--table);
+    border-top: 14px solid var(--table-edge);
+    color: #fff3e6;
+    text-align: center;
   }
 
-  footer {
-    margin-top: auto;
-    padding-top: 48px;
-    font-size: 0.85rem;
-    color: #636366;
-    text-align: center;
+  @media (max-width: 1140px) {
+    .room { display: block; padding: 32px 14px 0; min-height: 0; }
+    .ask { position: static; padding: 0 6px; }
+    h1 { font-size: clamp(2.5rem, 12vw, 3.4rem); }
+    .how { margin-top: 14px; max-width: 46ch; }
+    .picker { margin-top: 26px; }
+    .pawns { margin: 10px -4px 0; }
+    .result { margin-bottom: 18px; }
+    .stack { max-width: 640px; margin: 0 auto; }
+  }
+  @media (max-width: 600px) {
+    .pawns label { padding-inline: 1px; }
+    .box, .box.flip {
+      grid-template: "name art" auto "what art" auto "seats art" auto / minmax(0, 1fr) 92px;
+      column-gap: 10px;
+      padding: 12px 10px 12px 16px;
+    }
+    .stack li { width: calc(100% - (100% - var(--w, 100%)) / 2); margin-left: calc(var(--x, 0px) / 3); }
+    .name { font-size: 1.8rem; }
+    .imposter .name, .charades .name, .trivia .name { font-size: 1.6rem; }
+    .telephone .name { font-size: 1.65rem; }
+    .monopoly .name { font-size: 2.2rem; }
+    .what { font-size: 1rem; }
+    .seats { margin-top: 5px; text-align: left; font-size: 1rem; }
+    .seats span { display: inline; }
+    .seats span::before { content: ", "; margin-left: -.25em; }
+    .art { height: 74px; }
+  }
+
+  @media (max-width: 350px) {
+    .name { font-size: 1.55rem; }
+    .battleship .name { font-size: 1.4rem; }
+  }
+
+  /* Boxes slide into place when the picker changes */
+  ::view-transition-group(*) { animation-duration: .32s; animation-timing-function: cubic-bezier(.3, .9, .4, 1); }
+  @media (prefers-reduced-motion: reduce) {
+    .box { transition: none; }
+    .box:hover, .box:active { transform: none; }
   }
 </style>
 </head>
 <body>
 
-<header>
-  <div class="pill-badge">🎮 Game Central</div>
-  <h1>Choose Your Game</h1>
-  <p class="subtitle">Select any game below to start playing online with friends or locally with your party.</p>
-</header>
+<main class="room">
+  <section class="ask">
+    <h1>What are we playing tonight?</h1>
+    <p class="how">Pick a box. For most games one person makes a room, and everyone else joins with the code on their own phone.</p>
 
-<main class="game-grid">
-  <!-- Wavelength Online Tile (New Telepathic Spectrum Party Game) -->
-  <a href="wavelength.html" class="game-card">
-    <div>
-      <div class="card-top">
-        <div class="game-icon wavelength">📻</div>
-        <span class="status-badge multi">● Online &amp; Pass-and-Play</span>
+    <fieldset class="picker" hidden>
+      <legend>How many of you are there?</legend>
+      <div class="pawns"></div>
+      <div class="result">
+        <p id="count" aria-live="polite"></p>
+        <button type="button" id="all" hidden>Show all games</button>
       </div>
-      <h2 class="game-title">Wavelength</h2>
-      <p class="game-desc">A mind-reading party game of spectrums and telepathy! The Psychic gives a clue, and teammates calibrate the rotating dial from Cold to Hot, Trash to Gourmet, or Underrated to Overrated.</p>
-      <div class="tags">
-        <span class="tag">🤝 2-3+ Players</span>
-        <span class="tag">🧠 Co-op &amp; Competitive</span>
-        <span class="tag">🎴 160+ Spectrum Cards</span>
-        <span class="tag">🎯 Live Synchronized Dial</span>
-      </div>
-    </div>
-    <div class="card-action" style="background: linear-gradient(135deg, #00f2fe, #4facfe); color: #0a0b10;">Play Wavelength →</div>
-  </a>
+    </fieldset>
+  </section>
 
-  <!-- BANG! Online Tile (Wild West Shootout Card Game) -->
-  <a href="bang.html" class="game-card">
-    <div>
-      <div class="card-top">
-        <div class="game-icon bang">🤠</div>
-        <span class="status-badge multi">● Online &amp; Solo Bots</span>
-      </div>
-      <h2 class="game-title">Bang</h2>
-      <p class="game-desc">The legendary Wild West card game! Outlaws hunt the Sheriff, Deputies protect the law, and the Renegade plots in the shadows. Includes Dodge City, High Noon, Wild West Show, and Gold Rush!</p>
-      <div class="tags">
-        <span class="tag">🤠 47 Characters</span>
-        <span class="tag">📦 4 Expansions</span>
-        <span class="tag">💰 Gold Rush Equipment</span>
-        <span class="tag">👻 Shadow-Gunslingers</span>
-      </div>
-    </div>
-    <div class="card-action" style="background: linear-gradient(135deg, #f59e0b, #b45309);">Play Bang →</div>
-  </a>
-
-  <!-- Mafia Online Tile (New Social Deduction Multiplayer) -->
-  <a href="mafia.html" class="game-card">
-    <div>
-      <div class="card-top">
-        <div class="game-icon mafia">🎩</div>
-        <span class="status-badge multi">● Online Multiplayer</span>
-      </div>
-      <h2 class="game-title">Mafia</h2>
-      <p class="game-desc">The legendary social deduction party game! Secret night kills, detective investigations, doctor saves, and high-stakes day voting. Scales automatically from 4 to 16+ players!</p>
-      <div class="tags">
-        <span class="tag">🌐 Online Rooms</span>
-        <span class="tag">🌙 Secret Night Actions</span>
-        <span class="tag">👥 4 to 16+ Players</span>
-        <span class="tag">⚖️ Day Voting</span>
-      </div>
-    </div>
-    <div class="card-action" style="background: linear-gradient(135deg, #ff3b30, #b8140c);">Play Mafia →</div>
-  </a>
-
-  <!-- Codenames Online Tile (Featured Multiplayer) -->
-  <a href="codenames.html" class="game-card">
-    <div>
-      <div class="card-top">
-        <div class="game-icon codenames">🕵️‍♂️</div>
-        <span class="status-badge multi">● Online Multiplayer</span>
-      </div>
-      <h2 class="game-title">Codenames</h2>
-      <p class="game-desc">Real-time room multiplayer! Two teams (Red vs Blue) compete. Spymasters give one-word clues to help operatives uncover secret agents without hitting the Assassin!</p>
-      <div class="tags">
-        <span class="tag">🌐 Online Rooms</span>
-        <span class="tag">🔴 Red vs Blue 🔵</span>
-        <span class="tag">👁️ Spymasters</span>
-        <span class="tag">📱 Cross-Device</span>
-      </div>
-    </div>
-    <div class="card-action">Play Codenames →</div>
-  </a>
-
-  <!-- The Imposter Online Tile (Viral Social Deduction) -->
-  <a href="imposter.html" class="game-card">
-    <div>
-      <div class="card-top">
-        <div class="game-icon imposter">😈</div>
-        <span class="status-badge multi">● Online Multiplayer</span>
-      </div>
-      <h2 class="game-title">Imposter</h2>
-      <p class="game-desc">The viral social deduction hit! Everyone receives a secret person, food, place, or animal — except 1 Imposter who only gets a clue. Bluff, question, and vote!</p>
-      <div class="tags">
-        <span class="tag">🌐 Online Rooms</span>
-        <span class="tag">😈 1 Imposter</span>
-        <span class="tag">🔍 Clue Bluffing</span>
-        <span class="tag">🗳️ Voting & Steal</span>
-      </div>
-    </div>
-    <div class="card-action" style="background: linear-gradient(135deg, #ff3b30, #0a84ff);">Play Imposter →</div>
-  </a>
-
-  <!-- Headbands Online Tile -->
-  <a href="headbands.html" class="game-card">
-    <div>
-      <div class="card-top">
-        <div class="game-icon headbands">🏷️</div>
-        <span class="status-badge multi">● Online Multiplayer</span>
-      </div>
-      <h2 class="game-title">Headbands</h2>
-      <p class="game-desc">The party game of secret identities! Write words on each other's headbands, see everyone's forehead except your own, ask Yes/No questions, and guess who you are!</p>
-      <div class="tags">
-        <span class="tag">🌐 Online Rooms</span>
-        <span class="tag">🏷️ Virtual Headbands</span>
-        <span class="tag">❓ Q&A Voting</span>
-        <span class="tag">✨ Custom Categories</span>
-      </div>
-    </div>
-    <div class="card-action" style="background: linear-gradient(135deg, #ff9f0a, #ffd60a); color: #000; font-weight: 700;">Play Headbands →</div>
-  </a>
-
-  <!-- Charades Tile -->
-  <a href="charades.html" class="game-card">
-    <div>
-      <div class="card-top">
-        <div class="game-icon charades">🎭</div>
-        <span class="status-badge">● Ready to Play</span>
-      </div>
-      <h2 class="game-title">Charades</h2>
-      <p class="game-desc">Team vs Team party action! Custom teams, round timers, huge non-repeating word packs, and post-round score reviews.</p>
-      <div class="tags">
-        <span class="tag">👥 2 to 4 Teams</span>
-        <span class="tag">⏱️ Custom Timer</span>
-        <span class="tag">📚 850+ Words</span>
-        <span class="tag">📱 Tilt / Swipe</span>
-      </div>
-    </div>
-    <div class="card-action">Play Charades →</div>
-  </a>
-
-  <!-- Trivia Showdown Tile -->
-  <a href="trivia.html" class="game-card">
-    <div>
-      <div class="card-top">
-        <div class="game-icon trivia">🧠</div>
-        <span class="status-badge">● Ready to Play</span>
-      </div>
-      <h2 class="game-title">Trivia</h2>
-      <p class="game-desc">Put your general knowledge to the test with multiple-choice questions across history, science, and pop culture.</p>
-      <div class="tags">
-        <span class="tag">⚡ Rapid Fire</span>
-        <span class="tag">🎯 10 Questions</span>
-        <span class="tag">⏱️ 15s Timer</span>
-        <span class="tag">🏆 High Scores</span>
-      </div>
-    </div>
-    <div class="card-action">Play Trivia →</div>
-  </a>
-
-  <!-- Battleships Online Tile (Naval Grid Game) -->
-  <a href="battleship.html" class="game-card">
-    <div>
-      <div class="card-top">
-        <div class="game-icon seabattle">🚢</div>
-        <span class="status-badge multi">● Online Multiplayer</span>
-      </div>
-      <h2 class="game-title">Battleships</h2>
-      <p class="game-desc">Hide your fleet on a 10×10 grid and hunt down everyone else's! Play free-for-all with up to 6 captains, or split into Red vs Blue teams. One shot per turn.</p>
-      <div class="tags">
-        <span class="tag">🌐 Online Rooms</span>
-        <span class="tag">👥 2 to 6 Players</span>
-        <span class="tag">🔴 Teams or Free-for-all 🔵</span>
-        <span class="tag">🎯 One Shot Per Turn</span>
-      </div>
-    </div>
-    <div class="card-action">Play Battleships →</div>
-  </a>
-
-  <a href="Pictionary.html" class="game-card">
-    <div>
-      <div class="card-top">
-        <div class="game-icon pictionary">🏁</div>
-        <span class="status-badge multi">● Online Multiplayer</span>
-      </div>
-      <h2 class="game-title">Pictionary</h2>
-      <p class="game-desc">A team drawing race around a winding board. Sketch the secret word for your teammates, roll to advance, and win a head-to-head scramble to cross the finish.</p>
-      <div class="tags">
-        <span class="tag">🌐 Online Rooms</span>
-        <span class="tag">👥 4 to 12 Players</span>
-        <span class="tag">🎲 Team Board Race</span>
-        <span class="tag">✏️ Live Drawing</span>
-      </div>
-    </div>
-    <div class="card-action">Play Pictionary →</div>
-  </a>
-
-  <a href="draw-telephone.html" class="game-card">
-    <div>
-      <div class="card-top">
-        <div class="game-icon drawtel">✏️</div>
-        <span class="status-badge multi">● Online Multiplayer</span>
-      </div>
-      <h2 class="game-title">Draw Telephone</h2>
-      <p class="game-desc">Write a phrase, draw it, describe the drawing... pass it around the table and watch it morph. Reveal every chain at the end and vote for the funniest.</p>
-      <div class="tags">
-        <span class="tag">🌐 Online Rooms</span>
-        <span class="tag">👥 3 to 10 Players</span>
-        <span class="tag">🔁 Write &amp; Draw Relay</span>
-        <span class="tag">😂 Chain Reveal</span>
-      </div>
-    </div>
-    <div class="card-action">Play Draw Telephone →</div>
-  </a>
-
-  <a href="Fibbage.html" class="game-card">
-    <div>
-      <div class="card-top">
-        <div class="game-icon fibbage">🃏</div>
-        <span class="status-badge multi">● Online Multiplayer</span>
-      </div>
-      <h2 class="game-title">Fibbage</h2>
-      <p class="game-desc">Write fake answers to wild trivia questions, then spot the real one. Score for finding the truth and for fooling your friends.</p>
-      <div class="tags">
-        <span class="tag">🌐 Online Rooms</span>
-        <span class="tag">👥 3 to 8 Players</span>
-        <span class="tag">🤥 Bluff &amp; Vote</span>
-        <span class="tag">❓ 178 Questions</span>
-      </div>
-    </div>
-    <div class="card-action">Play Fibbage →</div>
-  </a>
-
-  <a href="Monopoly.html" class="game-card">
-    <div>
-      <div class="card-top">
-        <div class="game-icon monopoly">🏙️</div>
-        <span class="status-badge multi">● Online Multiplayer</span>
-      </div>
-      <h2 class="game-title">Monopoly</h2>
-      <p class="game-desc">Buy up the districts of Brightharbor, collect rent, build upgrades and trade your way to the top. Quick mode finishes in about 30 minutes.</p>
-      <div class="tags">
-        <span class="tag">🌐 Online Rooms</span>
-        <span class="tag">👥 2 to 6 Players</span>
-        <span class="tag">🎲 Board Game</span>
-        <span class="tag">🤝 Trading &amp; Auctions</span>
-      </div>
-    </div>
-    <div class="card-action">Play Monopoly →</div>
-  </a>
+  <ul class="stack">
+    <li data-min="2" style="--w:88%;--x:5%">
+      <a class="box wavelength" href="wavelength.html">
+        <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
+          <path d="M6 72a54 54 0 0 1 108 0z" fill="#fdf3dc"/>
+          <path d="M60 72 69 18.800A54 54 0 0 1 81 22.300z" fill="#f0a23b"/>
+          <path d="M60 72 81 22.300A54 54 0 0 1 92 28.700z" fill="#d8432f"/>
+          <path d="M60 72 92 28.700A54 54 0 0 1 101 37.200z" fill="#f0a23b"/>
+          <path d="M60 72 38 30" stroke="#0a3b43" stroke-width="5" stroke-linecap="round"/>
+          <circle cx="60" cy="72" r="11" fill="#0a3b43"/>
+        </svg>
+        <h2 class="name">Wavelength</h2>
+        <p class="what">Read your friend’s mind and turn the dial to match their clue.</p>
+        <p class="seats">2 or more <span>one phone is enough</span></p>
+      </a>
+    </li>
+    <li data-min="1" data-max="8" style="--w:94%;--x:1%">
+      <a class="box bang flip" href="bang.html">
+        <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
+          <g fill="#7a3a1a">
+            <path d="M66 6 75.500 24.500 96 23 85 40.500 96 58 75.500 56.500 66 75 56.500 56.500 36 58 47 40.500 36 23 56.500 24.500z"/>
+            <circle cx="66" cy="7" r="5"/><circle cx="96" cy="23" r="5"/><circle cx="96" cy="58" r="5"/><circle cx="66" cy="74" r="5"/><circle cx="36" cy="58" r="5"/><circle cx="36" cy="23" r="5"/>
+          </g>
+          <circle cx="66" cy="40.500" r="13" fill="#dba862"/>
+          <circle cx="66" cy="40.500" r="9" fill="#7a3a1a"/>
+          <g fill="#43190a"><circle cx="112" cy="16" r="4"/><circle cx="14" cy="42" r="4"/><circle cx="110" cy="66" r="4"/></g>
+        </svg>
+        <h2 class="name">Bang</h2>
+        <p class="what">Wild West shootout. Only the Sheriff’s role is known.</p>
+        <p class="seats">1 to 8 <span>bots fill empty seats</span></p>
+      </a>
+    </li>
+    <li data-min="4" style="--w:85%;--x:9%">
+      <a class="box mafia" href="mafia.html">
+        <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
+          <circle cx="86" cy="26" r="20" fill="#f3d9a4"/>
+          <path d="M26 52C28 28 34 14 44 15c6 .6 8 4 14 4s9-4 15-3c9 1.500 14 16 16 36z" fill="#12070a"/>
+          <path d="M26 43h62l1.500 11H25z" fill="#d23a3a"/>
+          <path d="M4 52c14 5 30 4 54 4s40 1 54-5c0 12-22 21-54 21S4 64 4 52z" fill="#12070a"/>
+        </svg>
+        <h2 class="name">Mafia</h2>
+        <p class="what">The mafia strikes at night. By day, vote out who you suspect.</p>
+        <p class="seats">4 or more <span>own phones</span></p>
+      </a>
+    </li>
+    <li data-min="2" style="--w:90%;--x:3%">
+      <a class="box headbands flip" href="headbands.html">
+        <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
+          <path d="M34 54V46a27 27 0 0 1 54 0v8a27 25 0 0 1-54 0z" fill="#8a4b2a"/>
+          <path d="M33 44h56v11H33z" fill="#e0552b"/>
+          <rect x="43" y="4" width="36" height="46" rx="3" fill="#fffdf5" transform="rotate(-5 61 27)"/>
+          <path d="M53 20c0-11 17-11 17 0 0 7-8 6-8 13" fill="none" stroke="#3a2204" stroke-width="5" stroke-linecap="round"/>
+          <circle cx="62.500" cy="42" r="3" fill="#3a2204"/>
+          <circle cx="51" cy="62" r="3.500" fill="#2a1206"/><circle cx="71" cy="62" r="3.500" fill="#2a1206"/>
+          <path d="M55 70q6 4 12 0" fill="none" stroke="#2a1206" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+        <h2 class="name">Headbands</h2>
+        <p class="what">Everyone can see who you are except you. Ask yes or no questions.</p>
+        <p class="seats">2 or more <span>own phones</span></p>
+      </a>
+    </li>
+    <li data-min="4" style="--w:96%;--x:2%">
+      <a class="box codenames" href="codenames.html">
+        <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
+          <g fill="#ecdcba"><rect x="4" y="5" width="34" height="20" rx="2"/><rect x="82" y="5" width="34" height="20" rx="2"/><rect x="43" y="30" width="34" height="20" rx="2"/><rect x="4" y="55" width="34" height="20" rx="2"/></g>
+          <g fill="#ff8a73"><rect x="43" y="5" width="34" height="20" rx="2"/><rect x="82" y="55" width="34" height="20" rx="2"/></g>
+          <g fill="#7fb2ff"><rect x="4" y="30" width="34" height="20" rx="2"/><rect x="43" y="55" width="34" height="20" rx="2"/></g>
+          <rect x="82" y="30" width="34" height="20" rx="2" fill="#17131c"/>
+          <path d="m94 35 10 10m0-10-10 10" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+        <h2 class="name">Codenames</h2>
+        <p class="what">One word to point your team at the right cards. Avoid the assassin.</p>
+        <p class="seats">4 or more <span>own phones</span></p>
+      </a>
+    </li>
+    <li data-min="4" data-max="12" style="--w:87%;--x:10%">
+      <a class="box pictionary flip" href="Pictionary.html">
+        <svg class="art" viewBox="0 0 120 80" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 72c0-12-1-22 1-32 14-1 28 0 42-1 1 11 0 22 1 33-15 1-29-1-44 0z" stroke="#1b2a52" stroke-width="3.500"/>
+          <path d="M13 42 42 15l29 25" stroke="#d8342b" stroke-width="4"/>
+          <path d="M36 72c0-6 0-12 1-17 4-1 8 0 11 0 0 6 1 11 0 17" stroke="#2f7fd1" stroke-width="3.500"/>
+          <path d="M74 73c5-7 5-7 8 0 4-8 5-8 9-1 3-7 6-7 9 0" stroke="#2e9e5b" stroke-width="3.500"/>
+          <path d="m84 44 20-31 9 6-20 31-11 5z" fill="#f8c62e" stroke="#1b2a52" stroke-width="3"/>
+        </svg>
+        <h2 class="name">Pictionary</h2>
+        <p class="what">Draw it, guess it, move along the board. First team home wins.</p>
+        <p class="seats">4 to 12 <span>own phones</span></p>
+      </a>
+    </li>
+    <li data-min="3" style="--w:92%;--x:4%">
+      <a class="box imposter" href="imposter.html">
+        <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
+          <defs><path id="who" d="M0 76c0-15 5-22 8-27a13 13 0 1 1 13 0c3 5 8 12 8 27z"/></defs>
+          <g fill="#fff0e2"><use href="#who" x="0"/><use href="#who" x="30"/><use href="#who" x="90"/></g>
+          <use href="#who" x="60" fill="#2c1738"/>
+          <g fill="#2c1738"><circle cx="10" cy="38" r="2"/><circle cx="19" cy="38" r="2"/><circle cx="40" cy="38" r="2"/><circle cx="49" cy="38" r="2"/><circle cx="100" cy="38" r="2"/><circle cx="109" cy="38" r="2"/></g>
+          <path d="m66 35 7 4-6 1zm17 0-7 4 6 1z" fill="#ffd84d" stroke="#ffd84d" stroke-width="1.500" stroke-linejoin="round"/>
+        </svg>
+        <h2 class="name">Impo<i>s</i>ter</h2>
+        <p class="what">Everyone knows the secret except one. Work out who is bluffing.</p>
+        <p class="seats">3 or more <span>own phones</span></p>
+      </a>
+    </li>
+    <li data-min="2" data-max="6" style="--w:97%;--x:0%">
+      <a class="box battleship flip" href="battleship.html">
+        <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
+          <path d="M6 46h108l-12 20H20z" fill="#a9bccd"/>
+          <path d="M34 46V33h14V22h20v11h18v13z" fill="#d5e0ea"/>
+          <path d="M57 22V8M68 27h20M34 38H16" stroke="#d5e0ea" stroke-width="4" stroke-linecap="round"/>
+          <path d="M57 8h13l-4 4 4 4H57z" fill="#e5483b"/>
+          <path d="M0 68q7.500-7 15 0t15 0 15 0 15 0 15 0 15 0 15 0 15 0v12H0z" fill="#2d6ca6"/>
+        </svg>
+        <h2 class="name">Battleships</h2>
+        <p class="what">Hide your fleet, then sink everyone else’s. Teams are optional.</p>
+        <p class="seats">2 to 6 <span>own phones</span></p>
+      </a>
+    </li>
+    <li data-min="4" style="--w:89%;--x:8%">
+      <a class="box charades" href="charades.html">
+        <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
+          <ellipse cx="60" cy="73" rx="46" ry="6" fill="#8f1647"/>
+          <g fill="none" stroke="#fff4e6" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M60 28 57 50M59 32 40 26 30 10M59 32l21 3 14-15M57 50l17 8-3 14M57 50 43 58 28 54"/>
+          </g>
+          <circle cx="63" cy="14" r="9.500" fill="#ffd3a8"/>
+          <path d="M16 12 8 8m12-6-3-8m79 14 9-5m-4 13 10 1M18 24l-9 4" stroke="#ffd3a8" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+        <h2 class="name">Charades</h2>
+        <p class="what">Act it out, no talking. Teams race the timer.</p>
+        <p class="seats">4 or more <span>one shared phone</span></p>
+      </a>
+    </li>
+    <li data-min="3" data-max="10" style="--w:93%;--x:2%">
+      <a class="box telephone flip" href="draw-telephone.html">
+        <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
+          <path d="M30 34c20 34 26-22 38 4s6 26 24 8" fill="none" stroke="#143c30" stroke-width="3" stroke-linecap="round"/>
+          <g transform="rotate(-14 20 30)"><path d="M6 14h26v34H6z" fill="#e5533d"/><ellipse cx="19" cy="48" rx="13" ry="4.500" fill="#b93a28"/><ellipse cx="19" cy="14" rx="13" ry="4.500" fill="#f7f3e6"/><path d="M6 24h26v12H6z" fill="#f7f3e6"/></g>
+          <g transform="rotate(12 100 52)"><path d="M88 36h26v34H88z" fill="#2f7fd1"/><ellipse cx="101" cy="70" rx="13" ry="4.500" fill="#1f5c9c"/><ellipse cx="101" cy="36" rx="13" ry="4.500" fill="#f7f3e6"/><path d="M88 46h26v12H88z" fill="#f7f3e6"/></g>
+        </svg>
+        <h2 class="name">Draw Telephone</h2>
+        <p class="what">Write, draw, describe, repeat. See how wrong it went.</p>
+        <p class="seats">3 to 10 <span>own phones</span></p>
+      </a>
+    </li>
+    <li data-min="3" data-max="8" style="--w:86%;--x:7%">
+      <a class="box fibbage" href="Fibbage.html">
+        <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
+          <circle cx="36" cy="42" r="32" fill="#c5e04c"/>
+          <path d="M46 38h62a5.500 5.500 0 0 1 0 11H46z" fill="#e9774a"/>
+          <circle cx="32" cy="32" r="4" fill="#231a5c"/><circle cx="50" cy="30" r="4" fill="#231a5c"/>
+          <path d="M26 57q12 9 24 1" fill="none" stroke="#231a5c" stroke-width="4" stroke-linecap="round"/>
+        </svg>
+        <h2 class="name">Fibbage</h2>
+        <p class="what">Make up a fake answer and hope your friends believe it.</p>
+        <p class="seats">3 to 8 <span>own phones</span></p>
+      </a>
+    </li>
+    <li data-min="1" data-max="1" style="--w:91%;--x:1%">
+      <a class="box trivia flip" href="trivia.html">
+        <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
+          <path d="M18 60h84v14H18z" fill="#0b2740"/>
+          <path d="M26 50h68v12H26z" fill="#fff"/>
+          <path d="M34 50a26 26 0 0 1 52 0z" fill="#d8342b"/>
+          <path d="M43 43a18 18 0 0 1 11-12" fill="none" stroke="#ff9a8c" stroke-width="4" stroke-linecap="round"/>
+          <path d="M60 14V4M34 23l-7-8M86 23l7-8" stroke="#0b2740" stroke-width="4" stroke-linecap="round"/>
+        </svg>
+        <h2 class="name">Trivia</h2>
+        <p class="what">Ten questions, 15 seconds each. Beat your best score.</p>
+        <p class="seats">1 player <span>one phone</span></p>
+      </a>
+    </li>
+    <li data-min="2" data-max="6" style="--w:100%;--x:0%">
+      <a class="box monopoly" href="Monopoly.html">
+        <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
+          <path d="M8 74V34h22v40zM34 74V14h24v60zM62 74V26l13-11 13 11v48zM92 74V42h20v32z" fill="#f3ead2"/>
+          <g fill="#1a5740"><path d="M13 40h4v5h-4zm8 0h4v5h-4zm-8 10h4v5h-4zm8 0h4v5h-4zM39 21h5v6h-5zm9 0h5v6h-5zm-9 12h5v6h-5zm9 0h5v6h-5zm-9 12h5v6h-5zm9 0h5v6h-5zM72 32h6v7h-6zm0 13h6v7h-6zM97 48h4v5h-4zm7 0h4v5h-4z"/></g>
+          <path d="M42 60h8v14h-8zM71 60h8v14h-8zM98 62h8v12h-8zM15 62h8v12h-8z" fill="#c8402f"/>
+          <path d="M2 74h116" stroke="#e2b84a" stroke-width="4" stroke-linecap="round"/>
+        </svg>
+        <h2 class="name">Monopoly</h2>
+        <p class="what">Buy up Brightharbor, build, trade and bankrupt your friends. Quick mode takes about 30&nbsp;minutes.</p>
+        <p class="seats">2 to 6 <span>own phones</span></p>
+      </a>
+    </li>
+  </ul>
 </main>
 
-<footer>
-  <p>Party Games Portal • Built for mobile, desktop & online rooms on GitHub Pages</p>
+<footer class="table">
+  <p>Free to play. No app or account needed.</p>
 </footer>
 
+<script>
+  // Player picker: tap a pawn, and only the games that fit that many people stay in the stack
+  (function () {
+    const TOP = 10;   // the last pawn means "10 or more"
+    const picker = document.querySelector('.picker');
+    const pawns = document.querySelector('.pawns');
+    const count = document.getElementById('count');
+    const all = document.getElementById('all');
+    const games = [...document.querySelectorAll('.stack li')];
+    const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+    for (let n = 1; n <= TOP; n++) {
+      const label = document.createElement('label');
+      label.innerHTML = `<input type="radio" name="players" value="${n}" aria-label="${n === TOP ? n + ' or more' : n}">` +
+        '<svg viewBox="0 0 30 40" aria-hidden="true"><path d="M3 39c-1-4 2-6 4-8 3-4 4-8 4-11H8v-3h3a8.500 8.500 0 1 1 8 0h3v3h-3c0 3 1 7 4 11 2 2 5 4 4 8z"/></svg>' +
+        `<span aria-hidden="true">${n === TOP ? n + '+' : n}</span>`;
+      pawns.append(label);
+    }
+    games.forEach((li, i) => { li.style.viewTransitionName = 'box' + i; });
+    const labels = [...pawns.children];
+
+    function draw(n) {
+      labels.forEach((l, i) => {
+        l.classList.toggle('in', i < n);
+        l.classList.toggle('on', i + 1 === n);
+        l.firstElementChild.checked = i + 1 === n;
+      });
+      let fit = 0;
+      games.forEach(li => {
+        const ok = !n || (n >= +li.dataset.min && n <= (+li.dataset.max || Infinity));
+        li.hidden = !ok;
+        if (ok) fit++;
+      });
+      const who = n === 1 ? 'just you' : n === TOP ? '10 or more' : n + ' players';
+      count.textContent = n ? `${fit} games for ${who}.` : `${fit} games in the cupboard.`;
+      all.hidden = !n;
+    }
+
+    function pick(n) {
+      const url = new URL(location.href);
+      if (n) url.searchParams.set('players', n); else url.searchParams.delete('players');
+      try { history.replaceState(null, '', url); } catch (e) {}
+      if (document.startViewTransition && !calm.matches) document.startViewTransition(() => draw(n));
+      else draw(n);
+    }
+
+    pawns.addEventListener('change', e => pick(+e.target.value));
+    all.addEventListener('click', () => { pick(0); labels[0].firstElementChild.focus({ preventScroll: true }); });
+
+    const asked = parseInt(new URLSearchParams(location.search).get('players'), 10);
+    draw(asked >= 1 ? Math.min(asked, TOP) : 0);
+    picker.hidden = false;
+  })();
+</script>
 </body>
 </html>
