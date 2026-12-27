@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Apples to Apples - Online Card Game for 3-10 Players</title>
-<meta name="description" content="A party card game to play online with friends. Play the card that fits the word best, or funniest, and let the judge decide. Free, for 3 to 10 players on their own phones.">
+<meta name="description" content="A party card game to play online with friends. Play the card that fits best, or funniest, and let the judge pick. Free, 3 to 10 players on their phones.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="manifest" href="site.webmanifest">
 <meta name="theme-color" content="#7dbb3c">
@@ -12,7 +12,7 @@
 <!-- Open Graph / Social Previews -->
 <meta property="og:type" content="website">
 <meta property="og:title" content="Apples to Apples - Join Room">
-<meta property="og:description" content="You’re invited to Apples to Apples. Play the card that fits the word best, or funniest.">
+<meta property="og:description" content="You’re invited to Apples to Apples. Play the card that fits best, or funniest.">
 <meta property="og:image" content="favicon.svg">
 
 <!-- Twitter Card -->
@@ -86,6 +86,12 @@
   #lobby-settings h2 { margin-bottom: 14px; }
   #lobby-settings .hint { margin: -10px 0 18px; }
   #lobby-settings .hint:last-child { margin-bottom: 0; min-height: 2.8em; }
+  #lobby-deck-note { margin: 0 0 22px; padding: 10px 14px; border-radius: 6px; font-weight: 700; line-height: 1.25; color: #fff; background: var(--red); text-wrap: balance; }
+  #lobby-deck-note:empty { display: none; }
+  #adult-ask { width: calc(100% - 32px); max-width: 420px; margin: auto; border: 0; }
+  #adult-ask::backdrop { background: rgba(0, 0, 0, .72); }
+  #adult-ask p { margin: 10px 0 20px; text-wrap: pretty; }
+  #adult-ask button + button { margin-top: 12px; }
   #lobby-actions .hint { margin-top: 10px; min-height: 2.8em; text-align: center; }
 
   /* ---------- Playing ---------- */
@@ -105,10 +111,22 @@
   .green .means { min-height: 1.4em; line-height: 1.25; color: #3d5220; text-wrap: balance; }
   #g-msg { display: flex; align-items: center; min-height: 3em; padding-bottom: 8px; line-height: 1.25; font-weight: 600; text-wrap: pretty; }
 
+  /* Funny and grown-ups: the green card is a whole question or sentence, its gap a drawn line */
+  .green.long { padding: 14px 12px 12px; }
+  .green .say { font: 700 clamp(1.15rem, 5.8vw, 1.75rem)/1.28 var(--lettering), Georgia, serif; letter-spacing: -.02em; text-wrap: balance; }
+  .nw { white-space: nowrap; }
+  .gap { display: inline-block; width: 2.4em; border-bottom: .13em solid currentColor; }
+  @media (max-height: 640px) {
+    .green.long { min-height: 0; padding: 12px 10px 10px; }
+    .green .say { font-size: 1.125rem; line-height: 1.22; }
+  }
+
   /* Red cards: the hand, and the table. All of them look the same to everyone */
   .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; list-style: none; }
   .red { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 80px; padding: 8px 9px; border: 0; border-radius: 6px; font-size: 1.1875rem; font-weight: 700; line-height: 1.14; text-align: center; text-wrap: balance; color: #fff; background: var(--red); box-shadow: 0 4px 0 var(--red-dark); }
   button.red { transition: transform .12s; }
+  .cards li > .red, .cards li > .swap { height: 100%; }
+  .cards.long .red:has(.in) { padding-bottom: 22px; }
   .red.sel { color: var(--ink); background: #fff; box-shadow: inset 0 0 0 4px var(--red), 0 8px 0 var(--red-dark); transform: translateY(-4px); }
   .red .in { position: absolute; right: 6px; bottom: 5px; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
   .red:focus-visible, .swap:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
@@ -137,6 +155,12 @@
   .prize h2 { font-size: 1.5rem; }
   .prize p { margin-top: 2px; color: var(--soft); }
   .rest { margin-top: 14px; line-height: 1.35; }
+  .rest ul { padding-left: 1.1em; }
+  .rest li { margin-top: 4px; }
+  /* A long answer runs around the bite instead of being squeezed beside it */
+  .winner-card.long { display: block; padding: 18px 18px 18px 20px; font-size: clamp(1.45rem, 6.8vw, 2rem); line-height: 1.12; text-wrap: pretty; }
+  .winner-card.long::before { content: ""; float: right; width: 52px; height: 48px; }
+  .winner-card.long svg { width: 72px; height: 87px; }
   .new-apple { animation: drop .7s cubic-bezier(.4, 0, .7, 1) .35s backwards; }
   @keyframes drop { from { transform: translateY(-46px); } 70% { transform: none; } 84% { transform: translateY(-5px); } }
   .winner-card.now svg { animation: bite .18s steps(2, end) .1s backwards; }
@@ -152,11 +176,14 @@
   #r-board li { align-items: flex-start; padding: 8px 0; }
   #r-board .who { padding-top: 8px; }
   #r-board .score { padding-top: 12px; }
+  .prompts { display: block; }
+  .prompts > span { display: block; margin-top: 8px; }
   #r-actions { display: grid; gap: 12px; margin-top: 30px; }
 
   @media (min-width: 560px) {
     .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .red, .swap, .back { min-height: 112px; }
+    .cards.long { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
   @media (max-width: 420px) { body:not(:has(.opening.active)) .nav-controls { gap: 10px; } .nav-brand { font-size: 1rem; } }
   @media (max-width: 400px) { body:not(:has(.opening.active)) .nav-brand { display: none; } }
@@ -194,7 +221,7 @@
 <!-- SCREEN 1: OPENING -->
 <div id="landing-screen" class="screen opening active">
   <h1 class="wordmark title">Apples to Apples</h1>
-  <p class="subtitle">A green card shows a word. Everyone plays the red card that fits it best, or funniest, and one player judges. For 3 to 10 players.</p>
+  <p class="subtitle">A green card shows a word, or a sentence with a gap. Everyone plays the red card that fits it best, or funniest, and one player judges. For 3 to 10 players.</p>
 
   <svg class="hero" viewBox="0 0 343 196" aria-hidden="true">
     <path d="M94 62C88 30 98 16 116 4" fill="none" stroke="#14290a" stroke-width="10" stroke-linecap="round"/>
@@ -233,6 +260,7 @@
     </div>
     <button type="button" class="btn-secondary" onclick="shareLink(event)">Copy invite link</button>
   </div>
+  <p id="lobby-deck-note" role="status"></p>
   <div class="row">
     <h2>Who’s in</h2>
     <span id="lobby-count-title"></span>
@@ -265,7 +293,7 @@
 <div id="results-screen" class="screen">
   <div id="r-banner" aria-live="polite"></div>
   <div class="row baskets-head">
-    <h2>What their cards say</h2>
+    <h2 id="r-board-title">What their cards say</h2>
   </div>
   <ol class="baskets" id="r-board"></ol>
   <div id="r-actions"></div>
@@ -273,6 +301,14 @@
 </div>
 
 </main>
+
+<!-- Asked before the grown-ups deck is chosen -->
+<dialog id="adult-ask" class="panel modal-card" aria-labelledby="adult-ask-title" aria-describedby="adult-ask-text" onclose="backToDeckChoice()">
+  <h2 id="adult-ask-title">Grown-ups only?</h2>
+  <p id="adult-ask-text">This deck has swearing, sex and dark jokes. Is everyone who is playing an adult?</p>
+  <button type="button" class="btn-primary" onclick="confirmAdult()">Yes, we’re all adults</button>
+  <button type="button" class="btn-secondary" onclick="closeAdultAsk()" autofocus>No, go back</button>
+</dialog>
 
 <script>
   /* ==========================================================================
@@ -287,6 +323,9 @@
   const MIN_PLAYERS = 3;
   const MAX_PLAYERS = 10;
   const HAND_SIZE = 7;
+  const DECK_CHOICES = ["funny", "adult", "classic"];
+  const DECK_NAMES = { funny: "Funny", adult: "Grown-ups only", classic: "Classic" };
+  const DECK_HINTS = { funny: "Silly questions, famous people.", adult: "Swearing, sex and dark jokes. Adults only.", classic: "One word, like Gloomy or Heroic." };
   const GOAL_CHOICES = [3, 5, 7];
   const TIME_CHOICES = [45, 90, 0];      // seconds to play or to judge; 0 is "no limit"
   const RELAXED_MS = 5 * 60 * 1000;      // "no limit" still goes on by itself after this, so a forgotten phone can't freeze the game
@@ -372,6 +411,7 @@
       status: "lobby",       // 'lobby' | 'play' | 'judge' | 'vote' | 'result' | 'over'
       goalPick: 0,           // green cards needed to win, chosen by the host; 0: by the number of players
       goal: 5,
+      deck: "funny",         // which cards: 'funny' | 'adult' | 'classic' (APPLES_DECKS), chosen by the host
       secs: 45,              // time to play and to judge; 0: no limit
       players: {},           // { id: { id, name, won: [green cards], swapped } }
       order: [],             // ids of the people playing this game; the judge goes round in this order
@@ -819,10 +859,15 @@
   }
 
   /* ---------- Cards ---------- */
+  // Which card numbers belong to the chosen deck: [first, one past the last] for 'red' or 'green'
+  function deckRange(color) { return (APPLES_DECKS[gameState.deck] || APPLES_DECKS.funny)[color]; }
+  function inDeck(card, color) { const [from, to] = deckRange(color); return card >= from && card < to; }
+  function deckCards(color) { const [from, to] = deckRange(color); return Array.from({ length: to - from }, (x, i) => from + i); }
+
   function makePriv() {
     const st = gameState;
     const out = new Set(st.disc.concat(st.table));
-    priv = { gameId: st.gameId, deck: shuffle(APPLES_RED.map((t, i) => i).filter(i => !out.has(i))), hands: {}, plays: {}, votes: {}, auto: {}, asked: {}, goneAt: {} };
+    priv = { gameId: st.gameId, deck: shuffle(deckCards("red").filter(i => !out.has(i))), hands: {}, plays: {}, votes: {}, auto: {}, asked: {}, goneAt: {} };
   }
   function draw() {
     if (!priv.deck.length) { priv.deck = shuffle(gameState.disc); gameState.disc = []; }
@@ -941,11 +986,12 @@
     st.disc = st.disc.concat(st.table);
     st.table = [];
     st.round++;
-    let pool = APPLES_GREEN.map((g, i) => i).filter(i => !st.usedG.includes(i));
+    let pool = deckCards("green").filter(i => !st.usedG.includes(i));
     if (!pool.length) {
-      // Every word has been seen: start over, without the ones already lying in a basket
-      st.usedG = [].concat(...st.order.map(id => st.players[id].won));
-      pool = APPLES_GREEN.map((g, i) => i).filter(i => !st.usedG.includes(i));
+      // Every green card of this deck has been seen: start over, without the ones already lying in a basket.
+      // What has been seen of the other decks stays seen
+      st.usedG = st.usedG.filter(i => !inDeck(i, "green")).concat(...st.order.map(id => st.players[id].won));
+      pool = deckCards("green").filter(i => !st.usedG.includes(i));
     }
     st.green = pool[Math.floor(Math.random() * pool.length)];
     st.usedG.push(st.green);
@@ -1033,7 +1079,7 @@
 
   function returnToLobby() {
     const st = gameState;
-    const keep = { goalPick: st.goalPick, secs: st.secs, room: st.room, usedG: st.usedG };
+    const keep = { goalPick: st.goalPick, deck: st.deck, secs: st.secs, room: st.room, usedG: st.usedG };
     gameState = freshState();
     Object.assign(gameState, keep);
     priv = null;
@@ -1149,6 +1195,7 @@
       if (!fromHost || st.status !== "lobby") return;
       if (GOAL_CHOICES.includes(action.goal)) st.goalPick = action.goal;
       if (TIME_CHOICES.includes(action.secs)) st.secs = action.secs;
+      if (DECK_CHOICES.includes(action.deck)) st.deck = action.deck;
       commit(null);
       return;
     }
@@ -1283,6 +1330,7 @@
       st.order = st.order.filter(id => st.players[id]);
       st.order.forEach(id => { if (!Array.isArray(st.players[id].won)) st.players[id].won = []; });
       st.room = currentRoom;
+      if (!DECK_CHOICES.includes(data.state.deck)) st.deck = "classic";   // a host still on the page without decks deals the classic cards
       clockOff = (st.hostNow || Date.now()) - Date.now();
     }
 
@@ -1365,6 +1413,7 @@
             roomRoster[id] = data.roster[id];
             if (!lastSeen[id]) lastSeen[id] = Date.now();
           });
+          if (DECK_CHOICES.includes(data.state.deck)) gameState.deck = data.state.deck;   // the stand-in may have changed the cards
           if (syncWaitTimer) clearTimeout(syncWaitTimer);
           hostId = null;
           wasHost = true;
@@ -1436,6 +1485,11 @@
   const bold = id => `<b>${escapeHTML(pname(id))}</b>`;
   const redText = c => escapeHTML(APPLES_RED[c] || "");
   const greenWord = g => escapeHTML((APPLES_GREEN[g] || [""])[0]);
+  // Classic green cards are a word and its meaning; the others are a whole sentence, "___" marking the gap
+  const isSentence = g => !!APPLES_GREEN[g] && APPLES_GREEN[g].length === 1;
+  const sentenceHTML = g => greenWord(g).replace(/(\S*)___(\S*)/g, `<span class="nw">$1<span class="gap" aria-hidden="true"></span><span class="sr">blank</span>$2</span>`);
+  // The sentence as a screen reader says it, ready for the next one to follow
+  const spokenGreen = g => { const t = greenWord(g).replace(/___/g, "blank"); return t + (/[.?!][”’]?$/.test(t) ? " " : ". "); };
   function andList(arr) { return arr.length < 2 ? arr.join("") : arr.slice(0, -1).join(", ") + " and " + arr[arr.length - 1]; }
 
   // Stable: only touch the DOM when the markup actually changed (keeps scroll and animations steady), and keep the keyboard's place
@@ -1465,7 +1519,7 @@
   // Roughly how many ems a name takes in the box lettering, so it always fits on one line
   function lettersWide(s) { return [...s].reduce((n, c) => n + (/[wmWM@]/.test(c) ? 1.25 : /[A-Z]/.test(c) ? 0.95 : /[iljt .,'!1]/.test(c) ? 0.5 : 0.78), 0).toFixed(1); }
   function basketRow(id, name, note, n, away) {
-    return `<li class="${away ? "is-away" : ""}">${basket(id, n)}<div class="who"><b>${escapeHTML(name)}</b><span class="note">${note}</span></div>` +
+    return `<li class="${away ? "is-away" : ""}">${basket(id, n)}<div class="who"><b>${escapeHTML(name)}</b><div class="note">${note}</div></div>` +
       (n === undefined ? "" : `<span class="score">${n}<span class="sr"> green ${n === 1 ? "card" : "cards"}</span></span>`) + `</li>`;
   }
   const STEM = `<svg viewBox="0 0 58 34" aria-hidden="true"><path d="M12 32C11 20 14 10 21 4" fill="none" stroke="#14290a" stroke-width="5" stroke-linecap="round"/><path d="M20 17C24 3 37-1 54 2c-1 15-16 22-34 15z" fill="#14290a"/></svg>`;
@@ -1473,6 +1527,8 @@
   const BITE = `<svg viewBox="0 0 96 116" aria-hidden="true"><path d="M20-6c-10 14-2 27 10 28-6 14 4 27 18 24-3 14 8 24 21 20 1 13 14 20 33 14V-6z" fill="#fdf0c4"/><path d="M32-6c-9 12-2 21 9 22-5 12 4 22 16 19-2 12 8 20 19 16 2 11 12 15 26 10V-6z" fill="#7dbb3c"/></svg>`;
 
   function renderAll() {
+    const ask = document.getElementById("adult-ask");
+    if (ask.open && (!joined || gameState.status !== "lobby" || !isHost())) ask.close();
     if (!joined) { switchScreen("landing-screen"); return; }
     const st = gameState.status;
     if (st === "lobby") { renderLobby(); switchScreen("lobby-screen"); }
@@ -1491,7 +1547,7 @@
   /* ---------- Lobby ---------- */
   function pillRow(label, vals, cur, fnName, text, host) {
     return `<p class="input-label" id="${fnName}-label">${label}</p><div class="pill-group" role="group" aria-labelledby="${fnName}-label">` + vals.map(v =>
-      `<button type="button" class="pill-option${v === cur ? " selected" : ""}" data-k="${fnName}${v}" aria-pressed="${v === cur}" ${host ? `onclick="${fnName}(${v})"` : "disabled"}>${text(v)}</button>`).join("") + `</div>`;
+      `<button type="button" class="pill-option${v === cur ? " selected" : ""}" data-k="${fnName}${v}" aria-pressed="${v === cur}" ${host ? `onclick="${fnName}(${typeof v === "string" ? `'${v}'` : v})"` : "disabled"}>${text(v)}</button>`).join("") + `</div>`;
   }
 
   function renderLobby() {
@@ -1501,9 +1557,15 @@
 
     setHTML(document.getElementById("lobby-settings"),
       `<div class="row"><h2>Settings</h2><span>${host ? "" : "The host picks these"}</span></div>` +
+      pillRow("Cards", DECK_CHOICES, st.deck, "setDeck", v => DECK_NAMES[v], host) +
+      `<p class="hint">${DECK_HINTS[st.deck]}</p>` +
       pillRow("Green cards needed to win", GOAL_CHOICES, st.goalPick || autoGoal(list.length), "setGoal", v => v, host) +
       pillRow("Time to play or judge", TIME_CHOICES, st.secs, "setSecs", v => v ? v + "&nbsp;sec" : "No limit", host) +
       `<p class="hint">${st.secs ? "Too slow? A random card from your hand is played. If the judge is too slow, everyone votes." : "The host can move things along when someone takes forever."}</p>`);
+
+    const note = document.getElementById("lobby-deck-note");
+    const noteText = st.deck === "adult" ? "Grown-ups deck: swearing, sex and dark jokes." : "";
+    if (note.textContent !== noteText) note.textContent = noteText;
 
     document.getElementById("lobby-count-title").textContent = list.length > MAX_PLAYERS ? `${MAX_PLAYERS} play, ${list.length - MAX_PLAYERS} watching` : `${list.length} of ${MAX_PLAYERS} players`;
     setHTML(document.getElementById("lobby-roster"), list.map((p, i) => {
@@ -1519,6 +1581,26 @@
       : `<p class="hint">Waiting for the host to start…</p>`);
   }
 
+  // The grown-ups deck is only chosen after the host has said that everyone is an adult
+  function setDeck(v) {
+    if (!isHost() || v === gameState.deck) return;
+    if (v === "adult") document.getElementById("adult-ask").showModal();
+    else sendAction({ kind: "SETTINGS", deck: v });
+  }
+  function closeAdultAsk() {
+    document.getElementById("adult-ask").close();
+    backToDeckChoice();
+  }
+  // However the question was closed (also with Escape), the keyboard goes back to the choice it came from
+  function backToDeckChoice() {
+    const pill = document.querySelector('[data-k="setDeckadult"]');
+    if (pill) pill.focus({ preventScroll: true });
+  }
+  function confirmAdult() {
+    document.getElementById("adult-ask").close();
+    sendAction({ kind: "SETTINGS", deck: "adult" });
+    backToDeckChoice();   // after the redraw: it is a new button
+  }
   function setGoal(v) { sendAction({ kind: "SETTINGS", goal: v }); }
   function setSecs(v) { sendAction({ kind: "SETTINGS", secs: v }); }
   function requestStart() {
@@ -1566,7 +1648,10 @@
       `<span class="timer" id="g-timer" role="timer"${res ? ` aria-label="Seconds until the next round"` : ""}></span>`);
 
     const g = APPLES_GREEN[st.green] || ["", ""];
-    setHTML(document.getElementById("g-green"), `<div class="green">${STEM}<h1 class="word" style="--n:${Math.max(6, ...g[0].split(" ").map(w => w.length))}">${escapeHTML(g[0])}</h1><p class="means">${escapeHTML(g[1])}</p></div>`);
+    const long = isSentence(st.green);
+    setHTML(document.getElementById("g-green"), long
+      ? `<div class="green long">${STEM}<h1 class="say">${sentenceHTML(st.green)}</h1></div>`
+      : `<div class="green">${STEM}<h1 class="word" style="--n:${Math.max(6, ...g[0].split(" ").map(w => w.length))}">${escapeHTML(g[0])}</h1><p class="means">${escapeHTML(g[1])}</p></div>`);
 
     // One line that says what to do, always in the same place
     let msg = "";
@@ -1580,33 +1665,35 @@
     else if (res) msg = { judge: `${iJudge ? "You" : bold(st.judge)} picked this one.`, votes: "The most votes went to this one.", tie: "The votes were tied, so luck picked this one.", luck: "Nobody picked in time, so luck did." }[res.how] || "";
     // Screen readers hear the word, and at the end of a round which card won and for whom
     const won = res ? ` Winning card: ${redText(res.card)}. ${res.winner && st.players[res.winner] ? (res.winner === clientId ? "You get" : escapeHTML(pname(res.winner)) + " gets") : "Nobody gets"} the green card.` : "";
-    setHTML(document.getElementById("g-msg"), `<span class="sr">Green card: ${greenWord(st.green)}. </span><span>${msg}</span><span class="sr">${won}</span>`);
+    setHTML(document.getElementById("g-msg"), `<span class="sr">Green card: ${spokenGreen(st.green)}</span><span>${msg}</span><span class="sr">${won}</span>`);
 
     let main = "", bar = "", host = "";
+    const cards = `<ul class="cards${long ? " long" : ""}"`;
     if (st.status === "play") {
       if (me && !iJudge) {
         const canSwap = !me.swapped && sent === null && !st.paused;
-        main = `<ul class="cards">` + (mine.gameId === st.gameId ? mine.cards : []).map(c => cardButton(c, c === sent)).join("") +
+        main = cards + `>` + (mine.gameId === st.gameId ? mine.cards.filter(c => inDeck(c, "red")) : []).map(c => cardButton(c, c === sent)).join("") +
           `<li><button type="button" class="swap${armed === "swap" ? " armed" : ""}" data-k="swap" onclick="twice('swap', swapHand)" ${canSwap ? "" : "disabled"}>` +
           `${me.swapped ? "You’ve swapped your hand" : armed === "swap" ? "Tap again to swap" : "Swap all my cards, once a game"}</button></li></ul>`;
       } else {
         // Face down, and only how many: nothing about who is quick
         const n = st.order.filter(id => id !== st.judge && (roomRoster[id] || st.played[id])).length;
         const k = st.order.filter(id => st.played[id]).length;
-        main = `<ul class="cards" aria-label="${k} of ${n} cards played">` + Array.from({ length: n }, (x, i) =>
+        main = cards + ` aria-label="${k} of ${n} cards played">` + Array.from({ length: n }, (x, i) =>
           `<li class="back${i < k ? " down" : ""}"><svg viewBox="-16 -18 32 32" aria-hidden="true"><path d="M0-6c0-4 1-7 4-9" fill="none" stroke="#fff" stroke-width="2.500" stroke-linecap="round"/><path d="M0-6c-3-3-11-2-11 6 0 7 5 11 8 11 1 0 2-1 3-1s2 1 3 1c3 0 8-4 8-11 0-8-8-9-11-6z" fill="#fff"/></svg></li>`).join("") + `</ul>`;
       }
     } else if (st.status === "judge" || st.status === "vote") {
       // The same order and the same look on every phone. Nothing marks your own card
-      main = `<ul class="cards">` + st.table.map(c => job ? cardButton(c, st.status === "vote" && c === pending) : `<li class="red"><span>${redText(c)}</span></li>`).join("") + `</ul>`;
+      main = cards + `>` + st.table.map(c => job ? cardButton(c, st.status === "vote" && c === pending) : `<li class="red"><span>${redText(c)}</span></li>`).join("") + `</ul>`;
     } else if (res) {
       const w = res.winner;
       const n = w && st.players[w] ? st.players[w].won.length : 0;
       const rest = st.table.filter(c => c !== res.card).map(c => `<b>${redText(c)}</b>`);
-      main = `<div class="winner-card now"><span>${redText(res.card)}</span>${BITE}</div>` +
+      main = `<div class="winner-card now${long ? " long" : ""}"><span>${redText(res.card)}</span>${BITE}</div>` +
         (w ? `<div class="prize">${basket(w, n, true)}<div><h2>${w === clientId ? "You get" : escapeHTML(pname(w)) + " gets"} the green card</h2><p>${n >= st.goal ? "And that wins the game." : `${n} of the ${st.goal} needed to win.`}</p></div></div>`
           : `<div class="prize"><h2>Whoever played this has left, so nobody gets the green card</h2></div>`) +
-        (rest.length ? `<p class="rest">Also played: ${andList(rest)}.</p>` : "");
+        // Long answers have commas and "and" of their own: a list reads better than a sentence
+        (!rest.length ? "" : long ? `<div class="rest"><p>Also played:</p><ul>${rest.map(r => `<li>${r}</li>`).join("")}</ul></div>` : `<p class="rest">Also played: ${andList(rest)}.</p>`);
     }
     setHTML(document.getElementById("g-main"), main);
 
@@ -1681,10 +1768,14 @@
       `<div class="champ${many ? " many" : ""}">${winners.slice(0, 2).map(id => basket(id, st.players[id].won.length)).join("")}</div>` +
       `<h1 style="--letters:${Math.max(6, ...winners.map(id => lettersWide(pname(id))))}">${winners.length ? andList(winners.map(id => escapeHTML(pname(id)))) : "Nobody"} ${many ? "tie" : "wins"}</h1>` +
       `<p class="subtitle">${st.notice ? escapeHTML(st.notice) : iWon ? "You have the fullest basket." : "The fullest basket at the table."}</p>`);
+    const long = st.deck !== "classic";
+    document.getElementById("r-board-title").textContent = long ? "The green cards they won" : "What their cards say";
     setHTML(document.getElementById("r-board"), ids.map(id => {
       const won = st.players[id].won;
-      const words = andList(won.map(g => greenWord(g).toLowerCase()));
-      return basketRow(id, st.players[id].name, won.length ? `${id === clientId ? "You are" : "Is"} ${words}.` : "No green cards this time.", won.length, !roomRoster[id]);
+      const says = !won.length ? "No green cards this time."
+        : long ? `<span class="prompts" role="list">${won.map(g => `<span role="listitem">${sentenceHTML(g)}</span>`).join("")}</span>`
+        : `${id === clientId ? "You are" : "Is"} ${andList(won.map(g => greenWord(g).toLowerCase()))}.`;
+      return basketRow(id, st.players[id].name, says, won.length, !roomRoster[id]);
     }).join(""));
     setHTML(document.getElementById("r-actions"), isHost()
       ? `<button type="button" class="btn-primary" data-k="again" onclick="sendAction({kind:'NEW_GAME'})">Play again</button>` +
@@ -1835,7 +1926,7 @@
       if (codeInput) codeInput.value = formatted;
       const subtitle = document.querySelector("#landing-screen .subtitle");
       if (subtitle) {
-        subtitle.innerHTML = `You’re invited to room <b translate="no">${escapeHTML(formatted)}</b>. A green card shows a word. Play the red card that fits it best, or funniest.`;
+        subtitle.innerHTML = `You’re invited to room <b translate="no">${escapeHTML(formatted)}</b>. A green card shows a word, or a sentence with a gap. Play the red card that fits it best, or funniest.`;
       }
       document.getElementById("entry-form").classList.add("invited");
       document.getElementById("join-btn").className = "btn-primary";
