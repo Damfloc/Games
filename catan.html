@@ -27,11 +27,14 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..800&family=Almendra:wght@700&display=swap">
 <link rel="stylesheet" href="css/box.css">
 <link rel="stylesheet" href="css/room.css">
+<link rel="stylesheet" href="css/guide.css">
 <script src="js/shared/ui.js"></script>
 <script src="js/shared/audio.js"></script>
 <script src="js/shared/network.js"></script>
 <script src="js/catan-rules.js"></script>
 <script src="js/shared/room.js"></script>
+<script src="js/shared/guide.js"></script>
+<script src="js/catan-guide.js"></script>
 <style>
   /* Catan: the island lives by what you build. It is the one bold place: a cut-out island on a thick wheat slab in
      a pale sea. A tile that pays out jumps up and stays up while the others go dark. All around it is plain moss. */
@@ -510,18 +513,7 @@
   <div id="lobby-actions"></div>
   <details class="how">
     <summary>How to play</summary>
-    <ul>
-      <li>Build settlements and cities on the corners where the tiles meet. A settlement is 1 point, a city 2. Whoever has 10 points on their own turn wins.</li>
-      <li>Everyone starts with two settlements, each with a road. The second one gives you one card for each tile it touches.</li>
-      <li>On your turn you roll. Every tile with that number gives a card to each settlement on it, and two to each city. The tile under the robber gives nothing.</li>
-      <li>Then build and trade in any order. A road costs 1 brick and 1 lumber. A settlement costs 1 brick, 1 lumber, 1 wool and 1 grain. A city takes the place of a settlement and costs 3 ore and 2 grain. A development card costs 1 ore, 1 wool and 1 grain.</li>
-      <li>A road goes next to your own road or building. A settlement goes on your road, never on a corner next to another building.</li>
-      <li>On a 7 nobody gets cards. Everyone with more than 7 throws away half. The roller moves the robber to another tile and takes one card from a player there.</li>
-      <li>Trade with the bank: 4 of one kind for any 1. At a 3:1 harbor 3 are enough, at a 2:1 harbor 2 of the kind shown.</li>
-      <li>Trade with players: only whoever is on turn. They make an offer, everyone answers, they pick one.</li>
-      <li>Longest road: the first line of 5 roads or more, 2 points. Largest army: the first to play 3 knights, 2 points. Whoever has more takes them over.</li>
-      <li>Development cards: knight (move the robber), victory point (hidden, counts by itself), road building (2 free roads), year of plenty (2 cards from the bank), monopoly (everyone’s cards of one kind). Play one a turn, never one you have just bought.</li>
-    </ul>
+    <div id="c-how"></div>
   </details>
   <button type="button" class="btn-text leave" onclick="leaveRoom()">Leave room</button>
 </div>
@@ -557,7 +549,7 @@
 <script>
 /* ==========================================================================
    DRAWING. Every function takes the view v (CatanRules.view) and gives back HTML or SVG; none keeps anything.
-   ui = what this phone knows besides the view (uiNow() makes it):
+   ui = what this phone knows besides the view (uiNow() makes it; hint = the place Help suggested):
      { build: "road" | "town" | "city" | "robber" | null, at, from, sheet: null | "trade" | "counter" | "toss" |
        "plenty" | "mono" | "cards", draft: { give, get }, toss, plenty, mono, hidden (number of the offer put away),
        names: { id: full name }, short: { id: first name if nobody else has it }, line (the sentence now, or ""),
@@ -713,7 +705,14 @@ function islandSVG(v, ui) {
     Object.keys(v.roads).map(e => `<g transform="${edgeAt(e)}">${roadPiece(seatOf(v, v.roads[e]))}</g>`).join("") +
     `<use href="#piece-robber" opacity="${moving ? .45 : 1}" transform="translate(${TILES[v.robber].x * U - (v.tiles[v.robber].num ? 16 : 0)} ${TILES[v.robber].y * U})"/>` +
     Object.keys(v.towns).map(c => `<g transform="${cornerAt(c)}">${townPiece(seatOf(v, v.towns[c].id), v.towns[c].city)}</g>`).join("") +
-    (ui.build === "robber" ? "" : places) + `</svg>`;
+    (ui.build === "robber" ? "" : places) + (ui.hint ? hintSVG(ui.hint) : "") + `</svg>`;
+}
+// the place the helper suggested: a dashed ring that taps go through
+function hintSVG(h) {
+  const line = d => `<${d} fill="none" stroke="#232b10" stroke-width="7"/><${d} fill="none" stroke="#f0c850" stroke-width="3.500" stroke-dasharray="7 4"/>`;
+  const where = h.what === "corner" ? cornerAt(h.at) : h.what === "edge" ? edgeAt(h.at) : `translate(${TILES[h.at].x * U} ${TILES[h.at].y * U})`;
+  const shape = h.what === "corner" ? 'circle r="21"' : h.what === "edge" ? 'rect x="-19" y="-12" width="38" height="24" rx="8"' : `path d="${HEX}"`;
+  return `<g class="hint" transform="${where}" role="img" aria-label="Suggested by Help" style="pointer-events:none">${line(shape)}</g>`;
 }
 
 /* ---------- players on top: public facts only (my hidden points belong with my cards) ---------- */
@@ -1056,7 +1055,7 @@ const S = {};
 function fresh() {
   clearTimeout(S.newsTimer); clearTimeout(S.payTimer); clearTimeout(S.whyTimer);
   Object.assign(S, { said: "", lost: "", game: null, step: null, turn: null, build: null, at: null, from: null, sheet: null, opener: null, draft: { give: {}, get: {} },
-    toss: {}, tossStep: null, plenty: {}, mono: null, hidden: 0, why: "", queue: [], now: null, newsTimer: 0, whyTimer: 0, payTimer: 0,
+    toss: {}, tossStep: null, plenty: {}, mono: null, hidden: 0, why: "", hint: null, queue: [], now: null, newsTimer: 0, whyTimer: 0, payTimer: 0,
     paying: false, jumpUntil: 0, offerSeen: "", after: null, wasSending: false, myDev: [], mine: null });
 }
 fresh();
@@ -1078,7 +1077,7 @@ function uiNow() {
   const ui = {
     build: buildNow(V), at: S.at, from: S.from, sheet: S.sheet, draft: S.draft, toss: S.toss, plenty: S.plenty, mono: S.mono, hidden: S.hidden,
     names: Object.fromEntries(V.players.map(p => [p.id, pname(p.id)])), short: shortNames(V.players),
-    paying: S.paying, jump: Date.now() < S.jumpUntil, paused: gameState.paused, sending: sending(), line: ""
+    paying: S.paying, jump: Date.now() < S.jumpUntil, paused: gameState.paused, sending: sending(), line: "", hint: hintNow(V)
   };
   // the line: why something can't be done, then what just happened, else (empty) what to do now
   if (!ui.paused) ui.line = S.why ? esc(S.why) : S.now && ui.at === null && !S.build ? S.now.html : "";
@@ -1485,12 +1484,58 @@ setInterval(() => {
   else ticked = 0;
 }, 250);
 
+/* ---------- Help (js/shared/guide.js): the advice is in js/catan-guide.js, the pictures are ours ---------- */
+function helpIcon(key, seat, act) {
+  if (key === "town") return houseIcon(seat);
+  if (key === "city") return pieceIcon(seat, true);
+  if (key === "put") return act && act.t === "road" ? icon("ico-road") : houseIcon(seat);
+  if (key === "roll") return dieSVG(5);
+  if (key === "rob") return `<svg viewBox="-16 -19 32 38" aria-hidden="true"><use href="#piece-robber"/></svg>`;
+  if (key === "harbor") return `<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="8" width="28" height="16" rx="3" fill="#fff" stroke="#232b10" stroke-width="2"/><text x="16" y="21" text-anchor="middle" font-size="13" font-weight="800" fill="#232b10">3:1</text></svg>`;
+  if (key === "vp" || key === "knight" || key === "roads" || key === "plenty" || key === "mono") return icon("dev-" + key);
+  const id = { road: "ico-road", longest: "ico-road", army: "ico-knight", buy: "dev-back", dev: "dev-back", bank: "ico-swap", offer: "ico-swap",
+    change: "ico-swap", deal: "ico-yes", yes: "ico-yes", end: "ico-yes", no: "ico-no", drop: "ico-no", toss: "ico-cards" }[key];
+  return id ? icon(id) : "";
+}
+function helpNow() {
+  if (!V || V.over || gameState.status !== "play") return null;
+  if (gameState.paused) return { say: "Paused until they are back.", mine: false, best: null, also: [], not: [] };
+  const short = shortNames(V.players);
+  const n = CatanGuide.now(V, id => `<span class="nm">${esc(short[id])}</span>`);
+  if (!n) return null;
+  const seat = V.me ? seatOf(V, V.me.id) : 0, act = n.best && n.best.act;
+  const picture = x => { x.icon = helpIcon(x.key, seat, act); };
+  if (n.best) picture(n.best);
+  n.also.forEach(picture);
+  n.not.forEach(picture);
+  return n;
+}
+// after the dialog closes, the suggested corner, side or tile stays ringed until something happens there
+const stands = (v, what, at) => JSON.stringify(what === "corner" ? v.towns[at] || null : what === "edge" ? v.roads[at] || null : v.robber === at);
+function lightUp(n) {
+  const a = n && n.best && n.best.act;
+  if (!a || !V || a.step !== V.step) return;
+  const what = a.t === "rob" ? "tile" : a.t === "road" || a.t === "build" && a.what === "road" ? "edge" : a.t === "put" || a.t === "build" ? "corner" : null;
+  if (!what) return;
+  const at = what === "tile" ? a.tile : a.at;
+  S.hint = { step: V.step, what, at, was: stands(V, what, at) };
+  draw();
+}
+const hintNow = v => S.hint && S.hint.step === v.step && stands(v, S.hint.what, S.hint.at) === S.hint.was ? S.hint : null;
+
+Guide.setup({
+  name: "Catan", goal: CatanGuide.goal, turns: CatanGuide.turns,
+  moves: CatanGuide.moves.map(m => Object.assign({ icon: helpIcon(m.key, 0) }, m)),
+  now: helpNow, closed: lightUp
+});
+$("c-how").innerHTML = Guide.html("goal") + Guide.html("turns") + "<p>Every move and card is explained under Help, at the top.</p>";
+
 window.CONFETTI_COLORS = ["#46551f", "#dcae4a", "#f0c850", "#bfe0dc"];
 startRoom({
   key: "catan", title: "Catan", prefix: "CTN-", min: 3, max: 4,
   rules: CatanRules,
   opts: [{ name: "turn", label: "Time for a turn", value: "normal", choices: [["normal", "Normal"], ["none", "No limit"]] }],
-  draw, changed,
+  draw: () => { draw(); Guide.refresh(); }, changed,
   icon: (id, i) => houseIcon(i % 4)
 });
 </script>

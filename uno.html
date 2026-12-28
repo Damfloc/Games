@@ -33,12 +33,15 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..800&family=Shrikhand&display=swap">
 <link rel="stylesheet" href="css/box.css">
+<link rel="stylesheet" href="css/guide.css">
 
 <!-- Shared Modular Libraries -->
 <script src="js/shared/ui.js"></script>
 <script src="js/shared/audio.js"></script>
 <script src="js/shared/network.js"></script>
 <script src="js/uno-data.js"></script>
+<script src="js/shared/guide.js"></script>
+<script src="js/uno-guide.js"></script>
 <style>
   /* UNO: the black box from the home page. Your half of the screen is black and holds your hand; the other half is the
      table, and the table IS the color in play, so everyone can see from their seat what has to be matched.
@@ -1538,17 +1541,19 @@
 
   function paintTable(c) {
     const cls = c === undefined ? "" : "playing " + (c === null ? "" : "c" + c);
-    if (document.body.className === cls) return;
-    document.body.className = cls;
+    const want = (cls + (document.body.classList.contains("guide-open") ? " guide-open" : "")).trim();
+    if (document.body.className === want) return;
+    document.body.className = want;
     document.querySelector('meta[name="theme-color"]').setAttribute("content", ["#cf2a2a", "#ffcf33", "#2fae63", "#1d4fbf"][c] || (c === null ? "#3b3944" : "#18171c"));
   }
 
   function renderAll() {
     const st = gameState;
-    if (!joined) { paintTable(); switchScreen("landing-screen"); return; }
-    if (st.status === "lobby") { paintTable(); renderLobby(); switchScreen("lobby-screen"); }
+    if (!joined) { paintTable(); switchScreen("landing-screen"); }
+    else if (st.status === "lobby") { paintTable(); renderLobby(); switchScreen("lobby-screen"); }
     else if (st.status === "done") { paintTable(); renderResults(); switchScreen("results-screen"); }
     else { paintTable(st.color); switchScreen("game-screen"); renderGame(); }
+    Guide.refresh();
   }
 
   /* ---------- Lobby ---------- */
@@ -1885,12 +1890,15 @@
   function updateTimer() {
     const st = gameState, el = document.getElementById("g-timer");
     if (!el) return;
-    const left = Math.max(0, Math.ceil((loc(st.turnEnds) - Date.now()) / 1000));
-    // Without a clock the last 20 seconds still show, so nobody is surprised
-    const show = st.status === "play" && !st.paused && st.turnEnds && (st.turnSecs || left <= 20);
-    const text = show ? String(left) : "";
+    const left = secondsLeft();
+    const text = left === null ? "" : String(left);
     if (el.textContent !== text) el.textContent = text;
-    el.classList.toggle("urgent", !!show && left <= 5);
+    el.classList.toggle("urgent", left !== null && left <= 5);
+  }
+  // What the clock shows, or null. Without a clock the last 20 seconds still show, so nobody is surprised
+  function secondsLeft() {
+    const st = gameState, left = Math.max(0, Math.ceil((loc(st.turnEnds) - Date.now()) / 1000));
+    return joined && st.status === "play" && !st.paused && st.turnEnds && (st.turnSecs || left <= 20) ? left : null;
   }
 
   /* ---------- Taps ---------- */
@@ -1959,6 +1967,79 @@
   function confirmLeave() {
     if (!seated() || confirm("Leave this game? Your cards go back into the pile.")) leaveRoom();
   }
+  /* ---------- Help (js/shared/guide.js, the texts and the advice in js/uno-guide.js) ---------- */
+  function guideState() {
+    const st = gameState, p = Uno.pack(st), ready = handOk(), cards = ready ? myHand.cards : [];
+    const top = Uno.top(st), t = top === undefined ? null : Uno.card(top);
+    return { me: clientId, paused: !!st.paused, status: st.status, phase: st.phase, turn: st.turn, seats: st.seats, counts: st.counts,
+      color: st.color, pend: st.pend, need: st.need, canCh: st.canCh, w4by: st.w4by, prevColor: st.prevColor,
+      next: seated() ? Uno.next(st, clientId) : null,
+      prev: seated() ? Uno.next(Object.assign({}, st, { dir: -st.dir }), clientId) : null,
+      top: t && { c: t.c, v: t.v, name: cardName(top) },
+      mercy: p.mercy || 0, stacks: !!p.stackDraws, playDrawn: !!p.playDrawn, handMoves: !!p.handMoves,
+      drawOn: !!(p.playDrawn || Uno.rule(st, "keepDraw")),
+      seated: seated(), ready, drawn: myHand.drawn, nothing: st.phase === "drew" && nothingDrawn(),
+      hand: cards.map(id => Object.assign(Uno.card(id), { name: cardName(id), fits: fits(id), asks: asksFor(id), after: Uno.leaves(cards, id) })),
+      call: !!canCallUno() && !calling, caught: catchable() };
+  }
+
+  /* The pictures of the moves: the page's own cards, shapes and buttons */
+  function findCard(c, v) {
+    for (let id = 0; id < Uno.MAX_ID; id++) { const x = Uno.card(id); if (x.v === v && x.c === c) return id; }
+    return 0;
+  }
+  const badge = (text, fill, ink, size) => `<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="4" width="30" height="24" rx="5" fill="${fill}" stroke="#18171c" stroke-width="2"/><text x="16" y="${16 + size * .36}" font-size="${size}" text-anchor="middle" font-family="Shrikhand, Impact, sans-serif" fill="${ink}">${text}</text></svg>`;
+  function helpIcon(key, color) {
+    const face = (c, v) => cardSVG(findCard(c, v));
+    const shapes = c => `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#s${c}" fill="${["#cf2a2a", "#eba900", "#1f8f4e", "#1d4fbf"][c]}"/></svg>`;
+    if (key.startsWith("card-")) return cardSVG(Number(key.slice(5)));
+    switch (key) {
+      case "play": return face(2, "5");
+      case "draw": return BACK;
+      case "keep": return BACK.replace("</svg>", `<circle cx="30" cy="34" r="21" fill="#ffffff"/><path d="m19 35 8 8 15-17" fill="none" stroke="#18171c" stroke-width="7"/></svg>`);
+      case "other": return face(1, "8").replace('class="card ', 'style="filter:brightness(.58)" class="card ');
+      case "color": return color === undefined
+        ? `<svg viewBox="0 0 32 32" aria-hidden="true">${["#cf2a2a", "#eba900", "#1f8f4e", "#1d4fbf"].map((f, c) => `<use href="#s${c}" x="${c % 2 * 17}" y="${c > 1 ? 17 : 0}" width="15" height="15" fill="${f}"/>`).join("")}</svg>`
+        : shapes(color);
+      case "uno": return badge("UNO!", "#ffcf33", "#18171c", 11);
+      case "catch": return badge("1", "#18171c", "#ffffff", 17);
+      case "challenge": return badge("?", "#ffcf33", "#18171c", 17);
+      case "mercy": return badge("25", "#18171c", "#ffffff", 15);
+      case "number": return face(0, "7");
+      case "skip": return face(1, "skip");
+      case "rev": return face(2, "rev");
+      case "d2": return face(3, "d2");
+      case "wild": return face(4, "wild");
+      case "w4": return face(4, "w4");
+      case "d4": return face(0, "d4");
+      case "d6": return face(4, "d6");
+      case "d10": return face(4, "d10");
+      case "rd4": return face(4, "rd4");
+      case "stack": return `<svg viewBox="0 0 32 32" aria-hidden="true"><g transform="translate(1 3) rotate(-9 9 13) scale(.3)">${face(0, "d2").replace(/^<svg class="card ([^"]*)"[^>]*>/, '<g class="card $1">').replace(/<\/svg>$/, "</g>")}</g><g transform="translate(12 3) rotate(9 9 13) scale(.3)">${face(3, "d2").replace(/^<svg class="card ([^"]*)"[^>]*>/, '<g class="card $1">').replace(/<\/svg>$/, "</g>")}</g></svg>`;
+      case "skipall": return face(2, "skipall");
+      case "discard": return face(3, "discard");
+      case "seven": return face(1, "7");
+      case "zero": return face(1, "0");
+      case "roulette": return face(4, "roulette");
+      default: return BACK;
+    }
+  }
+  function helpNow() {
+    if (!joined || gameState.status !== "play") return null;
+    const n = UnoGuide.now(guideState(), id => escapeHTML(pname(id)));
+    if (!n) return null;
+    const picture = x => { x.icon = helpIcon(x.key, x.act ? x.act.color : undefined); };
+    if (n.best) picture(n.best);
+    n.also.forEach(picture);
+    n.not.forEach(picture);
+    return n;
+  }
+  Guide.setup({
+    name: "UNO", goal: UnoGuide.goal, turns: UnoGuide.turns,
+    moves: UnoGuide.moves.map(m => Object.assign({ icon: helpIcon(m.key) }, m)),
+    now: helpNow, clock: secondsLeft
+  });
+
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
     if (who7) cancelWho();

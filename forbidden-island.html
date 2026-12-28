@@ -27,11 +27,14 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caesar+Dressing&family=Gabarito:wght@400..800&display=swap">
 <link rel="stylesheet" href="css/box.css">
 <link rel="stylesheet" href="css/room.css">
+<link rel="stylesheet" href="css/guide.css">
 <script src="js/shared/ui.js"></script>
 <script src="js/shared/audio.js"></script>
 <script src="js/shared/network.js"></script>
 <script src="js/island-rules.js"></script>
 <script src="js/shared/room.js"></script>
+<script src="js/shared/guide.js"></script>
+<script src="js/island-guide.js"></script>
 <style>
   /* Forbidden Island: the page is a beach and the sea climbs it. The water line crosses the screen at the height of
      the meter, from the island's last row (mark 1) to above its first (mark 10). That water is the one bold place;
@@ -490,20 +493,7 @@
   <div id="lobby-actions"></div>
   <details class="how">
     <summary>How to play</summary>
-    <ul>
-      <li>You are one team. You win together or lose together, and everyone’s cards are open to all.</li>
-      <li>Take all four treasures, get everybody onto the Helipad and fly off with a Helicopter card.</li>
-      <li>On your turn you have 3 actions: move one tile (not diagonally), shore up a flooded tile under or beside you, give a treasure card to someone on your tile, or take a treasure.</li>
-      <li>Then you draw 2 treasure cards, and then flood cards. A dry tile floods. A flooded tile sinks for good.</li>
-      <li>Treasure cards (bell, lantern, mask, compass): 4 of a kind take that treasure on one of its two tiles.</li>
-      <li>Helicopter: at any time, even in another’s turn, fly pawns from one tile to any other.</li>
-      <li>Sandbags: at any time, shore up any flooded tile.</li>
-      <li>Waters Rise: the water goes up, more flood cards are drawn, and the tiles that already flooded come up again.</li>
-      <li>You hold at most 5 cards. With one too many, throw one away, or play a Helicopter or Sandbags instead.</li>
-      <li>If your tile sinks, you swim to a neighbor tile.</li>
-      <li>You lose if both tiles of a treasure you still need sink, if the Helipad sinks, if somebody cannot swim away, or if the water reaches the top.</li>
-      <li>Each player has one role with one power, drawn at the start.</li>
-    </ul>
+    <div id="c-how"></div>
   </details>
   <button type="button" class="btn-text leave" onclick="leaveRoom()">Leave room</button>
 </div>
@@ -1170,6 +1160,46 @@ setInterval(() => {
   if (want && playing()) settle();
 }, 250);
 
+/* ---------- Help (js/shared/guide.js): the advice is in js/island-guide.js, the pictures are ours ---------- */
+const lines = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const DRAWN = {
+  move: "M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3",
+  shore: "M3 5h18v14H3zM3 12h18M9 5v7M15 12v7",
+  give: "M3 12h13M11 7l5 5-5 5M21 5v14",
+  done: "M4 13l5 5L20 6",
+  draw: "M6 3h12v18H6zM12 8v8M8 12h8",
+  discard: "M6 3h12v18H6zM9 9l6 6m0-6-6 6",
+  swim: "M15 6a2 2 0 1 0 .1 0M5 12l5-3 4 4M2 17q2.500-2.500 5 0t5 0 5 0 5 0M2 21q2.500-2.500 5 0t5 0 5 0 5 0"
+};
+const ROLE_OF = { explorer: "explorer", fly: "pilot", guide: "navigator", engineer: "engineer", diver: "diver", messenger: "messenger" };
+function helpIcon(key, v) {
+  const role = ROLE_OF[key];
+  if (role) return `<svg viewBox="0 0 24 28" style="fill:var(--${role})" aria-hidden="true"><use href="#i-${role}"/></svg>`;
+  if (DRAWN[key]) return lines(DRAWN[key]);
+  if (key === "take") return icon((v && v.me.can.take) || "bell");
+  return icon(key === "flood" ? "rise" : key === "sand" ? "sand" : "lift");
+}
+function helpNow() {
+  if (!V || V.over || gameState.status !== "play") return null;
+  if (gameState.paused) return { say: "Paused until they are back.", mine: false, best: null, also: [], not: [] };
+  const short = shortNames(V.players);
+  const n = IslandGuide.now(V, id => `<span class="nm">${esc(short[id])}</span>`);
+  if (!n) return null;
+  const picture = x => { x.icon = helpIcon(x.key, V); };
+  if (n.best) picture(n.best);
+  n.also.forEach(picture);
+  n.not.forEach(picture);
+  return n;
+}
+Guide.setup({
+  name: "Forbidden Island", goal: IslandGuide.goal, turns: IslandGuide.turns,
+  moves: IslandGuide.moves.map(m => Object.assign({ icon: helpIcon(m.key) }, m)),
+  now: helpNow,
+  // the button fills only when the island waits for me, not because I hold a card I could play
+  mine: () => !!V && !V.over && gameState.status === "play" && !gameState.paused && !!V.me && V.wait.who.includes(V.me.id)
+});
+$("c-how").innerHTML = Guide.html("goal") + Guide.html("turns") + "<p>Every action, card and role is explained under Help, at the top.</p>";
+
 window.CONFETTI_COLORS = ["#12343b", "#f8eed6", "#ffd23f", "#1f8c86"];
 startRoom({
   key: "island", title: "Forbidden Island", prefix: "ISL-", min: 2, max: 4,
@@ -1179,7 +1209,7 @@ startRoom({
       choices: [["novice", "Novice"], ["normal", "Normal"], ["elite", "Elite"], ["legendary", "Legendary"]] },
     { name: "turn", label: "Time for a turn", value: 120, choices: [[120, "2 minutes"], [0, "No limit"]] }
   ],
-  draw, changed
+  draw: () => { draw(); Guide.refresh(); }, changed
 });
 </script>
 </body>

@@ -31,17 +31,21 @@
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Gabarito:wght@400..800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Gabarito:wght@400..800&family=Sofia+Sans+Extra+Condensed:wght@700&display=swap">
 <link rel="stylesheet" href="css/box.css">
+<link rel="stylesheet" href="css/guide.css">
 
 <!-- Shared Modular Libraries -->
 <script src="js/shared/ui.js"></script>
 <script src="js/shared/audio.js"></script>
 <script src="js/shared/network.js"></script>
 <script src="js/monopoly-data.js"></script>
+<script src="js/shared/guide.js"></script>
+<script src="js/monopoly-guide.js"></script>
 <style>
-  /* Monopoly: the green box from the home page, opened. Cream buildings on a gold line: every player is a building
-     in the skyline, and it grows with what they are worth. Paper cards and a wooden board edge for the rest. */
+  /* Monopoly: the green box from the home page, opened. The one idea is the city of Brightharbor in the middle of
+     the board: cream buildings on the green, one for every street, that appear and grow as the game is played.
+     Around it a classic board, paper deeds and banknotes, and otherwise quiet. */
   :root {
     --lid: #1a5740;
     --print: #f8f0da;
@@ -56,7 +60,10 @@
     --cream: #f3ead2;
     --gold: #e2b84a;
     --red: #c8402f;
+    --line: #14201a;
+    --deep: #123f2e;
     --rule: rgba(20, 53, 42, .2);
+    --small: "Sofia Sans Extra Condensed", "Arial Narrow", Gabarito, sans-serif;   /* the names on the board */
   }
   body:has(#game-screen.active) { --width: 1180px; }
   .top-navbar { width: 100%; }
@@ -66,24 +73,43 @@
   .leave { display: block; margin: 26px auto 0; }
   .icon { width: 1.5em; height: 1.5em; flex: none; }
 
-  /* ---------- The skyline: one building per player, standing on the gold line ---------- */
+  /* ---------- Towers: one per player, standing on the gold line ---------- */
   .skyline { display: flex; align-items: flex-end; justify-content: center; gap: 6px; border-bottom: 5px solid var(--gold); }
-  .skyline > * { flex: 0 1 53px; min-width: 0; }
+  .skyline > * { flex: 0 1 60px; min-width: 0; }
   .skyline svg { display: block; width: 100%; height: auto; overflow: visible; }
-  .skyline .wall { fill: var(--cream); }
-  .skyline .hole { fill: var(--lid); }
-  .skyline .door { fill: var(--red); }
-  .skyline .plot { fill: none; stroke: var(--print-soft); stroke-width: 1.6; stroke-dasharray: 4 4; }
-  .hero { margin: 20px 0 0; }
+  .plot { fill: none; stroke: var(--print-soft); stroke-width: 2; stroke-dasharray: 5 5; }
+  .hero { margin: 14px 0 0; }
   .hero svg { display: block; width: 100%; height: auto; }
 
-  /* Token: a colored disc with its own shape, so color is never the only sign */
-  .tk { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 34px; height: 34px; border-radius: 50%; color: #14201a; background: var(--pc, #999); border: 2px solid #14201a; }
-  .tk svg { width: 62%; height: 62%; fill: currentColor; }
+  /* A player's piece */
+  .tk { display: inline-flex; flex: none; width: 38px; height: 38px; }
+  .tk svg { width: 100%; height: 100%; overflow: visible; }
+
+  /* Money */
+  .notes { display: inline-flex; flex: none; vertical-align: middle; }
+  .notes svg { display: block; width: 50px; height: auto; font: 400 15px var(--lettering), Georgia, serif; }
+  .notes svg + svg { margin-left: -24px; }
+  .bill { display: inline-block; padding: 5px 9px 4px; font: 400 1.25rem/1 var(--lettering), Georgia, serif; font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; color: var(--line); background: #cfe3b4; border: 1.5px solid var(--line); outline: 1px solid var(--line); outline-offset: -5px; }
+  .bill.low { background: #f2b5a7; }
+
+  /* A small deed: the district's color with the street's building, or the picture of the line */
+  .chip { display: inline-flex; flex: none; flex-direction: column; align-items: center; justify-content: center; width: 26px; height: 34px; overflow: hidden; border: 1.5px solid var(--line); border-radius: 2px; background: #fffdf6; }
+  .chip i { align-self: stretch; height: 12px; margin-bottom: auto; background: var(--gc); border-bottom: 1.5px solid var(--line); }
+  .chip i::after { content: ""; display: block; margin: 17px 4px 0; border-top: 1.5px solid var(--line); box-shadow: 0 4px 0 -.2px rgba(20, 32, 26, .45); }
+  .chip .ic { width: 20px; height: 20px; }
+  .chip.big { width: 62px; height: 80px; border-width: 2px; border-radius: 3px; background: #d9e8d2; }
+  .chip.big i { height: 15px; margin: 0; flex: none; }
+  .chip.big i::after { display: none; }
+  .chip.big > svg { flex: 1; min-height: 0; width: 56px; }
+  .chip.big .ic { width: 42px; }
+  .chip.big.mort { background: #cbc4ae; }
+  .chip.mort { background: repeating-linear-gradient(45deg, #e4ddc8 0 4px, #cbc4ae 4px 8px); }
+  .hs { width: 19px; height: 19px; }
+  .ht { width: 33px; height: 20px; }
 
   /* ---------- Opening and room ---------- */
   .room-code-val { white-space: nowrap; font-size: clamp(1.7rem, 8.7vw, 3.4rem); }
-  .plots { height: 137px; margin-bottom: 14px; }
+  .plots { height: 156px; margin-bottom: 14px; }
   .people { list-style: none; margin-bottom: 28px; }
   .people li { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 6px 0; }
   .people li + li { border-top: 2px solid rgba(248, 240, 218, .22); }
@@ -107,7 +133,7 @@
   @media (hover: hover) {
     .btn-sec:hover:not(:disabled) { color: var(--page); background: var(--on-page); }
     .btn-sec.go:hover:not(:disabled) { color: var(--on-accent); background: var(--accent); }
-    .btn-sec.danger:hover:not(:disabled) { background: #a5301f; border-color: #a5301f; }
+    .btn-sec.danger:hover:not(:disabled) { color: var(--page); background: #a5301f; border-color: #a5301f; }
   }
   .btn-big { min-height: 54px; font-size: 1.125rem; }
 
@@ -116,96 +142,151 @@
   .game-wrap { display: flex; gap: 28px; align-items: flex-start; }
   .col-board { flex: 0 0 auto; width: min(745px, 63%); }
   .col-side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 22px; }
+  /* While a street is for sale its deed lies right under the buttons */
+  .col-side.deal > * { order: 3; }
+  .col-side.deal > .bn { order: 0; }
+  .col-side.deal > .act { order: 1; }
+  .col-side.deal > .insp { order: 2; }
   .zoom-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; margin-top: 14px; }
   .zoom-bar .info { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
   .zoom-bar .zb { display: flex; gap: 8px; }
-  .zoom-bar .btn-sec { min-width: 44px; padding: 6px 12px; }
+  .zoom-bar .btn-sec { min-width: 44px; padding: 6px 8px; white-space: nowrap; }
   .zoom-bar svg { width: 24px; height: 24px; }
 
-  /* ---------- The board ---------- */
-  .board-frame { position: relative; padding: 6px; border-radius: 4px; background: #5a3820; }
+  /* ---------- The board ----------
+     --cell is the width of a street. Streets are 1.6 times as deep, corners 1.6 square: 12.2 across in all */
+  .board-frame { --cell: 40px; position: relative; padding: 6px; border-radius: 4px; background: #5a3820; }
   #board-vp { position: relative; width: 100%; aspect-ratio: 1; overflow: auto; background: var(--lid); touch-action: pan-x pan-y pinch-zoom; scrollbar-width: none; }
   #board-vp::-webkit-scrollbar { display: none; }
-  #board { --cell: 40px; position: relative; display: grid; grid-template: repeat(11, 1fr) / repeat(11, 1fr); width: calc(var(--cell) * 11); height: calc(var(--cell) * 11); margin: 0 auto; background: #14201a; }
+  #board { position: relative; display: grid; grid-template: 1.6fr repeat(9, 1fr) 1.6fr / 1.6fr repeat(9, 1fr) 1.6fr; width: calc(var(--cell) * 12.2); height: calc(var(--cell) * 12.2); margin: 0 auto; background: var(--line); }
   #cells { display: contents; }
-  .sp { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; min-height: 0; margin: .5px; padding: 0; overflow: hidden; border: 0; font-size: 14px; line-height: 1.02; color: var(--ink); background: var(--card); }
+  .sp { position: relative; display: flex; min-width: 0; min-height: 0; margin: .5px; padding: 0; overflow: hidden; border: 0; border-radius: 0; font: 700 15px/.98 var(--small); color: var(--line); background: var(--tint, var(--card)); }
   .sp:focus-visible { outline: 4px solid var(--red); outline-offset: -4px; z-index: 3; }
-  .sp .band { display: flex; align-items: center; flex: none; width: 100%; height: 22%; padding-left: 4%; border-bottom: 1px solid #14201a; }
-  .sp .pips { display: flex; align-items: flex-end; gap: calc(var(--cell) * .025); height: 72%; }
-  .sp .pips i { width: calc(var(--cell) * .13); height: 100%; background: #14201a; clip-path: polygon(50% 0, 100% 42%, 100% 100%, 0 100%, 0 42%); }
-  .sp .pips b { width: calc(var(--cell) * .42); height: 100%; border: 1.5px solid #14201a; background: var(--cream); clip-path: none; }
-  .sp .nm { padding: calc(var(--cell) * .045) 1px 0; text-align: center; font-weight: 600; letter-spacing: -.02em; }
-  .sp .ic { width: 34%; height: 34%; margin-top: 7%; flex: none; }
-  .sp .pr { margin-top: auto; padding-bottom: calc(var(--cell) * .05); font-weight: 500; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-  .sp.corner { background: var(--cream); }
-  .sp.corner .ic { width: 46%; height: 46%; margin-top: 10%; }
-  /* Owned: the owner's color along the foot, and their token shape in the corner */
-  .sp.owned::after { content: ""; position: absolute; inset: auto 0 0; height: 9%; border-top: 1px solid #14201a; background: var(--oc); }
-  .sp.owned .pr { padding-bottom: 11%; }
-  .sp .ow { position: absolute; top: 2.500%; right: 3%; width: calc(var(--cell) * .19); height: calc(var(--cell) * .19); padding: calc(var(--cell) * .025); border-radius: 50%; background: var(--oc); box-shadow: 0 0 0 1px #14201a; }
-  .sp .ow svg { display: block; width: 100%; height: 100%; fill: #14201a; }
-  .sp.mort { background: repeating-linear-gradient(45deg, #d9d2bd 0 5px, #c3bca7 5px 10px); }
-  .sp.mort .band { opacity: .45; }
-  .sp.sel { box-shadow: inset 0 0 0 3px var(--red); }
-  /* Too small to read: show only color, picture and owner. Zoom in for names */
-  .far .sp .nm, .far .sp .pr, .mid .sp .nm { display: none; }
-  .far .sp .band { height: 34%; }
-  .far .sp .ic { width: 66%; height: 66%; margin: auto; }
-  .far .sp.owned::after { height: 20%; }
-  .far .sp .ow { display: none; }
-  .mid .sp .ic { width: 50%; height: 50%; }
-  /* The whole board on a computer: names, pictures and prices share a smaller space */
-  .all .sp .band { height: 19%; }
-  .all .sp .nm { line-height: .98; padding-top: 2px; }
-  .all .sp .ic { width: 23%; height: 23%; margin-top: 4%; }
-  .all .sp.corner .ic { width: 38%; height: 38%; margin-top: 7%; }
-  .all .sp.owned::after { height: 7%; }
-  .all .sp .pr { padding-bottom: 1px; line-height: 1; }
-  .all .sp.owned .pr { padding-bottom: 8%; }
-  #toks { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
-  .tok { position: absolute; display: flex; align-items: center; justify-content: center; width: calc(var(--cell) * .3); height: calc(var(--cell) * .3); border-radius: 50%; border: max(1px, calc(var(--cell) * .025)) solid #14201a; background: var(--pc); transition: left .17s ease-out, top .17s ease-out; }
-  .tok svg { width: 66%; height: 66%; fill: #14201a; }
-  .tok.turn { box-shadow: 0 0 0 max(1.5px, calc(var(--cell) * .035)) #fff, 0 0 0 max(3px, calc(var(--cell) * .06)) #14201a; z-index: 2; }
-  .far .tok { width: calc(var(--cell) * .42); height: calc(var(--cell) * .42); }
-  .tok.jailed { opacity: .75; border-style: dashed; }
+  /* The color always lies towards the city, with the houses on it */
+  .s0 { flex-direction: column-reverse; }
+  .s1 { flex-direction: row; }
+  .s2 { flex-direction: column; }
+  .s3 { flex-direction: row-reverse; }
+  .sp .band { display: flex; align-items: center; justify-content: center; flex: 0 0 calc(var(--cell) * .39); background: var(--gc); }
+  .s0 .band { border-top: 1.5px solid var(--line); }
+  .s2 .band { border-bottom: 1.5px solid var(--line); }
+  .s1 .band { flex-direction: column; border-right: 1.5px solid var(--line); }
+  .s3 .band { flex-direction: column; border-left: 1.5px solid var(--line); }
+  .sp .hs { flex: none; width: calc(var(--cell) * .235); height: calc(var(--cell) * .3); }
+  .s1 .hs, .s3 .hs { height: calc(var(--cell) * .235); width: calc(var(--cell) * .31); }
+  .sp .ht { flex: none; width: calc(var(--cell) * .62); height: calc(var(--cell) * .36); }
+  .s1 .ht, .s3 .ht { width: calc(var(--cell) * .37); height: calc(var(--cell) * .5); }
+  .sp .bd { position: relative; display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: space-between; min-width: 0; min-height: 0; }
+  .s0 .bd { flex-direction: column-reverse; justify-content: flex-end; }
+  .sp .nm { padding: calc(var(--cell) * .06) 1px; text-align: center; }
+  .sp .ic { flex: none; width: calc(var(--cell) * .58); height: calc(var(--cell) * .58); margin: auto; }
+  .s1 .ic, .s3 .ic { width: calc(var(--cell) * .46); height: calc(var(--cell) * .46); }
+  /* Spaces with a picture along the sides: picture on the left, words on the right */
+  .s1:not(.t-prop) .bd, .s3:not(.t-prop) .bd { display: grid; grid-template: "ic nm" 1fr "ic pr" auto / calc(var(--cell) * .6) 1fr; align-items: center; justify-items: center; }
+  .s1:not(.t-prop) .nm:nth-last-child(2), .s3:not(.t-prop) .nm:nth-last-child(2) { grid-row: 1 / 3; }
+  .s1 .ic, .s3 .ic { grid-area: ic; }
+  .s1:not(.t-prop) .pr, .s3:not(.t-prop) .pr { grid-area: pr; }
+  .s1:not(.t-prop).owned .bd, .s3:not(.t-prop).owned .bd { grid-template-areas: "ic nm" "pr pr"; }
+  .s1 .pr.ow, .s3 .pr.ow { justify-content: flex-start; padding-left: calc(var(--cell) * .08); }
+  .sp .pr { padding: calc(var(--cell) * .05) 0; font-variant-numeric: tabular-nums; }
+  /* Owned: the outer edge takes the owner's color, with their piece and the rent */
+  .sp .pr.ow { display: flex; align-items: center; justify-content: center; gap: calc(var(--cell) * .05); width: 100%; height: calc(var(--cell) * .33); padding: 0; background: var(--oc); border-top: 1.5px solid var(--line); }
+  .s0 .pr.ow { border-top: 0; border-bottom: 1.5px solid var(--line); }
+  .sp .ow b { font-size: min(15px, calc(var(--cell) * .26)); white-space: nowrap; }
+  .near .sp .ow b { font-size: 16px; }
+  .sp .ow svg { flex: none; width: calc(var(--cell) * .3); height: calc(var(--cell) * .3); }
+  .sp.mort { background: repeating-linear-gradient(45deg, #ded7c2 0 5px, #c9c2ac 5px 10px); }
+  .sp.mort .band { background: #8d9384; }
+  .sp.mort .ic, .sp.mort .ow svg { opacity: .55; }
+  .sp.sel::before { content: ""; position: absolute; inset: 0; z-index: 2; border: 3px solid var(--red); pointer-events: none; }
+  .sp.corner { display: block; }
+  .sp .scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .sp.corner .nm { position: absolute; inset: 0 0 auto; padding: calc(var(--cell) * .07) 2px; }
+  .sp.corner .pr { position: absolute; inset: auto 0 0; padding: 0 2px calc(var(--cell) * .06); }
+  .sp[data-i="0"] .pr { color: #fff; }
+  .sp[data-i="30"] .pr { color: #fff; }
+  .sp[data-i="10"] .nm { text-align: left; padding-left: calc(var(--cell) * .1); }
+  .sp[data-i="10"] .pr { inset: auto 0 calc(var(--cell) * .1) auto; padding: 0; writing-mode: vertical-rl; width: calc(var(--cell) * .5); line-height: calc(var(--cell) * .5); text-align: left; }
+  /* Too small to read: only colors, pictures, houses and owners. Zoom in for names */
+  .far .sp .nm, .far .sp .pr:not(.ow), .far .sp .pr b { display: none; }
+  .far .sp .band { flex-basis: calc(var(--cell) * .46); }
+  .far .sp .hs { width: calc(var(--cell) * .25); height: calc(var(--cell) * .38); }
+  .far .s1 .hs, .far .s3 .hs { height: calc(var(--cell) * .25); width: calc(var(--cell) * .38); }
+  .far .sp .ht { width: calc(var(--cell) * .8); height: calc(var(--cell) * .46); }
+  .far .s1 .ht, .far .s3 .ht { width: calc(var(--cell) * .46); height: calc(var(--cell) * .7); }
+  .far .sp .pr.ow { height: calc(var(--cell) * .5); margin-top: auto; }
+  .far .s0 .pr.ow { margin: 0 0 auto; }
+  .far .sp .ow svg { width: calc(var(--cell) * .46); height: calc(var(--cell) * .46); }
+  .far .sp .ic { width: calc(var(--cell) * .74); height: calc(var(--cell) * .74); }
+  .far .s1 .ic, .far .s3 .ic { width: calc(var(--cell) * .66); height: calc(var(--cell) * .66); }
 
-  /* The middle: the lid of the box. The dice stay in the middle of what you see, also when zoomed in */
-  .ctr { grid-area: 2 / 2 / 11 / 11; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 7% 6% 6%; overflow: hidden; margin: .5px; color: var(--print); background: var(--lid); }
-  .ctr .logo { font: 400 calc(var(--cell) * 1.25)/1 var(--lettering), Georgia, serif; }
-  .ctr svg { display: block; width: 74%; height: auto; }
-  .near .ctr > *, .mid .ctr > * { visibility: hidden; }
-  .live { position: absolute; inset: 0; z-index: 8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; pointer-events: none; color: var(--print); }
-  .dice { display: flex; gap: 14px; }
-  .die { display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); width: 56px; height: 56px; padding: 8px; border-radius: 10px; background: #fff; box-shadow: 0 4px 0 #c9bf9f; }
-  .die i { margin: 1.5px; border-radius: 50%; }
+  /* Pieces: they stand with their foot on the spot that is set in placeTok */
+  #toks { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+  .tok { --s: .56; position: absolute; width: calc(var(--cell) * var(--s)); height: calc(var(--cell) * var(--s)); margin: calc(var(--cell) * var(--s) * -1) 0 0 calc(var(--cell) * var(--s) / -2); transition: left .17s ease-out, top .17s ease-out; }
+  .tok svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .tok .halo { stroke: #fffaec; }
+  .tok.turn { z-index: 2; }
+  /* Whose turn: the piece stands on a gold plate */
+  .tok.turn::before { content: ""; position: absolute; z-index: -1; left: -14%; right: -14%; bottom: -12%; height: 42%; border: max(1.5px, calc(var(--cell) * .03)) solid var(--line); border-radius: 50%; background: var(--gold); }
+  .far .tok { --s: .8 !important; }
+  .far .decks { display: none; }
+
+  /* The middle: the city. What has just been bought or built rises out of the ground */
+  .ctr { grid-area: 2 / 2 / 11 / 11; margin: .5px; overflow: hidden; background: var(--lid); }
+  .ctr svg { display: block; width: 100%; height: 100%; }
+  .ctr .plot { stroke: #a9c9b0; stroke-width: 2.5; stroke-dasharray: 7 6; }
+  .rise { transform-box: fill-box; transform-origin: 50% 100%; animation: rise .8s cubic-bezier(.3, 1.35, .5, 1); }
+  @keyframes rise { from { transform: scaleY(0); } }
+
+  /* The dice land on the town square. Zoomed in, they lie in a tray in the corner away from the spaces */
+  .live { position: absolute; inset: 0; z-index: 8; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; color: var(--print); }
+  .tray { display: flex; flex-direction: column; align-items: center; gap: calc(var(--cell) * .16); margin-top: calc(var(--cell) * .85); }
+  .dice { --die: calc(var(--cell) * .64); display: flex; gap: calc(var(--die) * .2); }
+  .die { display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); width: var(--die); height: var(--die); padding: calc(var(--die) * .14); border-radius: calc(var(--die) * .18); background: #fff; box-shadow: 0 calc(var(--die) * .07) 0 #c9bf9f; }
+  .die i { margin: calc(var(--die) * .025); border-radius: 50%; }
   .die i.on { background: #14201a; }
   .die.rolling { animation: dieshake .14s infinite; }
   @keyframes dieshake { 0% { transform: rotate(-12deg) translateY(-3px); } 50% { transform: rotate(10deg) translateY(2px); } 100% { transform: rotate(-6deg) translateY(-2px); } }
-  .ctr-info { font-weight: 600; text-align: center; }
-  .far ~ .live .die { width: 46px; height: 46px; }
-  .card-pop { position: absolute; left: 50%; top: 50%; width: min(250px, 72%); padding: 16px; text-align: center; font-weight: 600; line-height: 1.3; color: var(--ink); background: var(--card); border-radius: 6px; box-shadow: 0 6px 0 var(--gold); opacity: 0; transform: translate(-50%, -50%) scale(.9); transition: opacity .25s, transform .35s cubic-bezier(.3, 1.3, .5, 1); }
-  .card-pop.show { opacity: 1; transform: translate(-50%, -50%); }
-  .cp-h { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 6px; font: 400 1.4rem/1.1 var(--lettering), Georgia, serif; }
+  .ctr-info { font-weight: 600; font-size: clamp(.75rem, calc(var(--cell) * .3), 1.0625rem); line-height: 1.1; text-align: center; white-space: nowrap; }
+  .far ~ .live .dice { --die: calc(var(--cell) * 1.05); }
+  .far ~ .live .tray { gap: 5px; margin-top: calc(var(--cell) * .7); }
+  .near ~ .live, .mid ~ .live { padding: 10px; align-items: var(--tx, center); justify-content: var(--ty, center); }
+  .near ~ .live .tray, .mid ~ .live .tray { gap: 6px; margin: 0; padding: 10px 12px 7px; border: 2px solid var(--gold); border-radius: 6px; background: var(--deep); }
+  .near ~ .live .dice, .mid ~ .live .dice { --die: 42px; }
+  .near ~ .live .ctr-info, .mid ~ .live .ctr-info { font-size: .9375rem; }
+
+  /* A card from one of the two decks */
+  .card-pop { position: absolute; left: 50%; top: 50%; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 14px; width: min(330px, 92%); padding: 16px; font-weight: 600; line-height: 1.3; color: var(--ink); background: #f3c9b5; border: 2px solid var(--line); border-radius: 8px; outline: 1.5px solid var(--line); outline-offset: -8px; opacity: 0; visibility: hidden; transform: translate(-50%, -50%) scale(.9); transition: opacity .25s, transform .35s cubic-bezier(.3, 1.3, .5, 1), visibility .25s; }
+  .card-pop.lucky { background: #cfe3b4; }
+  .card-pop.show { opacity: 1; visibility: visible; transform: translate(-50%, -50%); }
+  .card-pop > .icon { width: 66px; height: 66px; margin: 4px; }
+  .cp-h { margin-bottom: 4px; font: 400 1.4rem/1.1 var(--lettering), Georgia, serif; }
 
   /* ---------- Whose turn, and what to do ---------- */
-  .bn { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 68px; }
-  .bn .t { font: 400 1.75rem/1.1 var(--lettering), Georgia, serif; font-size: min(1.75rem, (min(100vw, 430px) - 92px) / var(--letters, 8) / .92); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .bn .s { color: var(--soft); line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .bn .tm { flex: none; min-width: 1.6em; font: 400 2.2rem/1 var(--lettering), Georgia, serif; text-align: right; font-variant-numeric: lining-nums tabular-nums; }
-  .bn.mine { padding: 0 14px; border-radius: 6px; color: var(--ink); background: var(--gold); --soft: var(--ink); }
-  .act { display: flex; flex-direction: column; justify-content: center; gap: 12px; min-height: 196px; padding: 16px; }
+  .bn { display: flex; align-items: center; gap: 10px; height: 68px; }
+  .bn .tk { width: 48px; height: 48px; }
+  .bn .who { flex: 1; min-width: 0; }
+  .bn .t { font: 400 1.75rem/1.1 var(--lettering), Georgia, serif; font-size: min(1.75rem, (min(100vw, 430px) - 152px) / var(--letters, 8) / .92); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bn .s { font-size: 1rem; color: var(--soft); line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bn .tm { flex: none; min-width: 1.2em; font: 400 2.2rem/1 var(--lettering), Georgia, serif; text-align: right; font-variant-numeric: lining-nums tabular-nums; }
+  .bn.mine { padding: 0 12px 0 8px; border-radius: 6px; color: var(--ink); background: var(--gold); --soft: var(--ink); }
+  .act { display: flex; flex-direction: column; justify-content: center; gap: 12px; min-height: 180px; padding: 16px; }
   .act .row { flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
   .act .row > span { text-align: left; }
   .act .btn-primary { flex: 1; }
   .act .btn-big { flex: 1 1 130px; }
   .act .msg { text-align: center; font-size: 1.125rem; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+  .act .purse { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 14px; }
   .act .sub { text-align: center; color: var(--soft); line-height: 1.3; text-wrap: pretty; }
-  .cardnote { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 2px solid var(--rule); line-height: 1.25; }
-  .cardnote b { display: flex; align-items: center; gap: 6px; }
+  .cardnote { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; line-height: 1.25; border: 2px solid var(--line); border-radius: 6px; background: #f3c9b5; }
+  .cardnote.lucky { background: #cfe3b4; }
+  .cardnote b { display: block; }
+  .cardnote > .icon { width: 34px; height: 34px; }
+  .cardnote > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   .cardnote .btn-sec { flex: none; }
-  .mini { display: flex; align-items: center; gap: 12px; }
-  .mini .chipbar { align-self: stretch; flex: none; width: 34px; min-height: 48px; border: 2px solid #14201a; border-radius: 3px; background: linear-gradient(var(--gc) 0 42%, #fff 42%); }
-  .mini .mn { font: 400 1.35rem/1.1 var(--lettering), Georgia, serif; }
+  .mini { display: flex; align-items: center; gap: 14px; }
+  .mini .mb { min-width: 0; }
+  .mini .mn { font: 400 1.45rem/1.1 var(--lettering), Georgia, serif; }
   .mini .ms { color: var(--soft); line-height: 1.25; }
   .bidline { text-align: center; font-size: 1.25rem; font-weight: 700; overflow-wrap: anywhere; }
   .cashin { width: 100%; min-height: 46px; padding: 8px 12px; font-weight: 600; color: var(--ink); background: #fff; border: 2px solid var(--on-page); border-radius: 6px; }
@@ -216,40 +297,52 @@
 
   .section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
   .section-head span { color: var(--soft); }
-  #skyline { height: 137px; }
-  .pc { display: grid; grid-template: "tk name name" auto "tk sub cash" auto / 34px minmax(0, 1fr) auto; align-content: center; align-items: center; gap: 0 12px; width: 100%; min-height: 64px; padding: 7px 8px; text-align: left; color: inherit; background: none; border: 0; border-bottom: 2px solid rgba(248, 240, 218, .22); line-height: 1.25; }
+  .pc { display: grid; grid-template: "tk name cash" auto "tk sub cash" auto / 38px minmax(0, 1fr) auto; align-content: center; align-items: center; gap: 0 12px; width: 100%; min-height: 58px; padding: 6px 8px; text-align: left; color: inherit; background: none; border: 0; border-bottom: 2px solid rgba(248, 240, 218, .22); line-height: 1.25; }
   .pc .pb { display: contents; }
   .pc .tk { grid-area: tk; }
-  .pc .pn { grid-area: name; font-weight: 700; overflow-wrap: anywhere; }
-  .pc .ps { grid-area: sub; color: var(--soft); }
-  .pc .pm { grid-area: cash; margin-top: -3px; font: 400 1.5rem/1 var(--lettering), Georgia, serif; font-variant-numeric: lining-nums tabular-nums; }
-  .pc.turn { border-radius: 6px 6px 0 0; border-color: var(--gold); background: #123f2e; }
+  .pc .pn { grid-area: name; align-self: end; font-weight: 700; overflow-wrap: anywhere; }
+  .pc .ps { grid-area: sub; align-self: start; color: var(--soft); }
+  .pc .pm { grid-area: cash; }
+  .pc.turn { border-radius: 6px 6px 0 0; border-color: var(--gold); background: var(--deep); }
   .pc.out .pn { text-decoration: line-through; }
   .pc.out .tk { filter: grayscale(1); }
-  @media (hover: hover) { .pc:hover { background: #123f2e; } }
+  @media (hover: hover) { .pc:hover { background: var(--deep); } }
 
-  /* ---------- Deed card ---------- */
-  .insp { min-height: 442px; padding: 0; overflow: hidden; }
-  .insp .dh { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 76px; padding: 12px 16px; text-align: center; color: var(--tc, #fff); background: var(--gc); border-bottom: 2px solid #14201a; font: 400 1.75rem/1.05 var(--lettering), Georgia, serif; }
-  .insp .db { padding: 12px 16px 14px; }
-  .insp .its { text-align: center; line-height: 1.35; }
-  .insp .its b { font-weight: 700; }
-  .insp table { width: 100%; margin-top: 8px; border-collapse: collapse; }
-  .insp td { padding: 5px 0; border-top: 1px solid var(--rule); line-height: 1.25; }
-  .insp tr:first-child td { border-top: 0; }
-  .insp td:last-child { padding-left: 12px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .insp td.wide { text-align: left; font-weight: 500; }
+  /* ---------- Title deed ---------- */
+  .insp { min-height: 486px; }
+  .deed { padding: 12px; overflow: hidden; background: #fffdf6; }
+  .deed .frame { padding: 10px; border: 2px solid var(--line); border-radius: 3px; }
+  .deed .dh { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 74px; padding: 10px 12px; text-align: center; color: var(--tc, #fff); background: var(--gc); border: 2px solid var(--line); font: 400 1.75rem/1.05 var(--lettering), Georgia, serif; }
+  .deed .db { padding: 10px 4px 2px; }
+  .deed .dw { display: flex; align-items: center; gap: 14px; }
+  .deed .dw > svg { flex: none; width: 76px; height: 92px; }
+  .deed .dw > .ic { height: 76px; }
+  .deed .its { line-height: 1.35; overflow-wrap: anywhere; }
+  .deed .its + .its { margin-top: 2px; }
+  .deed .its b { font-weight: 700; }
+  .deed table { width: 100%; margin-top: 8px; border-collapse: collapse; }
+  .deed td { padding: 4.500px 0; border-top: 1px solid var(--rule); line-height: 1.25; }
+  .deed tr.now td { font-weight: 700; background: #f7e6b4; box-shadow: -4px 0 0 #f7e6b4, 4px 0 0 #f7e6b4; }
+  .deed td:last-child { padding-left: 12px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .deed td.wide { padding-top: 10px; text-align: left; font-weight: 500; border: 0; }
+  .deed td svg { width: 18px; height: 18px; margin-right: 2px; vertical-align: -3px; }
+  .deed td .ht { width: 32px; height: 19px; }
+  #deed-modal .deed { padding-bottom: 12px; }
+  .deed .corner-pic { display: block; width: 132px; height: 132px; margin: 6px auto 0; border: 2px solid var(--line); }
+  #deed-modal .mbox { max-width: 400px; }
+  #deed-box .btn-sec { position: sticky; bottom: 0; width: 100%; min-height: 50px; margin-top: 12px; box-shadow: 0 0 0 12px #fffdf6; }
+  #deed-box .frame { position: relative; }
 
   .mp { padding: 10px 0; border-top: 1px solid var(--rule); }
-  .mp .mpn { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0; text-align: left; font-weight: 700; background: none; border: 0; }
+  .mp .mpn { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0; text-align: left; font-weight: 700; line-height: 1.2; background: none; border: 0; }
+  .mp .mpn .nn { flex: 1; min-width: 0; }
   .mp .mpn small { font-size: 1rem; font-weight: 500; color: var(--soft); }
-  .chip { flex: none; width: 18px; height: 26px; border: 1.5px solid #14201a; border-radius: 2px; background: linear-gradient(var(--gc) 0 45%, #fff 45%); }
-  .mp .mpb { display: flex; flex-wrap: wrap; gap: 8px; }
+  .mp .mpb { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
   .myp { min-height: 120px; }
   .logbox { height: 230px; overflow-y: auto; overscroll-behavior: contain; line-height: 1.35; }
   .logbox .ll { padding: 6px 0; border-top: 1px solid var(--rule); overflow-wrap: anywhere; }
   .logbox .ll:first-child { border-top: 0; }
-  .logbox .d { display: inline-block; width: 12px; height: 12px; margin-right: 7px; border-radius: 50%; border: 1.5px solid #14201a; background: var(--pc); }
+  .logbox .tk { width: 22px; height: 22px; margin-right: 6px; vertical-align: -5px; }
 
   /* ---------- Trade, offers, results ---------- */
   .modal { position: fixed; inset: 0; z-index: 400; display: none; align-items: center; justify-content: center; padding: 14px; background: rgba(8, 24, 18, .78); overscroll-behavior: contain; }
@@ -258,52 +351,103 @@
   .mbox .mt { margin-bottom: 14px; font: 400 1.75rem/1.1 var(--lettering), Georgia, serif; overflow-wrap: anywhere; }
   .mbox .hint { margin-top: 10px; }
   .mbox .hint.warn { font-weight: 700; color: #a5301f; }
-  .mbtns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+  /* The buttons stay in sight when a window is longer than the screen */
+  .mbtns { position: sticky; bottom: -20px; z-index: 2; display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0 -20px; padding: 10px 0 20px; background: var(--page); }
   .mbtns .btn-sec { flex: 1 1 auto; min-height: 50px; }
+  .help-in { min-width: 44px; }
   .who-row { display: flex; flex-wrap: wrap; gap: 8px; }
-  .who-row .btn-sec { overflow-wrap: anywhere; }
+  .who-row .btn-sec { padding-left: 8px; overflow-wrap: anywhere; }
+  .who-row .tk { width: 28px; height: 28px; }
   .tcols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 18px; }
   @media (max-width: 520px) { .tcols { grid-template-columns: 1fr; } }
   .tcol { min-width: 0; }
   .tcol h3 { margin-bottom: 8px; overflow-wrap: anywhere; }
   .tcol label.lb { display: block; margin: 8px 0 4px; }
-  .tp { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 0; border-top: 1px solid var(--rule); line-height: 1.2; cursor: pointer; }
-  .plist { margin-top: 10px; }
-  .tp input { flex: none; width: 22px; height: 22px; accent-color: var(--ink); }
-  .tp.no { color: var(--soft); cursor: default; }
+  .plist { margin-top: 12px; }
+  /* Each street in a trade is a small deed you pick up */
+  .tp { display: flex; align-items: center; gap: 10px; min-height: 50px; margin-top: 7px; padding: 5px 10px 5px 6px; border: 2px solid var(--line); border-radius: 4px; line-height: 1.2; cursor: pointer; background: #fffdf6; }
+  .tp > span:last-of-type { flex: 1; min-width: 0; }
+  .tp input { flex: none; order: 3; width: 22px; height: 22px; accent-color: var(--ink); }
+  .tp:has(input:checked) { background: #f7e6b4; box-shadow: 0 3px 0 var(--line); font-weight: 700; }
+  .tp:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .tp.no { color: var(--soft); border-style: dashed; border-color: var(--soft); background: none; cursor: default; }
+  .from { display: flex; align-items: center; gap: 10px; }
   .tsum { margin-top: 14px; }
-  .tsum dt { color: var(--soft); }
-  .tsum dd { margin-bottom: 12px; font-size: 1.1875rem; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
-  /* The end: back on the green, with everybody's building as high as what they ended up with */
+  .tsum dt { padding-top: 10px; color: var(--soft); border-top: 2px solid var(--rule); }
+  .tsum dd { margin-bottom: 14px; font-size: 1.1875rem; font-weight: 700; line-height: 1.25; }
+  .tsum .thing { display: flex; align-items: center; gap: 12px; margin-top: 8px; overflow-wrap: anywhere; }
+  /* The end: back on the green, with everybody's tower as high as what they ended up with */
   #result-box { padding: 22px 20px; color: var(--print); background: var(--lid); border-radius: 6px 6px 3px 3px; box-shadow: 0 8px 0 var(--gold); --page: var(--lid); --on-page: var(--print); --soft: var(--print-soft); }
   #result-box .mt { font-size: min(10vw, 3rem, (min(100vw, 560px) - 72px) / var(--letters, 8) / .92); line-height: 1; margin-bottom: 8px; }
-  #result-box .skyline { height: 150px; margin-top: 22px; }
-  .res-row { display: grid; grid-template: "tk name name" auto "tk sub worth" auto / 34px minmax(0, 1fr) auto; align-items: center; gap: 0 12px; min-height: 64px; padding: 9px 0; border-bottom: 2px solid rgba(248, 240, 218, .22); line-height: 1.25; }
+  #result-box .skyline { height: 176px; margin-top: 18px; gap: 10px; }
+  #result-box .skyline > * { flex-basis: 70px; }
+  .res-row { display: grid; grid-template: "tk name worth" auto "tk sub worth" auto / 38px minmax(0, 1fr) auto; align-items: center; gap: 0 12px; min-height: 60px; padding: 7px 0; border-bottom: 2px solid rgba(248, 240, 218, .22); line-height: 1.25; }
   .res-row .tk { grid-area: tk; }
-  .res-row .rn { grid-area: name; font-weight: 700; overflow-wrap: anywhere; }
-  .res-row .rv { grid-area: worth; font: 400 1.5rem/1.05 var(--lettering), Georgia, serif; font-variant-numeric: lining-nums; }
-  .res-row .rs { grid-area: sub; color: var(--soft); }
+  .res-row .rn { grid-area: name; align-self: end; font-weight: 700; overflow-wrap: anywhere; }
+  .res-row .rv { grid-area: worth; }
+  .res-row .rs { grid-area: sub; align-self: start; color: var(--soft); }
 
   @media (max-width: 900px) {
     .game-wrap { flex-direction: column; align-items: stretch; gap: 18px; max-width: 640px; margin: 0 auto; }
     .col-board { width: 100%; }
     /* The side column dissolves so the turn goes on top and the buttons stay at the bottom of the screen */
     .col-side { display: contents; }
-    .bn { order: -1; margin-bottom: -6px; }
-    .act { position: sticky; bottom: 0; z-index: 150; min-height: 0; max-height: 46vh; overflow-y: auto; justify-content: flex-start; margin: 0 -16px; padding: 12px 16px max(12px, env(safe-area-inset-bottom)); border-radius: 0; box-shadow: 0 -5px 0 var(--gold); gap: 8px; }
+    .col-side > *, .col-side.deal > * { order: 0; }
+    .col-side > .bn, .col-side.deal > .bn { order: -1; margin-bottom: -6px; }
+    .act { position: sticky; bottom: 0; z-index: 150; min-height: 0; max-height: 56vh; overflow-y: auto; justify-content: flex-start; margin: 0 -16px; padding: 12px 16px max(12px, env(safe-area-inset-bottom)); border-radius: 0; box-shadow: 0 -5px 0 var(--gold); gap: 8px; }
     .act .sub:not(.keep) { display: none; }
+    .insp { min-height: 0; }
     #toast { bottom: auto; top: 64px; }
   }
-  @media (max-width: 420px) { .top-navbar { gap: 8px; } .nav-controls { gap: 8px; } .nav-brand { font-size: 1.15rem; } }
+  /* Phones: zoomed in, the board stops where the buttons begin */
+  @media (max-width: 600px) {
+    #game-screen { padding-top: 4px; }
+    .game-wrap { gap: 14px; }
+    #board-vp.near, #board-vp.mid { aspect-ratio: auto; height: clamp(216px, 100dvh - 346px, 100vw - 44px); }
+    .chip.big { width: 54px; height: 66px; }
+    .chip.big i { height: 12px; }
+    .chip.big > svg { width: 48px; }
+    /* A 16-letter name gets the whole line */
+    .pc { grid-template-areas: "tk name name" "tk sub cash"; }
+    .res-row { grid-template-areas: "tk name name" "tk sub worth"; }
+    .pc .ps, .res-row .rs { align-self: center; font-size: 1rem; }
+    .bill { padding: 4px 7px 3px; font-size: 1.125rem; outline-offset: -4px; }
+    #result-box { padding: 18px 16px 20px; }
+    #result-box .mbtns { gap: 8px; }
+    #result-box .mbtns .btn-sec { min-height: 46px; padding: 6px 8px; font-size: 1rem; }
+    #result-box .skyline { height: 128px; margin-top: 8px; }
+    #result-box .skyline > * { flex-basis: 50px; }
+    .cardnote { font-size: 1rem; }
+    .cardnote > .icon { width: 28px; height: 28px; }
+  }
+  @media (max-width: 600px) and (max-height: 600px) { #board-vp.near, #board-vp.mid { height: max(196px, 100dvh - 370px); }
+    .near ~ .live .dice, .mid ~ .live .dice { --die: 32px; } .near ~ .live, .mid ~ .live { padding: 6px; } .near ~ .live .tray, .mid ~ .live .tray { gap: 4px; padding: 7px 9px 5px; } }
+  /* The name also stands on the board, so a phone's top bar keeps its room for the links */
+  @media (max-width: 430px) { .top-navbar { gap: 8px; } .nav-controls { gap: 12px; } body:not(:has(.opening.active)) .nav-brand { display: none; } }
   @media (max-width: 359px) {
-    body:not(:has(.opening.active)) .nav-brand { display: none; }
+    .nav-controls { gap: 7px; }
+    .nav-btn { font-size: 1rem; }
+    .nav-room { gap: 5px; }
+    .sound-btn { min-width: 28px; }
     .room-code-display { gap: 10px; }
     .room-code-display button { padding-inline: 10px; }
     .people b, .res-row .rn { font-size: .9375rem; letter-spacing: -.01em; }
-    .dice { gap: 10px; }
-    .die, .far ~ .live .die { width: 44px; height: 44px; padding: 6px; }
-    .insp .dh { font-size: 1.5rem; }
+    .deed .dh { font-size: 1.5rem; }
     .btn-sec { padding-inline: 10px; }
+    .zoom-bar .btn-sec { padding-inline: 7px; }
+    .who-row .btn-sec { gap: 5px; padding-inline: 6px; font-size: .9375rem; }
+    .deed .frame { padding: 7px; }
+    .deed td svg { width: 14px; height: 14px; margin-right: 1px; }
+    .deed td .ht { width: 27px; height: 16px; }
+    .title { font-size: 3.1rem; }
+    .hero { margin-top: 4px; }
+    .opening .entry-form { gap: 7px; padding-block: 11px 13px; }
+    .bn { height: 72px; }
+    .bn .tk { width: 40px; height: 40px; }
+    .bn .t { font-size: min(1.5rem, (100vw - 142px) / var(--letters, 8) / .92); }
+    .bn .s { white-space: normal; font-size: .9375rem; line-height: 1.15; }
+    .notes svg:nth-child(n + 4) { display: none; }
+    .pc { gap: 0 8px; padding-inline: 4px; }
   }
 </style>
 </head>
@@ -329,7 +473,7 @@
 <div id="landing-screen" class="screen opening active">
   <h1 class="wordmark title">Monopoly</h1>
   <p class="subtitle">Buy up the city of Brightharbor, build on it, and charge your friends rent. For 2 to 6 players. A quick game takes about 30&nbsp;minutes.</p>
-  <div class="hero" aria-hidden="true"><svg viewBox="4 6 256 74"><path d="M8 80V40h22v40zM34 80V20h24v60zM62 80V32l13-11 13 11v48zM92 80V48h20v32zM118 80V30h5v-8h5v8h14v50zM148 80V26h5v-7h5V8h10v11h5v7h5v54zM184 80V44h20v36zM210 80V36a13 13 0 0 1 26 0v44zM242 80V52h14v28z" fill="#f3ead2"/><path d="M12.5 46h4.5v6h-4.5zM21.0 46h4.5v6h-4.5zM12.5 57h4.5v6h-4.5zM21.0 57h4.5v6h-4.5zM39.0 27h4.5v6h-4.5zM48.5 27h4.5v6h-4.5zM39.0 39h4.5v6h-4.5zM48.5 39h4.5v6h-4.5zM39.0 51h4.5v6h-4.5zM48.5 51h4.5v6h-4.5zM72.5 38h5.5v7h-5.5zM72.5 50h5.5v7h-5.5zM96.5 54h4v5h-4zM104.0 54h4v5h-4zM123.0 37h4.5v6h-4.5zM132.5 37h4.5v6h-4.5zM123.0 48h4.5v6h-4.5zM132.5 48h4.5v6h-4.5zM123.0 59h4.5v6h-4.5zM132.5 59h4.5v6h-4.5zM153.5 31h4.5v6h-4.5zM161.0 31h4.5v6h-4.5zM168.5 31h4.5v6h-4.5zM153.5 42h4.5v6h-4.5zM161.0 42h4.5v6h-4.5zM168.5 42h4.5v6h-4.5zM153.5 53h4.5v6h-4.5zM161.0 53h4.5v6h-4.5zM168.5 53h4.5v6h-4.5zM188.5 50h4.5v6h-4.5zM197.0 50h4.5v6h-4.5zM217.0 36h4.5v6h-4.5zM225.5 36h4.5v6h-4.5zM217.0 48h4.5v6h-4.5zM225.5 48h4.5v6h-4.5zM246.5 58h5v5h-5z" fill="#1a5740"/><path d="M15 67h8v13h-8zM42 66h8v14h-8zM71 65h8v15h-8zM98 68h8v12h-8zM126 69h8v11h-8zM159 66h8v14h-8zM190 66h8v14h-8zM219 65h8v15h-8zM246 70h6v10h-6z" fill="#c8402f"/></svg></div>
+  <div class="hero" id="hero"></div>
 
   <div class="panel entry-form" id="entry-form">
     <div>
@@ -389,16 +533,15 @@
         <div id="board-vp">
           <div id="board">
             <div id="cells"></div>
-            <div class="ctr" id="ctr" aria-hidden="true">
-              <div class="logo">Monopoly</div>
-              <svg viewBox="4 6 256 78"><path d="M8 80V40h22v40zM34 80V20h24v60zM62 80V32l13-11 13 11v48zM92 80V48h20v32zM118 80V30h5v-8h5v8h14v50zM148 80V26h5v-7h5V8h10v11h5v7h5v54zM184 80V44h20v36zM210 80V36a13 13 0 0 1 26 0v44zM242 80V52h14v28z" fill="#f3ead2"/><path d="M12.5 46h4.5v6h-4.5zM21.0 46h4.5v6h-4.5zM12.5 57h4.5v6h-4.5zM21.0 57h4.5v6h-4.5zM39.0 27h4.5v6h-4.5zM48.5 27h4.5v6h-4.5zM39.0 39h4.5v6h-4.5zM48.5 39h4.5v6h-4.5zM39.0 51h4.5v6h-4.5zM48.5 51h4.5v6h-4.5zM72.5 38h5.5v7h-5.5zM72.5 50h5.5v7h-5.5zM96.5 54h4v5h-4zM104.0 54h4v5h-4zM123.0 37h4.5v6h-4.5zM132.5 37h4.5v6h-4.5zM123.0 48h4.5v6h-4.5zM132.5 48h4.5v6h-4.5zM123.0 59h4.5v6h-4.5zM132.5 59h4.5v6h-4.5zM153.5 31h4.5v6h-4.5zM161.0 31h4.5v6h-4.5zM168.5 31h4.5v6h-4.5zM153.5 42h4.5v6h-4.5zM161.0 42h4.5v6h-4.5zM168.5 42h4.5v6h-4.5zM153.5 53h4.5v6h-4.5zM161.0 53h4.5v6h-4.5zM168.5 53h4.5v6h-4.5zM188.5 50h4.5v6h-4.5zM197.0 50h4.5v6h-4.5zM217.0 36h4.5v6h-4.5zM225.5 36h4.5v6h-4.5zM217.0 48h4.5v6h-4.5zM225.5 48h4.5v6h-4.5zM246.5 58h5v5h-5z" fill="#1a5740"/><path d="M15 67h8v13h-8zM42 66h8v14h-8zM71 65h8v15h-8zM98 68h8v12h-8zM126 69h8v11h-8zM159 66h8v14h-8zM190 66h8v14h-8zM219 65h8v15h-8zM246 70h6v10h-6z" fill="#c8402f"/><path d="M5 82h253" stroke="#e2b84a" stroke-width="4" stroke-linecap="round"/></svg>
-            </div>
+            <div class="ctr" id="city" aria-hidden="true"></div>
             <div id="toks"></div>
           </div>
         </div>
-        <div class="live">
-          <div class="dice" aria-hidden="true"><div class="die" id="die1"></div><div class="die" id="die2"></div></div>
-          <div class="ctr-info" id="ctr-info"></div>
+        <div class="live" id="live">
+          <div class="tray">
+            <div class="dice" aria-hidden="true"><div class="die" id="die1"></div><div class="die" id="die2"></div></div>
+            <div class="ctr-info" id="ctr-info"></div>
+          </div>
           <div class="card-pop" id="card-pop" aria-live="polite"></div>
         </div>
       </div>
@@ -412,15 +555,14 @@
         </span>
       </div>
     </div>
-    <div class="col-side">
+    <div class="col-side" id="col-side">
       <div class="bn" id="turn-banner" aria-live="polite"></div>
       <div class="panel act" id="act-panel"></div>
       <section>
         <div class="section-head"><h2>Players</h2><span>Tap someone to trade</span></div>
-        <div id="skyline" aria-hidden="true"></div>
         <div class="players" id="players-strip"></div>
       </section>
-      <div class="panel insp" id="insp-panel"></div>
+      <div class="panel deed insp" id="insp-panel"></div>
       <div class="panel">
         <div class="section-head"><h2>Your properties</h2><button type="button" class="btn-sec" onclick="openTrade()">Trade</button></div>
         <div class="myp" id="myp-list"></div>
@@ -437,6 +579,7 @@
 </main>
 
 <!-- Dialogs -->
+<div class="modal" id="deed-modal" role="dialog" aria-modal="true" aria-label="Property card" onclick="if(event.target===this)closeDeed()"><div class="mbox panel deed" id="deed-box"></div></div>
 <div class="modal" id="trade-modal" role="dialog" aria-modal="true" aria-label="Propose a trade"><div class="mbox panel" id="trade-box"></div></div>
 <div class="modal" id="offer-modal" role="dialog" aria-modal="true" aria-label="Trade offer"><div class="mbox panel" id="offer-box"></div></div>
 <div class="modal" id="mort-modal" role="dialog" aria-modal="true" aria-label="Mortgaged property"><div class="mbox panel" id="mort-box"></div></div>
@@ -448,52 +591,190 @@
      ========================================================================== */
   const T = MONOPOLY;
   const S = T.SPACES, G = T.GROUPS, CF = T.CFG, N = CF.size;
-  // Each seat has a color and a shape
-  const shape = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-  const TOKENS = [
-    { c: "#ff5a5f", g: shape("M12 1 22 12 12 23 2 12z") }, { c: "#14c8b7", g: shape("M12 2 23 21H1z") },
-    { c: "#ffb020", g: shape("M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z") }, { c: "#9b6bff", g: shape("M3 3h18v18H3z") },
-    { c: "#8bd646", g: shape("m12 1 3.300 7.400 8 .8-6 5.400 1.700 7.900-7-4.100-7 4.100 1.700-7.900-6-5.400 8-.8z") }, { c: "#3aa0ff", g: shape("M8.500 2h7v6.500H22v7h-6.500V22h-7v-6.500H2v-7h6.500z") }
-  ];
+  // Every player has a piece: a color and a figure of their own, drawn the same way everywhere
+  const INK = "#14201a", RED = "#c8402f", GOLD = "#e2b84a", BLUE = "#2f7fb5";
+  const FIGURES = [
+    ["#ff5a5f", c => `<path d="M5.500 16 2.500 18.500M6.500 18.500 4.500 21M18.500 16l3 2.500M17.500 18.500l2 2.500" fill="none"/><path d="M7.500 12.500C3 12 .8 8 2.600 3.500l3 3.400 2.900-3.200c1.300 3 .9 5.800-.6 7.600z"/><path d="M16.500 12.500c4.500-.5 6.700-4.500 4.900-9l-3 3.400-2.900-3.200c-1.300 3-.9 5.800.6 7.600z"/><ellipse cx="12" cy="15.500" rx="7.500" ry="5.500"/><path d="M9.500 13.500v.1M14.500 13.500v.1" stroke-width="2.600"/><path d="M9.500 17.500q2.500 1.600 5 0" fill="none"/>`],
+    ["#14c8b7", c => `<path d="M1.500 14.500C1.500 9 5.500 6.500 10 6.500c5.500 0 6.500 5 9 4.500 1.200-.3 1.200-2.300.6-4-1.700.2-3-.8-3.300-2.800 1.800-.6 3.300-.2 4 1 .5-1.500 1.500-2.200 2.900-2.200.4 2-.3 3.400-1.600 4 1.400 6.500-2.100 13-9.600 13H7c-3.500 0-5.500-2.500-5.500-5.500z"/><path d="M2 15.500q5 2.500 10 0" fill="none"/><path d="M6.500 11.800v.1" stroke-width="2.600"/>`],
+    ["#ffb020", c => `<path d="M17 9.500c5-1.500 6.500 1 5.500 4-.8 2.300-3 3.500-5.500 4" fill="none" stroke-width="4"/><path d="M17 9.500c5-1.500 6.500 1 5.500 4-.8 2.300-3 3.500-5.500 4" fill="none" stroke="${c}" stroke-width="1.500"/><path d="M7 11.500 4.500 8 1 7.500l4.500 10z"/><path d="M5 13.500C5 9.500 8 7.500 12 7.500s7 2 7 6-2.500 7.500-4.500 7.500h-5C7.500 21 5 17.500 5 13.500z"/><path d="M8 7.500q4-3.500 8 0z"/><path d="M12 3.200v.1" stroke-width="3.600"/>`],
+    ["#a583ff", c => `<path d="M12 11v8.300a2.200 2.200 0 0 1-4.400 0" fill="none" stroke-width="2.200"/><path d="M1.500 12.500C1.500 6.500 6 2.800 12 2.800s10.500 3.700 10.500 9.700q-2.600-2.400-5.200 0-2.700-2.400-5.300 0-2.600-2.400-5.300 0-2.600-2.400-5.200 0z"/><path d="M6.700 12.500C6.700 8.500 9 4.500 12 2.800c3 1.700 5.300 5.700 5.300 9.700M12 2.800V1" fill="none"/>`],
+    ["#8bd646", c => `<path d="M8.500 9h7L18 21.500H6z"/><path d="M8 13h8l.8 3.600H7.200z" fill="${INK}"/><path d="M9.300 5h5.400v4H9.300z" fill="#fffaec"/><path d="M7.500 5 12 1.200 16.500 5z"/><path d="M7 9h10M5 5.500 1.500 4M5 8H1.500M19 5.500 22.500 4M19 8h3.500" fill="none"/>`],
+    ["#49a8ff", c => `<path id="a" d="M12 7v14M7 9.500h10M2.500 13c.5 5 4.500 8 9.500 8s9-3 9.500-8" fill="none" stroke-width="5"/><path d="M1 15.500 3 10l4 4zM23 15.500 21 10l-4 4z"/><circle cx="12" cy="4.500" r="3"/><path d="M12 8v12.500M7.300 9.500h9.400M3.200 13.500c.7 4.500 4.300 7 8.800 7s8.100-2.500 8.800-7" fill="none" stroke="${c}" stroke-width="2.300"/><circle cx="12" cy="4.500" r=".8" fill="${INK}"/>`]
+  ].map(([c, draw]) => [c, draw(c).replace(' id="a"', "")]);
+  const figure = (k, col) => `<g fill="${col || FIGURES[k][0]}" stroke="${INK}" stroke-width="1.500" stroke-linejoin="round" stroke-linecap="round">${FIGURES[k][1]}</g>`;
+  const TOKENS = FIGURES.map(([c], k) => ({ c, g: `<svg viewBox="0 0 24 24" aria-hidden="true">${figure(k)}</svg>` }));
+  // On the board the piece stands on a foot, with a pale edge so it shows up on any space
+  const pieceHTML = (k, jailed) => `<svg viewBox="-2 -2 28 29" aria-hidden="true"><path d="M4 21.500h16l2.500 4.500h-21z" fill="${INK}" stroke="#fffaec" stroke-width="2"/><g stroke-width="5" stroke-linejoin="round" stroke-linecap="round" fill="none" class="halo">${FIGURES[k][1].replace(/ (stroke-width|stroke|fill)="[^"]*"/g, "")}</g>${figure(k)}<path d="M4 21.500h16l2.500 4.500h-21z" fill="${INK}"/>` +
+    (jailed ? `<path d="M2 0v26M8.700 0v26M15.300 0v26M22 0v26M0 2.500h24" stroke="#fffaec" stroke-width="3.600"/><path d="M2 0v26M8.700 0v26M15.300 0v26M22 0v26M0 2.500h24" stroke="${INK}" stroke-width="1.800"/>` : "") + `</svg>`;
   window.CONFETTI_COLORS = ["#e2b84a", "#f3ead2", "#c8402f", "#5fae84", "#fffaec"];
+
+  /* ---------- Brightharbor ----------
+     Every street has a building of its own. It stands there from the day the street is bought, each house adds a
+     floor, and a hotel makes it a tower. The same buildings are on the opening screen, the deeds and the board. */
+  const WALL = "#f3ead2", SHADE = "#c3b48a", GLASS = "#1a5740", LEAF = "#5fae84";
+  const f1 = n => Math.round(n * 10) / 10;
+  const box = (x, y, w, h, c) => `<path d="M${f1(x)} ${f1(y)}h${f1(w)}v${f1(h)}h${f1(-w)}z" fill="${c}"/>`;
+  const poly = (d, c) => `<path d="${d}" fill="${c}"/>`;
+  const ball = (x, y, r, c) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="${r}" fill="${c}"/>`;
+  const line = (d, c, w) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const tree = (x, b, r) => box(x - 2, b - r, 4, r, "#6d4a2c") + ball(x, b - r * 1.7, r, LEAF) + ball(x - r * .3, b - r * 2, r * .45, "#8fcaa2");
+  // The top of each street's building: x left, y top of the wall, w width, c district color
+  const TOPS = {
+    1: (x, y, w, c) => poly(`M${x - 5} ${y}L${x + w / 2} ${y - 27}L${x + w + 5} ${y}z`, c) + ball(x + w / 2, y - 9, 5.5, WALL),
+    3: (x, y, w, c) => poly(`M${x - 5} ${y}l10-19 ${w / 2 - 5}-11 ${w / 2 - 5} 11 10 19z`, c) + line(`M${x + w / 2 - 4} ${y - 14}h${w / 2 + 14}v16`, INK, 3) + line(`M${x + w + 5} ${y + 2}a5 5 0 1 0 5 5`, GOLD, 3),
+    6: (x, y, w, c) => poly(`M${x - 4} ${y}l${w / 4 + 2}-31 ${w / 4 + 2} 31zM${x + w / 2} ${y}l${w / 4 + 2}-31 ${w / 4 + 2} 31z`, c) + box(x + w / 2 - 4, y - 25, 8, 25, SHADE) + ball(x + w / 4 - 2, y - 8, 4.5, GOLD) + ball(x + w * .75 + 2, y - 8, 4.5, GOLD),
+    8: (x, y, w, c) => { const m = x + w / 2; return box(x - 3, y - 6, w + 6, 6, c) + box(m - 15, y - 42, 30, 36, WALL) + poly(`M${m - 19} ${y - 42}l19-24 19 24z`, c) + ball(m, y - 25, 11, INK) + ball(m, y - 25, 8.500, "#fffaec") + line(`M${m} ${y - 30.5}v5.500l4 2.500`, INK, 2.2); },
+    9: (x, y, w, c) => { const s = w / 7; return poly(`M${x} ${y}v-9h${s}v-9h${s}v-9h${s}v-8h${s}v8h${s}v9h${s}v9h${s}v9z`, c) + ball(x + w / 2, y - 13, 5, WALL) + box(x + w - 13, y - 30, 9, 21, SHADE); },
+    11: (x, y, w, c) => { const m = x + w / 2; return box(x - 3, y - 6, w + 6, 6, c) + poly(`M${m - 14} ${y - 6}c-16-14 5-23 14-38 9 15 30 24 14 38z`, c) + line(`M${m} ${y - 44}v-8`, GOLD, 3) + line(`M${m - 7} ${y - 9}c-6-9 3-15 7-24M${m + 7} ${y - 9}c6-9-3-15-7-24`, "#fffaec", 2); },
+    13: (x, y, w, c) => box(x, y - 12, w, 12, WALL) + [0, 1, 2, 3, 4, 5].map(k => poly(`M${f1(x - 3 + k * (w + 6) / 6)} ${y - 12}h${f1((w + 6) / 6)}v14a${f1((w + 6) / 12)} 6 0 0 1 ${f1(-(w + 6) / 6)} 0z`, k % 2 ? "#fffaec" : c)).join(""),
+    14: (x, y, w, c) => [x + 9, x + w - 9].map(m => box(m - 9, y - 18, 18, 18, WALL) + poly(`M${m - 11} ${y - 18}a11 13 0 0 1 22 0z`, c) + line(`M${m} ${y - 31}v-7`, GOLD, 2.6)).join("") + poly(`M${x + 18} ${y}v-10h7v5h7v-5h${w - 64}v5h7v-5h7v10z`, c),
+    16: (x, y, w, c) => poly(`M${x - 4} ${y}l9-22h${w - 10}l9 22z`, c) + [x + w * .27, x + w * .73].map(m => box(m - 6, y - 17, 12, 13, WALL) + box(m - 3, y - 13, 6, 9, GLASS)).join(""),
+    18: (x, y, w, c) => { const m = x + w / 2; return poly(`M${x - 4} ${y}l18-18h${w - 28}l18 18z`, c) + box(m - 8, y - 30, 16, 12, WALL) + poly(`M${m - 12} ${y - 30}a12 12 0 0 1 24 0z`, c) + line(`M${m} ${y - 42}v-6`, GOLD, 3); },
+    19: (x, y, w, c) => { const m = x + w / 2; return [0, 1, 2, 3].map(k => box(x + 6 + k * (w - 16) / 3, y - 18, 4, 18, WALL)).join("") + poly(`M${x - 6} ${y - 17}q${w / 2} -6 ${w / 2 + 6}-26 6 20 ${w / 2 + 6} 26z`, c) + ball(m, y - 45, 4.5, GOLD); },
+    21: (x, y, w, c) => [0, 1, 2].map(k => { const s = w / 3, a = x + k * s; return poly(`M${f1(a)} ${y}v-24l${f1(s)} 24z`, c) + poly(`M${f1(a + 3)} ${y - 4}v-12l${f1(s * .5)} 12z`, "#fffaec"); }).join(""),
+    23: (x, y, w, c) => box(x + 5, y - 6, 4, 6, INK) + box(x + w - 9, y - 6, 4, 6, INK) + box(x - 2, y - 38, w + 4, 32, c) + ball(x + w * .28, y - 21, 9, GOLD) + poly(`M${x + w * .42} ${y - 9}l12-22 13 22z`, "#fffaec") + line(`M${x + w * .72} ${y - 13}q5-18 13-16`, INK, 3.4),
+    24: (x, y, w, c) => { const m = x + w / 2; return poly(`M${m - 22} ${y - 14}a22 24 0 0 1 44 0z`, SHADE) + poly(`M${x - 6} ${y - 4}L${m} ${y - 30}L${x + w + 6} ${y - 4}v4H${x - 6}z`, c) + ball(m, y - 13, 5.5, GOLD); },
+    26: (x, y, w, c) => { const m = x + w / 2; return poly(`M${x - 6} ${y - 5}L${m} ${y - 27}L${x + w + 6} ${y - 5}v5H${x - 6}z`, c) + poly(`M${m - 13} ${y - 8}v-8q7-2 13 2 6-4 13-2v8q-7-2-13 2-6-4-13-2z`, "#fffaec"); },
+    27: (x, y, w, c) => { const m = x + w / 2; return box(x - 2, y - 6, w + 4, 6, WALL) + poly(`M${m - 26} ${y - 6}a26 27 0 0 1 52 0z`, c) + poly(`M${m + 1} ${y - 10}l3-24h9l-1 24z`, INK) + line(`M${m + 7} ${y - 22}l17-15`, WALL, 6); },
+    29: (x, y, w, c) => { const s = w / 7; return poly(`M${x} ${y}v-14h${s}v6h${s}v-6h${s}v6h${s}v-6h${s}v6h${s}v-6h${s}v14z`, c) + box(x + w - 17, y - 32, 17, 32, WALL) + poly(`M${x + w - 20} ${y - 32}l11.500-18 11.500 18z`, c); },
+    31: (x, y, w, c) => box(x - 2, y - 7, w + 4, 7, c) + line(`M${x + 15} ${y - 7}v-26M${x + 8} ${y - 25}h14M${x + 10} ${y - 18}h10`, SHADE, 3) + poly(`M${x + w - 34} ${y - 26}a15 15 0 0 0 24 15z`, WALL) + line(`M${x + w - 20} ${y - 18}l7-9M${x + w - 19} ${y - 8}v-6`, SHADE, 3),
+    32: (x, y, w, c) => box(x + 6, y - 15, w - 12, 15, c) + box(x + 14, y - 30, w - 28, 15, WALL) + box(x + 20, y - 25, 6, 5, GOLD) + box(x + 30, y - 25, 6, 5, RED) + box(x + 13, y - 34, w - 26, 5, c),
+    34: (x, y, w, c) => poly(`M${x} ${y}v-20l${w * .3} 20v-20l${w * .3} 20z`, c) + box(x + w - 27, y - 40, 10, 40, RED) + box(x + w - 13, y - 30, 10, 30, RED) + box(x + w - 27, y - 34, 10, 5, WALL) + box(x + w - 13, y - 24, 10, 5, WALL),
+    37: (x, y, w, c) => box(x - 2, y - 5, w + 4, 5, c) + box(x + 14, y - 28, w - 28, 23, WALL) + box(x + 20, y - 21, 7, 9, GLASS) + box(x + w - 27, y - 21, 7, 9, GLASS) + box(x + 11, y - 33, w - 22, 5, c) + ball(x + 6, y - 12, 7, LEAF) + ball(x + w - 6, y - 12, 7, LEAF),
+    39: (x, y, w, c) => { const m = x + w / 2; return box(x - 2, y - 5, w + 4, 5, c) + box(x + 13, y - 24, w - 26, 19, WALL) + box(x + 18, y - 18, w - 36, 4, c) + poly(`M${m - 22} ${y - 24}l-4-26 14 12 12-18 12 18 14-12-4 26z`, GOLD) + ball(m, y - 33, 4, RED); }
+  };
+  // A street's building with its foot on line b. lv: 0 to 4 houses, 5 = hotel. who: the owner's piece (null = nobody's)
+  function streetHTML(i, x, b, w, lv, who, mort) {
+    const c = mort ? "#7d877c" : G[S[i].g].c, wall = mort ? "#b4b29d" : WALL, hotel = lv >= CF.hotelLevel;
+    const h = hotel ? 204 : 42 + lv * 30, y = b - h, m = x + w / 2;
+    const cols = w > 74 ? 4 : 3, gap = w / cols;
+    let s = poly(`M${x + w} ${y}l9-7v${h}l-9 7z`, SHADE) + poly(`M${x} ${y}l9-7h${w}l-9 7z`, c) + box(x, y, w, h, wall) + TOPS[i](x, y, w, c), holes = "";
+    for (let r = 0; r < Math.floor((h - 42) / 30); r++) for (let k = 0; k < cols; k++) {
+      const wx = x + gap * (k + .5);
+      if (!hotel || Math.abs(wx - m) > 9) holes += `M${f1(wx - 5.500)} ${y + 11 + r * 30}h11v16h-11z`;
+    }
+    s += poly(holes, mort ? "#7d877c" : GLASS);
+    if (hotel) s += box(x, y + 1, w, 4, GOLD) + box(m - 9, y + 12, 18, h - 60, RED) + [0, 1, 2, 3].map(k => ball(m, y + 26 + k * 32, 4.500, GOLD)).join("");
+    // Ground floor: a door between two shop windows
+    s += box(x + 7, b - 26, w / 2 - 20, 14, mort ? "#7d877c" : GLASS) + box(m + 13, b - 26, w / 2 - 20, 14, mort ? "#7d877c" : GLASS) + box(m - 8, b - 27, 16, 27, mort ? "#7d877c" : RED);
+    s += hotel ? box(x - 5, b - 38, w + 10, 7, GOLD) : box(x, b - 34, w, 4, c);
+    if (mort) s += line(`M${x + 6} ${b - 30}l${w - 12} 24M${x + w - 6} ${b - 30}l${12 - w} 24`, "#6d4a2c", 5);
+    return s + (who === null || who === undefined ? box(x - 6, b, w + 18, 5, GOLD) : ownerMark(x - 6, b, w + 18, who, x + w - 16));
+  }
+  // The owner's color along the pavement, and their piece in front of the door
+  const ownerMark = (x, b, w, who, px) => box(x, b, w, 8, TOKENS[who].c) + `<g transform="translate(${f1(px - 3)} ${b - 29}) scale(1.500)">${figure(who)}</g>`;
+
+  // The four lines and two utilities show up in the city too
+  const WORKS = {
+    5: (o) => poly("M116 82h112l-15 28h-82z", RED) + poly("M124 97h97l-8 13h-82z", INK) + box(136, 62, 70, 20, WALL) + box(162, 40, 18, 22, GOLD) + box(162, 45, 18, 5, INK) + poly("M143 67h9v8h-9zM158 67h9v8h-9zM173 67h9v8h-9zM188 67h9v8h-9z", GLASS) + line("M96 116q9-7 18 0t18 0 18 0 18 0 18 0 18 0 18 0 18 0", "#8ccbd0", 4) + fly(o, 232, 60),
+    12: (o) => [[722, 158, 1], [806, 140, .82]].map(([x, b, k]) => `<g transform="translate(${x} ${b}) scale(${k})">` + poly("M-3-104h6L6 0H-6z", WALL) + `<g fill="#fffaec"><path d="M0-104-4-152h8z"/><path d="m0-104 44 19-5 8z"/><path d="m0-104-44 19 5 8z"/></g>` + ball(0, -104, 6, RED) + `</g>`).join("") + fly(o, 744, 128),
+    15: (o) => line("M640 611h236", "#0f3325", 4) + poly("M706 575h92l6 6v26h-104v-26z", RED) + poly("M710 583h20v14h-20zM735 583h20v14h-20zM760 583h20v14h-20z", "#fffaec") + box(700, 601, 104, 4, GOLD) + ball(720, 608, 6, INK) + ball(784, 608, 6, INK) + line("M752 575v-8M738 567h28", INK, 3) + fly(o, 808, 578),
+    25: (o) => line("M306 588v34M594 588v34", SHADE, 7) + line("M306 590h288", WALL, 3) + line("M450 590v10", WALL, 4) + `<rect x="414" y="596" width="72" height="34" rx="9" fill="#49a8ff"/>` + poly("M422 603h17v13h-17zM442 603h17v13h-17zM462 603h16v13h-16z", "#fffaec") + fly(o, 494, 596),
+    28: (o) => line("M274 742l5-40M302 742l-5-40M276 726h24", SHADE, 5) + `<rect x="262" y="660" width="52" height="46" rx="10" fill="#49a8ff"/>` + poly("M288 667c7 10 11 14 11 20a11 11 0 0 1-22 0c0-6 4-10 11-20z", "#fffaec") + fly(o, 274, 734),
+    35: (o) => `<rect x="98" y="568" width="104" height="42" rx="7" fill="#14201a"/>` + poly("M105 575h20v14h-20zM129 575h20v14h-20zM153 575h20v14h-20z", GOLD) + box(178, 575, 17, 28, WALL) + box(98, 594, 80, 4, RED) + [122, 176].map(x => ball(x, 610, 8, WALL) + ball(x, 610, 3.500, INK)).join("") + fly(o, 208, 582)
+  };
+  const fly = (who, x, y) => box(x - 3, y + 26, 34, 6, TOKENS[who].c) + `<g transform="translate(${x} ${y}) scale(1.150)">${figure(who)}</g>`;
+
+  // Where the streets are: each district is a block next to its own stretch of the board (9 x 9 spaces = 900 x 900)
+  const BLOCKS = { dock: [14, 14, 258], old: [304, 14, 292], mkt: [628, 14, 258], park: [628, 304, 258], art: [628, 628, 258], uni: [304, 628, 292], tech: [14, 628, 258], sky: [14, 304, 258] };
+  const LOTS = {};
+  Object.keys(BLOCKS).forEach(g => {
+    const [x, y, wide] = BLOCKS[g], tall = y === 304 ? 292 : 258, ids = T.GROUP_IDX[g], w = ids.length > 2 ? 64 : 84;
+    const step = (wide - 10) / ids.length;
+    // Along the bottom and left the board runs backwards, and so do the streets
+    (y === 628 && x < 700 || x === 14 && y > 14 ? ids.slice().reverse() : ids).forEach((i, k) => { LOTS[i] = { x: Math.round(x + 1 + step * (k + .5) - w / 2), b: y + tall - 26, w }; });
+  });
+  const GROUND = (() => {
+    let s = box(0, 0, 900, 900, "#1a5740");
+    s += line("M288 0V900M612 0V900M0 288H900M0 612H900", "#2f7355", 3).replace("/>", ` stroke-dasharray="14 16"/>`);
+    Object.values(BLOCKS).forEach(([x, y, w]) => { s += `<rect x="${x}" y="${y}" width="${w}" height="${y === 304 ? 292 : 258}" rx="5" fill="#276a4d"/>`; });
+    // The harbor
+    s += poly("M14 14H272V118q-22 14-44 0t-44 0-44 0-44 0-44 0-38 4z", "#2b7f8c") + line("M34 44q9-7 18 0t18 0M210 34q9-7 18 0t18 0M40 88q9-7 18 0t18 0", "#8ccbd0", 4) + poly("M52 72h34l-7 13H60z", WALL) + poly("M70 36v32h22z", "#fffaec") + poly("M66 42v26H50z", GOLD);
+    s += [[322, 92, 17], [580, 84, 14], [330, 60, 12], [872, 90, 15], [642, 86, 13], [646, 384, 17], [676, 368, 14], [868, 392, 19], [838, 366, 14], [646, 712, 14], [870, 700, 17], [322, 720, 15], [582, 726, 17], [34, 712, 15], [254, 706, 13], [34, 400, 15], [252, 392, 17], [226, 366, 12]].map(t => tree(...t)).join("");
+    s += poly("M744 372a22 8 0 1 0 44 0 22 8 0 1 0-44 0z", "#8ccbd0") + line("M766 370v-18M766 356q-12-6-14 8M766 356q12-6 14 8", "#fffaec", 3);
+    // The town square in the middle, where the dice land
+    s += `<rect x="304" y="304" width="292" height="292" rx="5" fill="#123f2e"/><rect x="313" y="313" width="274" height="274" rx="3" fill="none" stroke="${GOLD}" stroke-width="3"/>`;
+    s += `<text x="450" y="376" text-anchor="middle" font-family="'DM Serif Display',Georgia,serif" font-size="59" fill="${WALL}">Monopoly</text>`;
+    return s;
+  })();
+  const deckArt = (x, y, d) => [6, 3].map(k => `<rect x="${x + k}" y="${y + k}" width="42" height="58" rx="4" fill="#fffaec" stroke="${INK}" stroke-width="1.500"/>`).join("") + `<rect x="${x}" y="${y}" width="42" height="58" rx="4" fill="${d === "A" ? "#f3c9b5" : "#cfe3b4"}" stroke="${INK}" stroke-width="2"/><g transform="translate(${x + 6} ${y + 14}) scale(1.250)">${DECK_ART[d]}</g>`;
+  // An empty plot has a sign with its street's color
+  const saleSign = (m, b, sp) => box(m - 2, b - 24, 4, 24, SHADE) + box(m - 17, b - 58, 34, 36, "#fffaec") + box(m - 17, b - 58, 34, 14, G[sp.g].c) + line(`M${m - 9} ${b - 36}h18M${m - 9} ${b - 29}h18`, "#8d9384", 3);
+  // The city as it stands: empty plots, then buildings. What has just changed rises out of the ground
+  const cityWas = {};
+  let cityGame = null;
+  function cityHTML() {
+    const st = gameState, now = Date.now(), fresh = cityGame !== st.gameId;
+    if (fresh) { cityGame = st.gameId; Object.keys(cityWas).forEach(k => delete cityWas[k]); }
+    const part = (i, inner, h) => {
+      const pr = st.props[i], key = pr ? 1 + (pr.up || 0) : 0, was = cityWas[i];
+      if (!was || was.key !== key) cityWas[i] = { key, at: was && key > was.key ? now : 0 };
+      return `<g${now - cityWas[i].at < 900 ? ' class="rise"' : ""}>${inner}</g>`;
+    };
+    const lots = Object.keys(LOTS).map(Number).sort((a, b) => LOTS[a].b - LOTS[b].b || a - b).map(i => {
+      const { x, b, w } = LOTS[i], pr = st.props[i], o = pr && st.players[pr.owner];
+      return part(i, o ? streetHTML(i, x, b, w, pr.up || 0, o.tk % 6, pr.mort) : `<path class="plot" d="M${x} ${b}v-40h${w}v40z"/>` + box(x - 6, b, w + 18, 5, "#4d8a6b") + saleSign(x + w / 2, b, S[i]));
+    });
+    const works = Object.keys(WORKS).map(i => { const pr = st.props[i], o = pr && st.players[pr.owner]; return part(i, o ? `<g${pr.mort ? ' opacity=".6"' : ""}>${WORKS[i](o.tk % 6)}</g>` : ""); });
+    return `<svg viewBox="0 0 900 900" aria-hidden="true">${GROUND}<g class="decks">${deckArt(320, 420, "A")}${deckArt(532, 420, "B")}</g>${works[0]}${works[1]}${lots.join("")}${works.slice(2).join("")}</svg>`;
+  }
+  // A row of streets, for the opening screen
+  const SHOWN = [[1, 1], [8, 2], [13, 1], [27, 3], [24, 2], [39, 5], [34, 2], [18, 1], [11, 3], [9, 1]];
+  const heroHTML = () => `<svg viewBox="4 8 842 264" aria-hidden="true">${SHOWN.map(([i, lv], k) => streetHTML(i, 14 + k * 84, 267, 66, lv, null)).join("")}</svg>`;
+
+  // Houses and hotels as they stand on the board and in the lists
+  const HOUSE = `<svg class="hs" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.500 19 9v2h-2v7.500H3V11H1V9z" fill="#fffaec" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/><path d="M10 1.500 19 9v2H1V9z" fill="${RED}" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/><path d="M8 13h4v5.500H8z" fill="${INK}"/></svg>`;
+  const HOTEL = `<svg class="ht" viewBox="0 0 40 24" aria-hidden="true"><path d="M3 7h34v15.500H3z" fill="${RED}" stroke="${INK}" stroke-width="2.200"/><path d="M1.500 7 7 1.500h26L38.500 7z" fill="${GOLD}" stroke="${INK}" stroke-width="2.200" stroke-linejoin="round"/><path d="M7 11h5v5H7zM28 11h5v5h-5zM16 12h8v10.500h-8z" fill="#fffaec"/></svg>`;
+  const buildingsHTML = lv => lv >= CF.hotelLevel ? HOTEL : HOUSE.repeat(lv);
+
+  // Money: a pile for every kind of note, each kind with its own color and number
+  const NOTES = [[500, "#f0c55c"], [100, "#a9d3b0"], [50, "#f2b5a7"], [20, "#a8cfe0"], [10, "#dcc3ea"], [5, "#f3dfa2"], [1, "#fffaec"]];
+  function notesHTML(n) {
+    let rest = Math.max(0, Math.floor(n));
+    const list = NOTES.map(([v, c]) => { const k = Math.floor(rest / v); rest -= k * v; return [v, c, Math.min(k, 5)]; }).filter(x => x[2]);
+    return `<span class="notes" aria-hidden="true">${list.map(([v, c, k]) => `<svg viewBox="0 -12 58 44">${[4, 3, 2, 1].filter(j => j < k).map(j => `<path d="M1 ${1 - j * 3}h56v30H1z" fill="${c}" stroke="${INK}" stroke-width="1.500"/>`).join("")}<path d="M1 1h56v30H1z" fill="${c}" stroke="${INK}" stroke-width="2"/><path d="M4.500 4.500h49v23h-49z" fill="none" stroke="${INK}" stroke-width="1"/><text x="8" y="20" font-size="${v > 99 ? 12.5 : 15}">${v}</text><path d="M36 9h12v14H36z" fill="none" stroke="${INK}" stroke-width="1.200"/><path d="M38.500 23v-8l3.500-3 3.500 3v8z" fill="${INK}"/></svg>`).join("")}</span>`;
+  }
 
   // Pictures for the spaces and the two decks
   const pic = inner => `<svg class="ic icon" viewBox="0 0 24 24" aria-hidden="true">${inner}</svg>`;
-  const INK = "#14352a", RED = "#c8402f", GOLD = "#d99a1c", BLUE = "#2f7fb5";
-  const DECK_PIC = {
-    A: pic(`<path d="M3 9.500h5L20 4v16L8 14.500H3z" fill="${RED}"/><path d="M6 15h4l1 6H7.500z" fill="${INK}"/>`),
-    B: pic(`<g fill="#3d9a57"><circle cx="8" cy="7.500" r="4.200"/><circle cx="16" cy="7.500" r="4.200"/><circle cx="8" cy="14.500" r="4.200"/><circle cx="16" cy="14.500" r="4.200"/><path d="M9 8h6v6H9z"/></g><path d="M12 11c0 5 1 8 4 11" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>`)
+  const DECK_ART = {
+    A: `<path d="M12 1.500v3" stroke="${INK}" stroke-width="2.400" stroke-linecap="round"/><path d="M4 17.500c2.500-2 2.500-4 2.500-7a5.500 6 0 0 1 11 0c0 3 0 5 2.500 7z" fill="${RED}" stroke="${INK}" stroke-width="1.500" stroke-linejoin="round"/><path d="M9.500 19a2.500 2.500 0 0 0 5 0z" fill="${INK}"/><path d="M9.300 11c0-1.700.8-3 2.200-3.300" fill="none" stroke="#fffaec" stroke-width="1.500" stroke-linecap="round"/><path d="M2.500 6.500Q1 9 2 12M21.500 6.500q1.500 2.500.5 5.500" fill="none" stroke="${INK}" stroke-width="1.500" stroke-linecap="round"/>`,
+    B: `<path d="M12 12c0 5 1 8 4 10.500" fill="none" stroke="${INK}" stroke-width="2.200" stroke-linecap="round"/><g fill="#3d9a57"><g stroke="${INK}" stroke-width="1.500"><circle cx="8" cy="6.500" r="4.200"/><circle cx="16" cy="6.500" r="4.200"/><circle cx="8" cy="14" r="4.200"/><circle cx="16" cy="14" r="4.200"/></g><path d="M9 7h6v6.500H9z"/></g><path d="M8.500 7.500 11 9.800M15.500 7.500 13 9.800M8.500 13.200 11 11M15.500 13.200 13 11" stroke="#cfe3b4" stroke-width="1.200" stroke-linecap="round"/>`
   };
+  const DECK_PIC = { A: pic(DECK_ART.A), B: pic(DECK_ART.B) };
   const SPACE_PIC = {
-    0: pic(`<path d="M2 22V8h4V5h3v3h6V5h3v3h4v14h-6v-6a4 4 0 0 0-8 0v6z" fill="${INK}"/><path d="M12 1v7M12 1l6 2-6 2" stroke="${RED}" stroke-width="1.500" fill="${RED}"/>`),
-    4: pic(`<path d="M4 2h16v20l-2.700-2-2.600 2-2.700-2-2.700 2-2.600-2L4 22z" fill="${INK}"/><path d="M8 7h8M8 11h8M8 15h5" stroke="#fffaec" stroke-width="1.800" stroke-linecap="round"/>`),
-    5: pic(`<path d="M6 7h11v5H6z" fill="${RED}"/><path d="M9 3h3v4H9z" fill="${INK}"/><path d="M1 12h22l-4 7H5z" fill="${INK}"/><path d="M1 21q3-2 5.500 0t5.500 0 5.500 0 5.500 0" fill="none" stroke="${BLUE}" stroke-width="2"/>`),
-    10: pic(`<path d="M7 11V7.500a5 5 0 0 1 10 0V11" fill="none" stroke="${INK}" stroke-width="2.800"/><path d="M4 10.500h16V22H4z" fill="${INK}"/><circle cx="12" cy="15" r="2" fill="${GOLD}"/><path d="M11 15h2v4h-2z" fill="${GOLD}"/>`),
-    12: pic(`<path d="m11 11h2l1.300 12H9.700z" fill="${INK}"/><g fill="${BLUE}"><path d="M12 10 10.500 1h3z"/><path d="m12 10 8.500 3.300-1.500 2.600z"/><path d="m12 10-8.500 3.300 1.500 2.600z"/></g><circle cx="12" cy="10" r="2" fill="${INK}"/>`),
-    15: pic(`<path d="M1 22 23 11" stroke="${INK}" stroke-width="2.400"/><path d="M4 7h15v8L4 18z" fill="${RED}"/><path d="M6.500 9.500h3v3.500h-3zM13 9.500h3.500v3H13z" fill="#fffaec"/>`),
-    20: pic(`<path d="M7 15h10l-1.500 7h-7z" fill="${RED}"/><path d="M12 15V9M12 12C7 12 4 9 4 4c5 0 8 3 8 8zM12 10c0-5 3-8 8-8 0 5-3 8-8 8z" fill="#3d9a57" stroke="#3d9a57"/>`),
-    25: pic(`<path d="M1 4 23 2M12 3v5" stroke="${INK}" stroke-width="2"/><path d="M4 8h16v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z" fill="${BLUE}"/><path d="M6.500 11h4.500v4.500H6.500zM13 11h4.500v4.500H13z" fill="#fffaec"/>`),
-    28: pic(`<path d="M12 1.500c4 5.500 7 9 7 13a7 7 0 0 1-14 0c0-4 3-7.500 7-13z" fill="${BLUE}"/><path d="M8.500 15a3.500 3.500 0 0 0 3 3.500" fill="none" stroke="#fffaec" stroke-width="1.800" stroke-linecap="round"/>`),
-    30: pic(`<path d="m15 15 7 7" stroke="${INK}" stroke-width="4" stroke-linecap="round"/><circle cx="10" cy="10" r="7" fill="#fff" stroke="${INK}" stroke-width="2.800"/><circle cx="10" cy="10" r="2.500" fill="${RED}"/>`),
-    35: pic(`<path d="M2 4h18a2 2 0 0 1 2 2v13H2z" fill="${INK}"/><path d="M4.500 7H9v4.500H4.500zM11 7h4.500v4.500H11zM17.500 7H20v6h-2.500z" fill="#ffd66b"/><g fill="${INK}" stroke="#fffaec" stroke-width="1.500"><circle cx="7" cy="19" r="2.800"/><circle cx="17" cy="19" r="2.800"/></g>`),
-    38: pic(`<path d="M6 3h12l5 7-11 12L1 10z" fill="${BLUE}"/><path d="M1 10h22M8 10l4 12 4-12-4-7z" fill="none" stroke="#fffaec" stroke-width="1.300"/>`)
+    4: pic(`<path d="M4 1.500h16v21l-2.700-2-2.600 2-2.700-2-2.700 2-2.600-2-2.700 2z" fill="#fffaec" stroke="${INK}" stroke-width="1.500" stroke-linejoin="round"/><path d="M7.500 6h9M7.500 9.500h9" stroke="${INK}" stroke-width="1.500" stroke-linecap="round"/><path d="M7.500 13h9v4h-9z" fill="${RED}"/>`),
+    5: pic(`<path d="M6 7h12l1 5H5z" fill="#fffaec" stroke="${INK}" stroke-width="1.500" stroke-linejoin="round"/><path d="M9.500 2.500h4V7h-4z" fill="${GOLD}" stroke="${INK}" stroke-width="1.500"/><path d="M1.500 12h21l-3.500 7H5z" fill="${RED}" stroke="${INK}" stroke-width="1.500" stroke-linejoin="round"/><path d="M8.500 9.500h1M12 9.500h1M15.500 9.500h1" stroke="${INK}" stroke-width="1.800"/><path d="M1 21.500q2.750-2 5.500 0t5.500 0 5.500 0 5.500 0" fill="none" stroke="${BLUE}" stroke-width="2" stroke-linecap="round"/>`),
+    12: pic(`<path d="M10.800 11h2.400l1.300 12H9.500z" fill="#fffaec" stroke="${INK}" stroke-width="1.400" stroke-linejoin="round"/><g fill="#8ccbd0" stroke="${INK}" stroke-width="1.300" stroke-linejoin="round"><path d="M12 10 10.400.8h3.200z"/><path d="m12 10 9 3.200-1.500 3z"/><path d="m12 10-9 3.200 1.500 3z"/></g><circle cx="12" cy="10" r="2.200" fill="${RED}" stroke="${INK}" stroke-width="1.300"/>`),
+    15: pic(`<path d="M1 22.500 23 12" stroke="${INK}" stroke-width="2.400" stroke-linecap="round"/><path d="M4 6.500h15.500V13L4 19.500z" fill="${RED}" stroke="${INK}" stroke-width="1.500" stroke-linejoin="round"/><path d="M6.500 9h4v4h-4zM13 9h4v3h-4z" fill="#fffaec"/><path d="M12 6.500V3M8.500 3h7" stroke="${INK}" stroke-width="1.500" stroke-linecap="round"/>`),
+    25: pic(`<path d="M1 3.500 23 1.500M12 3v5" stroke="${INK}" stroke-width="1.700" stroke-linecap="round"/><path d="M3.500 8h17v10a3 3 0 0 1-3 3h-11a3 3 0 0 1-3-3z" fill="#49a8ff" stroke="${INK}" stroke-width="1.500"/><path d="M6 11h5v5H6zM13 11h5v5h-5z" fill="#fffaec"/>`),
+    28: pic(`<path d="M12 1.500c4 5.500 7.500 9 7.500 13.500a7.500 7.500 0 0 1-15 0c0-4.500 3.500-8 7.500-13.500z" fill="#49a8ff" stroke="${INK}" stroke-width="1.500" stroke-linejoin="round"/><path d="M8 15a4 4 0 0 0 3.500 4" fill="none" stroke="#fffaec" stroke-width="1.900" stroke-linecap="round"/>`),
+    35: pic(`<path d="M2 4.500h18a2 2 0 0 1 2 2V19H2z" fill="${GOLD}" stroke="${INK}" stroke-width="1.500" stroke-linejoin="round"/><path d="M4.500 7.500h4.200V12H4.500zM10.800 7.500H15V12h-4.200zM17.300 7.500h2.600v6.500h-2.600z" fill="${INK}"/><circle cx="7" cy="19" r="2.700" fill="#fffaec" stroke="${INK}" stroke-width="1.600"/><circle cx="16.500" cy="19" r="2.700" fill="#fffaec" stroke="${INK}" stroke-width="1.600"/>`),
+    38: pic(`<path d="M8 11.500 6 5.500l4 2 2-5.500 2 5.500 4-2-2 6z" fill="${GOLD}" stroke="${INK}" stroke-width="1.400" stroke-linejoin="round"/><circle cx="12" cy="16" r="6.300" fill="#fffaec" stroke="${INK}" stroke-width="1.500"/><path d="m12 12.500 3 2.500-3 4.500L9 15z" fill="#e8637c" stroke="${INK}" stroke-width="1.200" stroke-linejoin="round"/>`)
   };
-  const spacePic = sp => sp.t === "event" ? DECK_PIC[sp.deck] : SPACE_PIC[sp.i] || "";
-  const LOCK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3h2v11H5V11zm3 0h4V8a2 2 0 0 0-4 0z"/></svg>`;
+  // The four corners are small scenes
+  const scene = inner => `<svg class="scene" viewBox="0 0 160 160" aria-hidden="true">${inner}</svg>`;
+  const CORNER = {
+    0: scene(box(0, 0, 160, 160, "#cfe8e4") + box(0, 110, 160, 50, "#226b77") + line("M6 122q8-6 16 0t16 0M124 122q8-6 16 0t16 0M64 124q8-6 16 0t16 0", "#8ccbd0", 3) +
+      poly("M22 116V58h24v14h68V58h24v58h-28V100a30 28 0 0 0-60 0v16z", WALL) + poly("M18 58h32v-7H18zM110 58h32v-7h-32z", INK) + poly("M22 51 34 32l12 19zM114 51l12-19 12 19z", RED) + box(29, 68, 10, 14, GLASS) + box(121, 68, 10, 14, GLASS) + box(46, 78, 68, 5, GOLD) + line("M80 72V46", INK, 3) + poly("M80 45h24l-7 7 7 7H80z", GOLD)),
+    10: scene(box(0, 0, 160, 160, "#fffaec") + box(0, 48, 108, 112, "#e58a4e") + line("M0 76h108M0 104h108M0 132h108M28 48v28M80 48v28M54 76v28M28 104v28M80 104v28M54 132v28", "#c66d35", 3) + box(22, 72, 66, 66, INK) + line("M33 72v66M46 72v66M59 72v66M77 72v66", "#cfc7ae", 4.500) + box(16, 66, 78, 7, "#cfc7ae") + box(16, 137, 78, 7, "#cfc7ae") + line("M108 48V160M0 48H108", INK, 2.500)),
+    20: scene(box(0, 0, 160, 160, "#dcebc6") + box(0, 122, 160, 38, "#c98a5a") + line("M0 134h160M0 147h160", "#ae7044", 2) + line("M52 122V52", INK, 4) + poly("M16 60a36 28 0 0 1 72 0z", RED) + poly("M40 60a12 28 0 0 1 24 0z", "#fffaec") + line("M30 118l18-22 26 4 14 18M36 122l8-18M80 122l-4-18", INK, 4) + line("M47 93l30 6", GOLD, 7) + poly("M108 122h34l-5 -24h-24z", "#e58a4e") + poly("M125 98c-20-4-22-18-20-28 12 2 20 12 20 28 0-16 6-26 18-30 4 14-4 26-18 30z", "#3d9a57") + ball(125, 66, 8, "#e8637c") + ball(125, 66, 3, GOLD) + tree(12, 122, 11)),
+    30: scene(box(0, 0, 160, 160, "#ecdfbf") + box(0, 128, 160, 32, "#5d4128") + `<g transform="translate(14 14) scale(.850)">` + poly("M40 134c0-34 14-44 40-44s40 10 40 44z", "#3c5a78") + poly("M66 92h28l-14 20z", "#fffaec") + poly("M77 98h6l3 18-6 7-6-7z", RED) + ball(80, 76, 20, "#e9b48c") + poly("M42 64h76l-6-8H98l-4-24q-14-7-28 0l-4 24H48z", INK) + box(63, 48, 34, 6, RED) + poly("M68 84q6-6 12-2 6-4 12 2-6 5-12 2-6 3-12-2z", INK) + ball(73, 73, 2.200, INK) + line("M112 104l16 22", INK, 7) + `<circle cx="104" cy="84" r="17" fill="#d4ecec" fill-opacity=".85" stroke="${INK}" stroke-width="5"/>` + ball(100, 82, 6, "#fffaec") + ball(101, 82, 3.200, INK) + "</g>")
+  };
+  const spacePic = sp => sp.t === "event" ? DECK_PIC[sp.deck] : SPACE_PIC[sp.i] || (CORNER[sp.i] || "").replace("scene", "ic icon");
+  // A street as a small deed: its color on top and its building, or the line's picture
+  function chipHTML(i, big) {
+    const sp = S[i], prop = sp.t === "prop", pr = gameState.props[i];
+    return `<span class="chip${big ? " big" : ""}${pr && pr.mort ? " mort" : ""}" style="--gc:${prop ? G[sp.g].c : "#dccfa9"}" aria-hidden="true">${prop ? big ? `<svg viewBox="-12 -56 100 142">${streetHTML(i, 0, 84, 66, 1, null)}</svg>` : "<i></i>" : spacePic(sp)}</span>`;
+  }
 
-  // A player's building: every seat has its own roof, and the height says what the player is worth (0 to 1)
+  // A player's tower, with their piece on the roof. Its height says what the player is worth (0 to 1)
   function buildingHTML(tk, height, state) {
-    if (state === "free" || state === "out") return `<svg viewBox="0 0 48 60"><path class="plot" d="M4 59V22h40v37"/></svg>`;
-    const h = Math.round(46 + 56 * Math.max(0, Math.min(1, height)));
-    const roof = [
-      `M4 14h40v2H4z`, `M4 16 24 2l20 14z`, `M4 16a20 13 0 0 1 40 0z`,
-      `M4 16V9h8v3h8V9h8v3h8V9h8v7z`, `M4 16h9V9h7V1h8v8h7v7h9z`, `M4 12h22V3h9v9h9v4H4z`
-    ][tk % 6];
+    if (state === "free" || state === "out") return `<svg viewBox="0 0 56 60"><path class="plot" d="M4 59V22h40v37"/></svg>`;
+    const h = Math.round(38 + 62 * Math.max(0, Math.min(1, height))), t = TOKENS[tk % 6], y = 36, b = y + h;
     let holes = "";
-    for (let y = 44; y + 24 < h + 16; y += 13) holes += `M11 ${y}h6v7h-6zM21 ${y}h6v7h-6zM31 ${y}h6v7h-6z`;
-    const b = h + 16, t = TOKENS[tk % 6];
-    return `<svg viewBox="0 0 48 ${b}"><path class="wall" d="${roof}M4 16h40v${h}H4z"/><path class="hole" d="${holes}"/><path class="door" d="M19 ${b - 14}h10v14H19z"/>` +
-      `<circle cx="24" cy="28" r="11" fill="${t.c}" stroke="#14201a" stroke-width="2"/><g transform="translate(17.500 21.500) scale(.54)" fill="#14201a">${t.g.replace(/<\/?svg[^>]*>/g, "")}</g></svg>`;
+    for (let r = y + 8; r + 24 < b; r += 14) holes += `M9 ${r}h7v8h-7zM20.500 ${r}h7v8h-7zM32 ${r}h7v8h-7z`;
+    return `<svg viewBox="0 0 56 ${b}">` + poly(`M44 ${y}l8-6v${h}l-8 6z`, SHADE) + poly(`M4 ${y}l8-6h40l-8 6z`, t.c) + box(4, y, 40, h, WALL) + box(4, y, 40, 4, t.c) + poly(holes, GLASS) + box(18, b - 15, 12, 15, RED) + `<g transform="translate(9 0) scale(1.420)">${figure(tk % 6)}</g></svg>`;
   }
   function skylineHTML(list) {
     return `<div class="skyline" style="height:100%">` + list.map(x => `<div>${buildingHTML(x.tk, x.h, x.state)}</div>`).join("") + `</div>`;
@@ -1945,16 +2226,36 @@
     return el;
   }
   function placeTok(id, idx) {
-    const p = PL(id);
-    if (!p) return;
-    const el = ensureToken(id);
-    const co = T.coords(idx);
-    const k = p.tk;
-    const left = (co.c + 0.04 + (k % 3) * 0.31) / T.GRID * 100;
-    const top = (co.r + (k < 3 ? 0.66 : 0.36)) / T.GRID * 100;
-    el.style.left = left + "%";
-    el.style.top = top + "%";
+    if (!PL(id)) return;
+    ensureToken(id);
+    const was = tokShown[id];
     tokShown[id] = idx;
+    if (was !== undefined && was !== idx) standOn(was);
+    standOn(idx);
+  }
+  // Everyone on a space gets a spot of their own. Whoever is locked up stands behind the bars, visitors beside them
+  function standOn(idx) {
+    const here = Object.keys(tokEls).filter(id => tokShown[id] === idx && PL(id) && !PL(id).out).sort((a, b) => PL(a).tk - PL(b).tk);
+    const b = spaceBox(idx), jail = idx === T.JAIL, corner = idx % T.SIDE === 0;
+    [here.filter(id => jail && PL(id).jail > 0), here.filter(id => !(jail && PL(id).jail > 0))].forEach((list, free) => {
+      const n = list.length, inJail = !free;
+      list.forEach((id, k) => {
+        let x, y, s, row = Math.floor(k / 3), inRow = Math.min(3, n - row * 3), at = k % 3 - (inRow - 1) / 2;
+        if (inJail) { x = .55 + at * .34; y = 1.36 - row * .34; s = n > 1 ? .5 : .6; }
+        else if (jail) { x = 1.33; y = 1.5 - k * .24; s = n > 3 ? .42 : .5; if (n > 3) { x = 1.2 + (k % 2) * .24; y = 1.5 - Math.floor(k / 2) * .4; } }
+        else if (corner) { x = .8 + at * .48; y = (n > 3 ? 1.42 : 1.3) - row * .5; s = n > 3 ? .5 : .56; }
+        else {
+          s = n > 3 ? .4 : n > 1 ? .43 : .5;
+          const deep = b.h > b.w;   // top and bottom: the spot lies between the name and the edge
+          x = deep ? .5 + at * .29 : S[idx].t === "prop" ? (b.c ? 1.36 : .97) - (k % 3) * .33 : .36 + (k % 3) * .36;
+          y = deep ? (b.r ? 1.3 : 1.27) - row * .34 : .94 - row * .36;
+        }
+        const el = tokEls[id];
+        el.style.left = (b.x + x) / BOARD * 100 + "%";
+        el.style.top = (b.y + y) / BOARD * 100 + "%";
+        el.style.setProperty("--s", s);
+      });
+    });
   }
   function startTokenMove(m) {
     if (!m || !PL(m.id)) return;
@@ -1985,13 +2286,13 @@
     if (st.status === "lobby") return;
     Object.values(st.players).forEach(p => {
       const el = ensureToken(p.id);
-      el.style.setProperty("--pc", TOKENS[p.tk % 6].c);
-      setHTML(el, p.jail > 0 ? LOCK : TOKENS[p.tk % 6].g);
-      el.style.display = p.out ? "none" : "flex";
+      setHTML(el, pieceHTML(p.tk % 6, p.jail > 0));
+      el.style.display = p.out ? "none" : "block";
       el.classList.toggle("turn", st.turn === p.id && st.status === "playing");
       el.classList.toggle("jailed", p.jail > 0);
       if (!tokHold[p.id] && tokShown[p.id] !== p.pos) placeTok(p.id, p.pos);
     });
+    standOn(T.JAIL);
   }
   function resetEffects() {
     Object.keys(tokTimer).forEach(k => { if (tokTimer[k]) clearTimeout(tokTimer[k]); delete tokTimer[k]; });
@@ -2005,7 +2306,8 @@
     if (!card) return;
     const el = document.getElementById("card-pop");
     const dk = T.DECKS[card.deck] || T.DECKS.A;
-    el.innerHTML = `<div class="cp-h">${DECK_PIC[card.deck] || DECK_PIC.A} ${escapeHTML(dk.n)}</div>${escapeHTML(card.text)}`;
+    el.innerHTML = `${DECK_PIC[card.deck] || DECK_PIC.A}<div><div class="cp-h">${escapeHTML(dk.n)}</div>${escapeHTML(card.text)}</div>`;
+    el.classList.toggle("lucky", card.deck === "B");
     el.classList.add("show");
     playTone(520, 0.1, "triangle", 0.14); setTimeout(() => playTone(700, 0.14, "triangle", 0.14), 110);
     if (cardTimer) clearTimeout(cardTimer);
@@ -2075,14 +2377,14 @@
   function renderAll() {
     const st = gameState;
     document.getElementById("hud-room-code-text").innerText = currentRoom || "No room yet";
-    if (!joined) { switchScreen("landing-screen"); closeAllModals(); return; }
-    if (st.status === "lobby") { switchScreen("lobby-screen"); renderLobby(); closeAllModals(); return; }
-    switchScreen("game-screen");
-    renderGame();
+    if (!joined) { switchScreen("landing-screen"); closeAllModals(); }
+    else if (st.status === "lobby") { switchScreen("lobby-screen"); renderLobby(); closeAllModals(); }
+    else { switchScreen("game-screen"); renderGame(); }
+    Guide.refresh();
   }
 
   function closeAllModals() {
-    ["trade-modal", "offer-modal", "mort-modal", "result-modal"].forEach(id => document.getElementById(id).classList.remove("open"));
+    ["deed-modal", "trade-modal", "offer-modal", "mort-modal", "result-modal"].forEach(id => document.getElementById(id).classList.remove("open"));
   }
 
   /* ---------- Lobby ---------- */
@@ -2113,7 +2415,7 @@
     list.forEach((p, i) => {
       const seat = i < CF.maxPlayers;
       const note = [p.id === clientId ? "You" : "", p.id === hostId ? "Host" : "", seat ? "" : "Watching", isQuiet(p.id) ? "Away" : ""].filter(Boolean).join(", ");
-      r += `<li>${seat ? `<span class="tk" style="--pc:${TOKENS[i].c}">${TOKENS[i].g}</span>` : ""}<b>${escapeHTML(p.name)}</b><span>${note}</span></li>`;
+      r += `<li>${seat ? `<span class="tk">${TOKENS[i].g}</span>` : ""}<b>${escapeHTML(p.name)}</b><span>${note}</span></li>`;
     });
     setHTML(document.getElementById("lobby-roster"), r + `</ul>`);
 
@@ -2134,30 +2436,36 @@
   const ZOOMS = [1, 1.7, 2.6];
   const calm = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
 
+  // The spaces in street widths: corners are 1.6 square, streets 1 wide and 1.6 deep
+  const DEEP = 1.6, BOARD = 9 + 2 * DEEP;
+  function spaceBox(i) {
+    const { c, r } = T.coords(i), at = k => k ? DEEP + k - 1 : 0, wide = k => k % T.SIDE ? 1 : DEEP;
+    return { c, r, x: at(c), y: at(r), w: wide(c), h: wide(r) };
+  }
   function fitBoard() {
     const vp = document.getElementById("board-vp");
     const board = document.getElementById("board");
     if (!vp || !board || !vp.clientWidth) return;
     // The closest zoom always leaves room for whole names
-    const cell = Math.max(zoom === ZOOMS[2] ? 86 : 0, Math.floor(vp.clientWidth * zoom / T.GRID));
+    const cell = Math.max(zoom === ZOOMS[2] ? 78 : 0, Math.floor(vp.clientWidth * zoom / BOARD * 100) / 100);
     if (board._cell === cell) return;
     board._cell = cell;
-    board.style.setProperty("--cell", cell + "px");
-    vp.className = cell < 44 ? "far" : cell < 58 ? "mid" : zoom > 1 ? "near" : "all";
+    vp.parentElement.style.setProperty("--cell", cell + "px");
+    vp.className = zoom > 1 ? cell < 60 ? "mid" : "near" : cell < 38 ? "far" : "all";
     board._h = null;
     document.querySelectorAll("#cells .nm").forEach(fitName);
   }
-  // 14px where it fits; only a long word in a small space goes smaller, so no name is cut or broken
+  // 15px where it fits; only a long word in a small space goes smaller, so no name is cut or broken
   function fitName(el) {
     const cell = document.getElementById("board")._cell || 40;
-    el.style.fontSize = Math.min(cell > 100 ? 16 : 14, Math.floor((cell - 5) / (Number(el.dataset.w) || 5) * 10) / 10) + "px";
+    el.style.fontSize = Math.min(cell > 75 ? 17 : 15, Math.floor((cell * (Number(el.dataset.s) || 1) - 4) / (Number(el.dataset.w) || 4) * 10) / 10) + "px";
   }
-  // Width of the longest word, in ems (measured once per name)
+  // Width of the longest word, in ems of the narrow lettering
   const wordEm = {};
   function longestWord(n) {
     if (wordEm[n]) return wordEm[n];
     let w = 0;
-    n.split(" ").forEach(x => { let k = 0; for (const c of x) k += /[mwMW]/.test(c) ? 0.86 : /[ijltfr.'I]/.test(c) ? 0.37 : /[A-Z]/.test(c) ? 0.68 : 0.55; w = Math.max(w, k); });
+    n.split(" ").forEach(x => { let k = 0; for (const c of x) k += /[mwMW]/.test(c) ? 0.62 : /[ijltfr.'I]/.test(c) ? 0.25 : /[A-Z]/.test(c) ? 0.46 : 0.4; w = Math.max(w, k); });
     return (wordEm[n] = Math.round(w * 100) / 100);
   }
   function zoomBy(d) {
@@ -2175,47 +2483,74 @@
     const p = st.players[st.turn] || myGP();
     if (!p || zoom <= 1) return;
     const idx = tokShown[p.id] !== undefined ? tokShown[p.id] : p.pos;
-    const co = T.coords(idx);
-    const cell = vp.scrollWidth / T.GRID;
-    vp.scrollTo({ left: Math.max(0, (co.c + 0.5) * cell - vp.clientWidth / 2), top: Math.max(0, (co.r + 0.5) * cell - vp.clientHeight / 2), behavior: calm.matches ? "auto" : "smooth" });
+    const b = spaceBox(idx), cell = vp.scrollWidth / BOARD;
+    // The dice go to the side of the view where the city is
+    const live = document.getElementById("live");
+    live.style.setProperty("--tx", b.c === 0 ? "flex-end" : b.c === T.SIDE ? "flex-start" : "center");
+    live.style.setProperty("--ty", b.r === 0 ? "flex-end" : b.r === T.SIDE ? "flex-start" : "center");
+    vp.scrollTo({ left: Math.max(0, (b.x + b.w / 2) * cell - vp.clientWidth / 2), top: Math.max(0, (b.y + b.h / 2) * cell - vp.clientHeight / 2), behavior: calm.matches ? "auto" : "smooth" });
   }
   window.addEventListener("resize", fitBoard);
   if (window.ResizeObserver) {
     window.addEventListener("DOMContentLoaded", () => new ResizeObserver(fitBoard).observe(document.getElementById("board-vp")));
   }
 
+  // What landing here costs right now (utilities depend on the dice)
+  function rentLabel(i) {
+    const sp = S[i], pr = gameState.props[i];
+    if (pr.mort) return "";
+    return sp.t === "util" ? `${sp.r[ownerCount(pr.owner, T.UTIL_IDX) >= 2 ? 1 : 0]}× dice` : "$" + computeRent(i, 0, 1, false);
+  }
+  const TINT = { event: { A: "#f3c9b5", B: "#cfe3b4" }, transit: "#d3e6e8", util: "#f6e4ae", tax: "#e6dcef" };
+  const NOTE = { 0: `Collect $${CF.salary}`, 10: "Just visiting", 20: "", 30: "Go to the Lockup" };
   function cellHTML(sp) {
     const st = gameState;
-    const co = T.coords(sp.i);
+    const { c, r } = T.coords(sp.i);
     const pr = st.props[sp.i];
     const corner = sp.i % T.SIDE === 0;
-    let cls = "sp t-" + sp.t + (corner ? " corner" : "");
-    let style = `grid-column:${co.c + 1};grid-row:${co.r + 1};`;
+    const side = r === 0 ? 0 : c === T.SIDE ? 1 : r === T.SIDE ? 2 : 3;
+    let cls = "sp t-" + sp.t + (corner ? " corner" : " s" + side);
+    let style = `grid-column:${c + 1};grid-row:${r + 1};`;
     const o = pr && pr.owner ? st.players[pr.owner] : null;
-    const w = longestWord(sp.n);
-    const name = `<span class="nm" data-w="${w}">${escapeHTML(sp.n)}</span>`;
-    let inner = "", say = sp.n;
+    const room = corner ? 1.55 : side % 2 ? sp.t === "prop" ? 1.2 : .9 : 1;
+    const name = `<span class="nm" data-w="${longestWord(corner ? sp.n.replace(/ /g, "l") : sp.n)}" data-s="${room}">${escapeHTML(sp.n)}</span>`;
+    let say = sp.n, foot = sp.p ? `<span class="pr">${sp.t === "tax" ? "Pay " : ""}$${sp.p}</span>` : "", inner = "";
     if (sp.t === "prop") {
-      let pips = "";
       const lv = pr ? pr.up : 0;
-      if (lv >= CF.hotelLevel) pips = "<b></b>";
-      else for (let i = 0; i < lv; i++) pips += "<i></i>";
-      inner += `<span class="band" style="background:${G[sp.g].c}"><span class="pips">${pips}</span></span>${name}<span class="pr">$${sp.p}</span>`;
-      say += `, ${G[sp.g].n}, ${money(sp.p)}` + (lv ? lv >= CF.hotelLevel ? ", hotel" : `, ${lv} houses` : "");
-    } else {
-      inner += spacePic(sp) + name;
-      if (sp.p) inner += `<span class="pr">${sp.t === "tax" ? "Pay " : ""}$${sp.p}</span>`;
-    }
+      style += `--gc:${G[sp.g].c};`;
+      say += `, ${G[sp.g].n}, ${money(sp.p)}` + (lv ? lv >= CF.hotelLevel ? ", hotel" : `, ${lv} house${lv > 1 ? "s" : ""}` : "");
+      inner = `<span class="band">${buildingsHTML(lv)}</span>`;
+    } else if (!corner) style += `--tint:${sp.t === "event" ? TINT.event[sp.deck] : TINT[sp.t]};`;
     if (o) {
       cls += " owned"; style += `--oc:${tokColor(o)};`; say += `, owned by ${o.name}`;
-      inner += `<span class="ow">${TOKENS[o.tk % 6].g}</span>`;
+      const cost = rentLabel(sp.i);
+      foot = `<span class="pr ow">${TOKENS[o.tk % 6].g}${cost ? `<b>${cost}</b>` : ""}</span>`;
+      if (cost) say += `, rent ${cost}`;
     }
     if (pr && pr.mort) { cls += " mort"; say += ", mortgaged"; }
     if (inspectIdx === sp.i) cls += " sel";
-    return `<button type="button" class="${cls}" style="${style}" aria-label="${escapeHTML(say)}" onclick="inspect(${sp.i})">${inner}</button>`;
+    inner = corner ? CORNER[sp.i] + name + (NOTE[sp.i] ? `<span class="pr">${NOTE[sp.i]}</span>` : "")
+      : inner + `<span class="bd">${name}${sp.t === "prop" ? "" : spacePic(sp)}${foot}</span>`;
+    return `<button type="button" class="${cls}" data-i="${sp.i}" style="${style}" aria-label="${escapeHTML(say)}" onclick="inspect(${sp.i})">${inner}</button>`;
   }
 
-  function inspect(i) { inspectIdx = i; renderGame(); }
+  // The deed lies beside the board; on a phone that is far down the page, so there it opens on top
+  let deedFrom = null, deedIdx = 0;
+  function inspect(i) {
+    inspectIdx = deedIdx = i;
+    const small = window.innerWidth <= 900, modal = document.getElementById("deed-modal");
+    if (small) {
+      deedFrom = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.i : null;
+      modal.classList.add("open");
+    }
+    renderGame();
+    if (small) document.getElementById("deed-close").focus({ preventScroll: true });
+  }
+  function closeDeed() {
+    document.getElementById("deed-modal").classList.remove("open");
+    const back = deedFrom && document.querySelector(`.sp[data-i="${deedFrom}"]`);
+    if (back) back.focus({ preventScroll: true });
+  }
   // Readable text for a colored header: whichever of dark and white stands out more
   function textOn(hex) {
     const n = parseInt(String(hex).replace("#", ""), 16);
@@ -2229,16 +2564,18 @@
     const pr = st.props[i];
     const gc = sp.t === "prop" ? G[sp.g].c : "#dccfa9";
     let sub = "", rows = "";
+    const lv = pr && !pr.mort ? pr.up || 0 : -1, whole = pr && sp.t === "prop" && groupComplete(sp.g, pr.owner);
+    const now = on => on ? ' class="now"' : "";   // the rent that counts at this moment
     if (sp.t === "prop") {
       sub = `${G[sp.g].n} district, ${money(sp.p)}`;
-      rows += `<tr><td>Rent</td><td>${money(sp.r[0])}</td></tr><tr><td>Rent if one player owns the district</td><td>${money(sp.r[0] * 2)}</td></tr>`;
-      for (let u = 1; u <= CF.maxHouses; u++) rows += `<tr><td>With ${u} house${u > 1 ? "s" : ""}</td><td>${money(sp.r[u])}</td></tr>`;
-      rows += `<tr><td>With a hotel</td><td>${money(sp.r[CF.hotelLevel])}</td></tr>`;
+      rows += `<tr${now(lv === 0 && !whole)}><td>Rent</td><td>${money(sp.r[0])}</td></tr><tr${now(lv === 0 && whole)}><td>Rent if one player owns the district</td><td>${money(sp.r[0] * 2)}</td></tr>`;
+      for (let u = 1; u <= CF.maxHouses; u++) rows += `<tr${now(lv === u)}><td>With ${u} house${u > 1 ? "s" : ""} ${HOUSE.repeat(u)}</td><td>${money(sp.r[u])}</td></tr>`;
+      rows += `<tr${now(lv === CF.hotelLevel)}><td>With a hotel ${HOTEL}</td><td>${money(sp.r[CF.hotelLevel])}</td></tr>`;
       rows += `<tr><td>A house or hotel costs</td><td>${money(sp.u)}</td></tr>`;
       rows += `<tr><td>Mortgage pays you</td><td>${money(mortValue(sp))}</td></tr><tr><td>Paying it off costs</td><td>${money(unmortCost(sp))}</td></tr>`;
     } else if (sp.t === "transit") {
       sub = `Transit line, $${sp.p}`;
-      rows += `${sp.r.map((x, k) => `<tr><td>Rent if you own ${k + 1} line${k ? "s" : ""}</td><td>${money(x)}</td></tr>`).join("")}<tr><td>Mortgage pays you</td><td>${money(mortValue(sp))}</td></tr><tr><td>Paying it off costs</td><td>${money(unmortCost(sp))}</td></tr>`;
+      rows += `${sp.r.map((x, k) => `<tr${now(lv === 0 && ownerCount(pr.owner, T.TRANSIT_IDX) === k + 1)}><td>Rent if you own ${k + 1} line${k ? "s" : ""}</td><td>${money(x)}</td></tr>`).join("")}<tr><td>Mortgage pays you</td><td>${money(mortValue(sp))}</td></tr><tr><td>Paying it off costs</td><td>${money(unmortCost(sp))}</td></tr>`;
     } else if (sp.t === "util") {
       sub = `Utility, $${sp.p}`;
       rows += `<tr><td>Rent if you own 1 utility</td><td>${sp.r[0]} times the dice</td></tr><tr><td>Rent if you own both</td><td>${sp.r[1]} times the dice</td></tr><tr><td>Mortgage pays you</td><td>${money(mortValue(sp))}</td></tr><tr><td>Paying it off costs</td><td>${money(unmortCost(sp))}</td></tr>`;
@@ -2261,8 +2598,10 @@
         own = `Owned by <b>${escapeHTML(o ? o.name : "?")}</b>` + (pr.mort ? ", mortgaged" : "") + (pr.up ? pr.up >= CF.hotelLevel ? ", with a hotel" : `, with ${pr.up} house${pr.up > 1 ? "s" : ""}` : "") + ".";
       }
     }
-    return `<div class="dh" style="--gc:${gc};--tc:${textOn(gc)}">${sp.t === "prop" ? "" : spacePic(sp)}<h2 style="font-size:inherit">${escapeHTML(sp.n)}</h2></div>` +
-      `<div class="db">${sub ? `<p class="its">${sub}</p>` : ""}${own ? `<p class="its">${own}</p>` : ""}<table>${rows}</table></div>`;
+    const o = pr && st.players[pr.owner], corner = CORNER[i];
+    const art = sp.t === "prop" ? `<svg viewBox="-12 ${lv === CF.hotelLevel ? -166 : 8 - Math.max(1, lv) * 30} 112 ${lv === CF.hotelLevel ? 272 : 98 + Math.max(1, lv) * 30}" aria-hidden="true">${streetHTML(i, 4, 92, 72, pr ? pr.up || 0 : 0, o ? o.tk % 6 : null, pr && pr.mort)}</svg>` : corner ? "" : spacePic(sp);
+    return `<div class="frame"><div class="dh" style="--gc:${gc};--tc:${textOn(gc)}"><h2 style="font-size:inherit">${escapeHTML(sp.n)}</h2></div>` +
+      `<div class="db">${corner ? corner.replace("scene", "corner-pic") : ""}${art ? `<div class="dw">${art}<div>${sub ? `<p class="its">${sub}</p>` : ""}${own ? `<p class="its">${own}</p>` : ""}</div></div>` : ""}<table>${rows}</table></div></div>`;
   }
 
   function myPropsHTML() {
@@ -2275,7 +2614,6 @@
     if (!list.length) return supTxt + `<p class="hint">You don’t own anything yet. Land on a space to buy it, or make a trade.</p>`;
     return supTxt + list.map(i => {
       const sp = S[i], pr = st.props[i];
-      const gc = sp.t === "prop" ? G[sp.g].c : "#dccfa9";
       let btns = "";
       const free = !(st.phase === "moving" || st.phase === "card" || st.phase === "auction");
       const raise = !(st.phase === "moving" || st.phase === "card");
@@ -2291,19 +2629,12 @@
       }
       let lvl = "";
       if (sp.t === "prop") lvl = pr.up >= CF.hotelLevel ? " Hotel" : pr.up ? ` ${pr.up} house${pr.up > 1 ? "s" : ""}` : (groupComplete(sp.g, clientId) ? " Whole district" : "");
-      return `<div class="mp"><button type="button" class="mpn" onclick="inspect(${i})"><span class="chip" style="--gc:${gc}"></span><span>${escapeHTML(sp.n)}<small> ${pr.mort ? " Mortgaged" : lvl}</small></span></button><span class="mpb">${btns}</span></div>`;
+      return `<div class="mp"><button type="button" class="mpn" onclick="inspect(${i})">${chipHTML(i)}<span class="nn">${escapeHTML(sp.n)}<small> ${pr.mort ? " Mortgaged" : lvl}</small></span>${pr.up ? `<span aria-hidden="true">${buildingsHTML(pr.up)}</span>` : ""}</button><span class="mpb">${btns}</span></div>`;
     }).join("");
   }
 
   // How high each building stands: worth compared to the richest, or to the starting cash while nobody has much more
   function skyOf(worth, top) { return Math.max(0, worth) / Math.max(top, CF.startCash * 1.4); }
-  function renderSkyline() {
-    const st = gameState;
-    const worth = {};
-    st.order.forEach(id => { worth[id] = st.players[id].out ? 0 : netWorth(st.players[id]); });
-    const top = Math.max(0, ...Object.values(worth));
-    setHTML(document.getElementById("skyline"), skylineHTML(st.order.map(id => ({ tk: st.players[id].tk, h: skyOf(worth[id], top), state: st.players[id].out ? "out" : "" }))));
-  }
   function playersHTML() {
     const st = gameState;
     return st.order.map(id => {
@@ -2313,7 +2644,7 @@
       const n = ownedBy(id).length;
       const sub = p.out ? "Bankrupt" : [`Worth ${money(netWorth(p))}`, `${n}\u00a0propert${n === 1 ? "y" : "ies"}`].concat(p.jail ? "in the Lockup" : [], jcCount(p) ? `${jcCount(p)} Lockup card${jcCount(p) > 1 ? "s" : ""}` : [], gone ? "away" : []).join(", ");
       return `<button type="button" class="pc${st.turn === id && st.status === "playing" ? " turn" : ""}${p.out ? " out" : ""}" onclick="onPlayerClick('${id}')">` +
-        `<span class="tk" style="--pc:${t.c}">${t.g}</span><span class="pb"><span class="pn">${escapeHTML(p.name)}${id === clientId ? " (you)" : ""}</span><span class="ps">${sub}</span></span><span class="pm">${p.out ? "" : money(p.cash)}</span></button>`;
+        `<span class="tk">${t.g}</span><span class="pb"><span class="pn">${escapeHTML(p.name)}${id === clientId ? " (you)" : ""}</span><span class="ps">${sub}</span></span><span class="pm">${p.out ? "" : `<span class="bill${p.cash < 100 ? " low" : ""}">${money(p.cash)}</span>`}</span></button>`;
     }).join("");
   }
   function onPlayerClick(id) {
@@ -2326,7 +2657,8 @@
   function bannerHTML() {
     const st = gameState;
     const p = st.players[st.turn];
-    if (st.status === "over") return `<div style="min-width:0"><div class="t">${escapeHTML(pname(st.winner))} wins</div><div class="s">The game is over.</div></div>`;
+    const face = q => q ? `<span class="tk">${TOKENS[q.tk % 6].g}</span>` : "";
+    if (st.status === "over") return `${face(st.players[st.winner])}<div class="who"><div class="t" style="--letters:${pname(st.winner).length + 5}">${escapeHTML(pname(st.winner))} wins</div><div class="s">The game is over.</div></div>`;
     const mine = st.turn === clientId;
     const jailed = p && p.jail;
     const say = {
@@ -2338,14 +2670,13 @@
       debt: mine ? "Raise the cash you owe." : "Someone has to raise cash.",
       post: mine ? "Trade, build or end your turn." : "Finishing the turn."
     }[st.phase] || "";
-    return `<div style="min-width:0"><div class="t" style="--letters:${mine || !p ? 8 : p.name.length}">${mine ? "Your turn" : escapeHTML(p ? p.name : "")}</div><div class="s">${say}</div></div><div class="tm" id="tm" role="timer" aria-live="off"></div>`;
+    return `${face(p)}<div class="who"><div class="t" style="--letters:${mine || !p ? 8 : p.name.length}">${mine ? "Your turn" : escapeHTML(p ? p.name : "")}</div><div class="s">${say}</div></div><div class="tm" id="tm" role="timer" aria-live="off"></div>`;
   }
 
   function mini(i, extra) {
     const sp = S[i];
-    const gc = sp.t === "prop" ? G[sp.g].c : "#dccfa9";
     const sub = sp.t === "prop" ? `${G[sp.g].n}, rent from ${money(sp.r[0])} to ${money(sp.r[CF.hotelLevel])}` : sp.t === "transit" ? `Transit line, rent from ${money(sp.r[0])} to ${money(sp.r[3])}` : `Utility, rent ${sp.r[0]} or ${sp.r[1]} times the dice`;
-    return `<div class="mini" style="--gc:${gc}"><div class="chipbar"></div><div class="mb"><div class="mn">${escapeHTML(sp.n)}, ${money(sp.p)}</div><div class="ms">${sub}${extra || ""}</div></div></div>`;
+    return `<div class="mini">${chipHTML(i, true)}<div class="mb"><div class="mn">${escapeHTML(sp.n)}, ${money(sp.p)}</div><div class="ms">${sub}${extra || ""}</div></div></div>`;
   }
 
   // The most recent card stays in the action panel until dismissed or the turn passes (the board pop-up is brief and tiny on phones)
@@ -2355,7 +2686,7 @@
     const st = gameState, c = st.card;
     if (!c || st.status !== "playing" || cardDismissed === st.cardSeq || c.tk !== st.turnIdx + "|" + st.round) return "";
     const dk = T.DECKS[c.deck] || T.DECKS.A;
-    return `<div class="cardnote"><div><b>${DECK_PIC[c.deck] || DECK_PIC.A} ${escapeHTML(dk.n)} for ${escapeHTML(pname(c.by))}</b>${escapeHTML(c.text)}</div><button type="button" class="btn-sec" onclick="dismissCard()">OK</button></div>`;
+    return `<div class="cardnote${c.deck === "B" ? " lucky" : ""}">${DECK_PIC[c.deck] || DECK_PIC.A}<div><b>${escapeHTML(dk.n)} for ${escapeHTML(pname(c.by))}</b>${escapeHTML(c.text)}</div><button type="button" class="btn-sec" onclick="dismissCard()">OK</button></div>`;
   }
   function actHTML() { return cardNoteHTML() + actBodyHTML(); }
   function debtPanelHTML(d, me) {
@@ -2413,7 +2744,7 @@
             (jcCount(me) ? `<button type="button" class="btn-sec btn-big" onclick="sendAction({kind:'JAIL_CARD'})">Use my card</button>` : "") +
             `</div><div class="sub">Doubles get you out and move you, without another roll. After ${CF.jailMax} misses you pay and move.</div>${pend}`;
         }
-        return `<div class="msg">${st.doubles ? "Doubles! Roll again." : `You have ${money(me.cash)}`}</div><div class="row"><button type="button" class="btn-primary" onclick="sendAction({kind:'ROLL'})">Roll the dice</button></div><div class="sub">You can build or trade before you roll.</div>${pend}`;
+        return `<div class="purse">${notesHTML(me.cash)}<div class="msg">${st.doubles ? "Doubles! Roll again." : `You have ${money(me.cash)}`}</div></div><div class="row"><button type="button" class="btn-primary" onclick="sendAction({kind:'ROLL'})">Roll the dice</button></div><div class="sub">You can build or trade before you roll.</div>${pend}`;
       }
       case "buy": {
         const sp = S[st.buy.space];
@@ -2425,7 +2756,7 @@
         return debtPanelHTML(d, me);
       }
       case "post":
-        return `<div class="msg">Done? You have ${money(me.cash)}</div><div class="row"><button type="button" class="btn-primary" onclick="sendAction({kind:'END_TURN'})">End my turn</button></div><div class="sub">You can still build or trade first.</div>${pend}`;
+        return `<div class="purse">${notesHTML(me.cash)}<div class="msg">Done? You have ${money(me.cash)}</div></div><div class="row"><button type="button" class="btn-primary" onclick="sendAction({kind:'END_TURN'})">End my turn</button></div><div class="sub">You can still build or trade first.</div>${pend}`;
       default:
         return `<div class="msg">${st.phase === "card" ? "Reading the card…" : "Moving…"}</div>`;
     }
@@ -2444,7 +2775,7 @@
     const st = gameState;
     return st.log.slice().reverse().map(e => {
       const p = e.p && st.players[e.p];
-      const who = p ? `<span class="d" style="--pc:${tokColor(p)}"></span><b>${escapeHTML(p.name)}</b> ` : "";
+      const who = p ? `<span class="tk">${TOKENS[p.tk % 6].g}</span><b>${escapeHTML(p.name)}</b> ` : "";
       return `<div class="ll ${escapeHTML(e.k)}">${who}${escapeHTML(e.m)}</div>`;
     }).join("");
   }
@@ -2476,15 +2807,17 @@
     const cells = document.getElementById("cells"), cellsWere = cells._h;
     setHTML(cells, S.map(cellHTML).join(""));
     if (cells._h !== cellsWere) document.querySelectorAll("#cells .nm").forEach(fitName);
+    setHTML(document.getElementById("city"), cityHTML());
+    document.getElementById("col-side").classList.toggle("deal", st.phase === "buy" || st.phase === "auction");
     setHTML(document.getElementById("ctr-info"), ctrInfoHTML());
     setHTML(document.getElementById("turn-banner"), bannerHTML());
     document.getElementById("turn-banner").className = "bn" + (st.turn === clientId && st.status === "playing" ? " mine" : "");
     const bidHad = document.activeElement && document.activeElement.id === "bid-in";
     setHTML(document.getElementById("act-panel"), actHTML());
     if (bidHad) { const bi = document.getElementById("bid-in"); if (bi) { bi.focus(); const n = bi.value.length; try { bi.setSelectionRange(n, n); } catch (e) {} } }
-    renderSkyline();
     setHTML(document.getElementById("players-strip"), playersHTML());
     setHTML(document.getElementById("insp-panel"), spaceCardHTML(inspectIdx));
+    if (document.getElementById("deed-modal").classList.contains("open")) setHTML(document.getElementById("deed-box"), spaceCardHTML(deedIdx) + `<button type="button" class="btn-sec go" id="deed-close" onclick="closeDeed()">Close</button>`);
     setHTML(document.getElementById("myp-list"), myPropsHTML());
     setHTML(document.getElementById("log-box"), logHTML());
     document.getElementById("zoom-info").textContent = cp && st.status === "playing" ? `${cp.name} is on ${S[cp.pos].n}` : "Tap a space for details";
@@ -2494,6 +2827,7 @@
     updateTitle();
     tickUI();
     refreshTradeModal();
+    if (newTurn && st.turn === clientId) closeDeed();
     if (newTurn && st.turn === clientId && st.status === "playing") { playTone(740, 0.12, "triangle", 0.16); setTimeout(() => playTone(988, 0.18, "triangle", 0.16), 120); }
   }
 
@@ -2503,12 +2837,17 @@
     document.title = mine ? "Your turn! Monopoly" : "Monopoly - Online Property Trading Board Game for 2-6 Players";
   }
 
+  // null while no clock runs
+  function secondsLeft() {
+    const st = gameState;
+    if (st.status !== "playing" || !st.phaseEnds || st.phase === "moving" || st.phase === "card") return null;
+    return Math.max(0, Math.ceil((st.phaseEnds - Date.now()) / 1000));
+  }
   function tickUI() {
     const el = document.getElementById("tm");
-    const st = gameState;
     if (!el) return;
-    if (st.status !== "playing" || !st.phaseEnds || st.phase === "moving" || st.phase === "card") { el.textContent = ""; return; }
-    el.textContent = Math.max(0, Math.ceil((st.phaseEnds - Date.now()) / 1000));
+    const s = secondsLeft();
+    el.textContent = s === null ? "" : s;
   }
   setInterval(tickUI, 500);
 
@@ -2567,7 +2906,7 @@
     const others = aliveList().filter(p => p.id !== clientId);
     const me = myGP();
     let h = `<h2 class="mt">Propose a trade</h2><p class="input-label">Trade with</p><div class="who-row">` +
-      others.map(o => `<button type="button" class="btn-sec${d.to === o.id ? " go" : ""}" aria-pressed="${d.to === o.id}" onclick="tdTo('${o.id}')">${escapeHTML(o.name)}</button>`).join("") + `</div>`;
+      others.map(o => `<button type="button" class="btn-sec${d.to === o.id ? " go" : ""}" aria-pressed="${d.to === o.id}" onclick="tdTo('${o.id}')"><span class="tk">${TOKENS[o.tk % 6].g}</span>${escapeHTML(o.name)}</button>`).join("") + `</div>`;
     if (d.to && PL(d.to)) {
       const list = (owner, side) => {
         const idxs = ownedBy(owner);
@@ -2575,8 +2914,7 @@
         return idxs.map(i => {
           const sp = S[i], pr = gameState.props[i];
           const ok = tradable(i, owner);
-          const gc = sp.t === "prop" ? G[sp.g].c : "#dccfa9";
-          return `<label class="tp${ok ? "" : " no"}"><input type="checkbox" ${d[side].includes(i) ? "checked" : ""} ${ok ? "" : "disabled"} onchange="tdTog('${side}',${i})"><span class="chip" style="--gc:${gc}"></span><span>${escapeHTML(sp.n)}${pr.mort ? " (mortgaged)" : ""}${ok ? "" : " (has buildings)"}</span></label>`;
+          return `<label class="tp${ok ? "" : " no"}"><input type="checkbox" ${d[side].includes(i) ? "checked" : ""} ${ok ? "" : "disabled"} onchange="tdTog('${side}',${i})">${chipHTML(i)}<span>${escapeHTML(sp.n)}${pr.mort ? " (mortgaged)" : ""}${ok ? "" : " (has buildings)"}</span></label>`;
         }).join("");
       };
       const kin = (who, key) => jcCount(PL(who)) ? `<label class="lb" for="td-${key}">Lockup cards (has ${jcCount(PL(who))})</label><input id="td-${key}" class="cashin" type="number" inputmode="numeric" min="0" max="${jcCount(PL(who))}" placeholder="0" value="${d[key] || ""}" oninput="tdCash('${key}',this.value)">` : "";
@@ -2598,11 +2936,16 @@
     const sm = tradeSummary(t);
     const busy = st.phase === "moving" || st.phase === "card" || st.phase === "auction";
     const err = validateTrade(t) || (busy ? "Wait for the move or auction to finish." : null);
+    // The same words as in the summary, each with its deed or notes
+    const things = (o, words) => o.props.map(i => `<span class="thing">${chipHTML(i)}<span>${escapeHTML(S[i].n)}${st.props[i] && st.props[i].mort ? " (mortgaged)" : ""}</span></span>`).join("") +
+      (o.cash ? `<span class="thing">${notesHTML(o.cash)}<span>${money(o.cash)}</span></span>` : "") +
+      (o.cards ? `<span class="thing">${o.cards} Leave-the-Lockup card${o.cards > 1 ? "s" : ""}</span>` : "") || escapeHTML(words);
+    const from = PL(t.from);
     setHTML(document.getElementById("offer-box"),
-      `<h2 class="mt">Trade offer</h2><p>From <b>${escapeHTML(pname(t.from))}</b></p>` +
-      `<dl class="tsum"><dt>You get</dt><dd>${escapeHTML(sm.give)}</dd><dt>You give</dt><dd>${escapeHTML(sm.take)}</dd></dl>` +
+      `<h2 class="mt">Trade offer</h2><p class="from">${from ? `<span class="tk">${TOKENS[from.tk % 6].g}</span>` : ""}<span>From <b>${escapeHTML(pname(t.from))}</b></span></p>` +
+      `<dl class="tsum"><dt>You get</dt><dd>${things(t.give, sm.give)}</dd><dt>You give</dt><dd>${things(t.take, sm.take)}</dd></dl>` +
       (err ? `<p class="hint warn">${escapeHTML(err)}</p>` : "") +
-      `<div class="mbtns"><button type="button" class="btn-sec" onclick="sendAction({kind:'TRADE_DECLINE',id:${t.id}})">No thanks</button><button type="button" class="btn-sec go" ${err ? "disabled" : ""} onclick="sendAction({kind:'TRADE_ACCEPT',id:${t.id}})">Accept</button></div>`);
+      `<div class="mbtns"><button type="button" class="btn-text help-in" onclick="Guide.open()">Help</button><button type="button" class="btn-sec" onclick="sendAction({kind:'TRADE_DECLINE',id:${t.id}})">No thanks</button><button type="button" class="btn-sec go" ${err ? "disabled" : ""} onclick="sendAction({kind:'TRADE_ACCEPT',id:${t.id}})">Accept</button></div>`);
     modal.classList.add("open");
   }
 
@@ -2618,7 +2961,7 @@
       `<h2 class="mt">${escapeHTML(sp.n)} is mortgaged</h2>` +
       `<p>Pay it off now for <b>${money(unmortCost(sp))}</b>, or pay <b>${money(mortFee(sp))}</b> interest and keep it mortgaged. You have ${money(me.cash)}.</p>` +
       `<p class="hint">If you don’t choose, you pay the interest.</p>` +
-      `<div class="mbtns"><button type="button" class="btn-sec" onclick="sendAction({kind:'MORT_CHOICE',id:${m.id},unmortgage:false})">Pay ${money(mortFee(sp))} interest</button><button type="button" class="btn-sec go" ${me.cash >= unmortCost(sp) ? "" : "disabled"} onclick="sendAction({kind:'MORT_CHOICE',id:${m.id},unmortgage:true})">Pay it off, ${money(unmortCost(sp))}</button></div>`);
+      `<div class="mbtns"><button type="button" class="btn-text help-in" onclick="Guide.open()">Help</button><button type="button" class="btn-sec" onclick="sendAction({kind:'MORT_CHOICE',id:${m.id},unmortgage:false})">Pay ${money(mortFee(sp))} interest</button><button type="button" class="btn-sec go" ${me.cash >= unmortCost(sp) ? "" : "disabled"} onclick="sendAction({kind:'MORT_CHOICE',id:${m.id},unmortgage:true})">Pay it off, ${money(unmortCost(sp))}</button></div>`);
     modal.classList.add("open");
   }
 
@@ -2635,13 +2978,12 @@
       `<div class="skyline" aria-hidden="true">${rank.map(s => `<div>${buildingHTML((st.players[s.id] || { tk: 0 }).tk, skyOf(s.nw, top), s.out ? "out" : "")}</div>`).join("")}</div>`;
     rank.forEach((s, i) => {
       const p = st.players[s.id], t = TOKENS[(p ? p.tk : 0) % 6];
-      h += `<div class="res-row"><span class="tk" style="--pc:${t.c}">${t.g}</span><span class="rn">${i + 1}. ${escapeHTML(p ? p.name : "")}</span><span class="rs">${s.out ? "Bankrupt" : `${money(s.cash)} in cash`}</span><span class="rv">${s.out ? "" : money(s.nw)}</span></div>`;
+      h += `<div class="res-row"><span class="tk">${t.g}</span><span class="rn">${i + 1}. ${escapeHTML(p ? p.name : "")}</span><span class="rs">${s.out ? "Bankrupt" : `${money(s.cash)} in cash`}</span><span class="rv">${s.out ? "" : `<span class="bill">${money(s.nw)}</span>`}</span></div>`;
     });
-    h += `<div class="mbtns">` +
+    h += (isHost() ? "" : `<p class="hint">Waiting for the host to start another game…</p>`) + `<div class="mbtns">` +
       (isHost() ? `<button type="button" class="btn-sec go" onclick="sendAction({kind:'REMATCH'})">Play again</button>` : "") +
       `<button type="button" class="btn-sec" onclick="document.getElementById('result-modal').classList.remove('open')">Look at the board</button>` +
-      `<button type="button" class="btn-sec" onclick="leaveRoom()">Leave room</button></div>` +
-      (isHost() ? "" : `<p class="hint">Waiting for the host to start another game…</p>`);
+      `<button type="button" class="btn-sec" onclick="leaveRoom()">Leave room</button></div>`;
     setHTML(document.getElementById("result-box"), h);
     if (resultDismissedFor !== st.gameId) { resultDismissedFor = st.gameId; modal.classList.add("open"); }
   }
@@ -2720,10 +3062,81 @@
     renderAll();
   }
 
+  /* ---------- Help (js/shared/guide.js): the advice is in js/monopoly-guide.js, the pictures are ours ---------- */
+  function guideState() {
+    const st = gameState, me = myGP(), can = me && !me.out ? ownedBy(clientId) : [];
+    const offer = st.trades.find(t => t.to === clientId), ask = st.mortAsk.find(m => m.to === clientId);
+    return { me: clientId, status: st.status, phase: st.phase, turn: st.turn, round: st.round,
+      rounds: st.settings.mode === "quick" ? st.settings.rounds : 0,
+      players: st.order.map(id => st.players[id]).map(p => ({ id: p.id, cash: p.cash, pos: p.pos, jail: p.jail, cards: jcCount(p), out: !!p.out })),
+      props: st.props, supply: supply(), buy: st.buy ? st.buy.space : null, auction: st.auction, debt: st.debt,
+      busy: st.phase === "moving" || st.phase === "card" || st.phase === "auction",
+      build: can.filter(i => !buildErr(i, clientId)).map(i => ({ i, cost: S[i].u, rent: computeRent(i, 7), next: S[i].r[st.props[i].up + 1] })),
+      sell: can.filter(i => st.props[i].up > 0 && !sellErr(i, clientId)).map(i => ({ i, get: Math.floor(S[i].u / 2) })),
+      mortgage: can.filter(i => !st.props[i].mort && !groupHasUps(i)).map(i => ({ i, get: mortValue(S[i]) })),
+      unmortgage: can.filter(i => st.props[i].mort && me.cash >= unmortCost(S[i])).map(i => ({ i, cost: unmortCost(S[i]) })),
+      raise: me && !me.out ? liquidValue(me) : 0,
+      offer: offer ? { id: offer.id, from: offer.from, give: offer.give, take: offer.take, err: validateTrade(offer) } : null,
+      sent: st.trades.some(t => t.from === clientId),
+      asked: st.log.slice(-15).some(e => e.p === clientId && e.m.indexOf("offered a trade") === 0),
+      mort: ask ? { id: ask.id, space: ask.space, cost: unmortCost(S[ask.space]), fee: mortFee(S[ask.space]) } : null };
+  }
+  function helpIcon(key, at = 1) {   // at: the street the move is about
+    const st = gameState, svg = (view, g) => `<svg viewBox="${view}" aria-hidden="true">${g}</svg>`;
+    const note = n => notesHTML(n).replace(/^<span[^>]*>|<\/span>$/g, "").replace("<svg ", '<svg style="font-family:var(--lettering)" ');
+    const chip = mort => chipHTML(at).replace(/class="chip( mort)?"/, `class="chip${mort ? " mort" : ""}"`);
+    const mine = st.players[clientId] || { tk: 0 }, other = st.trades.find(t => t.to === clientId);
+    const them = (other && st.players[other.from]) || { tk: mine.tk + 1 };
+    switch (key) {
+      case "roll": case "doubles": return `<span class="die" style="--die:28px;box-shadow:0 0 0 2px var(--ink)">${dieHTML(5)}</span>`;
+      case "buy": return chip(false);
+      case "unmortgage": return chip(false);
+      case "mortgage": case "keep": return chip(true);
+      case "decline": case "pass": return DECK_PIC.A;   // the crier's bell calls the auction
+      case "bid": return note(100);
+      case "bail": return note(50);
+      case "debt": return note(5);
+      case "card": return DECK_PIC.B;
+      case "build": return HOUSE;
+      case "sell": return HOTEL;
+      case "end": {
+        const next = st.order.map(id => st.players[id]).filter(p => p && !p.out && p.id !== clientId);
+        const p = next.find(q => st.order.indexOf(q.id) > st.order.indexOf(clientId)) || next[0] || them;
+        return svg("0 0 24 24", figure(p.tk % 6));
+      }
+      case "trade": case "accept": case "refuse": return svg("0 0 38 38", figure(mine.tk % 6) + `<g transform="translate(14 14)">${figure(them.tk % 6)}</g>`);
+      case "bankrupt": return svg("0 0 56 60", `<path d="M4 59V22h40v37" fill="none" stroke="var(--ink)" stroke-width="3" stroke-dasharray="6 5"/>`);
+    }
+    return "";
+  }
+  function helpNow() {
+    if (!joined || gameState.status !== "playing") return null;
+    const n = MonopolyGuide.now(guideState(), id => escapeHTML(pname(id)));
+    if (!n) return null;
+    const about = x => (x.act && x.act.space !== undefined ? x.act.space : x.key === "buy" && gameState.buy ? gameState.buy.space : undefined);
+    const picture = x => { x.icon = helpIcon(x.key, about(x)); };
+    if (n.best) picture(n.best);
+    n.also.forEach(picture);
+    n.not.forEach(picture);
+    return n;
+  }
+  Guide.setup({
+    name: "Monopoly", goal: MonopolyGuide.goal, turns: MonopolyGuide.turns,
+    moves: MonopolyGuide.moves.map(m => Object.assign({ icon: helpIcon(m.key) }, m)),
+    now: helpNow, clock: secondsLeft,
+    // an offer or a mortgage that is waiting keeps the keyboard
+    closed: () => {
+      const box = document.querySelector("#offer-modal.open .mbox, #mort-modal.open .mbox");
+      const first = box && !box.contains(document.activeElement) && box.querySelector("button");
+      if (first) first.focus({ preventScroll: true });
+    }
+  });
+
   // Escape closes the windows you can close; an offer or a mortgage needs an answer
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
-    if (tradeDraft) closeTrade();
+    if (document.getElementById("deed-modal").classList.contains("open")) closeDeed();
+    else if (tradeDraft) closeTrade();
     else document.getElementById("result-modal").classList.remove("open");
   });
 
@@ -2736,6 +3149,7 @@
     const nameInput = document.getElementById("player-name-input");
     const codeInput = document.getElementById("room-code-input");
     if (nameInput) nameInput.value = "";
+    setHTML(document.getElementById("hero"), heroHTML());
     [nameInput, codeInput].forEach(inp => {
       if (inp) inp.addEventListener("keydown", (e) => {
         if (e.key === "Enter") { if (codeInput && codeInput.value.trim()) joinEnteredRoom(); else createRoom(); }

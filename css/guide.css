@@ -1,0 +1,73 @@
+/* ==========================================================================
+   GUIDE.CSS: the "Help" button and dialog of js/shared/guide.js. Load after box.css.
+   Colors and lettering come from the game's own variables: --card (or --paper), --ink, --ink-soft, --accent,
+   --on-accent, --base, --lettering.
+   ========================================================================== */
+.nav-help { justify-content: center; min-width: 44px; padding: 0 4px; border-radius: 6px; }
+.nav-help.nudge { color: var(--on-accent); background: var(--accent); }
+
+/* One more thing in the top bar: on phones the name gives way ("All games" goes to the same place).
+   The id in :has() is there to outweigh a page's own top bar rules. */
+@media (max-width: 420px) {
+  body:has(#guide-help):not(:has(.opening.active)) .nav-brand { display: none; }
+  body:has(#guide-help) .top-navbar { gap: 6px; padding-inline: 12px; }
+  body:has(#guide-help) .nav-controls { gap: 8px; }
+}
+@media (max-width: 359px) {
+  body:has(#guide-help):not(:has(.opening.active)) .top-navbar { gap: 4px; padding-inline: 8px; }
+  body:has(#guide-help):not(:has(.opening.active)) .nav-controls { gap: 5px; }
+  body:has(#guide-help) .nav-controls .nav-btn { font-size: .9375rem; }
+}
+
+body.guide-open { overflow: hidden; }
+.guide-overlay { z-index: 900; padding: 12px; }
+.guide-card.guide-card { display: flex; flex-direction: column; max-width: 520px; height: min(680px, calc(100vh - 32px)); height: min(680px, calc(100dvh - 32px)); max-height: none; padding: 0; overflow: hidden; }
+.guide-head { display: flex; flex: none; align-items: center; gap: 10px; min-height: 52px; padding: 4px 16px 2px; }
+.guide-head h2 { margin-right: auto; font-size: 1.5rem; line-height: 1.1; }
+.guide-head .btn-text { min-width: 44px; }
+@media (max-width: 359px) { .guide-head h2 { font-size: 1.25rem; } }   /* a long game name takes two lines, not three */
+.guide-tabs { display: flex; flex: none; gap: 2px; padding: 0 8px; border-bottom: 2px solid var(--ink); }
+.guide-tabs button { flex: 1 1 auto; min-width: 44px; min-height: 44px; padding: 4px 6px; border: 0; border-radius: 6px 6px 0 0; background: none; font-weight: 700; white-space: nowrap; }
+.guide-tabs button[aria-selected="true"] { color: var(--paper, var(--card)); background: var(--ink); }
+.guide-tabs button:focus-visible { outline-offset: -5px; }
+.guide-tabs button[aria-selected="true"]:focus-visible { outline-color: var(--accent); }
+.guide-news { flex: none; margin: 8px 16px 0; padding: 8px 10px; color: var(--on-accent); background: var(--accent); border: 2px solid var(--ink); border-radius: 6px; font-weight: 700; }
+.guide-news:empty { margin: 0; padding: 0; border: 0; }
+.guide-body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 12px 16px 20px; line-height: 1.35; overflow-wrap: break-word; }
+.guide-body:focus-visible { outline-offset: -4px; }
+.guide-body > p + p { margin-top: 10px; }
+.guide-body h3 { margin: 18px 0 6px; }
+.guide-body > h3:first-child { margin-top: 0; }
+.guide-say { font-weight: 700; }
+.guide-say + h3 { margin-top: 12px; }
+
+.guide-ico > svg, .guide-ico > img { display: block; width: 32px; height: 32px; }
+.guide-best { display: flex; gap: 10px; padding: 12px; color: var(--on-accent); background: var(--accent); border: 2px solid var(--ink); border-radius: 6px; }
+.guide-best .guide-ico { flex: none; }
+.guide-best > div { min-width: 0; }   /* a long name breaks and stays inside */
+.guide-best .guide-ico:empty { display: none; }
+.guide-best b { display: block; margin-bottom: 4px; font-size: 1.1875rem; line-height: 1.2; }
+.guide-how { margin-top: 6px; font-size: .9375rem; font-weight: 700; }
+
+.guide-list { list-style: none; }
+.guide-list li { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 0 10px; padding: 8px 0; border-top: 2px solid color-mix(in srgb, currentColor 18%, transparent); }
+.guide-list b { display: block; }
+.guide-list p { font-size: .9375rem; }
+.guide-cost { font-weight: 700; }
+.guide-not { color: var(--ink-soft); }
+.guide-turns { padding-left: 24px; }
+.guide-turns li { margin-bottom: 10px; }
+.guide-hold { margin-top: 14px; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.guide-secret { margin-top: 10px; font-weight: 700; }
+
+/* the page's own "How to play", filled with Guide.html */
+.how ol { padding-left: 22px; }
+.how p { margin-bottom: 8px; color: var(--soft); text-wrap: pretty; }
+
+@media (max-width: 359px) {
+  .guide-overlay { padding: 6px; }
+  .guide-card.guide-card { height: calc(100vh - 20px); height: calc(100dvh - 20px); }
+  .guide-head, .guide-body { padding-inline: 12px; }
+  .guide-tabs { padding-inline: 4px; }
+  .guide-tabs button { padding-inline: 2px; font-size: 1rem; }
+}

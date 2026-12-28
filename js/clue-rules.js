@@ -1,7 +1,7 @@
 /* Clue rules (3 to 6). No screens, network or clock. All luck comes from rnd().
    Cards: suspects s1..s6, weapons w1..w6, rooms r1..r9 (the page has the names).
-   r1 Observatory, r2 Music room, r3 Greenhouse, r4 Gallery, r5 Trophy room, r6 Wine cellar,
-   r7 Laundry, r8 Pantry, r9 Bathhouse.
+   r1 Study, r2 Hall, r3 Lounge, r4 Library, r5 Dining room, r6 Billiard room,
+   r7 Conservatory, r8 Ballroom, r9 Kitchen.
    opts.time: "normal" | "long" (double).
    G (plain JSON):
    step, phase: move | suggest | show | seen | decide | over    turn, starter: ids    long
@@ -19,34 +19,43 @@ const ClueRules = (() => {
   const MS = { move: 45000, suggest: 60000, show: 30000, seen: 20000, decide: 45000 };
 
   /* ---------- the house ---------- */
-  // rows: A..I = r1..r9, "." = corridor, "#" = nothing. doors: [room, corridor square in front of it].
+  // A mansion seen from above, 24 x 24. rows: A..I = r1..r9, "." = corridor, "#" = the staircase
+  // (closed; the envelope lies on it). doors: [room, corridor square in front of it].
   // starts: one square for each suspect, s1..s6. passages: between opposite corner rooms.
   const board = {
     rows: [
-      "AAAAA.BBBBB.CCCCC",
-      "AAAAA.BBBBB.CCCCC",
-      "AAAAA.BBBBB.CCCCC",
-      "AAAAA.......CCCCC",
-      "............CCCCC",
-      ".................",
-      "DDDD..EEEEE......",
-      "DDDD..EEEEE..FFFF",
-      "DDDD..EEEEE..FFFF",
-      "DDDD..EEEEE..FFFF",
-      "......EEEEE......",
-      ".................",
-      "GGGG........IIIII",
-      "GGGG.HHHHHH.IIIII",
-      "GGGG.HHHHHH.IIIII",
-      "GGGG.HHHHHH.IIIII",
-      "GGGG.HHHHHH.IIIII"
+      "AAAAAAA..BBBBBB..CCCCCCC",
+      "AAAAAAA..BBBBBB..CCCCCCC",
+      "AAAAAAA..BBBBBB..CCCCCCC",
+      "AAAAAAA..BBBBBB..CCCCCCC",
+      ".........BBBBBB..CCCCCCC",
+      ".........BBBBBB..CCCCCCC",
+      "DDDDDDD.................",
+      "DDDDDDD.................",
+      "DDDDDDD..#####..EEEEEEEE",
+      "DDDDDDD..#####..EEEEEEEE",
+      "DDDDDDD..#####..EEEEEEEE",
+      ".........#####..EEEEEEEE",
+      "FFFFFF...#####..EEEEEEEE",
+      "FFFFFF...#####..EEEEEEEE",
+      "FFFFFF...#####..EEEEEEEE",
+      "FFFFFF..................",
+      "FFFFFF..................",
+      "........HHHHHHHH..IIIIII",
+      "........HHHHHHHH..IIIIII",
+      "GGGGGG..HHHHHHHH..IIIIII",
+      "GGGGGG..HHHHHHHH..IIIIII",
+      "GGGGGG..HHHHHHHH..IIIIII",
+      "GGGGGG..HHHHHHHH..IIIIII",
+      "GGGGGG..HHHHHHHH..IIIIII"
     ],
     doors: [
-      ["r1", [4, 4]], ["r2", [7, 3]], ["r2", [11, 2]], ["r3", [12, 5]], ["r3", [11, 3]],
-      ["r4", [4, 6]], ["r4", [4, 9]], ["r5", [5, 6]], ["r5", [6, 11]], ["r5", [11, 10]],
-      ["r6", [12, 7]], ["r7", [4, 12]], ["r8", [10, 12]], ["r8", [5, 12]], ["r9", [12, 11]]
+      ["r1", [5, 4]], ["r2", [8, 4]], ["r2", [13, 6]], ["r2", [15, 2]], ["r3", [18, 6]],
+      ["r4", [7, 7]], ["r4", [5, 11]], ["r5", [17, 7]], ["r5", [17, 15]], ["r6", [6, 13]],
+      ["r6", [3, 17]], ["r7", [5, 18]], ["r8", [10, 16]], ["r8", [14, 16]], ["r8", [7, 18]],
+      ["r8", [16, 19]], ["r9", [17, 18]]
     ],
-    starts: [[5, 0], [16, 6], [16, 10], [11, 16], [0, 10], [0, 5]],
+    starts: [[7, 0], [23, 6], [23, 16], [7, 23], [0, 11], [0, 4]],
     passages: { r1: "r9", r9: "r1", r3: "r7", r7: "r3" }
   };
   const W = board.rows[0].length, H = board.rows.length;

@@ -34,6 +34,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..800&family=Cinzel:wght@700&display=swap">
 <link rel="stylesheet" href="css/box.css">
 <link rel="stylesheet" href="css/room.css">
+<link rel="stylesheet" href="css/guide.css">
 
 <!-- Shared Modular Libraries -->
 <script src="js/shared/ui.js"></script>
@@ -41,6 +42,8 @@
 <script src="js/shared/network.js"></script>
 <script src="js/coup-rules.js"></script>
 <script src="js/shared/room.js"></script>
+<script src="js/shared/guide.js"></script>
+<script src="js/coup-guide.js"></script>
 <style>
   /* Coup: a palace wall of portraits. A secret character hangs with its face to the wall, so you see the back of the
      picture. A lost one is turned around for everybody. The wall is the one bold place; the rest is quiet silver. */
@@ -440,15 +443,7 @@
   <div id="lobby-actions"></div>
   <details class="how">
     <summary>How to play</summary>
-    <ul>
-      <li>You get two secret characters and 2 coins. Lose both characters and you’re out. The last one in wins.</li>
-      <li>There are three of each character, 15 cards in all. Lost characters stay face up, so you can count.</li>
-      <li>On your turn, do one thing: take coins, or make somebody lose a character.</li>
-      <li>The strong moves belong to a character. You may claim any of them, even one you don’t have.</li>
-      <li>Anyone may challenge a claim. If you lied, you lose a character. If you told the truth, they lose one, and you swap the one you showed for a new one.</li>
-      <li>Some moves can be blocked by claiming the right character. That claim can be challenged too.</li>
-      <li>A Coup costs 7 coins and always works. With 10 coins or more you must do one.</li>
-    </ul>
+    <div id="c-how"></div>
     <button type="button" class="btn-text" data-k="table-lobby" onclick="tapTable()">Who does what</button>
   </details>
   <button type="button" class="btn-text leave" onclick="leaveRoom()">Leave room</button>
@@ -686,7 +681,7 @@
     let more = "";
     if (!mine) {
       const planned = V.me && V.me.block;
-      more = planned ? `<p>If it stands, you block as the ${NAME[planned]}.</p>` : "";
+      more = planned ? "<p>If it stands, you block it.</p>" : "";   // no character: a neighbor may be reading
       more += `<p>${n === 1 ? `Waiting for ${nm(V.wait.who[0])}${isAway(V.wait.who[0]) ? ", who is away" : ""}.` : `Waiting for ${n} more.`}</p>`;
     }
     const top = `<div class="claim ${face ? "" : "plain"}">${face ? pic(face, "paint") : ""}<div><p>${claimText(V)}</p>${more}</div></div>`;
@@ -987,11 +982,44 @@
   byId("gallery").innerHTML = gallery();
   byId("table-body").innerHTML = guide();
 
+  /* ---------- Help (js/shared/guide.js): the advice is in js/coup-guide.js, the pictures are ours.
+     The keys of the advice never depend on my characters, so neither does any picture ---------- */
+  const line = d => `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+  function helpIcon(key) {
+    const coin = { income: "+1", aid: "+2", coup: "−7" }[key];
+    if (coin) return `<span class="coin">${coin}</span>`;
+    const claimed = { tax: "duke", kill: "assassin", steal: "captain", swap: "ambassador" }[key];
+    if (claimed) return sym(claimed);
+    if (key.startsWith("block-")) return sym(key.slice(6));
+    if (NAME[key]) return pic(key, "paint");
+    if (key === "allow") return line("M2 9l4 4 8-10");
+    if (key === "challenge") return line("M5 5a3 3 0 1 1 4.500 2.600C8.500 8.200 8 9 8 10.500M8 14v0");
+    if (key === "block") return line("M8 1.500 14 4v4c0 3.500-2.500 5.500-6 6.500C4.500 13.500 2 11.500 2 8V4z");
+    return pic("", "back");   // what my characters decide: the back of a picture
+  }
+  function helpNow() {
+    if (!V || V.over || gameState.status !== "play") return null;
+    if (gameState.paused) return { say: "Paused until they are back.", mine: false, best: null, also: [], not: [] };
+    const n = CoupGuide.now(V, id => escapeHTML(pname(id)));
+    if (!n) return null;
+    const picture = x => { x.icon = helpIcon(x.key); };
+    if (n.best) picture(n.best);
+    n.also.forEach(picture);
+    n.not.forEach(picture);
+    return n;
+  }
+  Guide.setup({
+    name: "Coup", goal: CoupGuide.goal, turns: CoupGuide.turns,
+    moves: CoupGuide.moves.map(m => Object.assign({ icon: helpIcon(m.key) }, m)),
+    now: helpNow
+  });
+  byId("c-how").innerHTML = Guide.html("goal") + Guide.html("turns") + "<p>Every move and character is explained under Help, at the top.</p>";
+
   startRoom({
     key: "coup", title: "Coup", prefix: "COU-", min: 2, max: 6,
     rules: CoupRules,
     opts: [{ name: "slow", label: "More time to react", note: "25 seconds to challenge or block, instead of 12.", value: false, toggle: true }],
-    draw, changed
+    draw: () => { draw(); Guide.refresh(); }, changed
   });
 </script>
 </body>

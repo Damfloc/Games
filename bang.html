@@ -33,6 +33,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..800&family=Rye&display=swap">
 <link rel="stylesheet" href="css/box.css">
+<link rel="stylesheet" href="css/guide.css">
 
 <!-- Shared Modular Libraries & Bang Subsystems -->
 <script src="js/shared/ui.js"></script>
@@ -40,6 +41,8 @@
 <script src="js/shared/network.js"></script>
 <script src="js/bang-data.js"></script>
 <script src="js/bang-ai.js"></script>
+<script src="js/shared/guide.js"></script>
+<script src="js/bang-guide.js"></script>
 
 <style>
   /* Bang: the kraft box from the home page, opened. Everyone is a wanted poster nailed to the wall: cartridges are
@@ -67,6 +70,7 @@
   .wordmark, .room-code-val { font-family: Rye, Georgia, serif; }
   body:has(#gameplay-screen.active) .top-navbar, #gameplay-screen { max-width: 1100px; }
   .top-navbar { box-shadow: 0 0 0 100vmax var(--lid); clip-path: inset(0 -100vmax); }
+  .box-help { display: block; clear: both; min-height: 44px; margin: 8px auto 0; padding: 0 16px; }
   .solo .sound-btn, .solo .room-code-display { display: none; }
   body:not(.solo) .solo-only { display: none; }
   #toast { color: #fff0d0; background: var(--ink); }
@@ -276,7 +280,7 @@
   .modal-actions.sticky { position: sticky; bottom: -20px; margin: 0 -20px -20px; padding: 12px 20px 20px; background: var(--page); }
   .modal-card .cards-horizontal-scroll { flex-wrap: wrap; margin: 0 0 14px; padding: 4px 0; overflow: visible; }
   .modal-card .cards-horizontal-scroll .bang-card { flex: 1 1 128px; max-width: 142px; }
-  .modal-card h3 { margin: 4px 0 2px; }
+  .modal-card:not(.guide-card) h3 { margin: 4px 0 2px; }
   .verdict { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 16px; padding: 11px 14px; border: 3px solid var(--green); border-radius: 6px; }
   .verdict > svg { flex: none; width: 26px; height: 26px; }
   .verdict strong { display: block; font-size: 1.1875rem; line-height: 1.2; }
@@ -6543,6 +6547,7 @@
             // Gary Looter (WWS): draws all excess cards discarded by other players
             const gary = Object.values(roomPlayers).find(p => p.isAlive && playerHasAbility(p, "GARY_LOOTER") && p.id !== me.id);
             if (gary && discardedList.length > 0) {
+              gameState.discardPile.splice(-discardedList.length);   // he takes them from the pile, or they would exist twice
               gary.hand.push(...discardedList);
               addActivityLog(`Gary Looter drew ${discardedList.length} discarded card(s).`);
             }
@@ -6913,7 +6918,7 @@
   // Dialogs take the focus when they open and give it back when they close. Escape closes the ones you may leave
   function watchDialogs() {
     if (typeof MutationObserver === "undefined") return;
-    const overlays = [...document.querySelectorAll(".modal-overlay")], main = document.getElementById("main");
+    const overlays = [...document.querySelectorAll(".modal-overlay:not(.guide-overlay)")], main = document.getElementById("main");
     const open = new Set();
     let before = null, place = -1;
     const hand = document.getElementById("my-hand-cards");
@@ -6928,7 +6933,7 @@
         target.querySelector("[role=dialog]").focus({ preventScroll: true });
       } else {
         open.delete(target);
-        if (open.size) return;
+        if (open.size || document.body.classList.contains("guide-open")) return;   // Help tidies up when it closes
         main.inert = false;
         // The hand is drawn anew each time: go back to the card in the same place
         if (before && !before.isConnected && place >= 0) before = hand.children[Math.min(place, hand.children.length - 1)];
@@ -6945,6 +6950,125 @@
       else if (top === "discard-select-modal" && activeDiscardPrompt && activeDiscardPrompt.allowCancel) cancelDiscardSelection();
     });
   }
+
+  /* ---------- Help (js/shared/guide.js): the texts and the advice are in js/bang-guide.js, the pictures are ours.
+     My role only shapes what "Hold to look" shows ---------- */
+  function guideState() {
+    const g = gameState, me = roomPlayers[clientId];
+    if (!me) return null;
+    const has = k => playerHasAbility(me, k), event = g.activeHighNoonCard && g.activeHighNoonCard.effect;
+    const three = Object.keys(roomPlayers).length === 3, living = g.status === "playing" ? getLivingPlayersCircle() : [];
+    const card = (c, i) => ({ i, name: c.name, type: c.type, sub: c.sub || "", range: c.range || 0, ready: !!c.isReady });
+    const others = (g.seatingOrder || []).filter(id => id !== clientId).map(id => roomPlayers[id]).filter(Boolean);
+    const S = { me: clientId, status: g.status, phase: g.turnPhase, turn: g.activePlayerId, three, busy: false,
+      self: { role: me.role, lp: me.currentLp, maxLp: me.maxLp, alive: !!me.isAlive, gold: me.gold || 0 },
+      players: others.map(p => ({ id: p.id, lp: p.currentLp, maxLp: p.maxLp, cards: p.hand.length, alive: !!p.isAlive, sheriff: p.role === "sheriff",
+        role: p.role === "sheriff" || !p.isAlive || three ? p.role : "", inPlay: p.inPlay.map(c => c.name),
+        dist: g.status === "playing" && p.isAlive ? calculateEffectiveDistance(clientId, p.id) : 0, sus: (g.publicSuspicion || {})[p.id] || 0 })),
+      hand: (me.hand || []).map(card), inPlay: (me.inPlay || []).map(card), limit: 99, plays: [], green: [], shop: [], skills: [], ask: null };
+    if (g.status === "char_select") {
+      if (!me.charKey) S.ask = { kind: "char", options: (me.characterChoices || []).map(k => ({ key: k, name: CHARACTERS[k].name, lp: CHARACTERS[k].lp })) };
+      return S;
+    }
+    if (g.status !== "playing") return S;
+    if (!has("SEAN_MALLORY")) S.limit = me.currentLp + (me.inPlay.some(c => c.name === "Belt") ? 2 : 0) + (me.extraHandLimit || 0);
+    const pi = g.pendingInterrupt, duel = g.activeDuel, draw = g.pendingDrawChoice, check = currentCheckModalData;
+    if (check && check.requiresChoice && !check.hasChosen) S.ask = { kind: "check", options: check.cards.map(c => ({ name: c.name, safe: evaluateCheckCard(check.actionType, c).isSafe })) };
+    else if (activeDiscardPrompt) S.ask = { kind: "discard", count: activeDiscardPrompt.count };
+    else if (activeTheftState) { const t = roomPlayers[activeTheftState.targetId];
+      S.ask = { kind: "theft", target: t.id, take: activeTheftState.actionType === "steal", cards: t.hand.length, inPlay: t.inPlay.map(card) }; }
+    else if (pi && pi.type !== "duel" && pi.defenderId === clientId) S.ask = { kind: "attack", from: pi.attackerId, type: pi.attackType, need: pi.missesRequired,
+      flip: (has("JOURDONNAIS") && !pi.jourdonnaisTested) || (me.inPlay.some(c => c.sub === "barrel") && !pi.barrelTested),
+      green: me.inPlay.filter(c => c.type === "green" && c.isReady && (pi.attackType === "Indians!" ? ["Pepperbox", "Buffalo Rifle", "Knife", "Derringer"] : ["Iron Plate", "Sombrero", "Ten Gallon Hat", "Dodge", "Bible"]).includes(c.name)).map(c => c.name),
+      bangs: me.hand.filter(c => c.name === "BANG!" || (has("CALAMITY_JANET") && c.name === "Missed!")).length,
+      misses: has("BIG_SPENCER") ? 0 : me.hand.filter(c => c.name === "Missed!" || (has("CALAMITY_JANET") && c.name === "BANG!") || has("ELENA_FUENTE")).length };
+    else if (duel && duel.currentTurn === clientId) S.ask = { kind: "duel", from: duel.challengerId === clientId ? duel.targetId : duel.challengerId,
+      bangs: me.hand.filter(c => c.name === "BANG!" || (me.charKey === "CALAMITY_JANET" && c.name === "Missed!")).length };
+    else if (g.generalStoreCards && g.generalStoreCards.length && g.generalStoreQueue[0] === clientId) S.ask = { kind: "store", options: g.generalStoreCards.map(card) };
+    else if (draw && draw.playerId === clientId) S.ask = { kind: "draw", type: draw.type, options: (draw.cards || []).map(card), top: draw.topDiscard ? card(draw.topDiscard, 0) : null };
+    S.busy = !!(pi || duel || draw || g.attackChain || g.pendingCheckChoice || (g.generalStoreCards && g.generalStoreCards.length));
+    if (S.ask || S.busy || g.activePlayerId !== clientId || g.turnPhase !== "play" || !(me.isAlive || me.isShadow)) return S;
+    const alive = living.filter(p => p.id !== clientId), full = p => p.hand.length + p.inPlay.length > 0;
+    const near = p => calculateEffectiveDistance(clientId, p.id) <= 1, gun = p => canPlayerShootTarget(clientId, p.id);
+    const aim = (c, test) => alive.filter(p => test(p) && !(c.suit === "D" && (playerHasAbility(p, "APACHE_KID") || p.immuneToDiamonds))).map(p => p.id);
+    const oneBang = !me.inPlay.some(c => c.unlimitedBang) && !has("WILLY_THE_KID") && !(event === "extra_bang" && g.turnBangCount < 2) && g.turnBangCount >= 1;
+    const hurt = me.currentLp < me.maxLp;
+    me.hand.forEach((c, i) => {
+      const add = (targets = null) => { if (!targets || targets.length) S.plays.push({ i, name: c.name, targets }); };
+      const two = me.hand.length >= 2;
+      if (c.type === "blue" || c.type === "green") {
+        if (c.sub === "jail") add(aim(c, p => p.role !== "sheriff" && !p.inPlay.some(x => x.sub === "jail")));
+        else if (c.sub === "weapon" || !me.inPlay.some(x => x.name === c.name)) add();
+      } else if (c.name === "BANG!" || (c.name === "Missed!" && has("CALAMITY_JANET"))) { if (!oneBang && event !== "no_bangs") add(aim(c, gun)); }
+      else if (c.name === "Beer") { if (event !== "no_beer" && living.length > 2 && (hurt || me.isShadow)) add(); }
+      else if (c.name === "Panic!") add(aim(c, p => near(p) && full(p)));
+      else if (c.name === "Cat Balou") add(aim(c, full));
+      else if (c.name === "Duel") add(aim(c, () => true));
+      else if (c.name === "Punch") add(aim(c, near));
+      else if (c.name === "Springfield") { if (two) add(aim(c, () => true)); }
+      else if (c.name === "Rag Time") { if (two) add(aim(c, full)); }
+      else if (c.name === "Tequila" || c.name === "Whiskey" || c.name === "Brawl") { if (two) add(); }
+      else if (["Stagecoach", "Wells Fargo", "Gatling", "Indians!", "Saloon", "General Store"].includes(c.name)) add();
+    });
+    me.inPlay.forEach((c, i) => {
+      if (c.type !== "green" || !c.isReady) return;
+      const test = c.name === "Pepperbox" ? gun : c.name === "Knife" || c.name === "Derringer" ? near : c.name === "Buffalo Rifle" ? () => true : c.name === "Conestoga" ? full : null;
+      if (test) { const t = aim(c, test); if (t.length) S.green.push({ i, name: c.name, targets: t }); }
+      else if (["Canteen", "Pony Express", "Howitzer"].includes(c.name)) S.green.push({ i, name: c.name, targets: null });
+    });
+    (g.shopCards || []).forEach((c, i) => {
+      const cost = c && (me.charKey === "PRETTY_LUZENA" && !me.usedShopDiscountThisTurn ? Math.max(0, c.cost - 1) : c.cost);
+      if (c && (me.gold || 0) >= cost && !(c.type === "gold_black" && me.inPlay.some(x => x.name === c.name))) S.shop.push({ i, name: c.name, cost });
+    });
+    const skill = (k, on) => { if (has(k) && on) S.skills.push(k); };
+    skill("SID_KETCHUM", me.hand.length >= 2 && hurt);
+    skill("CHUCK_WENGAM", me.currentLp > 1);
+    skill("JOSE_DELGADO", me.hand.some(c => c.type === "blue") && (me.usedJoseCount || 0) < 2);
+    return S;
+  }
+  function helpIcon(key, act, name) {
+    const me = roomPlayers[clientId];
+    // the card the advice is about, when it is one of mine
+    const mine = act && me && (act.kind === "PLAY" ? me.hand[act.i] : act.kind === "GREEN" ? me.inPlay[act.i] : act.kind === "SHOP" ? (gameState.shopCards || [])[act.i] : null);
+    if (mine) return cardArt(mine);
+    // "Put down Barrel", "Play Beer", "Buy Boots": the card in the name has a picture of its own
+    const named = String(name || "").replace(/^(?:Put down|Put back|Play|Use your|Use|Buy|Take the|Take|Keep the|Discard your|Discard) /, "");
+    if (PICTURE[named]) return cardArt({ name: named });
+    const who = Object.keys(CHARACTERS).find(k => CHARACTERS[k].name === named);
+    if (who) return drawFace("", who);
+    if (key === "end") return ico("yes", "");
+    if (key === "pick") return artSVG("hand");
+    if (key === "skill") return `<svg viewBox="32 0 68 81" fill="#a86f16" aria-hidden="true"><use href="#i-star" x="32" width="68" height="81"/></svg>`;
+    if (key === "hit") return `<svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-hole"/></svg>`;
+    return cardArt({ name: { bang: "BANG!", attack: "Gatling", equip: "Mustang", draw: "Stagecoach", heal: "Beer", green: "Canteen", shop: "General Store", missed: "Missed!", duel: "Duel" }[key] || "", type: "brown" });
+  }
+  function helpNow() {
+    if (gameState.status !== "playing" && gameState.status !== "char_select") return null;
+    const n = BangGuide.now(guideState(), id => escapeHTML((roomPlayers[id] || {}).name || "Somebody"));
+    if (!n) return null;
+    const picture = x => { x.icon = helpIcon(x.key, x.act, x.name); };
+    if (n.best) picture(n.best);
+    n.also.forEach(picture);
+    n.not.forEach(picture);
+    return n;
+  }
+  const openBoxes = () => [...document.querySelectorAll(".modal-overlay.active:not(.guide-overlay)")];
+  // the boxes cover the top bar, so each has its own Help
+  document.querySelectorAll(".modal-overlay [role=dialog]").forEach(box =>
+    box.insertAdjacentHTML("beforeend", '<button type="button" class="btn-text box-help" onclick="Guide.open()">Help</button>'));
+  Guide.setup({
+    name: "Bang", goal: BangGuide.goal, turns: BangGuide.turns,
+    moves: BangGuide.moves.map(m => Object.assign({ icon: helpIcon(m.key) }, m)),
+    now: helpNow,
+    // boxes may have opened or closed behind Help
+    closed: () => {
+      const boxes = openBoxes(), top = boxes.sort((a, b) => (+b.style.zIndex || 0) - (+a.style.zIndex || 0))[0];
+      document.getElementById("main").inert = boxes.length > 0;
+      const at = document.activeElement;
+      if (top) { if (!top.contains(at)) top.querySelector("[role=dialog]").focus({ preventScroll: true }); }
+      else if (!at || at === document.body) document.getElementById("guide-help").focus({ preventScroll: true });
+    }
+  });
 
   window.addEventListener("DOMContentLoaded", () => {
     const params = new URLSearchParams(window.location.search);

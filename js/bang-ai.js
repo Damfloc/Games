@@ -300,6 +300,7 @@
       }
       const gary = Object.values(roomPlayers).find(p => p.isAlive && playerHasAbility(p, "GARY_LOOTER") && p.id !== bot.id);
       if (gary && discardedList.length > 0) {
+        gameState.discardPile.splice(-discardedList.length);   // he takes them from the pile, or they would exist twice
         gary.hand.push(...discardedList);
         addActivityLog(`🧤 Gary Looter drew ${discardedList.length} card(s) discarded by ${bot.name}!`);
       }

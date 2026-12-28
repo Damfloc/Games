@@ -22,6 +22,7 @@
 <link rel="stylesheet" href="css/box.css">
 <link rel="stylesheet" href="css/room.css">
 <link rel="stylesheet" href="css/board.css">
+<link rel="stylesheet" href="css/guide.css">
 <script src="js/shared/ui.js"></script>
 <script src="js/shared/audio.js"></script>
 <script src="js/shared/network.js"></script>
@@ -29,6 +30,8 @@
 <script src="js/ticket-map.js"></script>
 <script src="js/ticket-rules.js"></script>
 <script src="js/shared/room.js"></script>
+<script src="js/shared/guide.js"></script>
+<script src="js/ticket-guide.js"></script>
 <style>
   /* Ticket to Ride: a railway poster of a country, printed in flat inks. The map is the one bold place; the trains of
      the players fill it during the game. Everything else is the box: rust lid, cream tray with my cards. */
@@ -451,18 +454,7 @@
   <div id="lobby-actions"></div>
   <details class="how">
     <summary>How to play</summary>
-    <ul>
-      <li>Your tickets are secret. Each one names two cities: join them with your own trains.</li>
-      <li>On your turn you do one thing: take two cards, claim one route, or draw new tickets.</li>
-      <li>Cards: take two, from the five open ones or unseen from the pile. A locomotive stands for any color. An open locomotive counts as both cards, and you can’t take one as your second.</li>
-      <li>Claiming a route: pay one card for each space, all in the route’s color. A grey route takes any one color. Locomotives fill any gap. No need to join your other routes.</li>
-      <li>A route of 1 to 6 spaces gives 1, 2, 4, 7, 10 or 15 points.</li>
-      <li>Some cities are joined twice. Nobody can have both, and with 2 or 3 players only one of the two can be used.</li>
-      <li>At the start you keep at least two of three tickets. Later you draw three and keep at least one.</li>
-      <li>At the end a ticket you have joined adds its points. One you have not takes them away.</li>
-      <li>When somebody has 2 trains or fewer, everyone has one last turn, that player too.</li>
-      <li>The longest unbroken line of trains gets 10 points more.</li>
-    </ul>
+    <div id="c-how"></div>
   </details>
   <button type="button" class="btn-text leave" onclick="leaveRoom()">Leave room</button>
 </div>
@@ -1341,11 +1333,41 @@
   document.body.insertAdjacentHTML("afterbegin", sprites());
   $("e-train").innerHTML = ["loco", "red", "orange", "yellow", "green", "blue"].map(c => pic("w-" + c)).join("");
   window.CONFETTI_COLORS = ["#9c3516", "#fff4dc", "#ffd23f", "#1c5566"];
+  /* ---------- Help (js/shared/guide.js): the advice is in js/ticket-guide.js, the pictures are ours.
+     My tickets are closed on this page, so the advice names them only while "Hold to look" is held ---------- */
+  function helpIcon(key, seat, act) {
+    if (key === "open") return pic("w-" + ((act && act.card) || "red"));
+    if (key === "loco") return pic("w-loco");
+    if (key === "blind") return pic("cards");
+    if (key === "claim") return pic("p-" + seat);
+    if (key === "double") return pic("p-1");
+    if (key === "longest") return pic("p-2");
+    return pic(key === "keep" ? "punched" : "ticket");
+  }
+  function helpNow() {
+    if (!V || V.over || gameState.status !== "play") return null;
+    if (gameState.paused) return { say: "Paused until they are back.", mine: false, best: null, also: [], not: [] };
+    const n = TicketGuide.now(V, id => escapeHTML(pname(id)));
+    if (!n) return null;
+    const seat = V.me ? V.players.find(p => p.id === V.me.id).seat : 0, act = n.best && n.best.act;
+    const picture = x => { x.icon = helpIcon(x.key, seat, act); };
+    if (n.best) picture(n.best);
+    n.also.forEach(picture);
+    n.not.forEach(picture);
+    return n;
+  }
+  Guide.setup({
+    name: "Ticket to Ride", goal: TicketGuide.goal, turns: TicketGuide.turns,
+    moves: TicketGuide.moves.map(m => Object.assign({ icon: helpIcon(m.key, 0) }, m)),
+    now: helpNow
+  });
+  $("c-how").innerHTML = Guide.html("goal") + Guide.html("turns") + "<p>Every move is explained under Help, at the top.</p>";
+
   startRoom({
     key: "ticket", title: "Ticket to Ride", prefix: "TTR-", min: 2, max: 5,
     rules: TicketRules,
     opts: [{ name: "turn", label: "Time for a turn", note: "Normal: 75 seconds a turn.", value: "normal", choices: [["normal", "Normal"], ["none", "No limit"]] }],
-    draw, changed, icon: (id, i) => pic("p-" + i)
+    draw: () => { draw(); Guide.refresh(); }, changed, icon: (id, i) => pic("p-" + i)
   });
 </script>
 </body>

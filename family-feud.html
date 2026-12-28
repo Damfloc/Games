@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Family Feud - Online Game for 1-16 Players</title>
+<meta name="description" content="Two families guess what a hundred people would say. A free party game for 2 to 16 players on their own phones, or a quick round alone.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="manifest" href="site.webmanifest">
+<meta name="theme-color" content="#35c2c0">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Family Feud - Join Room">
+<meta property="og:description" content="You’re invited to Family Feud. Guess what a hundred people would say, family against family.">
+<meta property="og:image" content="favicon.svg">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Family Feud - Join Room">
+<meta name="twitter:description" content="Play Family Feud with up to 16 friends on any phone or desktop.">
+<meta name="twitter:image" content="favicon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Family Feud">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Gabarito:wght@400..800&display=swap">
+<link rel="stylesheet" href="css/box.css">
+<link rel="stylesheet" href="css/room.css">
+<link rel="stylesheet" href="css/guide.css">
+<script src="js/shared/ui.js"></script>
+<script src="js/shared/audio.js"></script>
+<script src="js/shared/network.js"></script>
+<script src="js/feud-data.js"></script>
+<script src="js/feud-rules.js"></script>
+<script src="js/shared/room.js"></script>
+<script src="js/shared/guide.js"></script>
+<style>
+  /* Family Feud: you are standing in a small TV studio built from painted plywood. One board of numbered shutters
+     that swing over, two podiums (stripes, dots), and red planks nailed across the board for strikes. */
+  :root {
+    --lid: #35c2c0;
+    --print: #2c1233;
+    --print-soft: #43264b;
+    --card: #ffffff;
+    --ink: #2c1233;
+    --ink-soft: #62466a;
+    --base: #2c1233;
+    --accent: #ffc136;
+    --on-accent: #2c1233;
+    --lettering: "Bagel Fat One";
+    --floor: #22a5a4;
+    --slat: #6a3672;            /* a shut shutter */
+    --slat-dark: #532659;
+    --plank: #d8291f;
+    --fam-a: #ff9148;           /* stripes */
+    --fam-b: #d3b3f5;           /* dots */
+    --stripes: repeating-linear-gradient(135deg, var(--ink) 0 4px, transparent 4px 10px);
+    --dots: radial-gradient(circle, var(--ink) 0 2.300px, transparent 2.800px) 0 0 / 9px 9px;
+  }
+  .lettering { font-family: var(--lettering), Gabarito, sans-serif; font-weight: 400; }
+  .nav-brand { padding-block: 14px; }
+
+  /* ---------- Shutters: the one moving part. li.flap > .leaf > .shut + .open; class "up" turns it over ---------- */
+  .flap { position: relative; min-width: 0; min-height: 0; perspective: 700px; list-style: none; container-type: size; }
+  .leaf { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .5s cubic-bezier(.35, 0, .3, 1.250); }
+  .flap.up .leaf { transform: rotateX(180deg); }
+  .shut, .open { position: absolute; inset: 0; display: flex; align-items: center; border-radius: 5px; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .shut { color: var(--card); background: repeating-linear-gradient(var(--slat) 0 9px, var(--slat-dark) 9px 11px); }
+  .shut .n { display: grid; place-items: center; align-self: stretch; width: 1.900em; padding-right: .15em; font: 400 1.75rem/1 var(--lettering), Gabarito, sans-serif; background: var(--ink); border-radius: 0 60% 60% 0 / 0 50% 50% 0; margin-block: 4px; }
+  .flap.bare .shut { background: repeating-linear-gradient(var(--slat-dark) 0 9px, var(--ink) 9px 11px); }
+  .open { color: var(--ink); background: var(--card); transform: rotateX(180deg); }
+  .open .t { flex: 1; min-width: 0; padding: 2px 5px 2px 9px; font-size: clamp(.8125rem, min(29cqh, 11.500cqw), 2rem); font-weight: 700; line-height: 1.06; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  .open .t.w { font-size: clamp(.75rem, min(29cqh, 9.400cqw), 1.750rem); }   /* a word of 11 letters or more */
+  .open .p { display: grid; place-items: center; align-self: stretch; flex: none; width: 2.300em; font: 400 1.375rem/1 var(--lettering), Gabarito, sans-serif; background: var(--accent); }
+  /* turned over at the end, nobody had said it: hatched, and slightly quieter letters */
+  .flap.late .open { background: #efe6f1; }
+  .flap.late .p { background: repeating-linear-gradient(135deg, #cbb7d0 0 3px, #efe6f1 3px 8px); }
+  .flap.late .p b { font-weight: 400; background: #efe6f1; padding: 1px 3px; border-radius: 3px; }
+
+  /* ---------- The board ---------- */
+  .board { position: relative; display: flex; flex-direction: column; min-height: 0; padding: 7px 7px 0; background: var(--ink); border-radius: 9px; }
+  .flaps { flex: 1; display: grid; grid-template-rows: repeat(var(--rows, 4), minmax(0, 1fr)); grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: column; gap: 5px; min-height: 0; }
+  .rim { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: none; min-height: 40px; padding: 0 5px; color: var(--card); line-height: 1.1; }
+  .rim .pot { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  .rim .pot b { font: 400 1.625rem/1 var(--lettering), Gabarito, sans-serif; color: var(--accent); }
+  .tally { display: flex; gap: 5px; }
+  .tally i { position: relative; width: 25px; height: 25px; border: 2px dashed #a98bb0; border-radius: 4px; }
+  .tally i.hit { border: 0; }
+  .cross { display: block; width: 100%; height: 100%; overflow: visible; }
+
+  /* Strikes over the whole board: #f-crosses gets n crosses and class "on" for a moment (strikeShow) */
+  #f-crosses { position: absolute; inset: 0; z-index: 5; display: none; align-items: center; justify-content: center; gap: 2%; pointer-events: none; }
+  #f-crosses.on { display: flex; }
+  #f-crosses .cross { width: auto; height: min(74%, 230px); aspect-ratio: 1; min-width: 0; flex: 0 1 auto; max-width: 34%; animation: nail .26s ease-in both; }
+  #f-crosses .cross:nth-child(2) { animation-delay: .09s; }
+  #f-crosses .cross:nth-child(3) { animation-delay: .18s; }
+  #f-crosses .cross:only-child { max-width: 60%; }
+  @keyframes nail { from { transform: scale(2.200) rotate(-14deg); opacity: 0; } 60% { opacity: 1; } to { transform: none; } }
+
+  /* ---------- Podiums ---------- */
+  .podium { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 6px; min-width: 0; padding: 5px 9px 5px 19px; color: var(--ink); background: var(--fam); border: 2.500px solid var(--ink); border-radius: 5px; overflow: hidden; }
+  .podium.a { --fam: var(--fam-a); --band: var(--stripes); }
+  .podium.b { --fam: var(--fam-b); --band: var(--dots); }
+  .podium::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 12px; background: var(--band); border-right: 2.500px solid var(--ink); }
+  .podium .fam { min-width: 0; min-height: 2.160em; align-content: center; font-size: .875rem; line-height: 1.08; letter-spacing: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .podium .state { grid-column: 1 / 3; min-height: 1.150em; font-size: .875rem; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .podium .score { grid-column: 2; grid-row: 1; font: 400 1.625rem/1 var(--lettering), Gabarito, sans-serif; font-variant-numeric: tabular-nums; }
+  .podium.on { box-shadow: inset 0 -6px 0 var(--ink); }   /* has the board now; the word says it too */
+  .podium .members { display: none; }
+
+  /* ---------- The studio (game screen). Phone: podiums, question, board, floor. ---------- */
+  body:has(#game-screen.active) { --width: 1240px; }
+  #game-screen { padding-top: 0; }
+  main { overflow-x: clip; }   /* a plank flies in from larger than the screen: the page must not grow with it */
+  #f-play { --nav: 56px; display: flex; flex-direction: column; min-height: calc(100vh - var(--nav)); min-height: calc(100svh - var(--nav)); }
+  .studio { flex: 1; display: grid; grid-template: "a b" auto "mid mid" minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); gap: 7px 8px; min-height: 0; }
+  .studio .podium.a { grid-area: a; }
+  .studio .podium.b { grid-area: b; }
+  .mid { grid-area: mid; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  .where { font-size: 1rem; line-height: 1.25; color: var(--soft); text-align: center; }
+  .ask { margin: 1px 0 8px; font-size: 1.4375rem; font-weight: 800; line-height: 1.1; text-align: center; }
+  .ask.long { font-size: 1.25rem; }
+  .mid .board { flex: 1; min-height: 190px; }
+
+  /* ---------- The floor: who is on, what was said, the field, the buttons. Always in sight ---------- */
+  .floor { --page: var(--floor); position: sticky; bottom: 0; z-index: 20; margin: 0 calc(50% - 50vw); padding: 0 calc(50vw - 50%) max(9px, env(safe-area-inset-bottom)); background: var(--floor); border-top: 3px solid var(--ink); }
+  .floor .bar { height: 5px; margin-inline: calc(50% - 50vw); }
+  .floor .bar [data-clock-bar] { height: 5px; border-radius: 0; color: var(--ink); }
+  .line { display: flex; align-items: center; gap: 12px; min-height: 48px; }
+  .line p { flex: 1; min-width: 0; font-size: 1.125rem; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; text-wrap: balance; }
+  .line p span { display: block; font-size: 1rem; font-weight: 400; }
+  .line [data-clock] { flex: none; font: 400 1.625rem/1.250 var(--lettering), Gabarito, sans-serif; }
+  .line .btn-primary { width: auto; flex: none; min-height: 46px; }
+  .line .btn-text { flex: none; }
+  .floor .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .floor .two button { flex-direction: column; gap: 1px; min-height: 60px; padding: 6px; }
+  .floor .two small { font-size: .9375rem; font-weight: 500; }
+  /* what they just said, as if read out loud */
+  .said { display: flex; align-items: center; gap: 10px; padding-top: 7px; }
+  .said .mark { flex: none; width: 34px; height: 34px; }
+  .said div { min-width: 0; }
+  .said q { display: block; font: 400 1.625rem/1.05 var(--lettering), Gabarito, sans-serif; quotes: "“" "”"; overflow-wrap: anywhere; }
+  .said q.long { font-size: 1.1875rem; }
+  .said span { display: block; line-height: 1.2; overflow-wrap: anywhere; }
+  #f-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  #f-form .text-input { min-height: 50px; padding-block: 6px; border-width: 3px; font-weight: 700; }
+  #f-form .btn-primary { width: auto; min-height: 50px; padding: 6px 16px; }
+  .ideas { list-style: none; display: flex; gap: 7px; margin: 0 0 8px; overflow-x: auto; }
+  .ideas li { flex: none; max-width: 250px; }
+  .ideas li, .ideas button { min-width: 0; text-align: left; line-height: 1.12; overflow-wrap: anywhere; }
+  .ideas button { width: 100%; min-height: 44px; padding: 5px 11px; color: var(--ink); background: var(--card); border: 2px solid var(--ink); border-radius: 6px; }
+  .ideas li > div { padding: 5px 11px; background: var(--card); border-radius: 6px; }
+  .ideas b, .ideas small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ideas b { display: block; font-weight: 700; }
+  .ideas small { display: block; font-size: .9375rem; color: var(--ink-soft); }
+
+  /* The buzzer: a real one, on its plinth. It must be found without looking */
+  .buzzer { position: relative; display: block; width: 100%; max-width: 360px; height: 124px; margin: 2px auto 4px; border: 0; background: none; }
+  .buzzer svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .buzzer .dome { transition: transform .08s; }
+  .buzzer:active .dome, .buzzer.down .dome { transform: translateY(13px); }
+  .buzzer b { position: absolute; left: 0; right: 0; top: 34px; font: 400 2.375rem/1 var(--lettering), Gabarito, sans-serif; color: var(--ink); pointer-events: none; transition: transform .08s; }
+  .buzzer:active b, .buzzer.down b { transform: translateY(13px); }
+  .buzzer:focus-visible { outline-color: var(--ink); outline-offset: 0; border-radius: 10px; }
+
+  /* ---------- Families ---------- */
+  .families .studio { grid-template: "mid mid" auto "a b" minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); }
+  .families .podium { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); align-items: start; padding: 26px 9px 9px; }
+  .families .podium::before { right: 0; bottom: auto; width: auto; height: 16px; border-right: 0; border-bottom: 2.500px solid var(--ink); }
+  .families .podium .fam { font-size: 1.125rem; }
+  .families .podium .state, .families .podium .score { display: none; }
+  .families .podium .members { display: block; margin-top: 7px; }
+  .families .board { display: none; }
+  .members { list-style: none; }
+  .members li { display: flex; align-items: center; min-height: 34px; line-height: 1.05; border-top: 1.500px solid color-mix(in srgb, var(--ink) 45%, transparent); overflow-wrap: anywhere; }
+  .members .me { font-weight: 800; }
+  .podium .swap { width: 100%; min-height: 46px; padding: 6px; font-weight: 700; line-height: 1.1; color: var(--card); background: var(--ink); border: 0; border-radius: 6px; }
+  .podium .swap:disabled { color: var(--ink); background: none; border: 2px dashed var(--ink); }
+
+  /* ---------- Fast money: five rows. .fr > .fq + .pair (1 or 2 flaps) ---------- */
+  .fast .studio { grid-template: "mid" minmax(0, 1fr) / minmax(0, 1fr); }
+  .fast .podium { display: none; }
+  .rows { flex: 1; display: grid; grid-template-rows: repeat(5, minmax(0, 1fr)); gap: 6px; min-height: 0; list-style: none; }
+  .fr { display: flex; flex-direction: column; gap: 3px; min-height: 0; }
+  .fq { flex: none; padding: 0 3px; color: var(--card); font-size: .9375rem; line-height: 1.12; text-wrap: pretty; }
+  .pair { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; min-height: 30px; }
+  .pair .flap .t { font-size: clamp(.8125rem, 40cqh, 1.0625rem); -webkit-line-clamp: 2; }
+  .pair .flap .t.x { padding-block: 0; font-size: clamp(.75rem, 27cqh, 1.250rem); line-height: 1; -webkit-line-clamp: 3; }   /* up to 40 letters typed */
+  .pair .shut .n { font-size: 1.250rem; }
+  .pair .open .p { font-size: 1.1875rem; }
+  .pair .now .shut { background: var(--accent); color: var(--ink); font-weight: 800; }
+  .pair .now .shut .n { color: var(--card); }
+  .pair .shut span:last-child:not(.n) { padding-left: 10px; }
+  .none .t { font-weight: 500; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; padding: 0 3px 4px; color: var(--card); font-weight: 700; line-height: 1.1; }
+  .cols span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .goal { position: relative; flex: 1; height: 12px; border: 2px solid var(--card); border-radius: 3px; overflow: hidden; }
+  .goal i { position: absolute; inset: 0 auto 0 0; background: var(--accent); transition: width .4s; }
+
+  .asking .fq { display: none; }   /* the one that counts is the big one above */
+
+  /* Look away: every shutter down */
+  .away { position: relative; flex: 1; display: grid; place-items: center; align-content: center; gap: 12px; padding: 20px; color: var(--card); text-align: center; background: repeating-linear-gradient(var(--slat) 0 9px, var(--slat-dark) 9px 11px); border-radius: 5px; }
+  .away > div { max-width: 430px; padding: 18px; background: var(--ink); border-radius: 6px; }
+  .away svg { width: 92px; height: 46px; }
+  .away h1 { margin: 6px 0 8px; font: 400 2.5rem/1 var(--lettering), Gabarito, sans-serif; }
+
+  /* ---------- Keyboard open: body.kb, set by fitKeyboard(). Board and field fit what is left above it ---------- */
+  body.kb #game-screen.active #f-play { position: fixed; z-index: 300; left: 0; right: 0; top: 0; height: var(--vh, 360px); min-height: 0; padding: 5px 12px 0; background: var(--lid); transform: translateY(var(--vt, 0)); }
+  body.kb .studio { gap: 4px 6px; }
+  .kb .podium { padding-block: 2px; min-height: 28px; }
+  .kb .podium .state { display: none; }
+  .kb .podium .fam { min-height: 0; font-size: .875rem; -webkit-line-clamp: 1; overflow-wrap: anywhere; }
+  .kb .podium .score { font-size: 1.250rem; }
+  .kb .podium.on { box-shadow: inset 0 -4px 0 var(--ink); }
+  .kb .where, .kb .said { display: none; }
+  .kb .ask { margin: 0 0 4px; font-size: 1.1875rem; line-height: 1.08; }
+  .kb .ask.long { font-size: 1.0625rem; }
+  .kb .mid .board { min-height: 0; padding: 5px 5px 0; }
+  .kb .flaps { gap: 3px; }
+  .kb .shut .n { font-size: 1.250rem; margin-block: 2px; }
+  .kb .open .t { font-size: clamp(.75rem, min(43cqh, 9.200cqw), 1rem); line-height: 1.04; -webkit-line-clamp: 2; padding: 0 3px 0 6px; }
+  .kb .open .p { font-size: 1.0625rem; width: 2em; }
+  .kb .rim { min-height: 24px; font-size: .9375rem; }
+  .kb .rim .pot b { font-size: 1.125rem; }
+  .kb .tally i { width: 17px; height: 17px; }
+  .kb .floor { position: relative; padding-bottom: 6px; }
+  .kb .line { min-height: 28px; }
+  .kb .line p { font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kb .line p span { display: none; }
+  .kb .line [data-clock] { font-size: 1.250rem; }
+  .kb .line .btn-text { min-height: 44px; margin-block: -8px; position: relative; z-index: 1; }
+  .kb #f-form .text-input, .kb #f-form .btn-primary { min-height: 46px; }
+  .kb .stealing .podium { display: none; }
+  .kb .ideas { margin-bottom: 5px; }
+  .kb .ideas button { padding-block: 2px; }
+  .kb .ideas b { font-size: 1rem; }
+  .kb .ideas small { font-size: .8125rem; }
+  .kb .ideas li > div { padding-block: 3px; }
+  .kb .rows { gap: 3px; }
+  .kb .rows .pair { min-height: 0; }
+  body.kb #toast { top: 8px; bottom: auto; }
+
+  /* The note for somebody who watches, or a pause: the board gives way */
+  #game-screen .note { margin-bottom: 6px; padding: 3px 8px; font-size: 1rem; line-height: 1.2; }
+  #game-screen:has(.note:not([hidden])) #f-play { --nav: 111px; }
+
+  /* ---------- Results ---------- */
+  body:has(#results-screen.active) { --width: 760px; }
+  .podiums { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
+  .winner { text-align: center; padding: 2px 0 14px; }
+  .winner h1 { font: 400 clamp(2.1rem, 10.500vw, 4rem)/1 var(--lettering), Gabarito, sans-serif; }
+  .winner h1.long { font-size: clamp(1.6rem, 7.600vw, 3.1rem); }
+  .winner p { margin-top: 8px; font-weight: 600; text-wrap: balance; }
+  #r-board .podiums .podium { padding: 20px 9px 12px; grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; border-radius: 5px 5px 0 0; }
+  #r-board .podium::before { right: 0; bottom: auto; width: auto; height: 11px; border-right: 0; border-bottom: 2.500px solid var(--ink); }
+  #r-board .podium .score { grid-area: auto; font-size: 2.5rem; margin-top: 3px; }
+  #r-board .podium .fam { font-size: 1.0625rem; }
+  #r-board .podium.won { padding-bottom: 40px; }
+  #r-board .cup { display: block; width: 74px; height: 66px; margin: 0 auto -3px; }
+  #r-board .cup.no { visibility: hidden; height: 0; }
+  .stagefloor { height: 9px; background: var(--ink); border-radius: 0 0 4px 4px; }
+  #r-fast .board { margin-top: 26px; padding-bottom: 5px; }
+  #results-actions { margin-top: 20px; }
+  #r-fast .rows { display: block; }
+  #r-fast .fr { margin-bottom: 11px; }
+  #r-fast .pair { min-height: 46px; }
+  #r-fast .top { padding: 0 3px; color: var(--card); font-size: .9375rem; line-height: 1.2; }
+  #r-fast .fast-title { margin: 0 3px 9px; padding-top: 5px; color: var(--card); }
+
+  /* ---------- Opening: the name on the shutters ---------- */
+  .opening .title.sign { display: grid; gap: 5px; padding: 8px; background: var(--ink); border-radius: 9px; font-size: clamp(2rem, 10.500vw, 4rem); }
+  .sign > span { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; height: 1.330em; }
+  .sign .flap { display: block; }
+  .sign .open { justify-content: center; font: 400 1em/1 var(--lettering), Gabarito, sans-serif; padding-bottom: .06em; }
+  .sign .alt .open { background: var(--accent); }
+  .sign.turn .flap.up .leaf { animation: turn .55s cubic-bezier(.35, 0, .3, 1.250) calc(.18s + var(--i) * .07s) backwards; }
+  @media (prefers-reduced-motion: reduce) { .sign.turn .flap.up .leaf, #f-crosses .cross { animation: none !important; } }
+  @keyframes turn { from { transform: none; } }
+  .alone { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; margin-top: 22px; }
+  .alone .btn-secondary { width: auto; }
+  .alone b { display: block; }
+
+  .people li > svg { width: 34px; height: 34px; }
+
+  @media (max-width: 420px) { body:not(:has(.opening.active)) .nav-brand { display: none; } body:not(:has(.opening.active)) .nav-controls { flex: 1; justify-content: space-between; } }
+
+  /* ---------- Small phones ---------- */
+  @media (max-width: 359px) {
+    #game-screen { padding-inline: 12px; }
+    #f-play { --nav: 50px; }
+    body:has(#game-screen.active) .top-navbar { min-height: 50px; }
+    .ask { font-size: 1.250rem; }
+    .ask.long { font-size: 1.125rem; }
+    #f-play .podium { padding-inline: 15px 5px; column-gap: 2px; }
+    #f-play .podium::before { width: 10px; }
+    #f-play .podium .fam { font-size: .8125rem; }
+    #f-play .podium .score { font-size: 1.375rem; }
+    #f-play.families .podium { padding-inline: 8px; }
+    #f-play.families .podium::before { width: auto; }
+    .open .t { padding: 2px 3px 2px 7px; }
+    .open .p { font-size: 1.1875rem; width: 2.100em; }
+    .kb .open .p { font-size: .9375rem; }
+    .kb .ask, .kb .ask.long { font-size: 1rem; }
+    .pair .open .p { font-size: 1rem; }
+    .fq { font-size: .875rem; }
+    #f-play.families .podium .fam { font-size: 1rem; }
+    .members li { min-height: 30px; font-size: 1rem; }
+    .buzzer { height: 106px; } .buzzer b { top: 29px; font-size: 2rem; }
+  }
+  @media (max-width: 480px) and (max-height: 600px) {
+    .opening { padding-bottom: 12px; }
+    .opening .title.sign { font-size: 1.6rem; padding: 6px; }
+    .opening .subtitle { margin-top: 5px; font-size: .9375rem; line-height: 1.25; }
+    .opening .entry-form { margin-top: 9px; padding: 9px 14px 11px; gap: 6px; }
+    .opening .entry-form .input-label { margin-bottom: 1px; }
+    .alone { margin-top: 15px; font-size: 1rem; line-height: 1.2; }
+    .ask, .ask.long { margin-bottom: 5px; font-size: 1.0625rem; }
+    .mid .board { min-height: 168px; padding: 5px 5px 0; }
+    .rim { min-height: 31px; }
+    .tally i { width: 21px; height: 21px; }
+    .buzzer { height: 92px; } .buzzer b { top: 24px; }
+    .studio { gap: 5px 7px; }
+    .said q { font-size: 1.375rem; }
+    .said q.long { font-size: 1.0625rem; }
+  }
+  @media (max-height: 330px) { .kb .podium, .kb .stealing .rim { display: none; } .kb .stealing .board { padding-bottom: 5px; } }
+
+  /* ---------- Laptop or TV: podiums stand left and right of the board ---------- */
+  @media (min-width: 900px) and (min-height: 561px) {
+    #f-play .studio { grid-template: "a mid b" minmax(0, 1fr) / 224px minmax(0, 1fr) 224px; gap: 26px; padding-top: 6px; }
+    .where { font-size: 1.1875rem; }
+    .ask, .ask.long { min-height: 2.2em; display: grid; place-content: center; margin: 4px 0 14px; font-size: 2.125rem; }
+    .mid .board { min-height: 270px; padding: 12px 12px 0; border-radius: 14px; }
+    .flaps { gap: 9px; }
+    .shut { background: repeating-linear-gradient(var(--slat) 0 14px, var(--slat-dark) 14px 17px); }
+    .flap.bare .shut { background: repeating-linear-gradient(var(--slat-dark) 0 14px, var(--ink) 14px 17px); }
+    .shut .n { font-size: 2.875rem; }
+    .open .t { padding: 4px 12px 4px 20px; line-height: 1.04; }
+    .open .p { font-size: 2.250rem; }
+    .rim { min-height: 64px; font-size: 1.250rem; }
+    .rim .pot { gap: 14px; }
+    .rim .pot b { font-size: 2.750rem; }
+    .tally { gap: 9px; }
+    .tally i { width: 42px; height: 42px; border-width: 3px; }
+    /* a podium with a top slab; the family stands behind it, next one first */
+    #f-play .podium { align-self: end; display: flex; flex-direction: column; align-items: stretch; min-height: 78%; padding: 34px 16px 16px; border-width: 3px; border-radius: 8px 8px 0 0; text-align: center; }
+    #f-play .podium::before { right: 0; bottom: auto; width: auto; height: 22px; border-right: 0; border-bottom: 3px solid var(--ink); }
+    #f-play .podium .fam { display: block; font-size: 1.375rem; }
+    #f-play .podium .score { display: block; margin: 8px 0 2px; font-size: 4.250rem; }
+    #f-play .podium .state { font-size: 1.125rem; font-weight: 600; white-space: normal; min-height: 1.2em; }
+    #f-play .podium.on { box-shadow: inset 0 -12px 0 var(--ink); }
+    #f-play .podium .members { display: block; margin-top: 12px; text-align: left; font-size: 1.0625rem; }
+    #f-play .podium .members li { min-height: 29px; gap: 6px; }
+    #f-play .members .up { font-weight: 800; }
+    #f-play .members .up::before { content: ""; flex: none; border: 7px solid transparent; border-left: 10px solid var(--ink); border-right: 0; }
+    .line { max-width: 740px; margin-inline: auto; min-height: 66px; }
+    .line p { font-size: 1.5rem; }
+    .line p span { font-size: 1.1875rem; }
+    .line [data-clock] { font-size: 2.250rem; }
+    .said { max-width: 740px; margin-inline: auto; padding-top: 10px; gap: 16px; }
+    .said .mark { width: 50px; height: 50px; }
+    .said q, .said q.long { font-size: 2.125rem; }
+    .said span { font-size: 1.1875rem; }
+    #f-form, .floor .two { max-width: 740px; margin-inline: auto; }
+    #f-form .text-input { min-height: 60px; font-size: 1.5rem; }
+    #f-form .btn-primary { min-width: 130px; }
+    .ideas { max-width: 740px; margin-inline: auto; flex-wrap: wrap; }
+    .floor { padding-bottom: 16px; }
+    .floor .two button { font-size: 1.375rem; }
+    #f-play.families .studio { grid-template: "mid mid" auto "a b" minmax(0, 1fr) / 340px 340px; justify-content: center; gap: 14px 40px; }
+    #f-play.families .podium { align-self: stretch; }
+    #f-play.families .podium .score, #f-play.families .podium .state { display: none; }
+    #f-play.families .members { flex: 1; font-size: 1.1875rem; }
+    #f-play.families .members li { min-height: 38px; }
+    #f-play.fast .studio { grid-template: "mid" minmax(0, 1fr) / minmax(0, 860px); justify-content: center; }
+    #f-play.fast .podium { display: none; }
+    .fq { font-size: 1.125rem; }
+    .pair .flap .t { font-size: clamp(1rem, 40cqh, 1.375rem); }
+    .pair .shut .n, .pair .open .p { font-size: 1.5rem; }
+    .cols { font-size: 1.125rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- DRAWINGS -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="cross" viewBox="0 0 100 100">
+    <g stroke="#2c1233" stroke-width="4" stroke-linejoin="round" fill="#d8291f">
+      <g transform="rotate(43 50 50)"><path d="M-8 38 30 36 66 38 107 37 108 62 70 64 28 62-7 63z"/></g>
+      <g transform="rotate(-46 50 50)"><path d="M-7 37 34 38 72 36 108 38 107 63 60 62 24 64-8 62z"/></g>
+    </g>
+    <g fill="none" stroke="#8f140e" stroke-width="2.500" stroke-linecap="round"><path d="M20 87 34 72M70 38 86 21M27 88 32 83"/></g>
+    <g fill="#fff"><circle cx="17" cy="20" r="3.500"/><circle cx="83" cy="80" r="3.500"/><circle cx="17" cy="80" r="3.500"/><circle cx="83" cy="18" r="3.500"/><circle cx="50" cy="50" r="3.500"/></g>
+  </symbol>
+  <symbol id="hit" viewBox="0 0 40 40"><rect x="2" y="2" width="36" height="36" rx="5" fill="#fff" stroke="#2c1233" stroke-width="3"/><path d="m10 21 7 7 14-16" fill="none" stroke="#2c1233" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="pod-a" viewBox="0 0 40 40"><path d="M9 22c0-8 5-10 11-10s11 2 11 10" fill="#fff" stroke="#2c1233" stroke-width="2.500"/><circle cx="20" cy="7.500" r="5.700" fill="#fff" stroke="#2c1233" stroke-width="2.500"/><path d="M6 21h28v17.500H6z" fill="#ff9148" stroke="#2c1233" stroke-width="2.500" stroke-linejoin="round"/><path d="m7 30 9-9M7 38l17-17M16 38l17-16M25 38l8-8" stroke="#2c1233" stroke-width="2.500"/><path d="M3 19.500h34" stroke="#2c1233" stroke-width="4.500" stroke-linecap="round"/></symbol>
+  <symbol id="pod-b" viewBox="0 0 40 40"><path d="M9 22c0-8 5-10 11-10s11 2 11 10" fill="#fff" stroke="#2c1233" stroke-width="2.500"/><circle cx="20" cy="7.500" r="5.700" fill="#fff" stroke="#2c1233" stroke-width="2.500"/><path d="M6 21h28v17.500H6z" fill="#d3b3f5" stroke="#2c1233" stroke-width="2.500" stroke-linejoin="round"/><g fill="#2c1233"><circle cx="13" cy="27" r="2.100"/><circle cx="20" cy="27" r="2.100"/><circle cx="27" cy="27" r="2.100"/><circle cx="13" cy="33.500" r="2.100"/><circle cx="20" cy="33.500" r="2.100"/><circle cx="27" cy="33.500" r="2.100"/></g><path d="M3 19.500h34" stroke="#2c1233" stroke-width="4.500" stroke-linecap="round"/></symbol>
+  <symbol id="cup" viewBox="0 0 74 66"><g stroke="#2c1233" stroke-width="3" stroke-linejoin="round"><path d="M18 12H5c0 16 7 22 18 23M56 12h13c0 16-7 22-18 23" fill="none" stroke-width="5"/><path d="M16 4h42c0 24-5 38-21 41C21 42 16 28 16 4z" fill="#ffc136"/><path d="M32 44h10v10H32zM22 54h30v10H22z" fill="#ffc136"/></g><path d="M25 12c0 11 2 18 6 23" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></symbol>
+  <symbol id="lids" viewBox="0 0 92 46"><g fill="none" stroke="#ffc136" stroke-width="5" stroke-linecap="round"><path d="M6 12c10 17 26 17 34 2M52 14c8 15 24 15 34-2M12 24l-5 8M23 28v10M34 24l5 7M58 24l-5 7M69 28v10M80 24l5 8"/></g></symbol>
+</svg>
+
+<canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+<nav class="top-navbar">
+  <a href="index.html" class="wordmark nav-brand" aria-label="Family Feud, back to all games">Family Feud</a>
+  <div class="nav-controls">
+    <button type="button" class="nav-room nav-btn" id="nav-room" onclick="shareLink(event)" aria-label="Copy invite link">
+      <span class="network-status-dot disconnected" id="hud-status-dot"></span>
+      <span id="hud-room-code-text" translate="no">No room yet</span>
+    </button>
+    <button type="button" class="nav-btn sound-btn" onclick="toggleMute()" id="sound-btn" aria-label="Sound" aria-pressed="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 19V5L7.500 9.500z"/><path class="on" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="off" d="m16 9.500 5 5m0-5-5 5"/></svg>
+    </button>
+    <a href="index.html" class="nav-btn">All games</a>
+  </div>
+</nav>
+
+<main>
+
+<!-- SCREEN 1: OPENING (the script puts the name on the shutters) -->
+<div id="landing-screen" class="screen opening active">
+  <h1 class="title sign turn" id="sign" aria-label="Family Feud"></h1>
+  <p class="subtitle">Two families guess what a hundred people would say. For 2 to 16 players, each with their own phone.</p>
+  <div class="panel entry-form" id="entry-form">
+    <div>
+      <label class="input-label" for="player-name-input">Your name</label>
+      <input type="text" class="text-input" id="player-name-input" name="player-name" maxlength="16" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false">
+    </div>
+    <button type="button" class="btn-primary create" id="create-btn" onclick="createRoom()">Make a room</button>
+    <div class="or" id="or-text">or join your friends</div>
+    <div class="join">
+      <div>
+        <label class="input-label" for="room-code-input">Room code</label>
+        <input type="text" class="text-input code-input" id="room-code-input" name="room-code" maxlength="12" placeholder="FEU-…" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+      </div>
+      <button type="button" class="btn-secondary" id="join-btn" onclick="joinEnteredRoom()">Join</button>
+    </div>
+  </div>
+  <div class="alone">
+    <p><b>Nobody else around?</b><span id="alone-note">Five questions in 45 seconds.</span></p>
+    <button type="button" class="btn-secondary" id="alone-btn" onclick="tapAlone()">Play alone</button>
+  </div>
+</div>
+
+<!-- SCREEN 2: ROOM (room.js fills the list, the settings and the start button) -->
+<div id="lobby-screen" class="screen">
+  <div class="room-code-display">
+    <div>
+      <p>Room code</p>
+      <div class="room-code-val" id="lobby-room-code-display" translate="no">----</div>
+    </div>
+    <button type="button" class="btn-secondary" onclick="shareLink(event)">Copy invite link</button>
+  </div>
+  <div class="row">
+    <h2>Who’s in</h2>
+    <span id="lobby-count-title"></span>
+  </div>
+  <ul class="people" id="lobby-roster"></ul>
+  <div class="panel" id="lobby-settings"></div>
+  <div id="lobby-actions"></div>
+  <details class="how">
+    <summary>How to play</summary>
+    <div id="f-how"></div>
+  </details>
+  <button type="button" class="btn-text leave" onclick="leaveRoom()">Leave room</button>
+</div>
+
+<!-- SCREEN 3: THE STUDIO -->
+<div id="game-screen" class="screen">
+  <p id="room-note" class="note" role="status" hidden></p>
+  <p id="f-says" class="sr" role="status"></p>   <!-- what just happened, for screen readers: fill it from changed() -->
+  <div id="f-play">   <!-- plus "families", "fast", "fast asking", "stealing" -->
+    <div class="studio">
+      <section class="podium a" id="f-a"></section>
+      <section class="podium b" id="f-b"></section>
+      <div class="mid">
+        <p class="where" id="f-where"></p>
+        <h1 class="ask" id="f-ask"></h1>
+        <div class="board" id="f-board">
+          <div id="f-flaps" style="display:contents"></div>
+          <div class="rim" id="f-rim"></div>
+          <div id="f-crosses" aria-hidden="true"></div>
+        </div>
+      </div>
+    </div>
+    <div class="floor">
+      <div class="bar" aria-hidden="true"><i data-clock-bar></i></div>
+      <div id="f-head"></div>
+      <!-- The field stays in the page the whole time (hidden when not needed), so a redraw never eats what is typed -->
+      <form id="f-form" onsubmit="event.preventDefault(); tapSay()" hidden>
+        <input type="text" class="text-input" id="f-text" maxlength="40" aria-label="Your answer" placeholder="Your answer" enterkeyhint="send" autocomplete="off" autocorrect="off" spellcheck="false">
+        <button type="submit" class="btn-primary" id="f-send">Answer</button>
+      </form>
+      <div id="f-foot"></div>
+    </div>
+  </div>
+  <button type="button" class="btn-text leave" id="f-leave" onclick="tapLeave()">Leave room</button>
+</div>
+
+<!-- SCREEN 4: RESULTS (room.js fills the buttons; alone: paintOver does) -->
+<div id="results-screen" class="screen">
+  <div id="r-banner" aria-live="polite"></div>
+  <div id="r-board"></div>
+  <div id="results-actions"></div>
+  <div id="r-fast"></div>
+  <button type="button" class="btn-text leave" id="r-leave" onclick="tapLeave()">Leave room</button>
+</div>
+</main>
+
+<script>
+  /* ==========================================================================
+     DRAWING. paint(V) draws every step from a FeudRules view; paintOver(V) draws the results. They read only V, pname(id),
+     isAway(id), isHost(), sending(), gameState.paused. Nothing in here sends, plays a sound or keeps a clock.
+
+     BUTTONS (all handlers are at the end of this script)
+       tapStart, tapSwitch      families
+       tapBuzz                  buzzer
+       tapPlay(true|false)      play or pass
+       tapSay                   the form: an answer, a suggestion or a Fast money answer (typing(V) says which)
+       tapIdea(i)               puts suggestion i in the field
+       tapSkip, tapNext, tapLeave, tapAlone
+     MOMENTS for changed(events): strikeShow(n) nails n crosses over the board; shutters turn by themselves in paint().
+     ========================================================================== */
+  const $ = id => document.getElementById(id);
+  const esc = s => escapeHTML(s);
+  const name = id => esc(pname(id));
+  const mineId = V => V.me ? V.me.id : null;
+  const ownerOf = id => { const n = pname(id); return n + (/s$/i.test(n) ? "’" : "’s"); };
+  const familyName = (V, t) => V.teams[t].head ? esc(ownerOf(V.teams[t].head)) + " family" : "";
+  const isMine = (V, t) => !!V.me && V.me.team === t;
+  const teamOf = (V, id) => V.players.find(p => p.id === id).team;
+  const drawing = (id, cls = "") => `<svg class="${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
+  const CLOCK = `<span data-clock role="timer"></span>`;
+  const off = () => sending() ? "disabled" : "";
+
+  /* ---------- What the field is for: "answer", "suggest", "fast" or "" ---------- */
+  function typing(V) {
+    const me = V.me;
+    if (!me || gameState.paused) return "";
+    if (me.fast && me.fast.ask !== null && me.fast.ask !== undefined) return "fast";
+    if ((V.phase === "answer" || V.phase === "play" || V.phase === "steal") && V.up === me.id) return "answer";
+    if (V.phase === "steal" && teamOf(V, V.up) === me.team) return "suggest";
+    return "";
+  }
+
+  /* ---------- Shutters. They stay in the page while a question is on, so that turning over can be seen ---------- */
+  const flapHTML = (n, cls = "") => `<li class="flap ${cls}"><div class="leaf"><div class="shut">${n ? `<span class="n">${n}</span>` : ""}</div><div class="open"><span class="t"></span><span class="p"></span></div></div></li>`;
+  function turnFlap(el, x, late, delay) {
+    const key = x ? x.text + "|" + x.pts : "";
+    if (el._key === key) return;
+    el._key = key;
+    el.classList.toggle("up", !!x);
+    el.classList.toggle("late", !!x && late);
+    el.classList.toggle("none", !!x && !x.text);
+    if (!x) return;
+    el.querySelector(".leaf").style.transitionDelay = (delay || 0) + "s";
+    const t = el.querySelector(".t");
+    t.textContent = x.text || "No answer";
+    t.classList.toggle("w", (x.text || "").split(/[\s-]+/).some(w => w.length > 10));
+    t.classList.toggle("x", (x.text || "").length > 24);
+    const p = el.querySelector(".p");
+    p.hidden = x.pts === null || x.pts === undefined;
+    p.innerHTML = `<b>${p.hidden ? "" : x.pts}</b>`;
+  }
+  function paintBoard(V) {
+    const box = $("f-flaps"), n = V.board.length, key = "board" + V.round + V.question + n;
+    if (box._key !== key) {
+      box._key = key; box._h = null;
+      box.innerHTML = `<ol class="flaps" style="--rows:${Math.ceil(n / 2)}">${V.board.map((x, i) => flapHTML(i + 1)).join("")}${n % 2 ? flapHTML("", "bare") : ""}</ol>`;
+    }
+    const cells = box.querySelectorAll(".flap");
+    let late = 0;
+    V.board.map((x, i) => i).reverse().forEach(i => {
+      const x = V.board[i], hid = x && !x.found;
+      cells[i].setAttribute("aria-label", x ? `${i + 1}: ${x.text}, ${x.pts}${hid ? ", nobody said it" : ""}` : `${i + 1}: hidden`);
+      turnFlap(cells[i], x, hid, hid ? .5 + late++ * .22 : 0);
+    });
+    if (n % 2) cells[n].setAttribute("aria-hidden", "true");
+    const tally = V.tie ? `<span>Only number one counts</span>` : `<span class="tally" role="img" aria-label="${V.strikes} of 3 strikes">${[1, 2, 3].map(i => `<i class="${V.strikes >= i ? "hit" : ""}">${V.strikes >= i ? drawing("cross", "cross") : ""}</i>`).join("")}</span>`;
+    setHTML($("f-rim"), tally + (V.tie ? "" : `<span class="pot">In the pot <b>${V.pot}</b></span>`));
+  }
+
+  /* ---------- Podiums ---------- */
+  function podiumState(V, t) {
+    if (V.phase === "roundOver") return V.won === t ? (V.tie ? "Wins the tie" : `Wins ${V.pot}`) : isMine(V, t) ? "Your family" : "";
+    const on = onStage(V) === t ? (V.phase === "steal" ? "stealing" : V.phase === "play" ? "playing" : "") : "";
+    return isMine(V, t) ? (on ? "You’re " + on : "Your family") : on ? on[0].toUpperCase() + on.slice(1) : "";
+  }
+  // the family that has the board now, or -1
+  const onStage = V => V.phase === "roundOver" ? (V.won === null ? -1 : V.won) : V.up ? teamOf(V, V.up) : -1;
+  function podiumHTML(V, t) {
+    const team = V.teams[t], fams = V.phase === "families", full = team.ids.length >= 8;
+    return `<h2 class="fam">${familyName(V, t)}</h2><p class="state">${podiumState(V, t)}</p><div class="score"><span class="sr">Score: </span>${team.score}</div>` +
+      `<ol class="members">${team.ids.map(id => `<li class="${id === mineId(V) ? "me" : ""}${id === V.up || V.face && V.face.includes(id) && (V.phase === "buzz" || V.phase === "window") ? " up" : ""}">${name(id)}${id === mineId(V) ? " (you)" : ""}</li>`).join("")}</ol>` +
+      (fams && V.me ? (isMine(V, t)
+        ? `<button type="button" class="swap" disabled>Your family</button>`
+        : `<button type="button" class="swap" data-k="switch" onclick="tapSwitch()" ${off() || (full || V.teams[V.me.team].ids.length < 2 ? "disabled" : "")}>${full ? "Full: 8 players" : "Switch to this one"}</button>`) : "");
+  }
+
+  /* ---------- The floor ---------- */
+  // what was said last in this round, big
+  function saidHTML(V) {
+    const s = V.said[V.said.length - 1];
+    if (!s || V.phase === "buzz" || V.phase === "window") return "";
+    const good = s.at >= 0 && V.board && V.board[s.at];
+    const verdict = s.again ? "already up there" : s.low ? "not number one" : good ? `number ${s.at + 1}, ${V.board[s.at].pts} points` : "not on the board";
+    const hit = verdict.startsWith("number");
+    return `<div class="said">${drawing(hit ? "hit" : "cross", "mark")}<div><q class="${s.text.length > 18 ? "long" : ""}">${esc(s.text)}</q><span>${s.id === mineId(V) ? "You" : name(s.id)}: ${verdict}</span></div></div>`;
+  }
+  const lineHTML = (a, b, button) => `<div class="line"><p role="status">${a}${b ? `<span>${b}</span>` : ""}</p>${CLOCK}${button || ""}</div>`;
+  const nextButton = V => V.me ? `<button type="button" class="btn-primary" data-k="next" onclick="tapNext()" ${off()}>Next</button>` : "";
+
+  // Who comes after `id` in a family's line
+  const after = (V, id) => { const l = V.teams[teamOf(V, id)].ids; return l[(l.indexOf(id) + 1) % l.length]; };
+
+  // [above the field, below the field]
+  function floorHTML(V) {
+    const me = mineId(V), up = V.up, my = up !== null && up === me, said = saidHTML(V);
+    if (gameState.paused) return [lineHTML("Hold on", "Waiting for players to come back"), ""];
+    if (V.phase === "families") {
+      return [lineHTML(V.me && isHost() ? "Everyone in the right family?" : "Pick your family", V.me && isHost() ? "" : "The host starts the game",
+        V.me && isHost() ? `<button type="button" class="btn-primary" data-k="start" onclick="tapStart()" ${off()}>Start</button>` : ""), ""];
+    }
+    if (V.phase === "buzz" || V.phase === "window") {
+      const [a, b] = V.face, head = V.buzzed ? `${V.buzzed === me ? "You" : name(V.buzzed)} buzzed!` : V.face.includes(me) ? "Know an answer? Buzz!" : `${name(a)} against ${name(b)}`;
+      // the 0.7 s in which the other one may still be faster is not a clock to show
+      const line = (x, y) => V.phase === "window" ? lineHTML(x, y).replace(CLOCK, "") : lineHTML(x, y);
+      if (!V.face.includes(me)) return [line(head, "The first to buzz answers"), ""];
+      return [line(head, `You against ${name(a === me ? b : a)}`),
+        `<button type="button" class="buzzer${V.buzzed === me ? " down" : ""}" data-k="buzz" onclick="tapBuzz()"><svg viewBox="0 0 360 124" preserveAspectRatio="none" aria-hidden="true"><g class="dome" stroke="#2c1233" stroke-width="4" stroke-linejoin="round"><path d="M44 100C44 28 104 6 180 6s136 22 136 94z" fill="#ffc136"/><path d="M76 62c10-22 32-34 58-38" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/></g><path d="M18 86h324l14 36H4z" fill="#2c1233"/></svg><b>Buzz</b></button>`];
+    }
+    if (V.phase === "answer") {
+      return [said + lineHTML(my ? "Your answer?" : `${name(up)} is answering`, V.tie ? "Only the number one answer counts" : my ? "The higher answer wins the face-off" : ""), ""];
+    }
+    if (V.phase === "choose") {
+      // nobody hit in three tries: say that it was the coin
+      const coin = V.log.slice(-3).some(e => e.k === "coin");
+      if (!my) return [said + lineHTML(coin ? `The coin picked ${name(up)}` : `${name(up)} won the face-off`, "Play or pass?"), ""];
+      return [lineHTML(coin ? "The coin picked you" : "You won the face-off", coin ? "Nobody hit the board" : ""),
+        `<div class="two"><button type="button" class="btn-primary" data-k="play" onclick="tapPlay(true)" ${off()}>Play<small>We take the board</small></button><button type="button" class="btn-secondary" data-k="pass" onclick="tapPlay(false)" ${off()}>Pass<small>Let them try</small></button></div>`];
+    }
+    if (V.phase === "play") {
+      const next = after(V, up);
+      return [said + lineHTML(my ? "You’re up" : `${name(up)} is answering`, my ? (V.strikes === 2 ? "Two strikes already" : "") : next === me ? "You’re next" : ""), ""];
+    }
+    if (V.phase === "steal") {
+      const t = teamOf(V, up), ours = isMine(V, t);
+      if (!ours) return [said + lineHTML(`${familyName(V, t)} can steal the pot`, `${name(up)} gives the answer`), ""];
+      const ideas = V.me.suggestions.map((s, i) => my ? `<li><button type="button" data-k="idea-${i}" onclick="tapIdea(${i})"><b>${esc(s.text)}</b><small>${s.id === me ? "You" : name(s.id)}</small></button></li>`
+        : `<li><div><b>${esc(s.text)}</b><small>${s.id === me ? "You" : name(s.id)}</small></div></li>`).join("");
+      return [lineHTML(my ? "One answer to steal the pot" : `Help ${name(up)} steal`, my ? (ideas ? "Your family says:" : "Your family can send you ideas") : "Only your family sees this") + (ideas ? `<ul class="ideas" data-scroll="ideas">${ideas}</ul>` : ""), ""];
+    }
+    if (V.phase === "roundOver") {
+      if (V.tie) return [said + lineHTML(V.won === null ? "Nobody got it: both families win" : `${familyName(V, V.won)} wins the tie`, "Next: Fast money", nextButton(V)), ""];
+      const s = V.said[V.said.length - 1], stole = s && s.k === "steal" && V.won === teamOf(V, s.id);
+      return [said + lineHTML(`${familyName(V, V.won)} ${stole ? "steals" : "wins"} ${V.pot} points`, "", nextButton(V)), ""];
+    }
+    // Fast money
+    const f = V.fast, k = V.phase === "fast2" ? 1 : 0;
+    if (V.phase === "tell") return [lineHTML(`<span class="sr">Total: </span>${f.total} points${f.goal ? ` of ${f.goal}` : ""}`, f.told < 5 || f.who.length < 2 ? "Reading out the answers" : "Now the second five", nextButton(V)).replace(CLOCK, ""), ""];
+    if (typing(V) === "fast") return [lineHTML(`Question ${V.me.fast.ask + 1} of 5`, !sending() && skipped.has(V.phase + V.me.fast.ask) ? "Skip again to leave it empty" : "", `<button type="button" class="btn-text" data-k="skip" onclick="tapSkip()" ${off()}>Skip</button>`), ""];
+    if (lookAway(V)) return [lineHTML(`${name(f.who[0])} has ${f.done[0]} of 5`, "You’re on after this"), ""];
+    return [lineHTML(`${name(f.who[k])} has ${f.done[k]} of 5`, "Don’t help out loud"), ""];
+  }
+
+  /* ---------- Fast money ---------- */
+  // The second player while the first one plays: nothing to see
+  const lookAway = V => V.phase === "fast1" && !!V.me && !V.me.fast;
+  function paintFast(V) {
+    const f = V.fast, box = $("f-flaps"), me = V.me;
+    if (lookAway(V)) {
+      box._key = "away";
+      setHTML(box, `<div class="away"><div>${drawing("lids")}<h1>Look away</h1><p>${name(f.who[0])} plays first. Then you get the same five questions and 50 seconds. No looking at other phones!</p></div></div>`);
+      setHTML($("f-rim"), `<span>${f.goal} points win the big prize</span>`);
+      return;
+    }
+    const q = f.q || me && me.fast && me.fast.q || [], telling = V.phase === "tell" || V.over, two = f.who.length > 1 && (telling || V.phase === "fast2" && !(me && me.id === f.who[1]));
+    // while the second one plays, the first one's column shows only if this phone may see it (me.fast.first)
+    const first = telling ? f.rows[0] : me && me.fast && me.fast.first || (V.phase === "fast2" ? [] : []);
+    const mine = V.phase === "fast2" && me && me.id === f.who[1];
+    const cols = mine ? [f.rows[1]] : two ? [first, f.rows[1]] : [first];
+    const key = "fast" + V.phase + cols.length + f.who.join() + q.join("|");
+    if (box._key !== key) {
+      box._key = key; box._h = null;
+      box.innerHTML = (cols.length > 1 ? `<div class="cols"><span>${name(f.who[0])}</span><span>${name(f.who[1])}</span></div>` : "") +
+        `<ol class="rows">${[0, 1, 2, 3, 4].map(i => `<li class="fr">${q[i] ? `<p class="fq">${esc(q[i])}</p>` : ""}<ul class="pair">${cols.map(() => flapHTML(i + 1)).join("")}</ul></li>`).join("")}</ol>`;
+    }
+    const ask = typing(V) === "fast" ? me.fast.ask : -1;
+    box.querySelectorAll(".fr").forEach((row, i) => row.querySelectorAll(".flap").forEach((el, c) => {
+      turnFlap(el, cols[c][i] || null, false);
+      el.classList.toggle("now", i === ask);
+      el.setAttribute("aria-label", cols[c][i] ? `${i + 1}: ${cols[c][i].text || "no answer"}${cols[c][i].pts >= 0 && cols[c][i].pts !== null ? ", " + cols[c][i].pts : ""}` : `${i + 1}: ${i === ask ? "now" : "hidden"}`);
+    }));
+    setHTML($("f-rim"), telling ? (f.goal ? `<span class="goal" role="img" aria-label="${f.total} of ${f.goal} points"><i style="width:${Math.min(100, f.total / f.goal * 100)}%"></i></span>` : `<span>Total</span>`) + `<span class="pot"><b>${f.total}</b>${f.goal ? ` of ${f.goal}` : ""}</span>`
+      : `<span>${f.goal ? `${f.goal} points win the big prize` : `Your best so far: ${best()}`}</span>`);
+  }
+
+  /* ---------- The whole screen ---------- */
+  let wasTyping = "";
+  function paint(V) {
+    const fams = V.phase === "families", fast = !!V.fast, box = $("f-play"), kind = typing(V);
+    box.className = fams ? "families" : fast ? "fast" + (kind ? " asking" : "") : kind && V.phase === "steal" ? "stealing" : "";
+    ["a", "b"].forEach((x, t) => {
+      setHTML($("f-" + x), V.solo ? "" : podiumHTML(V, t));
+      $("f-" + x).className = `podium ${x}${!fams && onStage(V) === t ? " on" : ""}`;
+    });
+    const asked = fams ? "Two families" : !fast ? V.question : kind === "fast" ? V.me.fast.q[V.me.fast.ask] : "";
+    $("f-where").textContent = fams ? "Up to eight in each. Tap to change sides." : fast ? "Fast money"
+      : V.tie ? "A tie! One more face-off" : `Round ${V.round} of ${V.rounds}${["", "", ", double points", ", triple points"][V.mult]}`;
+    $("f-ask").hidden = !asked;
+    $("f-ask").textContent = asked || "";
+    $("f-ask").classList.toggle("long", (asked || "").length > 44);
+    if (fast) paintFast(V); else if (V.board) paintBoard(V);
+    const [head, foot] = floorHTML(V);
+    setHTML($("f-head"), head);
+    setHTML($("f-foot"), foot);
+    $("f-form").hidden = !kind;
+    $("f-send").textContent = kind === "suggest" ? "Send" : kind === "fast" ? "Next" : "Answer";
+    $("f-send").disabled = sending();
+    $("f-text").placeholder = kind === "suggest" ? "Your idea" : kind === "answer" && V.phase === "steal" ? "Your final answer" : "Your answer";
+    // a pause hides the field: what is in it is still there afterwards
+    const now = gameState.paused ? wasTyping : kind && kind + (kind === "fast" ? V.phase + V.me.fast.ask : V.step);
+    if (now !== wasTyping) {
+      wasTyping = now;
+      $("f-text").value = "";
+      if (kind && kind !== "suggest") $("f-text").focus({ preventScroll: true });
+      else if (!kind) $("f-text").blur();
+    }
+  }
+
+  function paintOver(V) {
+    const f = V.fast, champs = [0, 1].filter(t => V.players.some(p => p.team === t && V.winners.includes(p.id)));
+    if (V.solo) {
+      setHTML($("r-banner"), `<div class="winner"><h1>${f.total} points</h1><p>${f.total >= best() ? "Your best so far" : `Your best is ${best()}`}</p></div>`);
+      setHTML($("results-actions"), `<button type="button" class="btn-primary" data-k="again" onclick="tapAlone()">Play again</button><button type="button" class="btn-secondary" data-k="back" onclick="tapLeave()">Back to the start</button>`);
+    } else {
+      const text = champs.length === 2 ? "Both families win!" : champs.length ? `${familyName(V, champs[0])} wins!` : "Nobody wins.";
+      const prize = !f || f.prize === null ? "" : f.prize ? `They also win the big prize: ${f.total} points in Fast money.` : `Fast money: ${f.total} of ${f.goal} points. No big prize this time.`;
+      setHTML($("r-banner"), `<div class="winner"><h1 class="${text.length > 20 ? "long" : ""}">${text}</h1>${prize ? `<p>${prize}</p>` : ""}</div>`);
+    }
+    const pods = V.solo ? "" : `<div class="podiums">${["a", "b"].map((x, t) => `<div>${drawing("cup", "cup" + (champs.includes(t) ? "" : " no"))}<section class="podium ${x}${champs.includes(t) ? " won" : ""}"><h2 class="fam">${familyName(V, t)}</h2><div class="score">${V.teams[t].score}</div></section></div>`).join("")}</div><div class="stagefloor"></div>`;
+    const told = f && f.told;
+    const board = !told ? "" : `<div class="board"><h2 class="fast-title">Fast money</h2>${f.who.length > 1 ? `<div class="cols"><span>${name(f.who[0])}</span><span>${name(f.who[1])}</span></div>` : ""}<ol class="rows">${f.q.map((q, i) =>
+      `<li class="fr"><p class="fq">${esc(q)}</p><ul class="pair">${f.rows.map(r => r[i] ? `<li class="flap up${r[i].text ? "" : " none"}"><div class="leaf"><div class="open"><span class="t${r[i].text.length > 24 ? " x" : ""}">${esc(r[i].text || "No answer")}</span><span class="p">${r[i].pts}</span></div></div></li>` : flapHTML(i + 1)).join("")}</ul>${f.top ? `<p class="top">Most said: ${esc(f.top[i][0])}, ${f.top[i][1]}</p>` : ""}</li>`).join("")}</ol></div>`;
+    setHTML($("r-board"), pods);
+    setHTML($("r-fast"), board);
+  }
+
+  /* ---------- Strikes: nailed over the board for a moment ---------- */
+  let strikeMs = 1500, strikeTimer = null;
+  function strikeShow(n) {
+    const el = $("f-crosses");
+    el.className = "";
+    el.innerHTML = drawing("cross", "cross").repeat(n);
+    void el.offsetWidth;
+    el.className = "on";
+    clearTimeout(strikeTimer);
+    strikeTimer = setTimeout(() => { el.className = ""; }, strikeMs);
+  }
+
+  /* ---------- Keyboard: the studio takes the height that is left ---------- */
+  function fitKeyboard() {
+    const vv = window.visualViewport, h = vv ? vv.height : innerHeight;
+    document.body.classList.toggle("kb", h <= 460 && !(vv && vv.scale > 1.05) && !$("f-form").hidden);
+    document.documentElement.style.setProperty("--vh", h + "px");
+    document.documentElement.style.setProperty("--vt", (vv ? vv.offsetTop : 0) + "px");
+  }
+  if (window.visualViewport) ["resize", "scroll"].forEach(e => visualViewport.addEventListener(e, fitKeyboard));
+  window.addEventListener("resize", fitKeyboard);
+
+  /* ---------- Opening: the name on the shutters ---------- */
+  $("sign").innerHTML = ["Family", " Feud "].map((w, r) => `<span aria-hidden="true">${[...w].map((c, i) =>
+    `<span class="flap${c === " " ? " bare" : " up" + (r ? " alt" : "")}" style="--i:${r * 4 + i}"><span class="leaf"><span class="shut"></span><span class="open">${c}</span></span></span>`).join("")}</span>`).join("");
+
+  /* ==========================================================================
+     CONNECTING: the room, Fast money alone with its own clock, the time of a buzz, sounds and Help.
+     ========================================================================== */
+  const BEST = "feud_best", USED = "feud_used";
+  const saved = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const save = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  const best = () => +saved(BEST) || 0;
+
+  /* ---------- Questions already asked, remembered on the phone that keeps the game ---------- */
+  let used = [];
+  try { used = [].concat(JSON.parse(saved(USED) || "[]")); } catch (e) {}
+  FeudRules.remember(used);
+  function rememberUsed(list) { used = list.slice(); save(USED, JSON.stringify(used)); FeudRules.remember(used); }
+  // every question as it shows, so a game that is never finished counts too
+  function noteQuestions(V) {
+    if (!solo && !isHost()) return;
+    if (V.used) { if (String(V.used) !== String(used)) rememberUsed(V.used); return; }
+    const shown = V.fast ? V.fast.q || V.me && V.me.fast && V.me.fast.q || [] : V.question ? [V.question] : [];
+    const fresh = shown.map(q => FEUD_DATA.findIndex(x => x.q === q)).filter(i => i >= 0 && !used.includes(i));
+    if (fresh.length) rememberUsed(used.concat(fresh));
+  }
+
+  /* ---------- Playing alone: no room, so this page keeps the game and the clock ---------- */
+  let solo = null;                 // { id, G, step, ends, seen }
+  let soloLast = null, soloCount = 0;
+  const screenTo = id => document.querySelectorAll(".screen").forEach(s => s.classList.toggle("active", s.id === id));
+  const aloneNote = () => { $("alone-note").textContent = best() ? `Your best: ${best()} points.` : "Five questions in 45 seconds."; };
+
+  function soloStart(G) {
+    solo = { id: "solo" + ++soloCount, G, step: null, ends: 0, seen: 0 };
+    soloLast = G;
+    soloNext();
+    window.scrollTo(0, 0);
+  }
+  // after every move and every timeout
+  function soloNext() {
+    const v = FeudRules.view(solo.G, "me");
+    if (v.step !== solo.step) {
+      solo.step = v.step;
+      solo.ends = v.wait.ms ? Date.now() + v.wait.ms : 0;
+      freshTap();
+    }
+    V = v;
+    if (v.over && v.fast.total > best()) save(BEST, v.fast.total);
+    const screen = v.over ? "results-screen" : "game-screen";
+    if (!$(screen).classList.contains("active")) { screenTo(screen); window.scrollTo(0, 0); }
+    draw();
+    const news = v.log.filter(e => e.n > solo.seen);
+    if (news.length) { solo.seen = news[news.length - 1].n; changed(news); }
+    soloClock();
+  }
+  function soloClock() {
+    const ms = !V.over && solo.ends ? Math.max(0, solo.ends - Date.now()) : null, left = ms === null ? "" : String(Math.ceil(ms / 1000));
+    document.querySelectorAll("[data-clock]").forEach(el => {
+      if (el.textContent !== left) el.textContent = left;
+      el.classList.toggle("urgent", ms !== null && ms <= 5000);
+    });
+    document.querySelectorAll("[data-clock-bar]").forEach(el => { el.style.width = ms === null ? "0%" : Math.min(100, ms / V.wait.ms * 100) + "%"; });
+  }
+  function soloMove(a) {
+    const why = FeudRules.act(solo.G, "me", Object.assign({ step: solo.G.step }, a), Math.random);
+    if (why) showToast(why);
+    soloNext();
+    return !why;
+  }
+
+  // The clock running out: what is typed still goes in
+  let flushed = "";
+  setInterval(() => {
+    if (!V || V.over) return;
+    if (solo) {
+      if (!solo.ends || Date.now() < solo.ends) return soloClock();
+      const text = $("f-text").value.trim();
+      if (text && typing(V) === "fast") FeudRules.act(solo.G, "me", { t: "fast", i: V.me.fast.ask, text, step: solo.G.step }, Math.random);
+      if (solo.G.step === solo.step) FeudRules.timeout(solo.G, Math.random);
+      return soloNext();
+    }
+    const left = secondsLeft(), kind = typing(V);
+    if (left === null || left > 1 || kind !== "fast" && kind !== "answer" || !$("f-text").value.trim() || flushed === wasTyping) return;
+    flushed = wasTyping;
+    tapSay();
+  }, 200);
+
+  /* ---------- Taps ---------- */
+  function move(a) {
+    if (tooSoon() || sending()) return false;
+    if (solo) return soloMove(a);
+    send(a);
+    return true;
+  }
+  // What is in the field was typed for what is asked now (it is emptied when that changes), so no tooSoon() here
+  function tapSay() {
+    const field = $("f-text"), text = field.value.trim(), kind = typing(V);
+    if (!kind || sending()) return;
+    if (!text) {
+      if (kind === "fast") showToast("Type an answer, or tap Skip.");
+      return field.focus({ preventScroll: true });
+    }
+    const a = kind === "fast" ? { t: "fast", i: V.me.fast.ask, text } : { t: kind, text };
+    if (solo) soloMove(a); else send(a);
+    if (kind === "suggest") field.value = "";
+    else if (kind === "fast") field.select();   // "Already said": typing replaces it
+  }
+  const tapStart = () => move({ t: "start" });
+  let switching = false;   // the button moves to the other podium: the keyboard's place goes with it
+  function tapSwitch() {
+    const had = document.activeElement && document.activeElement.dataset.k === "switch";
+    if (tooSoon() || sending()) return;
+    switching = had;
+    move({ t: "switch" });
+  }
+  const tapPlay = play => move({ t: "choose", play });
+  const tapNext = () => move({ t: "next" });
+  let skipped = new Set();
+  function tapSkip() {
+    if (tooSoon() || sending()) return;
+    const i = V.me.fast.ask;
+    skipped.add(V.phase + i);
+    move({ t: "fast", i, text: "" });
+  }
+  const tapIdea = i => { $("f-text").value = V.me.suggestions[i].text; $("f-text").focus({ preventScroll: true }); };
+  // no tooSoon(): the step changes under the second player's finger when the other one buzzes
+  let shownAt = { key: "", at: 0 };
+  // A page that has just loaded or come back did not see the question appear: its time counts from when the step
+  // began (a state says both when the step ends and when it was sent). In the 0.7 s window it is too late to be first
+  function missed(V) {
+    if (V.phase === "window") return 15000;
+    const gone = gameState.ends ? V.wait.ms - (gameState.ends - gameState.hostNow) : 0;
+    return gone > 1000 ? gone : 0;   // less is only the way here
+  }
+  function tapBuzz() {
+    if (!V || sending() || V.buzzed === mineId(V)) return;
+    send({ t: "buzz", ms: Math.min(15000, Math.max(0, Math.round(performance.now() - shownAt.at))) });
+  }
+  function tapAlone() {
+    if (tooSoon()) return;
+    initAudio();
+    soloStart(FeudRules.start(["me"], { solo: true }, Math.random, soloLast));
+  }
+  function tapLeave() {
+    if (!solo) return confirmLeave();
+    solo = null;
+    V = null;
+    wasTyping = "";
+    $("f-text").value = "";
+    $("f-text").blur();
+    document.body.classList.remove("kb");
+    aloneNote();
+    screenTo("landing-screen");
+    window.scrollTo(0, 0);
+    freshTap();
+  }
+  // a tap on Answer or Skip must not close the keyboard under the finger
+  $("f-play").addEventListener("mousedown", e => { if (document.activeElement === $("f-text") && e.target.closest("#f-send, [data-k=skip]")) e.preventDefault(); });
+
+  /* ---------- Drawing, when the view changes ---------- */
+  let painted = "", asked = "";
+  function draw() {
+    Guide.refresh();
+    if (!V) { document.body.classList.remove("kb"); return; }
+    const game = solo ? solo.id : gameState.gameId;
+    if (game !== painted) {
+      painted = game;
+      wasTyping = "";
+      skipped = new Set();
+      $("f-flaps")._key = $("f-flaps")._h = null;
+    }
+    // one question's Skip is where the last one's was
+    const ask = V.me && V.me.fast ? V.phase + V.me.fast.ask : "";
+    if (ask !== asked) { asked = ask; freshTap(); }
+    const key = game + "|" + V.round + "|" + V.question + "|" + (V.face || []);
+    if ((V.phase === "buzz" || V.phase === "window") && shownAt.key !== key) shownAt = { key, at: performance.now() - missed(V) };
+    noteQuestions(V);
+    $("f-leave").textContent = solo ? "Stop playing" : "Leave room";
+    $("r-leave").hidden = !!solo;
+    if (V.over) paintOver(V); else paint(V);
+    $("f-play").querySelector(".bar").style.visibility = V.phase === "window" ? "hidden" : "";
+    if (switching && !sending()) {
+      switching = false;
+      const b = document.querySelector('#f-play [data-k="switch"]');
+      if (b) b.focus({ preventScroll: true });
+    }
+    fitKeyboard();
+  }
+
+  /* ---------- Sounds, and what happened in words ---------- */
+  function flapSound() {
+    playTone(340, .05, "triangle", .22);
+    setTimeout(() => playTone(680, .12, "triangle", .16), 60);
+  }
+  // for screen readers (#f-says): plain text, so names go in as they are
+  function inWords(e) {
+    const fam = t => V.teams[t].head ? ownerOf(V.teams[t].head) + " family" : "The other family";
+    const f = V.fast;
+    switch (e.k) {
+      case "round": return `Round ${e.a}.`;
+      case "tie": return "A tie. One more face-off.";
+      case "buzz": return `${pname(e.a)} buzzed.`;
+      case "say": return `${pname(e.a)} says: ${e.b}.`;
+      case "flap": return `Number ${e.a + 1}${V.board && V.board[e.a] ? ", " + V.board[e.a].text : ""}: ${e.b} points.`;
+      case "strike": return `Strike ${e.b}.`;
+      case "coin": return `Nobody hit. The coin picked ${fam(e.a)}.`;
+      case "pass": return `Pass. ${fam(e.a)} plays.`;
+      case "steal": return `${fam(e.a)} can steal the pot.`;
+      case "pot": return `${fam(e.a)} wins ${e.b} points.`;
+      case "rest": {
+        const rest = (V.board || []).filter(x => x && !x.found).map(x => `${x.text}, ${x.pts}`);
+        return rest.length ? `Nobody said: ${rest.join("; ")}.` : "";
+      }
+      case "fast": return "Fast money.";
+      case "tell": {
+        const row = f && f.told && f.rows[f.told > 5 ? 1 : 0][(f.told - 1) % 5];
+        return row ? `${row.text || "No answer"}: ${row.pts}. Total ${f.total}.` : "";
+      }
+      case "prize": return e.a ? "They win the big prize." : "No big prize.";
+      case "time": return "Time is up.";
+      case "left": return `${pname(e.a)} left the game.`;
+      default: return "";
+    }
+  }
+  function changed(events) {
+    if (!V) return;
+    const got = k => events.some(e => e.k === k);
+    const hit = events.filter(e => e.k === "strike").pop();
+    if (hit) { strikeShow(hit.b); playBuzzer(); }
+    else if (got("flap") || got("tell")) flapSound();
+    if (got("rest") && (V.board || []).some(x => x && !x.found)) setTimeout(flapSound, 500);
+    const words = events.map(inWords).filter(Boolean).join(" ");
+    if (words) $("f-says").textContent = words;
+    if (got("win") && V.fast && V.fast.prize && V.me && V.winners.includes(V.me.id)) launchConfetti();
+  }
+
+  /* ---------- Help (js/shared/guide.js): the same words as the lobby's "How to play" ---------- */
+  const mini = d => `<svg viewBox="0 0 40 40" aria-hidden="true">${d}</svg>`;
+  const BUZZ_ICON = mini(`<path d="M6 29C6 15 12 9 20 9s14 6 14 20z" fill="#ffc136" stroke="#2c1233" stroke-width="3" stroke-linejoin="round"/><path d="M4 28h32l3 9H1z" fill="#2c1233"/>`);
+  const FLAP_ICON = mini(`<rect x="2" y="9" width="36" height="22" rx="4" fill="#6a3672" stroke="#2c1233" stroke-width="3"/><path d="M5 17h30M5 23h30" stroke="#532659" stroke-width="2.500"/>`);
+  Guide.setup({
+    name: "Family Feud",
+    goal: [
+      "Two families guess what a hundred people would say. The family with the most points wins.",
+      "Then two of the winners play Fast money. <b>200 points</b> together win the big prize (120 if one player is the whole family).",
+      "Playing alone is Fast money: five questions in 45 seconds. Beat your best score.",
+      "Nobody phoned a hundred people. We made up the surveys and the numbers ourselves."
+    ],
+    turns: [
+      "<b>Face-off.</b> One player from each family. The first to buzz answers. The higher answer wins, and that player says play or pass.",
+      "<b>Play.</b> The family answers one after the other. Each answer on the board adds its points to the pot. Find every answer and the pot is yours.",
+      "<b>Strikes.</b> An answer that is not there, already up or too late is a strike.",
+      "<b>Steal.</b> After three strikes the other family gets one answer. If it is on the board they take the pot, if not the playing family keeps it.",
+      "<b>Next round.</b> A normal game has four, the third counts double and the fourth triple. A short game has two, the second counts double. A tie: one more face-off where only the number one answer counts.",
+      "<b>Fast money.</b> Two of the winners get the same five questions, 45 seconds for the first and 50 for the second, who may not repeat an answer."
+    ],
+    moves: [
+      { icon: drawing("pod-a"), name: "Switch family", text: "Before the start, move yourself to the other family. The host starts the game." },
+      { icon: BUZZ_ICON, name: "Buzz", text: "In the face-off, hit the buzzer as soon as you know an answer. Every phone times itself, so a slow connection does not cost you." },
+      { icon: drawing("hit"), name: "Answer", text: "Type it and send. Close wordings and one typing mistake still count." },
+      { icon: FLAP_ICON, name: "Play or pass", text: "Won the face-off? Play: your family takes the board. Pass: the other family has to." },
+      { icon: drawing("pod-b"), name: "Suggest", text: "While your family steals, send an idea. Only your family sees it." },
+      { icon: drawing("cup"), name: "Steal", text: "The next in line gives your family’s one answer. A suggestion can be tapped into the field." },
+      { icon: FLAP_ICON, name: "Skip", text: "Fast money: the question comes back at the end. Skip it twice and it stays empty." },
+      { icon: drawing("hit"), name: "Next", text: "Move on without waiting at the end of a round or while the answers are read out." }
+    ]
+  });
+  $("f-how").innerHTML = Guide.html("goal") + Guide.html("turns") + "<p>Every move is explained under Help, at the top.</p>";
+  aloneNote();
+
+  window.CONFETTI_COLORS = ["#ffc136", "#ffffff", "#ff9148", "#d3b3f5", "#2c1233"];
+  startRoom({
+    key: "feud", title: "Family Feud", prefix: "FEU-", min: 2, max: 16,
+    rules: FeudRules,
+    opts: [{ name: "length", label: "How long", value: "normal", choices: [["short", "2 rounds"], ["normal", "4 rounds"]] }],
+    icon: (id, i) => drawing(i % 2 ? "pod-b" : "pod-a"),
+    draw, changed
+  });
+</script>
+</body>
+</html>

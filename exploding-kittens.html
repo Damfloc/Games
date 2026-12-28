@@ -25,11 +25,14 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chango&family=Gabarito:wght@400..800&display=swap">
 <link rel="stylesheet" href="css/box.css">
 <link rel="stylesheet" href="css/room.css">
+<link rel="stylesheet" href="css/guide.css">
 <script src="js/shared/ui.js"></script>
 <script src="js/shared/audio.js"></script>
 <script src="js/shared/network.js"></script>
 <script src="js/kittens-rules.js"></script>
 <script src="js/shared/room.js"></script>
+<script src="js/shared/guide.js"></script>
+<script src="js/kittens-guide.js"></script>
 <style>
   /* Exploding Kittens: the draw pile is a cat. It purrs, then it ticks. Its tail is the fuse.
      The page is the pink of a cat's nose; my cards lie in the red bottom of the box, and the pile stands on its edge.
@@ -482,7 +485,7 @@
   <div id="lobby-actions"></div>
   <details class="how">
     <summary>How to play</summary>
-    <div class="rules"></div>
+    <div id="c-how"></div>
   </details>
   <button type="button" class="btn-text leave" onclick="leaveRoom()">Leave room</button>
 </div>
@@ -1070,12 +1073,53 @@ byId("cover-cat").innerHTML = catSVG(2, 12, "");
 byId("cover-fan").innerHTML = ["defuse", "nope", "cat1", "attack", "cat2"].map(c => cardSVG(c)).join("");
 document.querySelectorAll(".rules").forEach(el => { el.innerHTML = rulesHTML(); });
 
+/* ---------- Help (js/shared/guide.js): the advice is in js/kittens-guide.js, the pictures are ours ---------- */
+let memo = null, memoGame = "";   // the top cards I saw with See the future, for the advice alone
+function remember() {
+  if (memoGame !== gameState.gameId) { memoGame = gameState.gameId; memo = null; }
+  memo = KittensGuide.remember(V, memo);
+}
+const art = c => `<svg viewBox="0 0 60 52" aria-hidden="true"><use href="#art-${c}"/></svg>`;
+// sets and the card back are drawn: so many cards, fanned
+const fanned = n => `<svg viewBox="0 0 32 32" aria-hidden="true">${Array.from({ length: n }, (_, i) =>
+  `<rect x="${n === 1 ? 8 : 2 + i * 12 / (n - 1)}" y="5" width="16" height="22" rx="2" fill="#fffafa" stroke="#2e1018" stroke-width="1.800"/>`).join("")}</svg>`;
+function helpIcon(key, act) {
+  const me = act && V.me;
+  if (key === "give" && me) return art(me.hand[act.i]);
+  if (key === "take" && me) return art(me.choices[act.i]);
+  if (NAMES[key]) return art(key);
+  if (key === "cat") return art("cat1");
+  if (key === "ok") return '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#yes"/></svg>';
+  const c = { give: "favor", done: "future", hide: "kitten" }[key];
+  if (c) return art(c);
+  return fanned({ pair: 2, three: 3, five: 5 }[key] || 1);
+}
+function helpNow() {
+  if (!V || V.over || gameState.status !== "play") return null;
+  if (gameState.paused) return { say: "Paused until they are back.", mine: false, best: null, also: [], not: [] };
+  const n = KittensGuide.now(V, id => esc(pname(id)), memo);
+  if (!n) return null;
+  const picture = x => { x.icon = helpIcon(x.key, x.act); };
+  if (n.best) picture(n.best);
+  n.also.forEach(picture);
+  n.not.forEach(picture);
+  return n;
+}
+Guide.setup({
+  name: "Exploding Kittens", goal: KittensGuide.goal, turns: KittensGuide.turns,
+  moves: KittensGuide.moves.map(m => Object.assign({ icon: helpIcon(m.key) }, m)),
+  now: helpNow,
+  // the button fills only when everyone can see it is me: a Nope in my hand must not show on it
+  mine: () => !!V && !V.over && gameState.status === "play" && !gameState.paused && !!V.me && V.phase !== "nope" && V.wait.who.includes(V.me.id)
+});
+byId("c-how").innerHTML = Guide.html("goal") + Guide.html("turns") + "<p>Every card and move is explained under Help, at the top.</p>";
+
 startRoom({
   key: "kittens", title: "Exploding Kittens", prefix: "EXK-", min: 2, max: 10,
   rules: KittensRules,
   opts: [{ name: "slow", label: "Longer Nope window", note: "9 seconds to play a Nope, instead of 5.", value: false, toggle: true }],
   icon: (id, i) => `<svg viewBox="0 0 60 52" aria-hidden="true"><use href="#art-cat${(i % 5) + 1}"/></svg>`,
-  draw, changed
+  draw: () => { remember(); draw(); Guide.refresh(); }, changed
 });
 </script>
 </body>

@@ -35,6 +35,7 @@
 <link rel="stylesheet" href="css/box.css">
 <link rel="stylesheet" href="css/room.css">
 <link rel="stylesheet" href="css/board.css">
+<link rel="stylesheet" href="css/guide.css">
 
 <!-- Shared Modular Libraries -->
 <script src="js/shared/ui.js"></script>
@@ -43,6 +44,8 @@
 <script src="js/shared/board.js"></script>
 <script src="js/saboteur-rules.js"></script>
 <script src="js/shared/room.js"></script>
+<script src="js/shared/guide.js"></script>
+<script src="js/saboteur-guide.js"></script>
 <style>
   /* Saboteur: you dig by lantern light. Everything is dark earth except the tunnel you have dug: that is lit as long as
      it is joined to the start. In my hand the same cards are only plans on paper; they light up once they are laid.
@@ -405,17 +408,7 @@
   <div id="lobby-actions"></div>
   <details class="how">
     <summary>How to play</summary>
-    <ul>
-      <li>You all dig one tunnel from the start to three hidden goals. One hides gold, two are only stone.</li>
-      <li>Most of you are diggers and want the gold. Some may be saboteurs, who don’t want you to get there. Roles stay secret until the round is over.</li>
-      <li>On your turn, play one card or discard one. Then you get a new one while the pile lasts.</li>
-      <li>A tunnel card must join the lit tunnel, and all its sides must fit the cards next to it. Tap “Turn it” to turn it upside down. A dead end has a rock in the middle: nobody gets through.</li>
-      <li>Break someone’s pickaxe, lantern or cart, and they can’t lay tunnel cards until it’s repaired.</li>
-      <li>A map lets you look at one goal in secret.</li>
-      <li>A cave-in collapses a tunnel card anywhere but the start and the goals, and leaves a gap. There are only three in the pile.</li>
-      <li>The diggers win the round when the tunnel reaches the gold, and share it out. The saboteurs win if all the cards run out first.</li>
-      <li>After three rounds, whoever has the most gold wins.</li>
-    </ul>
+    <div id="c-how"></div>
   </details>
   <button type="button" class="btn-text leave" onclick="leaveRoom()">Leave room</button>
 </div>
@@ -1203,11 +1196,41 @@
 
   byId("vein").innerHTML = vein();
 
+  /* ---------- Help (js/shared/guide.js): the advice is in js/saboteur-guide.js, the pictures are ours.
+     The keys of the advice never depend on my role or maps, so neither does any picture ---------- */
+  const faceDown = '<svg viewBox="-30 -35 60 70" aria-hidden="true"><path d="M-27-32h54v64h-54z" fill="#8a5a2b" stroke="#2a170d" stroke-width="4"/><path d="M-17-22h34v44h-34z" fill="none" stroke="#2a170d" stroke-width="3"/></svg>';
+  function helpIcon(key) {
+    const c = { lay: "p:ESW", dead: "d:ES", break: "break:pick", fix: "fix:cart", map: "map", cave: "cave", done: "map" }[key];
+    if (c) return paperCard(c);
+    if (key === "discard") return faceDown;
+    if (key === "next") return nugget;
+    return icon();   // "Ready", and the choice for my side: a helmet
+  }
+  function helpNow() {
+    if (!V || V.over || gameState.status !== "play") return null;
+    if (gameState.paused) return { say: "Paused until they are back.", mine: false, best: null, also: [], not: [] };
+    const n = SaboteurGuide.now(V, id => escapeHTML(pname(id)));
+    if (!n) return null;
+    const picture = x => { x.icon = helpIcon(x.key); };
+    if (n.best) picture(n.best);
+    n.also.forEach(picture);
+    n.not.forEach(picture);
+    return n;
+  }
+  Guide.setup({
+    name: "Saboteur", goal: SaboteurGuide.goal, turns: SaboteurGuide.turns,
+    moves: SaboteurGuide.moves.map(m => Object.assign({ icon: helpIcon(m.key) }, m)),
+    now: helpNow,
+    // the advice tries every card in every place: too much to work out each second on a phone
+    mine: () => !!V && !V.over && gameState.status === "play" && !gameState.paused && !!V.me && !self(V).left && V.wait.who.includes(V.me.id)
+  });
+  byId("c-how").innerHTML = Guide.html("goal") + Guide.html("turns") + "<p>Every card is explained under Help, at the top.</p>";
+
   startRoom({
     key: "saboteur", title: "Saboteur", prefix: "SAB-", min: 3, max: 10,
     rules: SaboteurRules,
     opts: [{ name: "turn", label: "Time for a turn", note: "When time runs out, a random card is discarded for you. Without a limit that happens after 3 minutes.", value: "60", choices: [["60", "1 minute"], ["none", "No limit"]] }],
-    draw, changed, icon
+    draw: () => { draw(); Guide.refresh(); }, changed, icon
   });
 </script>
 </body>

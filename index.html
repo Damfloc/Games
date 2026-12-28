@@ -28,7 +28,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..800&display=swap">
 <!-- Box lettering: text= downloads only the letters used in the game names -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Bangers&family=Black+Ops+One&family=Bowlby+One&family=Bungee&family=Cabin+Sketch:wght@700&family=Caesar+Dressing&family=Chango&family=Cinzel:wght@700&family=Corben:wght@700&family=DM+Serif+Display&family=Elsie+Swash+Caps:wght@900&family=Fontdiner+Swanky&family=Lilita+One&family=Limelight&family=Luckiest+Guy&family=Almendra:wght@700&family=Permanent+Marker&family=Piedra&family=Righteous&family=Rye&family=Saira+Stencil+One&family=Shrikhand&display=swap&text=WavelengthBangMafiaApplestoHeadbandsCodenamesPictionaryUNOImposterBattleshipsCharadesDrawTelephoneFibbageTriviaMonopolyCoupSaboteurQuiplashExplodingKittensTicketRide%20">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Bangers&family=Black+Ops+One&family=Bowlby+One&family=Bagel+Fat+One&family=Cabin+Sketch:wght@700&family=Caesar+Dressing&family=Chango&family=Cinzel:wght@700&family=Corben:wght@700&family=DM+Serif+Display&family=Elsie+Swash+Caps:wght@900&family=Fontdiner+Swanky&family=Lilita+One&family=Limelight&family=Luckiest+Guy&family=Almendra:wght@700&family=Permanent+Marker&family=Piedra&family=Righteous&family=Rye&family=Saira+Stencil+One&family=Shrikhand&display=swap&text=WavelengthBangMafiaApplestoHeadbandsCodenamesPictionaryUNOImposterBattleshipsCharadesDrawTelephoneFibbageFamilyFeudMonopolyCoupSaboteurQuiplashExplodingKittensTicketRide%20">
 
 <style>
   :root {
@@ -234,8 +234,8 @@
   .telephone .name { font-family: "Cabin Sketch", "Segoe Print", cursive; font-size: 2.35rem; font-weight: 700; color: #06231b; -webkit-text-stroke: .6px; }
   .fibbage { --lid: #3d2f8f; --base: #c5e04c; --print: #f4f1ff; --h: 98px; }
   .fibbage .name { font-family: "Luckiest Guy", Impact, sans-serif; padding-top: 6px; }
-  .trivia { --lid: #58b4e6; --base: #ffffff; --print: #0b2740; --h: 84px; }
-  .trivia .name { font-family: Bungee, Impact, sans-serif; font-size: 1.9rem; }
+  .feud { --lid: #35c2c0; --base: #ff9148; --print: #2c1233; --h: 104px; }
+  .feud .name { font-family: "Bagel Fat One", Impact, sans-serif; font-size: 2.35rem; line-height: 1; }
   .monopoly { --lid: #1a5740; --base: #f3ead2; --print: #f8f0da; --h: 118px; }
   .monopoly .name { font-family: "DM Serif Display", Georgia, serif; font-size: 2.6rem; }
 
@@ -279,7 +279,8 @@
     .timers { gap: 0 22px; }
     .stack li { width: calc(100% - (100% - var(--w, 100%)) / 2); margin-left: calc(var(--x, 0px) / 3); }
     .name { font-size: 1.8rem; }
-    .imposter .name, .charades .name, .trivia .name { font-size: 1.6rem; }
+    .imposter .name, .charades .name { font-size: 1.6rem; }
+    .feud .name { font-size: 1.85rem; }
     .apples .name { font-size: 1.5rem; }
     .uno .name { font-size: 2.2rem; }
     .quiplash .name { font-size: 2.25rem; }
@@ -695,18 +696,20 @@
         <p class="seats">3 to 8 <span>20&nbsp;min</span></p>
       </a>
     </li>
-    <li data-time="short" data-min="1" data-max="1" style="--w:91%;--x:1%">
-      <a class="box trivia flip" href="trivia.html">
+    <li data-time="short medium" data-min="1" data-max="16" style="--w:91%;--x:1%">
+      <a class="box feud flip" href="family-feud.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
-          <path d="M18 60h84v14H18z" fill="#0b2740"/>
-          <path d="M26 50h68v12H26z" fill="#fff"/>
-          <path d="M34 50a26 26 0 0 1 52 0z" fill="#d8342b"/>
-          <path d="M43 43a18 18 0 0 1 11-12" fill="none" stroke="#ff9a8c" stroke-width="4" stroke-linecap="round"/>
-          <path d="M60 14V4M34 23l-7-8M86 23l7-8" stroke="#0b2740" stroke-width="4" stroke-linecap="round"/>
+          <path d="M22 60v18M98 60v18" stroke="#2c1233" stroke-width="7"/>
+          <rect x="4" y="4" width="112" height="62" rx="6" fill="#2c1233"/>
+          <path d="M10 10h48v23H10zM62 37h48v23H62z" fill="#fff"/><path d="M42 10h16v23H42zM94 37h16v23H94z" fill="#ffc136"/>
+          <path d="M10 37h48v23H10zM62 10h48v23H62z" fill="#6a3672"/>
+          <path d="M10 44h48M10 52h48M62 17h48M62 25h48" stroke="#532659" stroke-width="2"/>
+          <path d="M15 18h20M15 25h13M67 45h20M67 52h11" stroke="#2c1233" stroke-width="3.500" stroke-linecap="round"/>
+          <g transform="translate(37 24) scale(.46)" stroke="#2c1233" stroke-width="5" stroke-linejoin="round" fill="#d8291f"><g transform="rotate(43 50 50)"><path d="M-8 38 30 36 66 38 107 37 108 62 70 64 28 62-7 63z"/></g><g transform="rotate(-46 50 50)"><path d="M-7 37 34 38 72 36 108 38 107 63 60 62 24 64-8 62z"/></g></g>
         </svg>
-        <h2 class="name">Trivia</h2>
-        <p class="what">Ten questions, 15 seconds each. Beat your best score.</p>
-        <p class="seats">1 player <span>3&nbsp;min</span> <span>one phone</span></p>
+        <h2 class="name">Family Feud</h2>
+        <p class="what">Two families guess what a hundred people would say. Or play a quick round alone.</p>
+        <p class="seats">1 to 16 <span>20&nbsp;min</span></p>
       </a>
     </li>
     <li data-time="medium long" data-min="2" data-max="6" style="--w:100%;--x:0%">
@@ -821,7 +824,7 @@
   // A room code starts with its game's letters, so it opens the right game
   (function () {
     const PAGES = {
-      APL: 'apples-to-apples', BANG: 'bang', CLU: 'clue', COU: 'coup', CTN: 'catan', EXK: 'exploding-kittens', FIB: 'Fibbage', HDB: 'headbands',
+      APL: 'apples-to-apples', BANG: 'bang', CLU: 'clue', COU: 'coup', CTN: 'catan', EXK: 'exploding-kittens', FEU: 'family-feud', FIB: 'Fibbage', HDB: 'headbands',
       IMP: 'imposter', ISL: 'forbidden-island', MAF: 'mafia', MON: 'Monopoly', PIC: 'Pictionary', QUI: 'quiplash', SAB: 'saboteur', SEA: 'battleship',
       SPY: 'codenames', TEL: 'draw-telephone', TTR: 'ticket-to-ride', UNO: 'uno', WAVE: 'wavelength'
     };
