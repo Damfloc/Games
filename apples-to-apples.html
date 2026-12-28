@@ -88,6 +88,8 @@
   #lobby-settings .hint:last-child { margin-bottom: 0; min-height: 2.8em; }
   #lobby-deck-note { margin: 0 0 22px; padding: 10px 14px; border-radius: 6px; font-weight: 700; line-height: 1.25; color: #fff; background: var(--red); text-wrap: balance; }
   #lobby-deck-note:empty { display: none; }
+  .pill-option .tick { margin-right: 5px; }
+  .pill-option.selected + .pill-option.selected { border-left-color: var(--page); }
   #adult-ask { width: calc(100% - 32px); max-width: 420px; margin: auto; border: 0; }
   #adult-ask::backdrop { background: rgba(0, 0, 0, .72); }
   #adult-ask p { margin: 10px 0 20px; text-wrap: pretty; }
@@ -324,8 +326,13 @@
   const MAX_PLAYERS = 10;
   const HAND_SIZE = 7;
   const DECK_CHOICES = ["funny", "adult", "classic"];
-  const DECK_NAMES = { funny: "Funny", adult: "Grown-ups only", classic: "Classic" };
+  const DECK_NAMES = { funny: "Funny", adult: "Grown-ups", classic: "Classic" };
   const DECK_HINTS = { funny: "Silly questions, famous people.", adult: "Swearing, sex and dark jokes. Adults only.", classic: "One word, like Gloomy or Heroic." };
+  // The chosen decks travel as one text, in the order above: "funny", "funny+classic"... Null when it isn't one
+  function deckNames(v) {
+    const names = typeof v === "string" ? DECK_CHOICES.filter(d => v.split("+").includes(d)) : [];
+    return names.length && names.join("+") === v ? names : null;
+  }
   const GOAL_CHOICES = [3, 5, 7];
   const TIME_CHOICES = [45, 90, 0];      // seconds to play or to judge; 0 is "no limit"
   const RELAXED_MS = 5 * 60 * 1000;      // "no limit" still goes on by itself after this, so a forgotten phone can't freeze the game
@@ -411,7 +418,7 @@
       status: "lobby",       // 'lobby' | 'play' | 'judge' | 'vote' | 'result' | 'over'
       goalPick: 0,           // green cards needed to win, chosen by the host; 0: by the number of players
       goal: 5,
-      deck: "funny",         // which cards: 'funny' | 'adult' | 'classic' (APPLES_DECKS), chosen by the host
+      deck: "funny",         // which cards: 'funny', 'adult', 'classic' (APPLES_DECKS) or a mix like 'funny+classic', chosen by the host
       secs: 45,              // time to play and to judge; 0: no limit
       players: {},           // { id: { id, name, won: [green cards], swapped } }
       order: [],             // ids of the people playing this game; the judge goes round in this order
@@ -859,15 +866,21 @@
   }
 
   /* ---------- Cards ---------- */
-  // Which card numbers belong to the chosen deck: [first, one past the last] for 'red' or 'green'
-  function deckRange(color) { return (APPLES_DECKS[gameState.deck] || APPLES_DECKS.funny)[color]; }
-  function inDeck(card, color) { const [from, to] = deckRange(color); return card >= from && card < to; }
-  function deckCards(color) { const [from, to] = deckRange(color); return Array.from({ length: to - from }, (x, i) => from + i); }
+  // Which card numbers belong to the chosen decks. APPLES_DECKS has [first, one past the last] for 'red' and 'green'
+  function chosenDecks() { return deckNames(gameState.deck) || ["funny"]; }
+  function inOne(deck, card, color) { const [from, to] = APPLES_DECKS[deck][color]; return card >= from && card < to; }
+  function inDeck(card, color) { return chosenDecks().some(d => inOne(d, card, color)); }
+  // The red cards of this game. Classic has far more than the others, so in a mix every other one stays in the box;
+  // which half goes by the (random) start of the game’s id, so that a new host builds the same pile
+  function redCards() {
+    const decks = chosenDecks(), half = decks.length > 1 ? gameState.gameId.charCodeAt(2) % 2 : -1;
+    return APPLES_RED.map((x, i) => i).filter(i => inDeck(i, "red") && (half < 0 || !inOne("classic", i, "red") || i % 2 === half));
+  }
 
   function makePriv() {
     const st = gameState;
     const out = new Set(st.disc.concat(st.table));
-    priv = { gameId: st.gameId, deck: shuffle(deckCards("red").filter(i => !out.has(i))), hands: {}, plays: {}, votes: {}, auto: {}, asked: {}, goneAt: {} };
+    priv = { gameId: st.gameId, deck: shuffle(redCards().filter(i => !out.has(i))), hands: {}, plays: {}, votes: {}, auto: {}, asked: {}, goneAt: {} };
   }
   function draw() {
     if (!priv.deck.length) { priv.deck = shuffle(gameState.disc); gameState.disc = []; }
@@ -986,13 +999,15 @@
     st.disc = st.disc.concat(st.table);
     st.table = [];
     st.round++;
-    let pool = deckCards("green").filter(i => !st.usedG.includes(i));
-    if (!pool.length) {
-      // Every green card of this deck has been seen: start over, without the ones already lying in a basket.
+    const unseen = () => chosenDecks().map(d => APPLES_GREEN.map((x, i) => i).filter(i => inOne(d, i, "green") && !st.usedG.includes(i))).filter(l => l.length);
+    let pools = unseen();
+    if (!pools.length) {
+      // Every green card of these decks has been seen: start over, without the ones already lying in a basket.
       // What has been seen of the other decks stays seen
       st.usedG = st.usedG.filter(i => !inDeck(i, "green")).concat(...st.order.map(id => st.players[id].won));
-      pool = deckCards("green").filter(i => !st.usedG.includes(i));
+      pools = unseen();
     }
+    const pool = pools[Math.floor(Math.random() * pools.length)];     // a mix: each deck as often as the others
     st.green = pool[Math.floor(Math.random() * pool.length)];
     st.usedG.push(st.green);
     st.qKey = `${st.gameId}:${st.round}:${Date.now()}`;
@@ -1195,7 +1210,7 @@
       if (!fromHost || st.status !== "lobby") return;
       if (GOAL_CHOICES.includes(action.goal)) st.goalPick = action.goal;
       if (TIME_CHOICES.includes(action.secs)) st.secs = action.secs;
-      if (DECK_CHOICES.includes(action.deck)) st.deck = action.deck;
+      if (deckNames(action.deck)) st.deck = action.deck;
       commit(null);
       return;
     }
@@ -1330,7 +1345,7 @@
       st.order = st.order.filter(id => st.players[id]);
       st.order.forEach(id => { if (!Array.isArray(st.players[id].won)) st.players[id].won = []; });
       st.room = currentRoom;
-      if (!DECK_CHOICES.includes(data.state.deck)) st.deck = "classic";   // a host still on the page without decks deals the classic cards
+      if (!deckNames(data.state.deck)) st.deck = "classic";   // a host still on the page without decks deals the classic cards
       clockOff = (st.hostNow || Date.now()) - Date.now();
     }
 
@@ -1413,7 +1428,7 @@
             roomRoster[id] = data.roster[id];
             if (!lastSeen[id]) lastSeen[id] = Date.now();
           });
-          if (DECK_CHOICES.includes(data.state.deck)) gameState.deck = data.state.deck;   // the stand-in may have changed the cards
+          if (deckNames(data.state.deck)) gameState.deck = data.state.deck;   // the stand-in may have changed the cards
           if (syncWaitTimer) clearTimeout(syncWaitTimer);
           hostId = null;
           wasHost = true;
@@ -1545,26 +1560,31 @@
   }
 
   /* ---------- Lobby ---------- */
+  // cur: the choice, or a list of them where several can be on at once
   function pillRow(label, vals, cur, fnName, text, host) {
+    const on = v => Array.isArray(cur) ? cur.includes(v) : v === cur;
     return `<p class="input-label" id="${fnName}-label">${label}</p><div class="pill-group" role="group" aria-labelledby="${fnName}-label">` + vals.map(v =>
-      `<button type="button" class="pill-option${v === cur ? " selected" : ""}" data-k="${fnName}${v}" aria-pressed="${v === cur}" ${host ? `onclick="${fnName}(${typeof v === "string" ? `'${v}'` : v})"` : "disabled"}>${text(v)}</button>`).join("") + `</div>`;
+      `<button type="button" class="pill-option${on(v) ? " selected" : ""}" data-k="${fnName}${v}" aria-pressed="${on(v)}" ${host ? `onclick="${fnName}(${typeof v === "string" ? `'${v}'` : v})"` : "disabled"}>${text(v)}</button>`).join("") + `</div>`;
   }
+
+  const CHECK = `<svg class="tick" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 6.500 5 9.500 10 3" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
   function renderLobby() {
     const st = gameState;
     const host = isHost();
     const list = orderedRosterIds().map(id => roomRoster[id]);
+    const decks = chosenDecks();
 
     setHTML(document.getElementById("lobby-settings"),
       `<div class="row"><h2>Settings</h2><span>${host ? "" : "The host picks these"}</span></div>` +
-      pillRow("Cards", DECK_CHOICES, st.deck, "setDeck", v => DECK_NAMES[v], host) +
-      `<p class="hint">${DECK_HINTS[st.deck]}</p>` +
+      pillRow("Cards, one kind or a mix", DECK_CHOICES, decks, "setDeck", v => (decks.includes(v) ? CHECK : "") + DECK_NAMES[v], host) +
+      `<p class="hint">${decks.length > 1 ? `A mix: ${andList(decks.map(d => DECK_NAMES[d].toLowerCase()))} questions, about as many of each.` : DECK_HINTS[decks[0]]}</p>` +
       pillRow("Green cards needed to win", GOAL_CHOICES, st.goalPick || autoGoal(list.length), "setGoal", v => v, host) +
       pillRow("Time to play or judge", TIME_CHOICES, st.secs, "setSecs", v => v ? v + "&nbsp;sec" : "No limit", host) +
       `<p class="hint">${st.secs ? "Too slow? A random card from your hand is played. If the judge is too slow, everyone votes." : "The host can move things along when someone takes forever."}</p>`);
 
     const note = document.getElementById("lobby-deck-note");
-    const noteText = st.deck === "adult" ? "Grown-ups deck: swearing, sex and dark jokes." : "";
+    const noteText = decks.includes("adult") ? "Grown-ups cards: swearing, sex and dark jokes." : "";
     if (note.textContent !== noteText) note.textContent = noteText;
 
     document.getElementById("lobby-count-title").textContent = list.length > MAX_PLAYERS ? `${MAX_PLAYERS} play, ${list.length - MAX_PLAYERS} watching` : `${list.length} of ${MAX_PLAYERS} players`;
@@ -1581,12 +1601,17 @@
       : `<p class="hint">Waiting for the host to start…</p>`);
   }
 
-  // The grown-ups deck is only chosen after the host has said that everyone is an adult
+  // Turns one deck on or off. The grown-ups deck only comes on after the host has said that everyone is an adult
   function setDeck(v) {
-    if (!isHost() || v === gameState.deck) return;
-    if (v === "adult") document.getElementById("adult-ask").showModal();
-    else sendAction({ kind: "SETTINGS", deck: v });
+    if (!isHost()) return;
+    const on = chosenDecks();
+    if (!on.includes(v)) {
+      if (v === "adult") document.getElementById("adult-ask").showModal();
+      else sendDecks(on.concat(v));
+    } else if (on.length > 1) sendDecks(on.filter(d => d !== v));
+    else showToast("Add another kind before you turn this one off.");
   }
+  function sendDecks(list) { sendAction({ kind: "SETTINGS", deck: DECK_CHOICES.filter(d => list.includes(d)).join("+") }); }
   function closeAdultAsk() {
     document.getElementById("adult-ask").close();
     backToDeckChoice();
@@ -1598,7 +1623,7 @@
   }
   function confirmAdult() {
     document.getElementById("adult-ask").close();
-    sendAction({ kind: "SETTINGS", deck: "adult" });
+    sendDecks(chosenDecks().concat("adult"));
     backToDeckChoice();   // after the redraw: it is a new button
   }
   function setGoal(v) { sendAction({ kind: "SETTINGS", goal: v }); }
