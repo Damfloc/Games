@@ -28,7 +28,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..800&display=swap">
 <!-- Box lettering: text= downloads only the letters used in the game names -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Black+Ops+One&family=Bowlby+One&family=Bungee&family=Cabin+Sketch:wght@700&family=Chango&family=Cinzel:wght@700&family=Corben:wght@700&family=DM+Serif+Display&family=Fontdiner+Swanky&family=Lilita+One&family=Limelight&family=Luckiest+Guy&family=Permanent+Marker&family=Piedra&family=Righteous&family=Rye&family=Saira+Stencil+One&family=Shrikhand&display=swap&text=WavelengthBangMafiaApplestoHeadbandsCodenamesPictionaryUNOImposterBattleshipsCharadesDrawTelephoneFibbageTriviaMonopolyCoupSaboteurQuiplashExplodingKittens%20">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Black+Ops+One&family=Bowlby+One&family=Bungee&family=Cabin+Sketch:wght@700&family=Caesar+Dressing&family=Chango&family=Cinzel:wght@700&family=Corben:wght@700&family=DM+Serif+Display&family=Elsie+Swash+Caps:wght@900&family=Fontdiner+Swanky&family=Lilita+One&family=Limelight&family=Luckiest+Guy&family=Permanent+Marker&family=Piedra&family=Righteous&family=Rye&family=Saira+Stencil+One&family=Shrikhand&display=swap&text=WavelengthBangMafiaApplestoHeadbandsCodenamesPictionaryUNOImposterBattleshipsCharadesDrawTelephoneFibbageTriviaMonopolyCoupSaboteurQuiplashExplodingKittens%20">
 
 <style>
   :root {
@@ -178,6 +178,10 @@
   .kittens .name { font-family: Chango, Gabarito, sans-serif; font-size: 1.55rem; }
   .quiplash { --lid: #ff8f1f; --base: #151c47; --print: #151c47; --h: 100px; }
   .quiplash .name { font-family: Bangers, Impact, sans-serif; font-size: 2.7rem; line-height: .95; letter-spacing: .02em; }
+  .clue { --lid: #a7b8c5; --base: #f0b429; --print: #17212e; --h: 104px; }
+  .clue .name { font-family: "Elsie Swash Caps", Georgia, serif; font-weight: 900; font-size: 2.9rem; line-height: 1; }
+  .island { --lid: #e6c98f; --base: #43b5aa; --print: #12343b; --h: 104px; }
+  .island .name { font-family: "Caesar Dressing", Gabarito, sans-serif; font-size: 1.95rem; line-height: 1; }
   .coup { --lid: #c9ccd3; --base: #7a1730; --print: #2a0d16; --h: 102px; }
   .coup .name { font-family: Cinzel, Georgia, serif; font-weight: 700; font-size: 2.3rem; }
   .saboteur { --lid: #442a1b; --base: #e2a72e; --print: #fbe9c6; --h: 104px; }
@@ -238,6 +242,8 @@
     .apples .name { font-size: 1.5rem; }
     .uno .name { font-size: 2.2rem; }
     .quiplash .name { font-size: 2.25rem; }
+    .clue .name { font-size: 2.5rem; }
+    .island .name { font-size: 1.7rem; }
     .coup .name { font-size: 1.95rem; }
     .saboteur .name { font-size: 2.1rem; }
     .telephone .name { font-size: 1.65rem; }
@@ -489,6 +495,40 @@
         <h2 class="name">UNO</h2>
         <p class="what">Match the color or the number. Don’t forget to call it on your last card.</p>
         <p class="seats">2 to 10 <span>own phones</span></p>
+      </a>
+    </li>
+    <li data-min="3" data-max="6" style="--w:92%;--x:5%">
+      <a class="box clue" href="clue.html">
+        <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
+          <path d="M8 80V44l9-8V22h7v8l8-7 21 19V26l19-19 19 19v16l14-9 13 11v36z" fill="#17212e"/>
+          <path d="M83 15V5h7v17z" fill="#17212e"/>
+          <path d="M62 26h20v27H62z" fill="#f0b429"/>
+          <g fill="#17212e"><circle cx="70.500" cy="36" r="4.500"/><path d="M62 53c0-8 3-12 8.500-12 4 0 6 2 7 5l-.5-9h1.600l1.400 16z"/></g>
+          <path d="M62 53h20l8 27H54z" fill="#f0b429" opacity=".32"/>
+          <g fill="#5d7185"><path d="M17 50h10v13H17zM34 50h10v13H34zM98 52h11v13H98z"/></g>
+          <path d="M72 7v0M22 50v13M39 50v13M103.500 52v13" stroke="#17212e" stroke-width="1.600"/>
+          <path d="M0 70c10-5 18 3 29 0s18-4 30 0 20 3 31-1 18 3 30 0v11H0z" fill="#c9d5dd"/>
+        </svg>
+        <h2 class="name">Clue</h2>
+        <p class="what">Lord Mumble is dead. Walk the house, ask around, and work out who, with what and where.</p>
+        <p class="seats">3 to 6 <span>own phones</span></p>
+      </a>
+    </li>
+    <li data-min="2" data-max="4" style="--w:96%;--x:1%">
+      <a class="box island flip" href="forbidden-island.html">
+        <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
+          <g stroke="#12343b" stroke-width="2.200" stroke-linejoin="round" fill="#fbf0d6">
+            <rect x="43" y="5" width="34" height="34" rx="3"/><rect x="24" y="41" width="34" height="34" rx="3"/><rect x="62" y="41" width="34" height="34" rx="3"/>
+          </g>
+          <path d="M47 36c4-7 22-7 26 0z" fill="#dfae62"/><path d="M60 33c-1-8 0-12 2-17" fill="none" stroke="#12343b" stroke-width="2.600" stroke-linecap="round"/>
+          <path d="M62 16c-4-6-10-6-13-2 4 0 7 1 13 2zM62 16c4-6 9-5 12-1-4 0-7 0-12 1zM62 16c-5 0-9 3-10 8 4-2 6-4 10-8zM62 16c5 1 8 4 8 9-3-3-5-5-8-9z" fill="#5c9440"/>
+          <path d="M41 47c-6 0-8 5-8 10 0 4-1 6-3 8h22c-2-2-3-4-3-8 0-5-2-10-8-10z" fill="#c0392b" stroke="#12343b" stroke-width="2"/>
+          <circle cx="79" cy="56" r="10.500" fill="none" stroke="#12343b" stroke-width="2.600"/><path d="m79 47 3 9-3 9-3-9z" fill="#c0392b" stroke="#12343b" stroke-width="1.400"/>
+          <path d="M0 63c6-5 11-5 17 0s11 5 17 0 11-5 17 0 11 5 17 0 11-5 17 0 11 5 17 0 11-5 18 0v17H0z" fill="#43b5aa" stroke="#fff" stroke-width="2.600"/>
+        </svg>
+        <h2 class="name">Forbidden Island</h2>
+        <p class="what">The island is sinking. Find four treasures together and fly off before the sea gets you.</p>
+        <p class="seats">2 to 4 <span>own phones</span></p>
       </a>
     </li>
     <li data-min="3" style="--w:92%;--x:4%">

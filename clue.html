@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Clue - Online Mystery Game for 3-6 Players</title>
+<meta name="description" content="Lord Mumble is dead, the lamps are lit and somebody in the house did it. A free mystery game for 3 to 6 players on their own phones.">
+<link rel="manifest" href="site.webmanifest">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<meta name="theme-color" content="#a9b8c2">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Clue - Join Room">
+<meta property="og:description" content="You’re invited to Clue. Lord Mumble is dead and somebody in the house did it.">
+<meta property="og:image" content="favicon.svg">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Clue - Join Room">
+<meta name="twitter:description" content="Play Clue with 3 to 6 friends on any phone or desktop.">
+<meta name="twitter:image" content="favicon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Clue">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Elsie+Swash+Caps:wght@400;900&family=Gabarito:wght@400..800&display=swap">
+<link rel="stylesheet" href="css/box.css">
+<link rel="stylesheet" href="css/room.css">
+<script src="js/shared/ui.js"></script>
+<script src="js/shared/audio.js"></script>
+<script src="js/shared/network.js"></script>
+<script src="js/clue-rules.js"></script>
+<script src="js/shared/room.js"></script>
+<style>
+  /* Clue: the house stands in the fog with its roof off. A room with somebody in it has its lamp on, and the
+     light falls out through the doors and windows. That house is the one bold place. The notebook under it is
+     plain paper in small ink, so that nobody across the table can read it. */
+  :root {
+    --lid: #a9b8c2;            /* fog: the box */
+    --print: #14212c;
+    --print-soft: #2c3d4a;
+    --card: #f7f4ea;           /* notebook paper */
+    --ink: #14212c;
+    --ink-soft: #4a5863;
+    --base: #f0c23e;           /* lamp yellow */
+    --accent: #f0c23e;
+    --on-accent: #14212c;
+    --lettering: "Elsie Swash Caps";
+    --night: #2c3e4e;          /* a room with the lamp off */
+    --hall: #5f7485;           /* the corridor */
+    --hall-line: #4e6272;
+    --lamp: #ffdf80;           /* light on the floor outside a room */
+    /* the six suspects */
+    --s1: #ee6a55; --s2: #3c9157; --s3: #f0a81c; --s4: #7f8b96; --s5: #5257cf; --s6: #fdf6e1;
+    --nav: 52px;
+  }
+  .wordmark { font-weight: 900; }
+
+  /* ---------- Frame: house on top, .lower (band + notebook) under it ----------
+     On a phone the notebook slides up over the house (.play.notes-open): nine rows of 40 px need the height, and the
+     band with the button rides along, so the button never leaves the screen. From 900 px on both lie side by side. */
+  body:has(#game-screen.active) { --width: 1240px; }
+  body:has(#game-screen.active) .top-navbar { min-height: var(--nav); }
+  #game-screen { padding: 0; }
+  .play { --house: min(100vw, 54vh); --house: min(100vw, 54svh); --band: 94px; position: relative; height: calc(100vh - var(--nav)); height: calc(100svh - var(--nav)); overflow: hidden; }
+  .house-box { height: var(--house); display: flex; justify-content: center; }
+  .house { display: block; height: 100%; width: auto; max-width: 100%; aspect-ratio: 1; }
+  .lower { position: absolute; inset: var(--house) 0 0; display: flex; flex-direction: column; background: var(--lid); transition: top .25s ease-out; }
+  .notes-open .lower { top: 0; z-index: 6; }
+
+  /* ---------- The house (all of it is written by house(V)) ---------- */
+  .house text { font: 600 13.5px Gabarito, "Trebuchet MS", sans-serif; text-anchor: middle; }
+  .hall { fill: var(--hall); }
+  .hall-line { stroke: var(--hall-line); stroke-width: 1; fill: none; }
+  .outer { fill: none; stroke: var(--ink); stroke-width: 5; }
+  .spill { fill: #dccb8c; }
+  .beam { fill: #f3e3ad; }
+  .wall { fill: none; stroke: var(--ink); stroke-width: 3.5; }
+  .floor { fill: color-mix(in srgb, var(--lit) 22%, var(--night)); }
+  .weave { opacity: .2; }
+  .room { --a: #9fb2c0; --b: #61788a; --l: #1b2935; color: #eef3f6; }
+  .room text { fill: currentColor; }
+  .door { stroke: #b9c7d1; stroke-width: 4.5; }
+  .window { stroke: #8fa5b5; stroke-width: 2.5; }
+  .hatch { fill: #1b2935; stroke: #c3d0d9; stroke-width: 1.6; }
+  .edge { fill: none; stroke: none; }
+  /* the lamp is on */
+  .room.lit { color: var(--ink); --l: #14212c; --a: var(--la); --b: var(--lb); }
+  .room.lit .floor { fill: var(--lit); }
+  .room.lit .weave { opacity: .13; }
+  .room.lit .door { stroke: var(--lamp); }
+  .room.lit .window { stroke: var(--lamp); }
+  .r1 { --lit: #f3dc93; --la: #c98a2b; --lb: #3b4d86; }
+  .r2 { --lit: #f0c281; --la: #3a2a2c; --lb: #fbf6e6; }
+  .r3 { --lit: #e2e39a; --la: #3f8a4d; --lb: #b5673f; }
+  .r4 { --lit: #f6d9bb; --la: #b9862f; --lb: #7fa9b8; }
+  .r5 { --lit: #efb18e; --la: #f3c233; --lb: #a8433a; }
+  .r6 { --lit: #e3cfa4; --la: #a8683a; --lb: #5b3a5e; }
+  .r7 { --lit: #f8ebc0; --la: #ffffff; --lb: #6fa3c4; }
+  .r8 { --lit: #f1d08d; --la: #a86a34; --lb: #f3b53a; }
+  .r9 { --lit: #c9e5cf; --la: #ffffff; --lb: #4c9fb4; }
+  /* where the dice take me: a paper outline and a paper key tag. Too far: a dark tag, no outline */
+  .room.near { cursor: pointer; }
+  .room.near:not(.lit) .floor { fill: color-mix(in srgb, var(--lit) 28%, var(--night)); }
+  .room.near .edge { stroke: var(--card); stroke-width: 2.5; }
+  .room.lit.near .edge { stroke: var(--ink); stroke-width: 1.5; }
+  .room.far { cursor: pointer; }
+  .tag path { fill: var(--ink); stroke: #9fb2c0; stroke-width: 1.2; }
+  .tag circle { fill: #9fb2c0; }
+  .tag text { font-size: 12.5px; fill: #eef3f6; }
+  .near .tag path { fill: var(--card); stroke: var(--ink); stroke-width: 1.8; }
+  .near .tag circle { fill: var(--ink); }
+  .near .tag text { fill: var(--ink); font-weight: 800; }
+  /* the room I picked */
+  .room.picked .edge, .room.picked.lit .edge { stroke: var(--accent); stroke-width: 6; }
+  .room.picked .tag path { fill: var(--accent); }
+  .room:focus { outline: none; }
+  .room:focus-visible .edge { stroke: #fff; stroke-width: 6; stroke-dasharray: 9 5; }
+  .step { fill: var(--lamp); stroke: var(--ink); stroke-width: .8; }
+  .mine-ring { fill: var(--card); stroke: var(--ink); stroke-width: 1.6; }
+  .tile { fill: var(--card); stroke: var(--ink); stroke-width: 1.5; }
+
+  /* Pieces: shapes with a color each. .pc-s1 to .pc-s6 set the color */
+  .pc-s1 { --c: var(--s1); } .pc-s2 { --c: var(--s2); } .pc-s3 { --c: var(--s3); }
+  .pc-s4 { --c: var(--s4); } .pc-s5 { --c: var(--s5); } .pc-s6 { --c: var(--s6); }
+  .piece { flex: none; width: 24px; height: 24px; }
+
+  /* ---------- The band: whose turn, clock, dice, the one next button ---------- */
+  .band { flex: none; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: center; height: var(--band); padding: 2px 12px 12px; }
+  .turn { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 28px; font-weight: 700; }
+  .turn b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .turn span:not([data-clock]) { flex: none; margin-left: -8px; }
+  .turn [data-clock] { margin-left: auto; font-size: 1.125rem; }
+  .dice { display: flex; gap: 6px; }
+  .die { width: 38px; height: 38px; }
+  .die rect { fill: var(--card); stroke: var(--ink); stroke-width: 2; }
+  .die circle { fill: var(--ink); }
+  .die.blank rect { fill: none; stroke-dasharray: 4 3; }
+  .band .btn-primary { min-height: 48px; padding: 6px 10px; font-size: 1.0625rem; }
+  .band .news { min-height: 48px; display: flex; align-items: center; line-height: 1.2; overflow-wrap: anywhere; font-size: 1rem; }
+
+  /* ---------- The notebook ---------- */
+  .notes { --page: var(--card); --on-page: var(--ink); --soft: var(--ink-soft); position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; color: var(--ink); background: var(--card); }
+  /* the wire it is bound with */
+  .notes::before { content: ""; position: absolute; inset: -8px 0 auto; height: 14px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='14'%3E%3Ccircle cx='10' cy='11' r='2.500' fill='%2314212c'/%3E%3Cpath d='M10 11V4a3 3 0 0 1 6 0' fill='none' stroke='%2314212c' stroke-width='1.800'/%3E%3C/svg%3E") center / 20px 14px repeat-x; }
+  .notes-top { flex: none; display: flex; align-items: center; gap: 14px; padding: 0 12px; }
+  .notes-top h2 { display: flex; align-items: center; gap: 6px; margin-right: auto; font-size: .9375rem; letter-spacing: 0; white-space: nowrap; }
+  .notes-top .btn-text { min-width: 44px; min-height: 44px; font-size: .9375rem; white-space: nowrap; text-decoration-thickness: 1.5px; }
+  .you { flex: none; width: 24px; height: 24px; }
+  /* my cards: small and in one ink, on purpose */
+  .hand { flex: none; list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px 6px; padding: 0 12px 6px; }
+  .hand li { display: flex; align-items: center; gap: 5px; min-height: 26px; font-size: .8125rem; font-weight: 600; line-height: 1; }
+  .hand svg, .mono { --c: none; --a: none; --b: none; --l: var(--ink); flex: none; width: 22px; height: 22px; }
+  .notes-open .hand { display: none; }
+  .leaf { display: none; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 10px 20px; }
+  .notes-open .leaf { display: block; }
+  /* on a tall phone the list already shows under my cards */
+  @media (min-height: 700px) { .leaf { display: block; } }
+  .names { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 6px; }
+  .names h3 { font-size: .8125rem; font-weight: 600; color: var(--soft); line-height: 17px; }
+  .names ul { list-style: none; }
+  .entry { display: flex; align-items: center; gap: 6px; width: 100%; height: 40px; padding: 0; border: 0; border-top: 1px solid #c9cfd2; background: none; text-align: left; font-size: .8125rem; font-weight: 500; line-height: 1; }
+  .entry > svg { flex: none; width: 20px; height: 20px; fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .entry > svg g { display: none; }
+  .entry.is-mine .m-mine, .entry.is-shown .m-shown, .entry.is-out .m-out, .entry.is-maybe .m-maybe { display: inline; }
+  .entry > span { min-width: 0; }
+  .entry b { font-weight: inherit; }
+  .entry i { display: block; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; font-size: .75rem; color: var(--soft); }
+  /* can't be in the envelope any more */
+  .entry.is-mine b, .entry.is-shown b, .entry.is-out b { text-decoration: line-through; text-decoration-thickness: 1px; }
+  .entry:focus-visible { outline-offset: -3px; outline-width: 2px; }
+  .key { grid-area: 2 / 1 / 3 / 3; align-self: end; height: 120px; display: grid; grid-template-columns: 1fr 1fr; align-content: center; gap: 6px 4px; border-top: 1px solid #c9cfd2; font-size: .8125rem; line-height: 1; color: var(--soft); }
+  .key li { display: flex; align-items: center; gap: 6px; min-height: 26px; }
+  .key svg { flex: none; width: 20px; height: 20px; fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .names .col-w, .names .col-s { grid-row: 1; }
+  .names .col-r { grid-row: 1 / 3; grid-column: 3; }
+  /* who sits where, in the order they are asked */
+  .table { margin-top: 14px; }
+  .table h3 { font-size: .9375rem; }
+  .table ol { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+  .table li { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; border-top: 1px solid #c9cfd2; font-size: .875rem; line-height: 1.15; }
+  .table div { min-width: 0; }
+  .table b, .table span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .table span { color: var(--soft); font-size: .8125rem; }
+
+  /* ---------- The sheet: being asked, and being shown a card ----------
+     Both hold the same three cards everybody heard, in the same places. What is secret stands in small ink only:
+     the line under the title and the mark under each card. The button never names a card. */
+  .sheet { position: absolute; inset: auto 0 calc(100% - var(--house) - var(--band)); z-index: 5; margin: 0 8px 8px; padding: 14px 12px 14px; }
+  .sheet-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .sheet h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 900 1.5rem/1.2 var(--lettering), serif; letter-spacing: 0; }
+  .sheet p { min-height: 2.6em; font-size: .9375rem; line-height: 1.3; }
+  .trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0 12px; }
+  .card { display: flex; flex-direction: column; min-width: 0; padding: 0; border: 2px solid var(--ink); border-radius: 6px; background: #fff; color: var(--ink); text-align: center; overflow: hidden; }
+  .card .art { display: block; width: 100%; aspect-ratio: 1; }
+  .card b { display: flex; align-items: center; justify-content: center; min-height: 34px; padding: 2px 3px; font-size: .875rem; font-weight: 700; line-height: 1.05; }
+  .card .mark { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 28px; border-top: 1px solid #c9cfd2; font-size: .8125rem; font-weight: 500; letter-spacing: -.01em; white-space: nowrap; }
+  .card .mark svg { flex: none; width: 14px; height: 14px; fill: none; stroke: var(--ink); stroke-width: 1.8; }
+  .card .mark .on { display: none; }
+  .card.is-picked .mark .on { display: inline; }
+  .card[aria-disabled="true"] { cursor: default; }
+  /* card pictures: the background says which kind it is, the same for all of a kind */
+  .art-s { background: #dbe4e8; } .art-w { background: #f3e2ae; }
+
+  @media (min-width: 900px) and (min-height: 600px) {
+    .play { --house: min(calc(100vh - var(--nav) - 16px), 720px); display: grid; grid-template-columns: var(--house) minmax(0, 470px); justify-content: center; gap: 36px; padding: 0 16px; }
+    .house-box { height: var(--house); }
+    .lower, .notes-open .lower { position: static; background: none; max-height: var(--house); }
+    .band { height: auto; padding: 4px 0 20px; }
+    .notes { border-radius: 0 0 3px 3px; }
+    .notes-toggle { display: none; }
+    .notes-top, .hand { padding-inline: 16px; }
+    .notes-open .hand { display: grid; }
+    .leaf { display: block; padding-inline: 16px; }
+    .names { gap: 0 12px; }
+    .entry, .key, .hand li { font-size: .9375rem; }
+    .entry { height: 36px; }
+    .key { height: 108px; }
+    .sheet { inset: auto auto 24px 16px; width: calc(var(--house) - 80px); margin: 0 40px; padding: 22px 26px 26px; }
+    .play { justify-content: start; }
+    .sheet p { min-height: 1.3em; }
+    .trio { gap: 16px; margin: 12px 0 18px; }
+    .card b { font-size: 1.0625rem; }
+  }
+  /* ==================== Wiring: the parts the pictures did not have ==================== */
+  .lower { z-index: 2; }
+  .house-box { position: relative; }
+  #house { height: 100%; width: 100%; display: flex; justify-content: center; }
+  .room[role="button"] { cursor: pointer; }
+  /* what is in the room I tapped. Taps go through it to the house */
+  .tip { position: absolute; left: 8px; right: 8px; bottom: 4px; z-index: 3; width: fit-content; max-width: calc(100% - 16px); margin: 0 auto; padding: 5px 10px 6px; border: 2px solid var(--ink); border-radius: 6px; background: var(--card); color: var(--ink); font-size: .875rem; line-height: 1.2; pointer-events: none; }
+  .tip.at-top { top: 6px; bottom: auto; }
+  .tip b { display: block; }
+  .tip ul { list-style: none; display: flex; flex-wrap: wrap; gap: 3px 12px; margin-top: 3px; }
+  .tip li { display: flex; align-items: center; gap: 4px; }
+  .tip svg { flex: none; width: 24px; height: 24px; }
+  /* watching, paused: over the foot of the house; a watcher has no cards, so for them it takes its own line */
+  #room-note { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 6px); z-index: 4; margin: 0; padding: 6px 10px; background: var(--card); color: var(--ink); font-size: .9375rem; line-height: 1.25; }
+  .watching #room-note { position: static; margin: 0 8px; }
+
+  .turn .extra { flex: none; white-space: nowrap; font-style: normal; font-weight: 500; font-size: .875rem; }
+  .turn .extra:empty { display: none; }
+  .band > .full { grid-column: 1 / -1; }
+  .band .news { min-width: 0; }
+  .band .news > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  .band .news.full { font-size: .9375rem; }
+  .acts { display: flex; gap: 8px; min-width: 0; }
+  .acts > button { flex: 1 1 auto; min-width: 0; }
+  .band .acts .btn-primary, .band .acts .btn-secondary { min-height: 48px; padding: 2px 6px; font-size: .9375rem; line-height: 1.1; }
+  .acts.three > button { flex: 1 1 0; font-size: .875rem; }
+  .band .acts.three > .btn-primary { flex: 0 0 64px; font-size: 1rem; }
+  .band .acts.three > .btn-secondary { font-size: .8125rem; }
+  .band > .dice + .btn-primary { line-height: 1.1; padding-block: 2px; font-size: 1rem; }
+
+  /* the last thing that was asked, where there is empty paper under my cards */
+  .last-ask { display: none; }
+  @media (max-width: 899px) and (min-height: 620px) and (max-height: 699px) {
+    .play:not(.notes-open) .last-ask { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; flex: 0 1 auto; min-height: 0; overflow: hidden; margin: 0 12px; padding-top: 4px; border-top: 1px solid #c9cfd2; font-size: .8125rem; line-height: 1.25; overflow-wrap: anywhere; }
+  }
+  .watching .leaf { display: block; }
+  .watching .notes-top h2 { min-height: 44px; }
+  .asked { list-style: none; }
+  .asked li { padding: 7px 0; border-top: 1px solid #c9cfd2; font-size: .875rem; line-height: 1.25; overflow-wrap: anywhere; }
+  .asked span { display: block; color: var(--soft); }
+  .leaf > .none { padding: 8px 0; color: var(--soft); }
+  .table li svg { flex: none; }
+  .leaf .leave { margin: 18px auto 0; }
+
+  /* ---------- The sheet: suggesting and accusing ---------- */
+  .sheet:focus { outline: none; }
+  .sheet h2.named { display: flex; gap: .3em; white-space: nowrap; }
+  .sheet h2.named b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: inherit; }
+  .sheet h2.named span { flex: none; }
+  .sheet h2.wrap { white-space: normal; font-size: 1.375rem; }
+  .sheet-top .btn-text { flex: none; min-height: 32px; margin-left: auto; padding: 0 4px; font-size: .9375rem; }
+  .sheet-top [data-clock] { flex: none; }
+  .sheet p { overflow-wrap: anywhere; }
+  .sheet.tall { top: 4px; bottom: 4px; z-index: 7; display: flex; flex-direction: column; margin-bottom: 8px; padding-bottom: 6px; }
+  .tall p { min-height: 0; }
+  .tall .btn-primary { min-height: 46px; }
+  .picks { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 3px 4px; margin: 0 -3px 6px; }
+  .picks h3 { margin: 4px 0 2px; font-size: .8125rem; font-weight: 600; color: var(--soft); }
+  .six { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .six .card { position: relative; }
+  .six .card .art { aspect-ratio: auto; height: clamp(36px, 6.6vh, 96px); }
+  .six .card b { min-height: 23px; font-size: .75rem; line-height: 1; }
+  .six .card.is-picked { box-shadow: 0 0 0 3px var(--ink); }   /* not on the three cards of a question: the table could see which */
+  .six .card.is-picked b { background: var(--ink); color: var(--card); }
+  .card.known b { text-decoration: line-through; text-decoration-thickness: 1px; }
+  .corner { position: absolute; top: 2px; right: 2px; width: 18px; height: 18px; border-radius: 3px; background: #fff; fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  /* small ones: picture beside the name, so that three picks fit on one sheet */
+  .six.chips .card { flex-direction: row; align-items: stretch; text-align: left; }
+  .six.chips .card .art { flex: none; width: 30px; height: auto; min-height: 36px; }
+  .six.chips .card b { flex: 1; min-width: 0; justify-content: flex-start; min-height: 36px; padding: 1px 3px; }
+  .six.chips .card .corner { top: 1px; left: 1px; right: auto; width: 14px; height: 14px; }
+  .six.rooms .card b { justify-content: center; min-height: 30px; padding-inline: 1px; }
+  .six.rooms .card .corner { top: 1px; right: 1px; left: auto; width: 13px; height: 13px; }
+  .sheet .btn-secondary { margin-top: 8px; min-height: 46px; }
+  .sheet .quiet { display: block; flex: none; margin: 0 auto; min-height: 40px; font-size: .9375rem; font-weight: 600; }
+
+  /* ---------- Opening, lobby and results ---------- */
+  .poster { width: min(100%, 300px, 32vh); margin: 14px auto 0; aspect-ratio: 1; }
+  .poster .house { width: 100%; height: 100%; }
+  #results-screen h2 { margin: 6px 0 10px; }
+  .envelope { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 420px; margin: 0 auto 18px; }
+  .slot { min-width: 0; border: 2px dashed var(--ink); border-radius: 8px; padding: 2px; }
+  .slot .card { height: 100%; animation: env1 3s both; }
+  .slot + .slot .card { animation-name: env2; }
+  .slot + .slot + .slot .card { animation-name: env3; }
+  @keyframes env1 { 0%, 8% { opacity: 0; transform: rotateY(90deg); } 24%, 100% { opacity: 1; transform: none; } }
+  @keyframes env2 { 0%, 40% { opacity: 0; transform: rotateY(90deg); } 56%, 100% { opacity: 1; transform: none; } }
+  @keyframes env3 { 0%, 72% { opacity: 0; transform: rotateY(90deg); } 88%, 100% { opacity: 1; transform: none; } }
+  /* who won, the cards and the buttons come once the envelope is open */
+  .late, #results-screen #results-actions, #results-screen > .leave { animation: late 3s step-end both; }
+  @keyframes late { from { visibility: hidden; } to { visibility: visible; } }
+  .verdict { text-align: center; overflow-wrap: anywhere; font-size: clamp(1.75rem, 8vw, 2.5rem); font-family: var(--lettering), serif; font-weight: 900; }
+  .why { text-align: center; color: var(--soft); margin-top: 4px; }
+  .hands { list-style: none; margin-top: 4px; }
+  .hands > li { padding: 10px 0; border-top: 2px solid color-mix(in srgb, currentColor 25%, transparent); }
+  .hands .who { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .hands .who b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hands .who span { flex: none; margin-left: auto; color: var(--soft); font-size: .9375rem; }
+  .hands ul { list-style: none; display: flex; flex-wrap: wrap; gap: 3px 14px; margin-top: 4px; font-size: .9375rem; }
+  .hands ul li { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .hands ul svg { --c: none; --a: none; --b: none; --l: var(--ink); flex: none; width: 20px; height: 20px; }
+  #results-actions { margin-top: 18px; }
+
+  @media (min-width: 900px) and (min-height: 600px) {
+    /* in a narrow window the house gives way, so that the notebook keeps its three columns */
+    .play { --house: min(calc(100vh - var(--nav) - 16px), 720px, calc(100vw - 440px)); }
+    .lower, .notes-open .lower { position: relative; inset: auto; z-index: auto; }
+    #room-note, .watching #room-note { position: static; margin: 0 0 8px; }
+    .sheet.tall { top: 8px; bottom: 8px; }
+    .six .card .art { height: clamp(60px, 10vh, 110px); }
+    .six.chips .card .art { width: 44px; height: auto; }
+    .six .card b { font-size: .9375rem; }
+    .band .acts .btn-primary, .band .acts .btn-secondary { font-size: 1.0625rem; }
+  }
+</style>
+</head>
+<body>
+<canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+<header class="top-navbar">
+  <a class="nav-brand wordmark" href="index.html" aria-label="Clue, back to all games">Clue</a>
+  <div class="nav-controls">
+    <button type="button" class="nav-room nav-btn" onclick="shareLink(event)" aria-label="Copy invite link"><span class="network-status-dot disconnected" id="hud-status-dot"></span><span id="hud-room-code-text" translate="no">No room yet</span></button>
+    <button type="button" class="nav-btn sound-btn" onclick="toggleMute()" id="sound-btn" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="on" d="M16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/><path class="off" d="M17 9.500l5 5M22 9.500l-5 5"/></svg></button>
+    <a class="nav-btn" href="index.html">All games</a>
+  </div>
+</header>
+
+<main>
+  <div id="landing-screen" class="screen opening active">
+    <h1 class="wordmark title">Clue</h1>
+    <p class="subtitle">Lord Mumble is dead, the lamps are lit and somebody in the house did it. For 3 to 6 players, each with their own phone.</p>
+    <div class="panel entry-form" id="entry-form">
+      <div>
+        <label class="input-label" for="player-name-input">Your name</label>
+        <input type="text" class="text-input" id="player-name-input" name="player-name" maxlength="16" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false">
+      </div>
+      <button type="button" class="btn-primary create" id="create-btn" onclick="createRoom()">Make a room</button>
+      <div class="or" id="or-text">or join your friends</div>
+      <div class="join">
+        <div>
+          <label class="input-label" for="room-code-input">Room code</label>
+          <input type="text" class="text-input code-input" id="room-code-input" name="room-code" maxlength="12" placeholder="CLU-…" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+        </div>
+        <button type="button" class="btn-secondary" id="join-btn" onclick="joinEnteredRoom()">Join</button>
+      </div>
+    </div>
+    <div class="poster" id="poster" aria-hidden="true"></div>
+  </div>
+
+  <div id="lobby-screen" class="screen">
+    <div class="room-code-display">
+      <div>
+        <p>Room code</p>
+        <div class="room-code-val" id="lobby-room-code-display" translate="no">----</div>
+      </div>
+      <button type="button" class="btn-secondary" onclick="shareLink(event)">Copy invite link</button>
+    </div>
+    <div class="row">
+      <h2>Who’s in</h2>
+      <span id="lobby-count-title"></span>
+    </div>
+    <ul class="people" id="lobby-roster"></ul>
+    <div class="panel" id="lobby-settings"></div>
+    <div id="lobby-actions"></div>
+    <details class="how">
+      <summary>How to play</summary>
+      <ul>
+        <li>Lord Mumble is dead. One person, one weapon and one room are hidden in the envelope. Find all three.</li>
+        <li>The other cards are dealt out. A card somebody holds is not in the envelope.</li>
+        <li>On your turn, roll the dice and tap a room to walk there. You don’t count squares: each room says how many steps it is. Too far, and you stop on the way.</li>
+        <li>Doors can’t be blocked: you can always get past other pieces.</li>
+        <li>In a corner room you may take the secret passage to the far corner instead of rolling.</li>
+        <li>In a room you walk into, make a suggestion: a person and a weapon, in that room. The first player after you who holds one of the three shows you one, and only you see it.</li>
+        <li>If somebody’s suggestion moved you into a room, you may stay there on your turn and suggest.</li>
+        <li>Sure? Accuse, on your turn: a person, a weapon and a room. Each player gets only one accusation. Right, you win. Wrong, you see the envelope, take no more turns, and still show your cards.</li>
+        <li>If all the others accused wrongly, the last one wins.</li>
+        <li>If somebody leaves, their cards are laid open for everyone.</li>
+      </ul>
+    </details>
+    <button type="button" class="btn-text leave" onclick="leaveRoom()">Leave room</button>
+  </div>
+
+  <section class="screen" id="game-screen">
+    <div class="play" id="play">
+      <div class="house-box"><div id="house"></div><div class="tip" id="tip" aria-hidden="true" hidden></div></div>
+      <div class="lower">
+        <p id="room-note" class="note" role="status" hidden></p>
+        <div class="band" id="band"></div>
+        <section class="notes" id="notes" aria-label="Your notebook"></section>
+      </div>
+      <div class="panel sheet" id="sheet" role="dialog" aria-labelledby="sheet-title" tabindex="-1" hidden></div>
+    </div>
+    <p class="sr" id="says" role="status"></p>
+  </section>
+
+  <div id="results-screen" class="screen">
+    <div id="r-banner" aria-live="polite"></div>
+    <div id="r-board"></div>
+    <div id="results-actions"></div>
+    <button type="button" class="btn-text leave" onclick="leaveRoom()">Leave room</button>
+  </div>
+</main>
+
+<!-- ==================== Drawings ==================== -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- Pawns: p-s1 to p-s6. Color from .pc-s1 to .pc-s6 -->
+    <g id="p-s1"><circle cx="12" cy="12" r="9" fill="var(--c)" stroke="var(--l,#14212c)" stroke-width="2"/></g>
+    <g id="p-s2"><path d="M12 1.500C21 7 21 17 12 22.500 3 17 3 7 12 1.500Z" fill="var(--c)" stroke="var(--l,#14212c)" stroke-width="2" stroke-linejoin="round"/><path d="M12 8v10" stroke="var(--l,#14212c)" stroke-width="1.800"/></g>
+    <g id="p-s3"><path d="M12 2.500 22.500 21h-21Z" fill="var(--c)" stroke="var(--l,#14212c)" stroke-width="2" stroke-linejoin="round"/></g>
+    <g id="p-s4"><rect x="3.500" y="3.500" width="17" height="17" fill="var(--c)" stroke="var(--l,#14212c)" stroke-width="2" stroke-linejoin="round"/></g>
+    <g id="p-s5"><path d="m12 1.500 3.200 6.900 7.500.900-5.500 5.200 1.400 7.400L12 18.300l-6.600 3.600 1.400-7.400L1.300 9.300l7.500-.900Z" fill="var(--c)" stroke="var(--l,#14212c)" stroke-width="2" stroke-linejoin="round"/></g>
+    <g id="p-s6"><path d="M8 2h8v6h6v8h-6v6H8v-6H2V8h6Z" fill="var(--c)" stroke="var(--l,#14212c)" stroke-width="2" stroke-linejoin="round"/></g>
+
+    <!-- Weapons: w-w1 to w-w6, 48 x 48, bold enough for 16 px on the board -->
+    <g id="w-w1" stroke="#14212c" stroke-width="2.800" stroke-linejoin="round" stroke-linecap="round"><path d="M31 21 41 11" stroke-width="9"/><path d="M31 21 41 11" stroke="#fff" stroke-width="4"/><circle cx="41.500" cy="8.500" r="3.500" fill="#fff"/><path d="M5 25c0-10 9-17 18-15 8 2 12 9 9 17-3 9-13 14-20 10-5-2-7-7-7-12Z" fill="#e88f86"/><path d="M6 21c2-8 10-13 18-11 4 1 7 4 8 8-4 4-6-1-9 3s-6-2-9 2-5 1-8-2Z" fill="#d9f0f6"/><path d="M9 36h6l-3 10ZM18 38h7l-3.500 8Z" fill="#8fd0e2" stroke-width="2"/></g>
+    <g id="w-w2" stroke="#14212c" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"><path d="M20 17 45 45 17 20Z" fill="#dfe5e8"/><circle cx="20" cy="20" r="4.500" fill="#f0c23e"/><circle cx="13" cy="7.500" r="5" fill="#8a7fdc"/><circle cx="6.500" cy="14" r="5" fill="#8a7fdc"/><circle cx="5.500" cy="6" r="4" fill="#8a7fdc"/><circle cx="15" cy="15" r="5" fill="#8a7fdc"/><circle cx="10.500" cy="10.500" r="4" fill="#fff"/></g>
+    <g id="w-w3" stroke="#14212c" stroke-width="2.800" stroke-linejoin="round" stroke-linecap="round"><path d="M22 20 42 42" stroke-width="7.500"/><path d="M22 20 42 42" stroke="#e0a458" stroke-width="3"/><path d="M5 22 22 5l10 10-17 17Z" fill="#c9713a"/><path d="M9.500 26.500 26.500 9.500" stroke="#fff" stroke-width="2.500"/><circle cx="12" cy="40" r="5" fill="#d8453b"/></g>
+    <g id="w-w4" stroke="#14212c" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M9 14c0 12 8 4 13 10s-6 13-9 7 6-13 13-9 5 13 13 12" stroke-width="3.200"/><path d="M4 9h11" stroke-width="8.500"/><path d="M4 9h11" stroke="#e0a458" stroke-width="4"/><path d="M33 39h11" stroke-width="8.500"/><path d="M33 39h11" stroke="#e0a458" stroke-width="4"/></g>
+    <g id="w-w5" stroke="#14212c" stroke-width="2.800" stroke-linejoin="round" stroke-linecap="round"><path d="M35 23c9-3 11 11-2 11" fill="none"/><path d="M7 20h29c0 12-5 19-14.500 19S7 32 7 20Z" fill="#fff"/><path d="M8 21h27c0 3-1 5-1.500 7H9.500C8.500 26 8 24 8 21Z" fill="#6fae3f" stroke="none"/><path d="M7 20h29c0 12-5 19-14.500 19S7 32 7 20Z" fill="none"/><path d="M4 43h35" /><path d="M16 14c-3-4 3-5 0-9M27 14c-3-4 3-5 0-9" fill="none" stroke="#5a8f32"/></g>
+    <g id="w-w6" stroke="#14212c" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M13 35 43 5" stroke-width="4.500"/><path d="M31 17c9-3 14 4 10 12" stroke-width="4.500"/><path d="M14 34 8.500 39.500" stroke-width="9"/><path d="M14 34 8.500 39.500" stroke="#e0a458" stroke-width="4"/><circle cx="5.500" cy="42.500" r="3.200" stroke-width="2.600"/></g>
+
+    <!-- Rooms: f-r1 to f-r9, 64 x 44. Colors: a, b (from .r1 to .r9 when lit), l = line -->
+    <g id="f-r1" stroke="var(--l)" stroke-width="1.800" stroke-linejoin="round" stroke-linecap="round"><circle cx="32" cy="22" r="20.500" fill="var(--b)"/><path d="M22 7v5M19.500 9.500h5M47 27v5M44.500 29.500h5M17 26v3M15.500 27.500h3M33 5v3M31.500 6.500h3" stroke="var(--a)"/><path d="M30 25 21 43M30 25v18M30 25l9 18" stroke-width="2.600"/><g transform="rotate(-32 30 23)" fill="var(--a)"><path d="M5 20.500h8v5H5ZM13 18.500h17v9H13ZM30 16h22v14H30Z"/><path d="M52 14v18" stroke-width="3.600"/></g><circle cx="30" cy="25" r="2" fill="var(--l)"/></g>
+    <g id="f-r2" stroke="var(--l)" stroke-width="1.800" stroke-linejoin="round"><path d="M17 4h37c6 0 7 8 1 10-8 3-10 7-11 14-1 8-6 12-13 12H17Z" fill="var(--a)"/><path d="M17 4h9v36h-9Z" fill="var(--b)"/><path d="M17 10h5M17 16h5M17 22h5M17 28h5M17 34h5" stroke-width="2.600"/><rect x="3" y="15" width="9" height="14" rx="2" fill="var(--a)"/></g>
+    <g id="f-r3" stroke="var(--l)" stroke-width="1.500" stroke-linejoin="round"><g fill="var(--a)"><path d="M20 22c-6-6-6-14 0-20 6 6 6 14 0 20Z"/><path d="M20 22c-6-6-6-14 0-20 6 6 6 14 0 20Z" transform="rotate(60 20 22)"/><path d="M20 22c-6-6-6-14 0-20 6 6 6 14 0 20Z" transform="rotate(120 20 22)"/><path d="M20 22c-6-6-6-14 0-20 6 6 6 14 0 20Z" transform="rotate(180 20 22)"/><path d="M20 22c-6-6-6-14 0-20 6 6 6 14 0 20Z" transform="rotate(240 20 22)"/><path d="M20 22c-6-6-6-14 0-20 6 6 6 14 0 20Z" transform="rotate(300 20 22)"/></g><circle cx="20" cy="22" r="3" fill="var(--b)"/><path d="M45 28h14l-2 13H47Z" fill="var(--b)"/><path d="M52 28c-9-3-10-10-8-14 6 1 8 7 8 14Zm0 0c0-9 3-13 8-14 2 6-2 12-8 14Zm0-6c-4-6-3-13 0-17 4 4 4 11 0 17Z" fill="var(--a)"/></g>
+    <g id="f-r4" stroke="var(--l)" stroke-width="1.800" stroke-linejoin="round"><rect x="3" y="3" width="29" height="22" fill="var(--a)"/><rect x="7" y="7" width="21" height="14" fill="var(--b)"/><path d="m7 21 7-8 5 5 3-3 6 6Z" fill="var(--l)"/><rect x="40" y="3" width="20" height="25" fill="var(--a)"/><rect x="44" y="7" width="12" height="17" fill="var(--b)"/><circle cx="50" cy="13" r="3" fill="var(--l)"/><path d="M45 23c0-7 10-7 10 0Z" fill="var(--l)"/><path d="M12 34h40v5H12Z" fill="var(--a)"/><path d="M16 39v4M48 39v4" stroke-width="2.600"/></g>
+    <g id="f-r5" stroke="var(--l)" stroke-width="1.800" stroke-linejoin="round" stroke-linecap="round"><path d="M22 8H12c0 9 5 12 12 12M42 8h10c0 9-5 12-12 12" fill="none" stroke-width="3"/><path d="M21 3h22c0 14-2 22-11 24-9-2-11-10-11-24Z" fill="var(--a)"/><path d="M32 27v6" stroke-width="4"/><path d="M24 33h16v3H24Z" fill="var(--a)"/><path d="M19 36h26v7H19Z" fill="var(--b)"/><path d="m32 8 1.500 3 3.500.500-2.500 2.500.500 3.500-3-1.700-3 1.700.500-3.500L27 11.500l3.500-.500Z" fill="var(--b)" stroke="none"/></g>
+    <g id="f-r6" stroke="var(--l)" stroke-width="1.800" stroke-linejoin="round" stroke-linecap="round"><path d="M5 5h20c4 10 4 25 0 35H5C1 30 1 15 5 5Z" fill="var(--a)"/><path d="M3 13h24M2.500 31h25" stroke-width="3"/><path d="M12 6c-2 10-2 23 0 33M19 6c1 10 1 23 0 33" fill="none" stroke-width="1.200"/><circle cx="15" cy="22" r="2.500" fill="var(--l)"/><path d="M36 4h6v10c5 3 5 6 5 10v16H31V24c0-4 0-7 5-10Z" fill="var(--b)"/><path d="M31 25h16v8H31Z" fill="#f7f4ea"/><path d="M52 24h10c0 6-1 9-5 9s-5-3-5-9ZM57 33v7M53 40h8" fill="none"/></g>
+    <g id="f-r7" stroke="var(--l)" stroke-width="1.800" stroke-linejoin="round" stroke-linecap="round"><path d="M1 5c20 4 42 4 62 0" fill="none"/><path d="m9 7-6 6 4 5 3-2v13h15V16l3 2 4-5-7-6c-3 3-12 3-16 0Z" fill="var(--a)"/><path d="M38 7h9v14l7 4c4 3 0 8-4 6l-12-6Z" fill="var(--b)"/><path d="M38 12h9" /><path d="M33 34h27l-3 9H36Z" fill="var(--b)"/><path d="M36 34c1-6 8-6 10-3 3-4 9-2 10 3Z" fill="var(--a)"/></g>
+    <g id="f-r8" stroke="var(--l)" stroke-width="1.800" stroke-linejoin="round" stroke-linecap="round"><path d="M2 19h60v4H2ZM2 39h60v4H2Z" fill="var(--a)"/><path d="M6 8h11v11H6ZM6 4h11v4H6Z" fill="var(--b)"/><path d="M23 11h9v8h-9ZM23 7h9v4h-9Z" fill="#f7f4ea"/><path d="M38 19c0-9 20-9 20 0Z" fill="var(--b)"/><path d="M43 14l2 2M49 13l2 2" /><path d="M5 39V28l20 5v6Z" fill="var(--b)"/><path d="M11 34h.100M18 36h.100" stroke-width="3.500"/><path d="M33 30h10v9H33ZM33 26h10v4H33Z" fill="#f7f4ea"/><path d="M49 30h10v9H49ZM49 26h10v4H49Z" fill="var(--b)"/></g>
+    <g id="f-r9" stroke="var(--l)" stroke-width="1.800" stroke-linejoin="round" stroke-linecap="round"><path d="M14 37l-3 6M48 37l3 6" stroke-width="3.500"/><path d="M4 18h54c0 13-4 20-12 20H16C8 38 4 31 4 18Z" fill="var(--a)"/><path d="M2 18h58" stroke-width="4"/><path d="M50 16V7c0-5 8-5 8 0v1" fill="none" stroke-width="3"/><path d="M11 16c0-5 6-6 8-3 1-5 9-5 10 0 3-3 8-1 8 3Z" fill="var(--b)"/><circle cx="26" cy="4" r="2.500" fill="none"/><circle cx="37" cy="7" r="2" fill="none"/><path d="M12 27c4-3 6 3 10 0s6 3 10 0 6 3 10 0 5 2 8 0" fill="none" stroke="var(--b)" stroke-width="2.500"/></g>
+
+    <!-- Faces: c-s1 to c-s6, 90 x 90 -->
+    <g id="c-s1" stroke="#14212c" stroke-width="2.200" stroke-linejoin="round" stroke-linecap="round"><path d="M12 92c2-20 16-26 33-26s31 6 33 26Z" fill="#ee6a55"/><path d="M38 58v12c4 5 10 5 14 0V58Z" fill="#e7b08c"/><circle cx="45" cy="15" r="12" fill="#6b3f4d"/><path d="M22 44c-4-24 8-32 23-32s27 8 23 32c-2 8-7 8-8 4H30c-1 4-6 4-8-4Z" fill="#6b3f4d"/><path d="M39 11c4-4 10-3 12 2" fill="none" stroke="#a8748a"/><path d="M29 40c0-12 7-17 16-17s16 5 16 17c0 14-7 23-16 23S29 54 29 40Z" fill="#f0bf9c"/><path d="M29 38c8 0 14-5 17-12 3 6 8 10 15 12" fill="#6b3f4d"/><path d="M36 43h5M49 43h5" stroke-width="3"/><path d="M40 54c3 3 7 3 10 0-3-3-7-3-10 0Z" fill="#c93f3a"/><circle cx="28" cy="50" r="3" fill="#f0c23e"/><circle cx="62" cy="50" r="3" fill="#f0c23e"/><g fill="#fff" stroke-width="1.600"><circle cx="33" cy="69" r="3.500"/><circle cx="39" cy="73" r="3.500"/><circle cx="46" cy="75" r="3.500"/><circle cx="53" cy="73" r="3.500"/><circle cx="59" cy="69" r="3.500"/></g></g>
+    <g id="c-s2" stroke="#14212c" stroke-width="2.200" stroke-linejoin="round" stroke-linecap="round"><path d="M10 92c2-20 17-26 35-26s33 6 35 26Z" fill="#3c9157"/><path d="M34 66 45 84l11-18-4-3H38Z" fill="#fff"/><path d="M38 56v10l7 8 7-8V56Z" fill="#7d4e33"/><path d="M24 38c-6-14 6-28 22-27 15 0 25 12 20 28l-5 6H29Z" fill="#231c22"/><path d="M29 38c0-10 7-14 16-14s16 4 16 14c0 15-7 24-16 24S29 53 29 38Z" fill="#96603f"/><path d="M29 36c5-2 7-6 8-10 6 5 17 4 23 9" fill="#231c22"/><circle cx="37" cy="42" r="6.500" fill="#fff" fill-opacity=".85"/><circle cx="53" cy="42" r="6.500" fill="#fff" fill-opacity=".85"/><path d="M43.500 42h3"/><path d="M37 42h.100M53 42h.100" stroke-width="4"/><path d="M41 54h8"/><path d="M65 84c-6-5-5-12 1-16 6 5 6 12-1 16Zm0 0v-9" fill="#bfe08a" stroke-width="1.800"/></g>
+    <g id="c-s3" stroke="#14212c" stroke-width="2.200" stroke-linejoin="round" stroke-linecap="round"><path d="M8 92c2-20 18-25 37-25s35 5 37 25Z" fill="#fff"/><path d="M31 67c6 8 22 8 28 0l3 6c-9 9-25 9-34 0Z" fill="#f0a81c"/><path d="M37 84h.100M53 84h.100" stroke-width="4.500"/><path d="M26 44c0-12 7-17 19-17s19 5 19 17c0 16-8 25-19 25s-19-9-19-25Z" fill="#f3c3a0"/><path d="M27 34C12 33 13 14 27 15c2-11 15-14 20-7 7-6 18-1 17 8 13 1 11 18-1 18v3H27Z" fill="#fff"/><path d="M36 33v-8M45 33V22M54 33v-8" stroke-width="1.600"/><path d="M36 45h.100M54 45h.100" stroke-width="4.500"/><circle cx="45" cy="50" r="4" fill="#e59a7c"/><path d="M45 56c-4-4-14-3-17 3 6 3 14 2 17-1 3 3 11 4 17 1-3-6-13-7-17-3Z" fill="#a8541f"/></g>
+    <g id="c-s4" stroke="#14212c" stroke-width="2.200" stroke-linejoin="round" stroke-linecap="round"><path d="M8 92c2-20 18-24 37-24s35 4 37 24Z" fill="#55616c"/><path d="M38 66h14l4 22H34Z" fill="#fff"/><path d="M45 68v18" stroke-width="1.600"/><path d="M22 34c0-16 10-23 23-23s23 7 23 23v32c0 5-11 5-11 0V34H33v32c0 5-11 5-11 0Z" fill="#dfe5e8"/><path d="M22 36h11M22 45h11M22 54h11M57 36h11M57 45h11M57 54h11M34 17c7 5 15 5 22 0" fill="none" stroke-width="1.800"/><path d="M32 37c0-9 5-12 13-12s13 3 13 12c0 17-4 27-13 27S32 54 32 37Z" fill="#d9a07c"/><path d="M35 38l6 2M55 38l-6 2" stroke-width="3"/><path d="M38 44h.100M52 44h.100" stroke-width="3.800"/><path d="M45 43v8h3" fill="none" stroke-width="1.800"/><path d="M40 58c3-2 7-2 10 0" fill="none"/></g>
+    <g id="c-s5" stroke="#14212c" stroke-width="2.200" stroke-linejoin="round" stroke-linecap="round"><path d="M8 92c2-20 18-25 37-25s35 5 37 25Z" fill="#5257cf"/><path d="M33 66l12 10 12-10 3 9-15 9-15-9Z" fill="#fff"/><path d="M39 73l-7-4v11l7-4h12l7 4V69l-7 4Z" fill="#d8453b"/><path d="M29 38h32v9c0 13-7 20-16 20s-16-7-16-20Z" fill="#eebc96"/><path d="M29 38h5v14l-5-2ZM61 38h-5v14l5-2Z" fill="#3a2f36"/><path d="M29 5h32v30H29Z" fill="#363a8f"/><path d="M29 27h32v7H29Z" fill="#f0c23e"/><path d="M17 36h56" stroke-width="6"/><circle cx="52.500" cy="46" r="6" fill="#fff" fill-opacity=".85"/><path d="M38 46h.100M52.500 46h.100" stroke-width="4"/><path d="M58 49c4 8 3 14 1 20" fill="none" stroke-width="1.500"/><path d="M45 55c-6 0-9 5-15 1M45 55c6 0 9 5 15 1" fill="none" stroke-width="3.800"/><path d="M42 61h6"/></g>
+    <g id="c-s6" stroke="#14212c" stroke-width="2.200" stroke-linejoin="round" stroke-linecap="round"><path d="M12 92c2-20 15-26 33-26s31 6 33 26Z" fill="#7e9fb0"/><path d="M29 92V74l7-7h18l7 7v18Z" fill="#fdf6e1"/><path d="M38 58v9c4 5 10 5 14 0v-9Z" fill="#c98f68"/><path d="M23 56c-4-28 6-39 22-39s26 11 22 39c-2 7-8 7-10 2H33c-2 5-8 5-10-2Z" fill="#b5522c"/><path d="M30 40c0-12 6-16 15-16s15 4 15 16c0 14-6 23-15 23S30 54 30 40Z" fill="#dca57c"/><path d="M30 39c1-9 8-13 15-13s14 4 15 13c-6-2-11-6-13-9-4 5-10 8-17 9Z" fill="#b5522c"/><path d="M27 22 31 6c9-4 19-4 28 0l4 16c-11-5-25-5-36 0Z" fill="#fdf6e1"/><path d="M42.500 8h5v3h3v4.500h-3v3h-5v-3h-3V11h3Z" fill="#3c9157" stroke-width="1.400"/><path d="M37 44h.100M53 44h.100" stroke-width="4.500"/><path d="M34 39l5-1M51 38l5 1" stroke-width="1.800"/><path d="M40 54c3 3 7 3 10 0" fill="none"/></g>
+
+    <!-- Floors: only lines, so the same pattern works with the lamp on and off -->
+    <pattern id="fl-r1" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M8 0 16 8 8 16 0 8Z" fill="none" stroke="#000"/></pattern>
+    <pattern id="fl-r2" width="20" height="10" patternUnits="userSpaceOnUse"><path d="M0 0 10 10 20 0M0 10 10 20 20 10M0-10 10 0 20-10M5 5l-5 5M15 5l5 5" fill="none" stroke="#000"/></pattern>
+    <pattern id="fl-r3" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M0 0h20M0 10h20M5 0v10M15 10v10" fill="none" stroke="#000" stroke-width="1.500"/></pattern>
+    <pattern id="fl-r4" width="40" height="8" patternUnits="userSpaceOnUse"><path d="M0 0h40M12 0v4M30 4v4M0 4h40" fill="none" stroke="#000"/></pattern>
+    <pattern id="fl-r5" width="10" height="10" patternUnits="userSpaceOnUse"><path d="m5 2 3 3-3 3-3-3Z" fill="#000"/></pattern>
+    <pattern id="fl-r6" width="18" height="12" patternUnits="userSpaceOnUse"><path d="M0 0h18M0 6h18M4 0v6M13 6v6" fill="none" stroke="#000" stroke-width="1.400"/></pattern>
+    <pattern id="fl-r7" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M0 0h10v10H0ZM10 10h10v10H10Z"/></pattern>
+    <pattern id="fl-r8" width="8" height="40" patternUnits="userSpaceOnUse"><path d="M0 0v40M4 0v40M0 12h4M4 30h4" fill="none" stroke="#000"/></pattern>
+    <pattern id="fl-r9" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 0h8M0 0v8" fill="none" stroke="#000" stroke-width="1.400"/></pattern>
+  </defs>
+</svg>
+
+<script>
+/* ========== Names and drawings ========== */
+const NAMES = {
+  s1: "Madame Coral", s2: "Dr. Fern", s3: "Chef Saffron", s4: "Judge Slate", s5: "Baron Indigo", s6: "Nurse Ivory",
+  w1: "frozen ham", w2: "hatpin", w3: "croquet mallet", w4: "piano wire", w5: "poisoned tea", w6: "fire poker",
+  r1: "Observatory", r2: "Music room", r3: "Greenhouse", r4: "Gallery", r5: "Trophy room", r6: "Wine cellar", r7: "Laundry", r8: "Pantry", r9: "Bathhouse"
+};
+
+// A pawn's shape in its color, for text lines
+const piece = s => `<svg class="piece pc-${s}" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-${s}"/></svg>`;
+// The same inside the ring that means "you" (the ring is also on the board)
+const youPiece = s => `<svg class="you pc-${s}" viewBox="0 0 24 24" aria-hidden="true"><circle class="mine-ring" cx="12" cy="12" r="11"/><use href="#p-${s}" transform="translate(4.500 4.500) scale(.625)"/></svg>`;
+// Small one-ink picture for my cards: nothing colored that shows from afar
+const inkIcon = c => c[0] === "s" ? `<svg class="mono" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-${c}"/></svg>`
+  : `<svg class="mono" viewBox="0 0 24 24" aria-hidden="true"><path d="${c[0] === "w" ? "M4 20 17 7M13 4l7 7M6 14l4 4" : "M4 21V4h16v17M9 21V11h6v10M2 21h20"}" fill="none" stroke="var(--l)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+// The large picture on a card
+function art(c) {
+  if (c[0] === "s") return `<svg class="art art-s" viewBox="0 0 90 90" aria-hidden="true"><use href="#c-${c}"/><g class="pc-${c}"><use href="#p-${c}" transform="translate(3 3) scale(.750)"/></g></svg>`;
+  if (c[0] === "w") return `<svg class="art art-w" viewBox="-6 -6 60 60" aria-hidden="true"><use href="#w-${c}"/></svg>`;
+  return `<svg class="art art-r room lit ${c}" viewBox="0 0 80 80" aria-hidden="true"><path class="floor" d="M0 0h80v80H0Z"/><path class="weave" d="M0 0h80v80H0Z" fill="url(#fl-${c})"/><use href="#f-${c}" transform="translate(7 17) scale(1.030)"/></svg>`;
+}
+
+/* ========== house(V, opts): the public view in, one <svg> out ==========
+   Uses V.pawns, V.weapons, V.walk, V.dice, V.players and V.me (id, reach); nothing secret.
+   opts.picked: the room I tapped.  A room gets class lit (somebody is in it), near / far (after my roll), picked.
+   A tap is closest("[data-room]"); Enter and Space too, since a <g> is no real button.
+   opts.still: a picture only (the opening screen). */
+const house = (() => {
+  const Q = 20, B = ClueRules.board, rooms = ClueRules.ROOMS;
+  const letter = r => "ABCDEFGHI"[rooms.indexOf(r)];
+  const box = {};
+  B.rows.forEach((row, y) => [...row].forEach((ch, x) => {
+    const r = rooms["ABCDEFGHI".indexOf(ch)];
+    if (!r) return;
+    const b = box[r] = box[r] || { x0: x, y0: y, x1: x, y1: y };
+    b.x1 = Math.max(b.x1, x); b.y1 = Math.max(b.y1, y);
+  }));
+  for (const r in box) { const b = box[r]; Object.assign(b, { x: b.x0 * Q, y: b.y0 * Q, w: (b.x1 - b.x0 + 1) * Q, h: (b.y1 - b.y0 + 1) * Q }); }
+  const N = B.rows.length * Q, W = B.rows[0].length * Q;
+  // The name is at the wall away from the corridor, the key tag hangs over the opposite wall, clear of the doors. tag: center x
+  const LOOK = {
+    r1: { tag: 38 }, r2: { tag: 188 }, r3: { tag: 300 }, r4: { tag: 42 }, r5: { tag: 184 }, r6: { tag: 296 },
+    r7: { tag: 40, low: true }, r8: { tag: 160, low: true }, r9: { tag: 300, low: true }
+  };
+  const rect = b => `M${b.x} ${b.y}h${b.w}v${b.h}h${-b.w}Z`;
+  // a door: the wall between the corridor square and the room square next to it. (dx, dy) points out of the room
+  const doors = B.doors.map(([r, [x, y]]) => {
+    const [dx, dy] = [[0, 1], [0, -1], [1, 0], [-1, 0]].find(([a, b]) => (B.rows[y - b] || "")[x - a] === letter(r));
+    return { r, dx, dy, cx: (x + .5 - dx / 2) * Q, cy: (y + .5 - dy / 2) * Q };
+  });
+  const seg = (d, half) => `M${d.cx - d.dy * half} ${d.cy - d.dx * half}L${d.cx + d.dy * half} ${d.cy + d.dx * half}`;
+  const cone = (d, near, far, long) => `M${d.cx - d.dy * near} ${d.cy - d.dx * near}L${d.cx + d.dy * near} ${d.cy + d.dx * near}L${d.cx + d.dx * long + d.dy * far} ${d.cy + d.dy * long + d.dx * far}L${d.cx + d.dx * long - d.dy * far} ${d.cy + d.dy * long - d.dx * far}Z`;
+  const windows = [];
+  for (const r of rooms) {
+    const b = box[r], add = (cx, cy, dx, dy) => windows.push({ r, cx, cy, dx, dy });
+    if (b.y === 0) for (const f of [.3, .7]) add(b.x + b.w * f, 0, 0, -1);
+    if (b.y + b.h === N) for (const f of [.3, .7]) add(b.x + b.w * f, N, 0, 1);
+    if (b.x === 0) add(0, b.y + b.h / 2, -1, 0);
+    if (b.x + b.w === W) add(W, b.y + b.h / 2, 1, 0);
+  }
+  const lines = Array.from({ length: 16 }, (_, i) => `M${(i + 1) * Q} 0V${N}M0 ${(i + 1) * Q}H${W}`).join("");
+
+  // One token: a pawn or a weapon, s units wide, around (x, y)
+  const token = (c, x, y, s, mine) => {
+    const at = (k, half) => `translate(${(x - half * k).toFixed(1)} ${(y - half * k).toFixed(1)}) scale(${k.toFixed(3)})`;
+    if (c[0] === "w") return `<rect class="tile" x="${x - s / 2 + .5}" y="${y - s / 2 + .5}" width="${s - 1}" height="${s - 1}" rx="2"/><use href="#w-${c}" transform="${at((s - 4) / 48, 24)}"/>`;
+    return `<g class="pc-${c}">${mine ? `<circle class="mine-ring" cx="${x}" cy="${y}" r="${s / 2 + 1}"/>` : ""}<use href="#p-${c}" transform="${at((mine ? s - 5 : s - 1) / 24, 12)}"/></g>`;
+  };
+
+  return function house(V, opts = {}) {
+    const reach = V.me && V.me.reach, total = V.dice ? V.dice[0] + V.dice[1] : 0;
+    const my = V.me && (V.players.find(p => p.id === V.me.id) || {}).suspect;
+    const inRoom = r => [...Object.keys(V.pawns).filter(s => V.pawns[s] === r), ...Object.keys(V.weapons).filter(w => V.weapons[w] === r)];
+    const lit = r => Object.values(V.pawns).includes(r);
+    const lamps = list => list.filter(d => lit(d.r));
+
+    const room = r => {
+      const b = box[r], look = LOOK[r], here = inRoom(r), steps = reach && reach[r];
+      const near = steps && steps <= total, tagged = !!steps;
+      const hatch = B.passages[r], left = b.x === 0;
+      const nameX = b.x + b.w / 2 + (hatch ? (left ? 10 : -10) : 0);
+      const nameY = look.low ? b.y + b.h - 7 : b.y + 16;
+      // Between the name and the wall with the tag: furniture and tokens share the space, side by side or one above the
+      // other, whichever leaves the furniture larger. A crowd stands on top of it, and the furniture goes faint.
+      const top = b.y + (look.low ? 11 : 21), bottom = b.y + b.h - (look.low ? 21 : 11), mid = b.x + b.w / 2;
+      const w = b.w - 8, h = bottom - top, n = here.length, fit = (a, c) => Math.max(0, Math.min(a / 64, c / 44, 1.15));
+      let s = n > 2 ? 19 : 21, fk = fit(w, h), fx = mid, fy = (top + bottom) / 2, faint = false, tokens = "";
+      if (n) {
+        const wide = Math.floor(w / s), under = n <= wide ? fit(w, h - s - 1) : 0, beside = fit(w - n * (s + 1) - 2, h);
+        const line = (list, x, y, gap) => list.map((c, i) => token(c, x + (i - (list.length - 1) / 2) * (s + gap), y, s, c === my)).join("");
+        if (Math.max(under, beside) >= .5) {
+          if (beside > under) {
+            fk = beside;
+            const free = w - fk * 64 - n * (s + 1);
+            fx = b.x + 4 + free / 3 + fk * 32;
+            tokens = line(here, b.x + b.w - 4 - free / 3 - n * (s + 1) / 2, fy, 1);
+          } else {
+            fk = under;
+            fy = look.low ? bottom - fk * 22 : top + fk * 22;
+            tokens = line(here, mid, look.low ? top + s / 2 : bottom - s / 2, 2);
+          }
+        } else {
+          faint = true;
+          const from = tagged ? top : top - (look.low ? 7 : 1), to = tagged ? bottom : bottom + (look.low ? 1 : 7), high = to - from;
+          const cut = l => { const out = [], cols = Math.floor(w / s); for (let i = 0; i < l.length; i += cols) out.push(l.slice(i, i + cols)); return out; };
+          // pawns and weapons in rows of their own when that fits
+          let rows;
+          for (s = 21; ; s -= .5) {
+            rows = [...cut(here.filter(c => c[0] === "s")), ...cut(here.filter(c => c[0] === "w"))];
+            if (rows.length * s <= high) break;
+            rows = cut(here);
+            if (rows.length * s <= high) break;
+          }
+          tokens = rows.map((row, j) => line(row, mid, (from + to) / 2 + (j - (rows.length - 1) / 2) * s, Math.min(4, (w - row.length * s) / row.length))).join("");
+        }
+      }
+      const say = [NAMES[r], !steps ? "" : near ? `${steps} steps, in reach` : `${steps - total} steps short`,
+        here.length ? "here: " + here.map(c => NAMES[c]).join(", ") : "nobody here"].filter(Boolean).join(", ");
+      const cls = ["room", r, lit(r) && "lit", steps && (near ? "near" : "far"), opts.picked === r && "picked"].filter(Boolean).join(" ");
+      const text = near ? `${steps} step${steps > 1 ? "s" : ""}` : `${steps - total} short`, tw = text.length * 5.9 + 17, tx = look.tag - tw / 2, ty = (look.low ? b.y : b.y + b.h) - 8.5;
+      return `<g class="${cls}" data-room="${r}" ${opts.still ? 'role="img"' : `role="button" tabindex="0" data-k="room-${r}"${opts.picked === r ? ' aria-pressed="true"' : ""}`} aria-label="${say}">
+        <path class="floor" d="${rect(b)}"/><path class="weave" d="${rect(b)}" fill="url(#fl-${r})"/>
+        <use href="#f-${r}" transform="translate(${(fx - 32 * fk).toFixed(1)} ${(fy - 22 * fk).toFixed(1)}) scale(${fk.toFixed(3)})"${faint ? ' opacity=".3"' : ""}/>
+        ${hatch ? `<path class="hatch" d="M${left ? b.x + 4 : b.x + b.w - 19} ${look.low ? b.y + b.h - 19 : b.y + 4}h15v15h-15Zm2 12h3.500v-3.300h3.500v-3.300h3.500v-3.300"/>` : ""}
+        <path class="wall" d="${rect(b)}"/>
+        ${doors.filter(d => d.r === r).map(d => `<path class="door" d="${seg(d, 7)}"/>`).join("")}
+        <path class="edge" d="${rect({ x: b.x + 3, y: b.y + 3, w: b.w - 6, h: b.h - 6 })}"/>
+        <text x="${nameX}" y="${nameY}">${NAMES[r]}</text>${tokens}
+        ${tagged ? `<g class="tag"><path d="M${tx + 5} ${ty}h${tw - 5}v17h${5 - tw}l-5-5v-7Z"/><circle cx="${tx + 7}" cy="${ty + 8.5}" r="1.800"/><text x="${tx + 11 + (tw - 13) / 2}" y="${ty + 13}">${text}</text></g>` : ""}
+      </g>`;
+    };
+
+    const feet = (V.walk || []).map((q, i, all) => {
+      const p = all[i - 1] || q, n = all[i + 1] || q, turn = Math.atan2(n[1] - p[1], n[0] - p[0]) * 180 / Math.PI;
+      return `<g class="step" transform="translate(${(q[0] + .5) * Q} ${(q[1] + .5) * Q}) rotate(${turn.toFixed(0)})"><ellipse cx="-3" cy="-3.500" rx="4" ry="2.200"/><ellipse cx="4" cy="3.500" rx="4" ry="2.200"/></g>`;
+    }).join("");
+    const outside = Object.keys(V.pawns).filter(s => Array.isArray(V.pawns[s])).map(s => token(s, (V.pawns[s][0] + .5) * Q, (V.pawns[s][1] + .5) * Q, 19, s === my)).join("");
+
+    return `<svg class="house" viewBox="-10 -10 ${W + 20} ${N + 20}" role="group" aria-label="The house from above">
+      ${lamps(windows).map(d => `<path class="beam" d="${cone(d, 9, 15, 12)}"/>`).join("")}
+      <path class="hall" d="M0 0h${W}v${N}H0Z"/><path class="hall-line" d="${lines}"/>
+      ${lamps(doors).map(d => `<path class="spill" d="${cone(d, 7, 19, 38)}"/>`).join("")}
+      <path class="outer" d="M0 0h${W}v${N}H0Z"/>
+      ${rooms.map(room).join("")}
+      ${windows.map(d => `<g class="room ${lit(d.r) ? "lit" : ""}"><path class="window" d="${seg(d, 9)}"/></g>`).join("")}
+      ${feet}${outside}</svg>`;
+  };
+})();
+
+/* ========== The band ==========
+   The turn line, then what I can do now (dice and buttons) or one line about what is going on. */
+const PIPS = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
+const die = n => `<svg class="die${n ? "" : " blank"}" viewBox="0 0 38 38" aria-hidden="true"><rect x="2" y="2" width="34" height="34" rx="6"/>${PIPS[n || 0].map(i => `<circle cx="${10 + i % 3 * 9}" cy="${10 + Math.floor(i / 3) * 9}" r="3.200"/>`).join("")}</svg>`;
+const diceHTML = d => `<div class="dice" role="img" aria-label="${d ? `Dice: ${d[0]} and ${d[1]}` : "Dice, not rolled yet"}">${die(d && d[0])}${die(d && d[1])}</div>`;
+// o: { suspect, mine, name, extra, dice (undefined: none), buttons: [[key, text, quiet]], news }
+function band(o) {
+  const turn = `<div class="turn">${o.mine ? youPiece(o.suspect) : piece(o.suspect)}${o.mine ? "<b>Your turn</b>" : `<b>${escapeHTML(o.name)}</b><span>’s turn</span>`}<i class="extra">${o.extra || ""}</i><span data-clock role="timer"></span></div>`;
+  const dice = o.dice === undefined ? "" : diceHTML(o.dice), full = dice ? "" : " full";
+  if (!o.buttons) return turn + dice + `<p class="news${full}"><span>${o.news}</span></p>`;
+  const off = sending() || gameState.paused ? " disabled" : "";
+  const list = o.buttons.map(([k, text, quiet]) => `<button type="button" class="btn-${quiet ? "secondary" : "primary"}" data-k="${k}"${off}>${text}</button>`);
+  // one button next to the dice; anything else in a row of its own
+  if (dice && list.length === 1) return turn + dice + list[0];
+  return turn + dice + `<div class="acts${list.length > 2 ? " three" : ""}${full}">${list.join("")}</div>`;
+}
+
+/* ========== The notebook. marks: { card: "out" | "maybe" } is mine alone (sessionStorage) ========== */
+const MARKS = '<rect x="1.500" y="1.500" width="17" height="17" rx="2"/><g class="m-mine"><path d="m5.500 10.500 3 3.500 6-8"/></g><g class="m-shown"><path d="M4.500 10c3-4.500 8-4.500 11 0-3 4.500-8 4.500-11 0Z"/><circle cx="10" cy="10" r="1"/></g><g class="m-out"><path d="m6 6 8 8M14 6l-8 8"/></g><g class="m-maybe"><path d="M7.500 7.500c0-3.500 5.500-3 5 .300-.300 1.700-2.500 1.700-2.500 3.700M10 14.500v.100"/></g>';
+const markOnly = (k, cls) => `<svg${cls ? ` class="${cls}"` : ""} viewBox="0 0 20 20" aria-hidden="true">${MARKS.replace(/<g class="m-(\w+)">.*?<\/g>/g, (all, n) => n === k ? all : "")}</svg>`;
+
+// What I know about a card: mine, shown to me, laid open by someone who left, or my own mark
+function known(V, c) {
+  const me = V.me;
+  if (me.hand.includes(c)) return { k: "mine", word: "yours" };
+  const shown = me.seen.find(x => x.card === c);
+  if (shown) return { k: "shown", word: "shown to you by " + pname(shown.from), by: pname(shown.from) };
+  const gone = V.open.find(o => o.cards.includes(c));
+  if (gone) return { k: "shown", word: "open to all, " + pname(gone.id) + " left", by: pname(gone.id) + " left" };
+  const k = marks[c] || "";
+  return { k, word: { out: "crossed out", maybe: "question mark", "": "no mark" }[k], free: true };
+}
+
+// One suggestion from the list, as two lines
+const three = a => `${NAMES[a.who]}, ${NAMES[a.what]}, ${NAMES[a.room]}`;
+const nameOf = (V, id) => V.me && V.me.id === id ? "you" : escapeHTML(pname(id));
+const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+const listOf = (V, ids) => cap(ids.map(id => nameOf(V, id)).join(", "));
+function askedLines(V, h, now, brief) {
+  const parts = [];
+  const cant = !h.cant.length ? "" : brief && h.cant.length > 1 ? `${h.cant.length} couldn’t.` : `${listOf(V, h.cant)} couldn’t.`;
+  if (cant && !brief) parts.push(cant);
+  if (h.shown) {
+    const got = V.me && h.by === V.me.id && V.me.seen.find(x => x.n === h.n);
+    parts.push(got ? `${escapeHTML(pname(h.shown))} showed you the ${NAMES[got.card]}.` : `${cap(nameOf(V, h.shown))} showed a card.`);
+  } else if (h.none) parts.push("Nobody could show one.");
+  else if (now && V.ask && V.ask.at) parts.push(V.me && V.me.id === V.ask.at ? "You are choosing." : `${escapeHTML(pname(V.ask.at))} is choosing.`);
+  else parts.push("Not answered.");     // the asker left in the middle of it
+  if (cant && brief) parts.push(cant);
+  return [`<b>${V.me && V.me.id === h.by ? "You" : escapeHTML(pname(h.by))}</b> asked: ${three(h)}`, parts.join(" ")];
+}
+function askedHTML(V) {
+  const list = V.history.slice().reverse();
+  if (!list.length) return `<p class="none">Nothing has been asked yet.</p>`;
+  return `<ol class="asked" aria-label="What was asked, newest first">${list.map((h, i) => { const [a, b] = askedLines(V, h, !i); return `<li>${a}<span>${b}</span></li>`; }).join("")}</ol>`;
+}
+const tableHTML = V => `<div class="table"><h3>Around the table</h3><ol>${V.players.map(p => {
+  const extra = [NAMES[p.suspect], p.left ? "left" : `${p.n} cards`, p.out && !p.left ? "accused" : "", !p.left && isAway(p.id) ? "away" : ""].filter(Boolean).join(", ");
+  return `<li>${V.me && V.me.id === p.id ? youPiece(p.suspect) : piece(p.suspect)}<div><b>${escapeHTML(pname(p.id))}</b><span>${extra}</span></div></li>`;
+}).join("")}</ol></div>`;
+
+// view: "house" | "notes" | "asked"
+function notes(V, view) {
+  const me = V.me;
+  const toggle = `<button type="button" class="btn-text notes-toggle" data-k="notes-btn" aria-expanded="${view !== "house"}" aria-controls="leaf">${view !== "house" ? "House" : me ? "Notes" : "What was asked"}</button>`;
+  const leave = `<button type="button" class="btn-text leave" data-k="leave">Leave room</button>`;
+  if (!me) return `<div class="notes-top"><h2>Watching</h2>${toggle}</div><div class="leaf" id="leaf" data-scroll="watch">${askedHTML(V)}${tableHTML(V)}${leave}</div>`;
+  const my = V.players.find(p => p.id === me.id).suspect;
+  const entry = c => {
+    const o = known(V, c);
+    return `<li><button type="button" class="entry${o.k ? " is-" + o.k : ""}" data-k="note-${c}" data-note="${c}"${o.free ? "" : ' aria-disabled="true"'} aria-label="${escapeHTML(NAMES[c] + ", " + o.word)}"><svg viewBox="0 0 20 20" aria-hidden="true">${MARKS}</svg><span><b>${NAMES[c]}</b>${o.by ? `<i>${escapeHTML(o.by)}</i>` : ""}</span></button></li>`;
+  };
+  const column = (k, title, list) => `<div class="col-${k}"><h3>${title}</h3><ul>${list.map(entry).join("")}</ul></div>`;
+  const last = V.history[V.history.length - 1];
+  const asked = view === "asked";
+  return `<div class="notes-top"><h2>${youPiece(my)}Your cards</h2>${toggle}<button type="button" class="btn-text" data-k="asked-btn" aria-pressed="${asked}">${asked ? "Notes" : "What was asked"}</button></div>
+    <ul class="hand" aria-label="Your cards">${me.hand.map(c => `<li>${inkIcon(c)}${NAMES[c]}</li>`).join("")}</ul>
+    ${last && !asked ? `<p class="last-ask">${askedLines(V, last, true, true).join(". ")}</p>` : ""}
+    <div class="leaf" id="leaf" data-scroll="${asked ? "asked" : "names"}">${asked ? askedHTML(V) : `<div class="names">${column("s", "Who", ClueRules.SUSPECTS)}${column("w", "With what", ClueRules.WEAPONS)}${column("r", "Where", ClueRules.ROOMS)}
+      <ul class="key" aria-label="What the marks mean"><li>${markOnly("mine")}yours</li><li>${markOnly("shown")}shown to you</li><li>${markOnly("out")}crossed out</li><li>${markOnly("maybe")}not sure</li></ul></div>
+      ${tableHTML(V)}`}${leave}</div>`;
+}
+
+/* ========== The sheet ==========
+   Asked and shown: the three cards everybody heard. o: { title, text, cards, words, picked, tap, button, key }
+   Asked: tap = true, words "yours" / "not yours" (aria-disabled for the latter). Shown: tap = false, picked = the card shown. */
+function trio(o) {
+  return `<div class="trio">${o.cards.map(c => {
+    const tag = o.tap ? "button" : "div", on = o.picked === c;
+    return `<${tag}${o.tap ? ` type="button" data-k="card-${c}"` : ""} class="card${on ? " is-picked" : ""}" data-card="${c}"${o.tap ? ` aria-pressed="${on}"${o.words[c] === "yours" ? "" : ' aria-disabled="true"'}` : ""}>${art(c)}<b>${NAMES[c]}</b>${o.words ? `<span class="mark"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.500"/><circle class="on" cx="8" cy="8" r="2.500" fill="var(--ink)"/></svg>${o.words[c]}</span>` : ""}</${tag}>`;
+  }).join("")}</div>`;
+}
+const sheetTop = (title, cls, more) => `<div class="sheet-top"><h2 id="sheet-title" class="${cls || ""}">${title}</h2>${more || ""}</div>`;
+const CLOCK = "<span data-clock></span>";
+const button = (k, text, off, quiet) => `<button type="button" class="${quiet === "text" ? "btn-text quiet" : quiet ? "btn-secondary" : "btn-primary"}" data-k="${k}"${off || sending() ? " disabled" : ""}>${text}</button>`;
+function sheet(o) {
+  return sheetTop(o.title, o.cls, o.clock ? CLOCK : "") + `<p>${o.text}</p>` + trio(o) + button(o.key, o.button, o.off);
+}
+// Six, six (and nine) small cards to pick from, marked as in my notes. list: which kinds
+function pickers(V, chips) {
+  const card = (c, group) => {
+    const o = known(V, c), on = U[group] === c;
+    return `<button type="button" class="card${on ? " is-picked" : ""}${o.k === "mine" || o.k === "shown" || o.k === "out" ? " known" : ""}" data-k="pick-${c}" data-pick="${c}" aria-pressed="${on}" aria-label="${escapeHTML(NAMES[c] + (o.k ? ", " + o.word : ""))}">${group === "room" ? "" : art(c)}<b>${NAMES[c]}</b>${o.k ? markOnly(o.k, "corner") : ""}</button>`;
+  };
+  const group = (title, name, list, cls) => `<h3>${title}</h3><div class="six${cls}" role="group" aria-label="${title}">${list.map(c => card(c, name)).join("")}</div>`;
+  return group("Who", "who", ClueRules.SUSPECTS, chips ? " chips" : "") + group("With what", "what", ClueRules.WEAPONS, chips ? " chips" : "") +
+    (chips ? group("Where", "room", ClueRules.ROOMS, " chips rooms") : "");
+}
+
+/* ==========================================================================
+   THE PAGE: taps, notes, results, sounds. js/shared/room.js does the rest. Everything is drawn from V.
+   ========================================================================== */
+const byId = id => document.getElementById(id);
+const STORE = "clue_notes";
+window.CONFETTI_COLORS = ["#f0c23e", "#14212c", "#f7f4ea", "#ee6a55", "#3c9157"];
+
+const fresh = () => ({ pick: null, who: null, what: null, room: null, card: null, accuse: false, sure: false, hidden: false, none: false });
+let U = fresh();        // what this phone has open. Emptied at every step
+let view = "house";     // house | notes | asked
+let marks = {};         // my crosses and question marks
+let peeked = false;     // I have closed the envelope after a wrong accusation
+let loaded = "";        // the room and game the notes belong to
+let seen = "";          // the game and step drawn last
+let sheetKind = "";
+let tipTimer = 0;
+
+function load() {
+  const at = currentRoom + ":" + gameState.gameId;
+  if (loaded === at) return;
+  loaded = at; marks = {}; peeked = false; view = "house";
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(STORE) || "null");
+    if (kept && kept.at === at) { marks = kept.marks || {}; peeked = !!kept.peeked; }
+  } catch (e) {}
+}
+function keep() {
+  try { sessionStorage.setItem(STORE, JSON.stringify({ at: loaded, marks, peeked })); } catch (e) {}
+}
+
+const suspectOf = (V, id) => V.players.find(p => p.id === id).suspect;
+const myTurn = () => !!V && !!V.me && !V.over && V.turn === V.me.id;
+const canWalk = () => myTurn() && V.phase === "move" && !!V.dice && !gameState.paused;
+
+/* ---------- The band's content ---------- */
+function bandFor(V) {
+  const me = V.me, mine = myTurn(), a = V.ask;
+  const o = { suspect: suspectOf(V, V.turn), mine, name: pname(V.turn), extra: "" };
+  const who = escapeHTML(pname(V.turn));
+  const passed = !a || !a.asked.length ? "" : a.asked.length === 1 ? `${cap(nameOf(V, a.asked[0]))} couldn’t. ` : `${a.asked.length} couldn’t. `;
+  const moved = () => {
+    for (let i = V.log.length - 1; i >= 0; i--) {
+      const e = V.log[i];
+      if (e.k === "go" || e.k === "passage" || e.k === "stay") return e;
+    }
+    return null;
+  };
+  if (gameState.paused) return band(Object.assign(o, { news: "Waiting for players to come back." }));
+  if (V.phase === "move") {
+    o.dice = V.dice;
+    if (mine && !V.dice) {
+      const buttons = [["roll", V.can.passage || V.can.stay ? "Roll" : "Roll the dice"]];
+      if (V.can.passage) buttons.push(["passage", `Secret passage to ${NAMES[ClueRules.board.passages[V.pawns[o.suspect]]]}`, true]);
+      if (V.can.stay) buttons.push(["stay", "Stay here and suggest", true]);
+      if (buttons.length > 1) delete o.dice;
+      o.buttons = buttons;
+    } else if (mine) {
+      const r = U.pick, sum = V.dice[0] + V.dice[1];
+      if (r && me.reach[r]) o.buttons = [["walk", me.reach[r] <= sum ? `Walk to the ${NAMES[r]}` : `Walk toward the ${NAMES[r]}, ${me.reach[r] - sum} short`]];
+      else o.news = "Tap a room to walk there.";
+    } else {
+      o.news = (V.dice ? `${who} is choosing where to go.` : `${who} is about to move.`) + (me && me.accused ? " You only show cards now." : "");
+    }
+  } else if (V.phase === "suggest") {
+    const room = NAMES[V.pawns[o.suspect]];
+    if (mine && U.none) {
+      o.extra = "no suggestion";
+      o.buttons = [["accuse", "Accuse", true], ["end", "End my turn"]];
+    } else if (mine) {
+      o.extra = `in the ${room}`;
+      o.buttons = [["open-suggest", "Make your suggestion"]];
+    } else {
+      const e = moved(), how = e && e.k === "passage" ? `took the secret passage to the ${room}` : e && e.k === "stay" ? `stays in the ${room}` : `is in the ${room}`;
+      o.news = `${who} ${how} and is thinking of a suggestion.`;
+    }
+  } else if (V.phase === "show") {
+    const at = a.at;
+    if (me && at === me.id) {
+      o.extra = "asks you";
+      o.buttons = [["to-sheet", "Show a card"]];
+    } else o.news = `${mine ? "You ask" : "Asks"}: ${three(a)}. ${passed}<b>${escapeHTML(pname(at))}</b> is choosing a card.`;
+  } else if (V.phase === "seen") {
+    if (mine) {
+      o.extra = "you were shown one";
+      o.buttons = [["to-sheet", "See the card"]];
+    } else o.news = `${passed}${cap(nameOf(V, a.shown))} showed ${who} a card.`;
+  } else if (V.phase === "decide") {
+    const e = moved(), short = !a && e && e.k === "go" && !e.in && e.a === V.turn;
+    if (mine) {
+      o.extra = a ? (a.shown ? "you were shown one" : "nobody had one") : short ? "not there yet" : "";
+      o.buttons = [["accuse", "Accuse", true], ["end", "End my turn"]];
+    } else {
+      o.news = a ? (a.shown ? `${cap(nameOf(V, a.shown))} showed ${who} a card. ` : `Nobody could show ${who} a card. `) + `${who} is deciding.`
+        : short ? `${who} is on the way to the ${NAMES[e.room]}.` : `${who} is deciding what to do.`;
+    }
+  }
+  return band(o);
+}
+
+/* ---------- Which sheet lies over the house ---------- */
+function sheetWanted(V) {
+  const me = V.me;
+  if (!me || gameState.paused) return "";
+  if (V.phase === "show" && me.match.length) return "asked";
+  if (me.just) return "seen";
+  if (me.peek && !peeked) return "peek";
+  if (myTurn() && V.phase === "suggest" && !U.hidden && !U.none) return "suggest";
+  if (myTurn() && (V.phase === "decide" || U.none) && U.accuse) return U.sure ? "sure" : "accuse";
+  return "";
+}
+function sheetHTML(V, kind) {
+  const me = V.me, a = V.ask;
+  const cards = a && [a.who, a.what, a.room];
+  const named = (id, rest) => `<b>${escapeHTML(pname(id))}</b><span>${rest}</span>`;
+  if (kind === "asked") {
+    const words = {};
+    cards.forEach(c => { words[c] = me.match.includes(c) ? "yours" : "not yours"; });
+    return sheet({ title: named(a.by, "asks"), cls: "named", clock: true, text: `${three(a)}. Show one of these.`, cards, words, picked: U.card, tap: true, key: "show", button: "Show this card", off: !U.card });
+  }
+  if (kind === "seen") {
+    const words = {};
+    cards.forEach(c => { words[c] = c === me.just ? "shown" : "not shown"; });
+    return sheet({ title: named(a.shown, "shows you"), cls: "named", clock: true, text: `${NAMES[me.just]}. Only you can see which card it was.`, cards, words, picked: me.just, key: "ok", button: "Got it" });
+  }
+  if (kind === "peek") {
+    return sheet({ title: "Not the answer", cls: "wrap", text: "Only you see the envelope. You take no more turns, but you go on showing cards.", cards: me.peek, key: "peeked", button: "Got it" });
+  }
+  const hide = (k, text) => `<button type="button" class="btn-text" data-k="${k}">${text}</button>`;
+  const room = V.pawns[suspectOf(V, me.id)];
+  if (kind === "suggest") {
+    return sheetTop("Your suggestion", "", hide("hide", "Hide") + CLOCK) +
+      `<p>${U.who && U.what ? `${NAMES[U.who]}, ${NAMES[U.what]}, in the ${NAMES[room]}.` : `In the ${NAMES[room]}. Pick who and with what.`}</p>` +
+      `<div class="picks" data-scroll="picks">${pickers(V, false)}</div>` +
+      button("suggest", "Suggest", !(U.who && U.what)) + button("none", "No suggestion", false, "text");
+  }
+  if (kind === "accuse") {
+    const got = [U.who, U.what, U.room].filter(Boolean);
+    return sheetTop("Accuse", "", hide("cancel", "Close") + CLOCK) +
+      `<p>${got.length ? got.map(c => NAMES[c]).join(", ") + (got.length < 3 ? "…" : ".") : "Pick who, with what and where."}</p>` +
+      `<div class="picks" data-scroll="picks">${pickers(V, true)}</div>` +
+      button("next", "Accuse these three", got.length < 3);
+  }
+  return sheetTop("This is your only accusation", "wrap", CLOCK) + `<p>Right, you win. Wrong, you take no more turns and only show cards.</p>` +
+    trio({ cards: [U.who, U.what, U.room] }) + button("sure", "Accuse") + button("notyet", "Not yet", false, true);
+}
+
+/* ---------- What is in a room ---------- */
+function hideTip() {
+  clearTimeout(tipTimer);
+  byId("tip").hidden = true;
+}
+function showTip(r) {
+  const tip = byId("tip");
+  hideTip();
+  const here = [...Object.keys(V.pawns).filter(s => V.pawns[s] === r), ...Object.keys(V.weapons).filter(w => V.weapons[w] === r)];
+  if (!here.length) return;
+  tip.innerHTML = `<b>${NAMES[r]}</b><ul>${here.map(c => `<li>${c[0] === "s" ? piece(c) : `<svg viewBox="-3 -3 54 54"><use href="#w-${c}"/></svg>`}${NAMES[c]}</li>`).join("")}</ul>`;
+  tip.classList.toggle("at-top", r === "r7" || r === "r8" || r === "r9");
+  tip.hidden = false;
+  tipTimer = setTimeout(hideTip, 4000);
+}
+
+/* ---------- Results ---------- */
+function drawResults() {
+  const won = V.winners, mine = !!V.me && won.includes(V.me.id);
+  const win = V.log.slice().reverse().find(e => e.k === "win");
+  const others = V.players.filter(p => !won.includes(p.id));
+  const verdict = !won.length ? "Nobody wins" : mine ? "You win" : `${escapeHTML(pname(won[0]))} wins`;
+  const why = !won.length ? "" : win && win.who ? `${mine ? "You" : escapeHTML(pname(won[0]))} named all three.`
+    : others.every(p => p.out) ? "Everyone else accused wrongly." : others.some(p => p.out) ? "The others accused wrongly or left." : "Everyone else left.";
+  setHTML(byId("r-banner"), `<h2 class="center">The envelope</h2><div class="envelope">${V.envelope.map(c => `<div class="slot"><div class="card">${art(c)}<b>${NAMES[c]}</b></div></div>`).join("")}</div>` +
+    `<div class="late"><h1 class="verdict">${verdict}</h1><p class="why">${why}</p></div>`);
+  const list = V.players.slice().sort((a, b) => won.includes(b.id) - won.includes(a.id));
+  setHTML(byId("r-board"), `<div class="late"><h2>Everybody’s cards</h2><ul class="hands">${list.map(p => {
+    const note = p.left ? "left" : p.out && !won.includes(p.id) ? "accused wrongly" : "";
+    return `<li><div class="who">${V.me && V.me.id === p.id ? youPiece(p.suspect) : piece(p.suspect)}<b>${escapeHTML(pname(p.id))}</b><span>${note || NAMES[p.suspect]}</span></div>` +
+      `<ul>${(p.cards || []).map(c => `<li>${inkIcon(c)}${NAMES[c]}</li>`).join("")}</ul></li>`;
+  }).join("")}</ul></div>`);
+}
+
+/* ---------- Drawing ---------- */
+function draw() {
+  if (!V) return;
+  load();
+  if (V.over) {
+    if (gameState.status !== "done") return;
+    hideTip();
+    drawResults();
+    return;
+  }
+  const me = V.me, at = gameState.gameId + ":" + V.step;
+  if (at !== seen) {
+    const first = !seen;
+    seen = at;
+    // the time for a suggestion ran out while I was accusing instead: what I picked stays
+    const still = U.none && U.accuse && V.phase === "decide" && myTurn();
+    U = still ? Object.assign(U, { none: false }) : fresh();
+    hideTip();
+    // being asked or shown a card, or my suggestion: the notes make way (what was marked is kept)
+    if (me && (me.match.length || me.just || myTurn() && V.phase === "suggest")) view = "house";
+    if (!first && me && V.wait.who.includes(me.id) && (V.phase === "show" || V.phase === "move" && !V.dice)) setTimeout(() => { if (seen === at) playChime(); }, 450);
+  }
+  render();
+}
+
+function render() {
+  const play = byId("play"), me = V.me;
+  play.classList.toggle("notes-open", view !== "house");
+  play.classList.toggle("watching", !me);
+  setHTML(byId("house"), house(V, { picked: U.pick }));
+  setHTML(byId("band"), bandFor(V));
+  setHTML(byId("notes"), notes(V, view));
+  const S = byId("sheet"), kind = sheetWanted(V), had = S.contains(document.activeElement) || !!sheetKind && document.activeElement === document.body;   // a button that was switched off has lost the focus
+  S.hidden = !kind;
+  const tall = kind === "suggest" || kind === "accuse";
+  S.classList.toggle("tall", tall);
+  setHTML(S, kind ? sheetHTML(V, kind) : "");
+  if (kind !== sheetKind) {
+    sheetKind = kind;
+    freshTap();   // other buttons lie where the finger is
+    // the keyboard and screen readers go with the sheet, and come back to the band's button
+    if (kind) S.focus({ preventScroll: true });
+    else if (had) { const b = byId("band").querySelector("button"); if (b) b.focus({ preventScroll: true }); }
+  }
+  fillTheClock();
+}
+// room.js fills the clock after draw(); after a tap of my own, the page does it
+function fillTheClock() {
+  const left = secondsLeft();
+  document.querySelectorAll("#game-screen [data-clock]").forEach(el => {
+    el.textContent = left === null ? "" : String(left);
+    el.classList.toggle("urgent", left !== null && left <= 5);
+  });
+}
+
+/* ---------- Taps ---------- */
+const can = () => !!V && !!V.me && gameState.status === "play" && !gameState.paused && !sending() && !tooSoon();
+
+function tapRoom(r) {
+  if (!V || V.over) return;
+  showTip(r);
+  if (canWalk() && V.me.reach[r]) { U.pick = r; render(); }
+}
+function openView(to) {
+  view = to;
+  render();
+}
+function tap(k, el) {
+  if (k === "leave") return confirmLeave();
+  if (k === "notes-btn") return openView(view === "house" ? (V.me ? "notes" : "asked") : "house");
+  if (k === "asked-btn") return openView(view === "asked" ? "notes" : "asked");
+  if (el.dataset.note) {
+    const c = el.dataset.note;
+    if (!V.me || !known(V, c).free) return;
+    const next = { undefined: "out", out: "maybe" }[marks[c]];
+    if (next) marks[c] = next; else delete marks[c];
+    keep();
+    return render();
+  }
+  if (k === "to-sheet") { U.hidden = false; return openView("house"); }
+  if (!can()) return;
+  if (el.dataset.pick) {
+    const c = el.dataset.pick, group = { s: "who", w: "what", r: "room" }[c[0]];
+    U[group] = c;
+    return render();
+  }
+  if (el.dataset.card) {
+    if (V.me.match.includes(el.dataset.card)) { U.card = el.dataset.card; render(); }
+    return;
+  }
+  const mine = myTurn();
+  switch (k) {
+    case "roll": case "passage": case "stay": if (mine && V.phase === "move") send({ t: k }); return;
+    case "walk": if (canWalk() && U.pick) send({ t: "go", room: U.pick }); return;
+    case "open-suggest": U.hidden = false; return openView("house");
+    case "hide": U.hidden = true; return render();
+    case "suggest": if (mine && V.phase === "suggest" && U.who && U.what) send({ t: "suggest", who: U.who, what: U.what }); return;
+    // no suggestion: nothing to tell the rules, they allow accusing and ending from here
+    case "none": U.none = true; return render();
+    case "show": if (U.card) send({ t: "show", card: U.card }); return;
+    case "ok": send({ t: "ok" }); return;
+    case "peeked": peeked = true; keep(); return render();
+    case "accuse": U.accuse = true; U.sure = false; return openView("house");
+    case "cancel": case "notyet": U.accuse = false; U.sure = false; return render();
+    case "next": if (U.who && U.what && U.room) { U.sure = true; render(); } return;
+    case "sure": if (mine && U.who && U.what && U.room) send({ t: "accuse", who: U.who, what: U.what, room: U.room }); return;
+    case "end": if (mine && (V.phase === "decide" || U.none)) send({ t: "end" }); return;
+  }
+}
+byId("play").addEventListener("click", e => {
+  if (!V) return;
+  const room = e.target.closest("[data-room]");
+  if (room) return tapRoom(room.dataset.room);
+  hideTip();
+  const b = e.target.closest("[data-k]");
+  if (b && !b.disabled) tap(b.dataset.k, b);
+});
+// a room is a drawn group, not a real button
+byId("play").addEventListener("keydown", e => {
+  const room = e.target.closest("[data-room]");
+  if (room && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); tapRoom(room.dataset.room); }
+});
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape" || !V || V.over) return;
+  if (sheetKind === "accuse" || sheetKind === "sure") { U.accuse = U.sure = false; render(); }
+  else if (sheetKind === "suggest") { U.hidden = true; render(); }
+  else if (view !== "house") openView("house");
+});
+
+/* ---------- Sounds: the same on every phone for what everybody sees ---------- */
+function changed(events) {
+  const me = V && V.me, got = k => events.some(e => e.k === k);
+  const says = [];
+  for (const e of events) {
+    if (e.k === "wrong" && (!me || e.a !== me.id)) says.push(`${pname(e.a)} accused wrongly: ${three(e)}.`);
+    else if (e.k === "left") says.push(`${pname(e.a)} left.${me ? " Their cards are open in the notes." : ""}`);
+    else if (e.k === "time" && me && e.a === me.id) says.push("Time ran out.");
+    else if (e.k === "suggest" && me && e.a !== me.id && suspectOf(V, me.id) === e.who && e.moved) says.push(`${pname(e.a)}’s suggestion moved you to the ${NAMES[e.room]}.`);
+  }
+  if (says.length && !got("win")) showToast(says.join(" "), 4500);
+  const last = V && V.history[V.history.length - 1];
+  const line = got("suggest") && last ? `${pname(last.by)} asks: ${three(last)}.` : "";
+  byId("says").textContent = [line, ...says].filter(Boolean).join(" ");
+  if (got("win")) {
+    const mine = !!me && V.winners.includes(me.id);
+    // once the envelope is open
+    setTimeout(() => {
+      if (gameState.status !== "done") return;
+      playVictoryFanfare();
+      if (mine) launchConfetti();
+    }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 3000);
+  } else if (got("wrong")) playBuzzer();
+  else if (got("suggest")) playSaloonChime();
+  else if (got("showed") || got("roll") || got("passage") || got("stay")) playCardDraw();
+}
+// a tick for each of my own last five seconds
+let ticked = "";
+setInterval(() => {
+  const s = secondsLeft(), me = V && V.me;
+  const now = me && !V.over && V.wait.who.includes(me.id) && s > 0 && s <= 5 ? seen + ":" + s : "";
+  if (now && now !== ticked) playTimerTick();
+  ticked = now;
+}, 250);
+
+/* The house on the opening screen: nothing on it can be tapped */
+byId("poster").innerHTML = house({
+  pawns: { s1: "r9", s2: "r2", s3: [5, 10], s4: [12, 9], s5: "r7", s6: [16, 10] },
+  weapons: { w1: "r8", w2: "r7", w3: "r3", w4: "r2", w5: "r5", w6: "r9" },
+  walk: [], dice: null, players: [], me: null
+}, { still: true });
+
+startRoom({
+  key: "clue", title: "Clue", prefix: "CLU-", min: 3, max: 6,
+  rules: ClueRules,
+  opts: [{ name: "time", label: "Time to think", note: "Long gives twice as long for every move.", value: "normal", choices: [["normal", "Normal"], ["long", "Long"]] }],
+  draw, changed
+});
+</script>
+</body>
+</html>

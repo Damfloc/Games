@@ -1,0 +1,1186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Forbidden Island - Online Game for 2-4 Players</title>
+<meta name="description" content="Take the four treasures and fly off before the island sinks. Free, for 2 to 4 players on their own phones.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="manifest" href="site.webmanifest">
+<meta name="theme-color" content="#e6c88f">
+
+<meta property="og:type" content="website">
+<meta property="og:title" content="Forbidden Island - Join Room">
+<meta property="og:description" content="You’re invited to Forbidden Island. Take the four treasures and fly off before the island sinks.">
+<meta property="og:image" content="favicon.svg">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Forbidden Island - Join Room">
+<meta name="twitter:description" content="Play Forbidden Island with 2 to 4 friends on any phone or desktop.">
+<meta name="twitter:image" content="favicon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Forbidden Island">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caesar+Dressing&family=Gabarito:wght@400..800&display=swap">
+<link rel="stylesheet" href="css/box.css">
+<link rel="stylesheet" href="css/room.css">
+<script src="js/shared/ui.js"></script>
+<script src="js/shared/audio.js"></script>
+<script src="js/shared/network.js"></script>
+<script src="js/island-rules.js"></script>
+<script src="js/shared/room.js"></script>
+<style>
+  /* Forbidden Island: the page is a beach and the sea climbs it. The water line crosses the screen at the height of
+     the meter, from the island's last row (mark 1) to above its first (mark 10). That water is the one bold place;
+     the island is cut stone with ink prints, everything else is ink on sand or sea.
+     Ink on sand 8.2:1, ink on sea 6:1: all text outside the cards is --ink, so it reads at every mark. */
+  :root {
+    --lid: #e6c88f;            /* sand: the box, and the beach above the water */
+    --print: #12343b;
+    --print-soft: #12343b;     /* the same ink: a softer one fails on the sea */
+    --card: #f8eed6;           /* pale stone: tiles, cards, panels */
+    --ink: #12343b;
+    --ink-soft: #3b555a;
+    --base: #1f8c86;           /* turquoise: the bottom of the box */
+    --accent: #ffd23f;         /* what I can use now */
+    --on-accent: #12343b;
+    --lettering: "Caesar Dressing";
+    --sea: #4fbfb4;
+    --sea-line: #41ada3;
+    --deep: #22767a;           /* a missing tile */
+    --foam: #f4fbf3;
+    --cliff: #a97f45;
+    --bell: #ad3d28; --lantern: #9c5208; --mask: #684a9e; --compass: #2b7040;
+    --explorer: #f2b632; --pilot: #ffffff; --navigator: #b56bb0; --engineer: #f0793a; --diver: #5b8fe8; --messenger: #86bd4c;
+  }
+
+  /* ---------- Frame ----------
+     --t: one tile. --m: the mark (1 to 10). --line: where the water stands, measured from the top of the page. */
+  body {
+    --nav: 44px;
+    --m: 1;
+    --t: min((100vw - 20px) / 6, max(48px, (100svh - 335px) / 6));
+    --top: var(--nav);       /* where the island begins */
+    --line: calc(var(--top) + var(--t) * (5.62 - (var(--m) - 1) * .66));
+    position: relative;
+    isolation: isolate;
+  }
+  body:has(#game-screen.active) { --width: 1120px; }
+  body:has(#game-screen.active) .top-navbar { position: relative; min-height: var(--nav); background: none; }
+  body:has(#game-screen.active) .nav-brand { padding-block: 8px; }
+  #game-screen { padding: 0 10px 12px; }
+  #i-play { display: flex; flex-direction: column; min-height: calc(100svh - var(--nav) - 12px); }
+  #i-side { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 5px; padding: 5px 0 0; }
+
+  /* ---------- The sea ---------- */
+  #i-sea { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+  #i-sea i {
+    position: absolute; inset: 0; margin-top: 11px;
+    transform: translateY(var(--line));
+    transition: transform 1s cubic-bezier(.45, 0, .3, 1);
+    background: var(--sea) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='84'%3E%3Cpath fill='none' stroke='%2341ada3' stroke-width='3' stroke-linecap='round' d='M12 24q8-7 16 0t16 0M84 62q8-7 16 0t16 0 16 0'/%3E%3C/svg%3E");
+  }
+  #i-sea i::before, .rise-band::before, .rise-band::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 14px; margin-bottom: -1px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='14'%3E%3Cpath fill='%234fbfb4' d='M0 14V8Q16-3 32 8T64 8V14z'/%3E%3Cpath fill='none' stroke='%23f4fbf3' stroke-width='4' d='M-2 9.300Q0 8 0 8 16-3 32 8T64 8l2 1.300'/%3E%3C/svg%3E") 0 0 / 64px 14px repeat-x;
+  }
+  /* the ten marks, cut into the right edge at the heights the water will reach */
+  #i-gauge { position: absolute; right: 0; top: var(--top); }
+  #i-gauge b { position: absolute; right: 0; top: calc(var(--t) * (5.62 - (var(--n) - 1) * .66)); width: 9px; height: 3px; background: var(--ink); }
+  #i-gauge b:last-child { box-shadow: 0 5px 0 var(--ink); }
+
+  /* Waters Rise: a breaker over the island while the line climbs. islandRise() shows it for 2.4 s */
+  .rise-band {
+    position: absolute; z-index: 20; left: calc(50% - 50vw); width: 100vw; top: 0; pointer-events: none;
+    display: flex; align-items: center; justify-content: center; gap: 14px;
+    height: calc(var(--t) * 1.32);
+    transform: translateY(calc(var(--line) - var(--nav) + 11px));
+    color: var(--ink); background: var(--sea);
+  }
+  .rise-band::after { bottom: auto; top: 100%; margin: -1px 0 0; transform: scaleY(-1); }
+  .rise-band svg { width: 48px; height: 48px; }
+  .rise-band b { font: 400 clamp(2.5rem, 12vw, 4rem)/1 var(--lettering), Gabarito, sans-serif; }
+
+  /* ---------- The island ---------- */
+  #i-map {
+    position: relative;
+    display: grid;
+    grid-template: repeat(6, var(--t)) / repeat(6, var(--t));
+    justify-content: center;
+  }
+  .tile { position: relative; z-index: 1; display: block; padding: 2px 2px 4px; border: 0; background: none; color: var(--ink); }
+  .slab { position: absolute; inset: 2px 2px 5px; overflow: hidden; border-radius: 4px; background: var(--card); box-shadow: 0 3px 0 var(--cliff); }
+  .slab svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .chip { position: absolute; left: 0; top: 0; width: 42%; height: 42%; padding: 2px; border-radius: 0 0 8px 0; color: var(--card); }
+  .chip svg { position: static; display: block; }
+  .tide { transform: none; }
+  .fresh .tide { animation: flood .9s cubic-bezier(.3, 0, .3, 1) both; }
+  @keyframes flood { from { transform: translateY(60%); } }
+  .warn { position: absolute; z-index: 1; right: 3px; top: 3px; width: calc(var(--t) * .34); height: calc(var(--t) * .34); }
+  /* gone: no stone at all, the sea came through */
+  .tile.gone { z-index: 0; background: var(--deep); padding: 0; }
+  .tile.gone > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  /* I can use it now: a yellow edge inside an ink line */
+  .lit .slab { box-shadow: 0 0 0 2px var(--ink), 0 4px 0 1px var(--ink); }
+  .lit .slab::after { content: ""; position: absolute; inset: 0; border: 3px solid var(--accent); border-radius: 4px; box-shadow: inset 0 0 0 1.500px var(--ink); }
+  /* tapped, or just flooded: four corner hooks */
+  .hooks { position: absolute; z-index: 3; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke: var(--ink); stroke-width: 6; pointer-events: none; }
+  .hooks + .hooks { stroke: var(--foam); stroke-width: 2.400; }
+  #i-hooks { overflow: visible; }
+  .picked, .tile:focus-visible { z-index: 4; }
+  .tile:focus-visible { outline-offset: 0; border-radius: 4px; }
+  @media (hover: hover) { .tile:not(.gone):hover .slab { background: #fffaf0; } }
+
+  .pawns { position: absolute; z-index: 2; left: 0; right: 0; bottom: 3px; display: flex; flex-wrap: wrap; justify-content: center; pointer-events: none; }
+  .pawn { flex: none; display: block; width: calc(var(--t) * .46); height: calc(var(--t) * .53); }
+  .pawns .pawn { position: relative; }
+  .pawn svg { width: 100%; height: 100%; display: block; }
+  .n1 { justify-content: flex-end; right: 3px; }
+  .n3 .pawn, .n4 .pawn { width: calc(var(--t) * .42); height: calc(var(--t) * .47); }
+  .n3, .n4 { bottom: 1px; }
+  .mine::before { content: ""; position: absolute; left: 50%; top: -8px; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top: 8px solid var(--ink); }
+  .n3 .mine::before, .n4 .mine::before { top: -7px; }
+
+  /* the four free corners of the island */
+  .corner { display: flex; flex-direction: column; justify-content: center; gap: 2px; font-size: .9375rem; font-weight: 600; line-height: 1.15; white-space: nowrap; }
+  .corner.tr { grid-area: 1 / 5 / 2 / 7; align-items: flex-end; padding-right: 8px; }
+  .corner.tl { grid-area: 1 / 1 / 2 / 3; }
+  .corner.bl { grid-area: 6 / 1 / 7 / 3; }
+  .corner.br { grid-area: 6 / 5 / 7 / 7; align-items: flex-end; padding-right: 8px; }
+  .corner b { font-size: 1.1875rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .found { display: flex; gap: 2px; }
+  .found i { width: 23px; height: 23px; padding: 2px; border-radius: 5px; }
+  .found svg { display: block; width: 100%; height: 100%; }
+  .found .yes { color: var(--card); }
+  .found .no { color: var(--ink); border: 1.500px dashed var(--ink); padding: 1px; }
+  .stones { display: flex; gap: 4px; }
+  .stones svg { width: 27px; height: 21px; fill: var(--ink); stroke: var(--ink); stroke-width: 2; }
+  .stones .used { fill: none; stroke-dasharray: 4 3; }
+  #i-map [data-clock] { font-size: 1.375rem; line-height: 1.2; text-align: right; }
+  #i-map [data-clock]:empty + .secs { display: none; }
+
+  /* ---------- Under the island ---------- */
+  .pick { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; }
+  .pick p { flex: 1 1 0; min-width: 0; line-height: 1.15; }
+  .pick b { display: block; font-size: 1.125rem; font-weight: 800; }
+  .pick span { font-size: .9375rem; }
+  .do { flex: none; display: flex; gap: 6px; }
+  .do button {
+    min-height: 46px; padding: 6px 11px; font-weight: 700; line-height: 1.1; color: var(--ink);
+    background: var(--accent); border: 2px solid var(--ink); border-radius: 6px;
+  }
+  .do button:active { transform: translateY(2px); }
+  .pick.many { flex-direction: column; align-items: stretch; gap: 4px; }
+  .pick.many p { flex: none; }
+  .pick.many b { display: inline; margin-right: 6px; }
+  .pick.many .do > * { flex: 1; }
+
+  .role { display: flex; align-items: center; gap: 8px; min-height: 38px; font-size: .9375rem; line-height: 1.2; }
+  .role .pawn { width: 32px; height: 37px; }
+  .role p { text-wrap: pretty; }
+
+  .hand { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+  .card {
+    position: relative; min-width: 0; height: 62px; padding: 5px 0 4px;
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    font-size: .8125rem; font-weight: 700; line-height: 1.1; letter-spacing: -.01em; white-space: nowrap;
+    color: var(--ink); background: var(--card); border: 2px solid var(--ink); border-radius: 6px;
+  }
+  .card svg { flex: none; width: 32px; height: 32px; }
+  .card.special { color: var(--card); background: var(--ink); }
+  .slot { height: 62px; border: 2px dashed var(--ink); border-radius: 6px; opacity: .45; }
+  .card[aria-pressed="true"] { outline: 4px solid var(--accent); outline-offset: 0; box-shadow: 0 0 0 6px var(--ink); z-index: 1; }
+  .card .cross { position: absolute; right: 3px; top: 3px; width: 17px; height: 17px; stroke: currentColor; stroke-width: 3.500; stroke-linecap: round; }
+  /* six cards only while one has to go: two rows of three, and the role line steps aside */
+  .hand.six { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .six .card { flex-direction: row; justify-content: flex-start; gap: 5px; height: 46px; padding: 0 5px; font-size: .875rem; }
+  .six .card svg:first-child { width: 28px; height: 28px; }
+  #i-side:has(.six) .role { display: none; }
+
+  #i-next .btn-primary { min-height: 50px; }
+  #i-next p { display: flex; align-items: center; justify-content: center; min-height: 50px; border: 2px solid var(--ink); border-radius: 6px; font-size: 1.0625rem; font-weight: 700; text-align: center; }
+
+  .others { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+  .other { min-width: 0; min-height: 46px; padding: 2px 0; border: 0; background: none; color: var(--ink); text-align: left; }
+  .other b { display: block; letter-spacing: -.015em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .875rem; font-weight: 600; line-height: 1.25; }
+  .other.turn b { font-weight: 800; text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 2px; }
+  .other > span { display: flex; align-items: center; gap: 1px; height: 25px; }
+  .other .pawn { width: 21px; height: 25px; margin-right: 3px; }
+  .mini { display: flex; align-items: center; font-style: normal; font-size: .875rem; font-weight: 800; }
+  .mini svg { width: 16px; height: 16px; }
+
+  /* prints on the stones */
+  .k { fill: #12343b; } .r { fill: #c9502f; } .g { fill: #5f8f43; } .s { fill: #d9ae66; } .p { fill: #fffdf5; } .w { fill: #4fbfb4; }
+  .l { fill: none; stroke: #12343b; stroke-width: 2.500; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* 320x568: the others' hands go under the button, one short scroll away */
+  @media (max-width: 359px) {
+    .corner { font-size: .875rem; }
+    .found i { width: 22px; height: 22px; }
+    .corner.tr, .corner.br { padding-right: 4px; }
+    .do button { padding-inline: 8px; }
+    .pick b { font-size: 1.0625rem; }
+    .pick span { font-size: .875rem; }
+    .hand { gap: 3px; }
+    .card { font-size: .78rem; letter-spacing: -.045em; }
+    .six .card { gap: 3px; padding: 0 4px; font-size: .8125rem; letter-spacing: -.03em; }
+    .six .card svg:first-child { width: 23px; height: 23px; }
+  }
+  @media (max-height: 599px) and (max-width: 700px) {
+    body { --nav: 40px; }
+    #i-play { min-height: 0; }
+    #i-side { gap: 4px; padding-top: 3px; }
+    .hand:not(.six) .card, .slot { height: 56px; }
+    .card svg { width: 28px; height: 28px; }
+    #i-next .btn-primary, #i-next p { min-height: 46px; padding-block: 6px; }
+    #i-others { order: 1; margin-top: 8px; }
+  }
+  @media (min-width: 800px) {
+    body { --nav: 56px; --t: min(104px, (100svh - 100px) / 6, (100vw - 480px) / 6); --top: calc(var(--nav) + (100svh - var(--nav) - 12px - var(--t) * 6) / 2); }
+    #game-screen { padding-inline: 24px; }
+    #i-play { flex-direction: row; align-items: center; justify-content: center; gap: 48px; }
+    #i-side { flex: 0 1 400px; justify-content: center; gap: 22px; padding: 0; }
+    .corner { font-size: 1.125rem; gap: 6px; }
+    .corner b { font-size: 1.75rem; }
+    .found i { width: 40px; height: 40px; padding: 4px; }
+    .stones svg { width: 44px; height: 34px; }
+    #i-map [data-clock] { font-size: 2rem; }
+    .pick { min-height: 64px; }
+    .pick b { font-size: 1.625rem; }
+    .pick span, .role { font-size: 1.0625rem; }
+    .do button { min-height: 52px; padding-inline: 16px; }
+    .card, .slot { height: 92px; }
+    .card { padding: 9px 0 8px; font-size: .9375rem; }
+    .card svg { width: 46px; height: 46px; }
+    .six .card { height: 58px; font-size: 1rem; gap: 6px; }
+    .six .card svg:first-child { width: 32px; height: 32px; }
+    .role .pawn { width: 44px; height: 51px; }
+    .others { grid-auto-flow: row; gap: 4px; }
+    .other { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .other b { font-size: 1.0625rem; }
+    .other > span { flex: none; flex-direction: row-reverse; gap: 4px; height: 36px; }
+    .other .pawn { width: 30px; height: 35px; margin: 0 0 0 6px; }
+    .mini { font-size: 1.0625rem; }
+    .mini svg { width: 24px; height: 24px; }
+    #i-next .btn-primary, #i-next p { min-height: 60px; }
+  }
+
+  /* ---------- Added for the working page ---------- */
+  body.still #i-sea i { transition: none; }
+  .pawn svg { overflow: visible; }
+  /* three or four pawns: small, two by two along the bottom edge, so the drawing between them stays in sight */
+  .pawns.n3, .pawns.n4 { display: grid; grid-template-columns: auto auto; justify-content: space-between; align-items: end; left: 1px; right: 1px; bottom: 1px; }
+  .pawns.n3 .pawn, .pawns.n4 .pawn { width: calc(var(--t) * .3); height: calc(var(--t) * .34); }
+  .pawns.n3 .mine::before, .pawns.n4 .mine::before { top: -5px; margin-left: -4px; border-width: 4px; border-bottom: 0; border-top-width: 6px; }
+
+  /* the row under the island with more in it: it wraps, nothing scrolls sideways */
+  .pick.many .do { flex-wrap: wrap; }
+  .pick.many .do > * { flex: 1 1 auto; }
+  .pick.news b { font-size: 1.0625rem; }
+  .pick.give .do > * { flex: 1 1 40%; min-width: 0; }
+  .pick.give .do small + .nm { display: block; max-width: 100%; }
+  .pick p { overflow-wrap: anywhere; }
+  .do button small { display: block; font-size: .8125rem; font-weight: 600; }
+  .do button.back { background: var(--card); }
+  .do button:disabled { background: transparent; border-style: dashed; cursor: default; }
+  .nm { display: inline-block; max-width: 8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+  .chips { display: flex; gap: 5px; }
+  .chips button { flex: 1 1 0; min-width: 0; min-height: 46px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 2px; font-size: .8125rem; font-weight: 700; line-height: 1.1; color: var(--ink); background: var(--card); border: 2px dashed var(--ink); border-radius: 6px; }
+  .chips button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chips button .pawn { width: 18px; height: 21px; }
+  .chips button[aria-pressed="true"] { background: var(--accent); border-style: solid; box-shadow: inset 0 0 0 1.500px var(--ink); }
+  #i-next .btn-primary.win { color: var(--on-accent); background: var(--accent); }
+  #i-next p span { padding: 0 8px; line-height: 1.15; }
+
+  .other b > span { display: block; overflow: hidden; text-overflow: ellipsis; }
+  .other b .first { display: none; }
+  /* five different cards in a narrow column: the drawings give way, never the page */
+  .other > span { min-width: 0; }
+  .mini { flex: 0 1 auto; min-width: 0; }
+  .mini svg { flex: 0 1 auto; min-width: 9px; }
+  .other.gone { opacity: .6; }
+  .other.gone > span { font-size: .875rem; }
+
+  /* a tapped player's sheet */
+  #i-who { width: 100%; max-width: 420px; max-height: calc(100dvh - 24px); margin: auto auto 0; padding: 0; border: 0; border-radius: 10px 10px 0 0; color: var(--ink); background: var(--card); }
+  #i-who::backdrop { background: rgba(18, 52, 59, .6); }
+  #i-who-in { display: grid; gap: 14px; padding: 16px 16px max(16px, env(safe-area-inset-bottom)); --page: var(--card); --on-page: var(--ink); }
+  .who-head { display: flex; align-items: center; gap: 12px; }
+  .who-head .pawn { width: 40px; height: 47px; }
+  .who-head > div { min-width: 0; line-height: 1.25; }
+  .who-cards { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+
+  /* opening: four of the treasure places in a row */
+  .stones-row { display: flex; justify-content: center; gap: 8px; margin-top: 18px; }
+  .stones-row i { position: relative; width: 58px; height: 58px; border-radius: 6px; overflow: hidden; background: var(--card); box-shadow: 0 4px 0 var(--cliff); }
+  .stones-row svg { width: 100%; height: 100%; }
+  .opening .entry-form { margin-top: 22px; }
+  [data-k^="opt-level-"] { flex: 1 1 auto; white-space: nowrap; }
+
+  /* results */
+  #results-screen { text-align: center; }
+  #r-banner h1 { font: 400 clamp(2.4rem, 11vw, 4rem)/1.05 var(--lettering), Gabarito, sans-serif; }
+  #r-banner p { max-width: 34ch; margin: 10px auto 0; font-size: 1.1875rem; font-weight: 700; line-height: 1.3; text-wrap: balance; }
+  .flight { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 0 8px; animation: away 2.4s cubic-bezier(.4, 0, .2, 1) both; }
+  .flight .heli { width: 112px; height: 112px; color: var(--ink); }
+  .flight > div { display: flex; gap: 6px; }
+  .flight .pawn { width: 34px; height: 40px; }
+  @keyframes away { from { transform: translateY(70px); } }
+  .drowned { display: flex; justify-content: center; gap: 22px; padding: 18px 0 10px; }
+  .drowned > svg { width: 96px; height: 96px; }
+  .drowned > span { display: grid; justify-items: center; gap: 8px; font-size: .9375rem; }
+  .drowned .slab { position: relative; inset: auto; width: 92px; height: 92px; display: block; }
+  .tally { display: grid; justify-items: center; gap: 8px; margin-top: 6px; font-weight: 700; }
+  .tally .found i { width: 36px; height: 36px; padding: 4px; }
+  #results-actions { margin-top: 20px; }
+  #game-screen > .leave { margin-top: 10px; }
+
+  @media (max-width: 359px) {
+    #game-screen { padding-inline: 6px; }
+    .hand { gap: 2px; }
+    .card { font-size: .8125rem; letter-spacing: -.06em; }
+    .card { border-width: 1.500px; }
+    .other b .full { display: none; }
+    .other b .first { display: block; }
+    .other .pawn { width: 18px; margin-right: 1px; }
+    .mini svg { width: 15px; }
+  }
+  /* "Forbidden Island" is too long for one line beside the room code on a phone: the two words stand on two */
+  @media (max-width: 460px) {
+    body:not(:has(.opening.active)) .nav-controls { gap: 8px; }
+    .top-navbar { gap: 6px; padding-inline: 12px; }
+    .nav-brand { width: min-content; white-space: normal; font-size: 1rem; line-height: .95; }
+  }
+  @media (max-width: 799px) {
+    body:has(#room-note:not([hidden])) { --top: calc(var(--nav) + 58px); }
+    #room-note { margin-bottom: 8px; padding-block: 6px; min-height: 50px; line-height: 1.2; }
+  }
+  /* a short phone: what is being answered takes the room of what is not needed for it */
+  @media (max-height: 599px) and (max-width: 700px) {
+    #i-side:has(.pick.tall) .role { display: none; }
+    .pick.tall { gap: 2px; }
+    .pick.tall .do { gap: 4px; }
+    .pick.tall .do button { min-height: 44px; padding-block: 3px; }
+    #i-side:has(.pick.lift.many) #i-hand { display: none; }
+    #game-screen:has(#room-note:not([hidden])) .role { display: none; }
+  }
+  @media (min-width: 800px) {
+    .chips button { min-height: 56px; }
+    #i-side { min-width: 0; }
+    /* lost: the sea is over everything, so its edge stays clear of the heading */
+    body:has(#results-screen.active .drowned) { --line: calc(var(--nav) + 3px); }
+  }
+</style>
+
+</head>
+<body class="still">
+
+<!-- ==================== Drawings ==================== -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <!-- treasures and cards: one color (currentColor), 24 x 24 -->
+  <symbol id="i-bell" viewBox="0 0 24 24"><path fill="currentColor" d="M12 1.500a2.300 2.300 0 0 1 2.200 2.900C17.800 5.400 19 8.300 19 11.500c0 3.600 1 5 3 6.500H2c2-1.500 3-2.900 3-6.500 0-3.200 1.200-6.100 4.800-7.100A2.300 2.300 0 0 1 12 1.500zM8.500 19.500h7a3.500 3.300 0 0 1-7 0z"/></symbol>
+  <symbol id="i-lantern" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M8 6V5a4 4 0 0 1 8 0v1"/><path fill="currentColor" fill-rule="evenodd" d="M7 6h10l2 3.500H5zM6 10.500h12v8H6zM12 11.500c2.200 2 2.700 3 2.700 4a2.700 2.700 0 0 1-5.400 0c0-1 .5-2 2.700-4zM4.500 19.500h15V23h-15z"/></symbol>
+  <symbol id="i-mask" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M2.500 2.500C6 4 9 4.500 12 4.500s6-.5 9.500-2C23 12 19.500 21.500 12 23 4.500 21.500 1 12 2.500 2.500zM5.500 9c1 3 3.500 3.500 5 2C9.500 9 7.500 8.300 5.500 9zM18.500 9c-1 3-3.500 3.500-5 2 1-2 3-2.700 5-2zM8 15.500c1 4 7 4 8 0-2.500 1.200-5.500 1.200-8 0z"/></symbol>
+  <symbol id="i-compass" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zm0 3a8 8 0 1 1 0 16 8 8 0 0 1 0-16z"/><path fill="currentColor" d="m17 7-3 7-7 3 3-7z"/></symbol>
+  <symbol id="i-rise" viewBox="0 0 24 24"><path fill="currentColor" d="m12 1 6.500 7.500H14V14h-4V8.500H5.500z"/><path fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" d="M2 17.500q2.500-2.500 5 0t5 0 5 0 5 0M2 22q2.500-2.500 5 0t5 0 5 0 5 0"/></symbol>
+  <symbol id="i-lift" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M2 4h17M10.500 4v3M4 21h14M8 18v3M14 18v3M22 7v5"/><path fill="currentColor" fill-rule="evenodd" d="M10 7c5 0 6 2 8 2.500h4v2h-5C16.500 16 14 18.500 10 18.500c-5 0-8-2.500-8-5.500 0-3.500 3-6 8-6zM9 9c-2.500.3-4 1.700-4.300 4H9z"/></symbol>
+  <symbol id="i-sand" viewBox="0 0 24 24"><path fill="currentColor" d="M7.500 3.500h9q3.500 0 3.500 4t-3.500 4h-9Q4 11.500 4 7.500t3.500-4zM3.500 13h5.500q2.500 0 2.500 4t-2.500 4H3.500Q1 21 1 17t2.500-4zM15 13h5.500q2.500 0 2.500 4t-2.500 4H15q-2.500 0-2.500-4T15 13z"/></symbol>
+
+  <!-- pawns: the head tells the role; fill = --explorer and so on -->
+  <symbol id="i-explorer" viewBox="0 0 24 28"><path class="o" d="M4 26.500c0-7 3-7 4-12h8c1 5 4 5 4 12z"/><path class="o" d="M1.500 12.500q3-1.500 5-1.500 0-8.500 5.500-8.500T17.500 11q2 0 5 1.500-3 3-10.500 3t-10.500-3z"/></symbol>
+  <symbol id="i-pilot" viewBox="0 0 24 28"><path class="o" d="M4 26.500c0-7 3-7 4-11h8c1 4 4 4 4 11z"/><circle class="o" cx="12" cy="11.500" r="5"/><path class="o" d="M12 5.500q-8-5-10.500-1.500T12 5.500q8 5 10.500 1.500T12 5.500z"/></symbol>
+  <symbol id="i-navigator" viewBox="0 0 24 28"><path class="o" d="M4 26.500c0-6 3-6 4-10h8c1 4 4 4 4 10z"/><path class="o" d="M12 1.500 21.500 17h-19z"/></symbol>
+  <symbol id="i-engineer" viewBox="0 0 24 28"><path class="o" d="M4 26.500c0-6 4-6 4-12-4-2-5-8-2-12.500h3V9h6V2h3c3 4.500 2 10.500-2 12.500 0 6 4 6 4 12z"/></symbol>
+  <symbol id="i-diver" viewBox="0 0 24 28"><path class="o" d="M4 26.500c0-5 3-6 4-9h8c1 3 4 4 4 9z"/><circle class="o" cx="12" cy="10" r="8.500"/><circle cx="12" cy="10" r="4" fill="#12343b"/></symbol>
+  <symbol id="i-messenger" viewBox="0 0 24 28"><path class="o" d="M4 26.500c0-6 3-6 4-9h8c1 3 4 3 4 9z"/><path class="o" d="M2 3h20v13.500H2z"/><path class="o" style="fill:none" d="m2.500 3.500 9.500 7 9.500-7"/></symbol>
+
+  <!-- states of a tile, 48 x 48 -->
+  <symbol id="i-tide" viewBox="0 0 48 48"><path fill="#2f9790" fill-opacity=".8" d="M0 24q6-6 12 0t12 0 12 0 12 0v40H0z"/><path fill="none" stroke="#f4fbf3" stroke-width="3" d="M0 24q6-6 12 0t12 0 12 0 12 0"/><path fill="none" stroke="#f4fbf3" stroke-width="2" stroke-linecap="round" d="M5 33q4-4 8 0t8 0 8 0M20 42q4-4 8 0t8 0 8 0"/></symbol>
+  <symbol id="i-gone" viewBox="0 0 48 48"><path fill="none" stroke="#7cc9c2" stroke-width="2.200" stroke-linecap="round" d="M8 15q4-4 8 0t8 0M22 28q4-4 8 0t8 0M7 40q4-4 8 0"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path fill="#ffd23f" stroke="#12343b" stroke-width="2.500" stroke-linejoin="round" d="M12 2 22.500 21.500h-21z"/><path stroke="#12343b" stroke-width="3" stroke-linecap="round" d="M12 9v5M12 18v.1"/></symbol>
+  <symbol id="i-hooks" viewBox="0 0 48 48"><path d="M-1 12V-1h13M36-1h13v13M49 36v13H36M12 49H-1V36"/></symbol>
+  <symbol id="i-stone" viewBox="0 0 28 22"><path d="M8 3c5-2 11-1.500 14.500 2S27 14 22 18s-14 3-18-.500S1.500 5.500 8 3z"/></symbol>
+
+  <!-- the 24 places, 48 x 48; t0 to t7 leave the top left free for their treasure -->
+  <symbol id="i-t0" viewBox="0 0 48 48"><path class="k" d="M15 45v-4h32v4zM31 2l13 13H18z"/><path class="s" d="M21 15h20v26H21z"/><path class="l" d="M21 15h20v26H21z"/><path class="k" d="M25 29v-5a6 6 0 0 1 12 0v5z"/><path class="p" d="M31 19.500c2.500 0 3 2 3 4l1 3h-8l1-3c0-2 .5-4 3-4z"/><path class="k" d="M28 41v-6h6v6z"/></symbol>
+  <symbol id="i-t1" viewBox="0 0 48 48"><path class="w" d="M0 39h48v9H0z"/><path class="l" d="M26 24V7h16v18M34 7v3"/><path class="r" d="M34 9c4 0 4 3 4 6l1.500 3.500h-11L30 15c0-3 0-6 4-6z"/><path class="s" d="M1 31q23-14 46 0v12h-8q-2-9-15-9T9 43H1z"/><path class="l" d="M1 31q23-14 46 0v12h-8q-2-9-15-9T9 43H1z"/></symbol>
+  <symbol id="i-t2" viewBox="0 0 48 48"><path class="k" d="M13 47q3-8 12-8h12q8 0 10 8z"/><path class="p" d="M27 15h10l4 25H23z"/><path class="r" d="m26 21 12 0 1 6H25zM24 33h16l1 6H23z"/><path class="l" d="M27 15h10l4 25H23z"/><path class="k" d="M25 7l7-5 7 5zM28 8h8v6h-8zM24 13.500h16V17H24z"/><path class="l" d="m42 9 4-2m-4 5 4 2"/></symbol>
+  <symbol id="i-t3" viewBox="0 0 48 48"><path class="k" d="M20 13q9-2 11-9 2 7 11 9l4 6H17zM6 27l8-7h32l1 7z"/><path class="s" d="M9 27h35v18H9z"/><path class="l" d="M9 27h35v18H9z"/><path class="l" d="M17 27v4m19-4v4"/><path class="r" d="M13 31h8v8h-8zM32 31h8v8h-8z"/><path class="k" d="M24 45V34h5v11z"/></symbol>
+  <symbol id="i-t4" viewBox="0 0 48 48"><path class="k" d="M4 24h16q8-15 18 0h7v21H4z"/><path class="p" d="M9 28h31v12H9z"/><path class="r" d="M9 28h9q0 7-9 11zM40 28h-9q0 7 9 11z"/><path class="k" d="M20 31c3 1 6 1 9 0 0 5-1 8-4.500 9C21 39 20 36 20 31z"/><path class="s" d="M2 42h44v4H2z"/></symbol>
+  <symbol id="i-t5" viewBox="0 0 48 48"><path class="l" d="M8 28v17m33-17v17"/><path class="p" d="M23 13h21l3 10H5z"/><path class="r" d="M23 13h6l-2 10h-9zM36 13h6l5 10h-9z"/><path class="r" d="M5 23h9a4.500 4 0 0 1-9 0zM23 23h8a4 4 0 0 1-8 0zM39 23h8a4 4 0 0 1-8 0z"/><path class="l" d="M22 12.500h22l3.500 10.500H5"/><path class="s" d="M7 37h35v8H7z"/><path class="l" d="M7 37h35v8H7z"/><path class="k" d="M13 28c2 1 5 1 7 0 0 5-1 7-3.500 7S13 33 13 28zM29 28c2 1 5 1 7 0 0 5-1 7-3.500 7S29 33 29 28z"/></symbol>
+  <symbol id="i-t6" viewBox="0 0 48 48"><circle class="s" cx="28" cy="28" r="17"/><circle class="l" cx="28" cy="28" r="17"/><path class="k" d="m28 7 4.500 16.500L49 28l-16.500 4.500L28 49l-4.500-16.500L7 28l16.500-4.500z"/><path class="p" d="m28 14 0 14 3-3zM42 28H28l3 3zM28 42V28l-3 3zM14 28h14l-3-3z"/></symbol>
+  <symbol id="i-t7" viewBox="0 0 48 48"><path class="w" d="M0 40h48v8H0z"/><path class="s" d="M10 23h37v23H22q3-6-2-9 1-7-10-14z"/><path class="l" d="M47 23H10q11 7 10 14 5 3 2 9M29 31h18M31 38h16"/><path class="k" d="M31 22 35 1l4 21z"/><path class="r" d="M35 2h1l3 20h-4z"/></symbol>
+  <symbol id="i-t8" viewBox="0 0 48 48"><circle class="k" cx="24" cy="24" r="21"/><circle fill="none" stroke="#f8eed6" stroke-width="2.500" cx="24" cy="24" r="16.500"/><path class="p" d="M15 13h6v8h6v-8h6v22h-6v-8h-6v8h-6z"/></symbol>
+  <symbol id="i-t9" viewBox="0 0 48 48"><path class="w" d="M0 38h48v10H0z"/><path class="l" d="M22 5v26"/><path class="p" d="M25 6q13 9 14 21H25z"/><path class="r" d="M19 11v16H8q2-9 11-16z"/><path class="l" d="M25 6q13 9 14 21H25z"/><path class="k" d="M4 30h38q-3 11-9 11H13Q7 41 4 30z"/></symbol>
+  <symbol id="i-t10" viewBox="0 0 48 48"><path class="s" d="M0 30h9v18H0zM39 30h9v18h-9z"/><path class="k" d="M5 9h5v23H5zM38 9h5v23h-5z"/><path class="l" d="M8 13q16 14 32 0M8 27q16 16 32 0M15 18v14m6-12v15m6-15v15m6-17v14"/><path class="r" d="M12 30l5 2-1 4-5-2zM18.500 33h4.500v4h-5zM25 33h5v4h-5zM31 32l5-2 1 4-5 2z"/></symbol>
+  <symbol id="i-t11" viewBox="0 0 48 48"><path class="k" d="M4 21 16 9v12L28 9v12L40 9v12h4v24H4z"/><circle class="s" cx="24" cy="33" r="8.500"/><path fill="none" stroke="#d9ae66" stroke-width="4" d="M24 21.500v23M12.500 33h23M16 25l16 16M32 25 16 41"/><circle class="k" cx="24" cy="33" r="3.500"/></symbol>
+  <symbol id="i-t12" viewBox="0 0 48 48"><path class="p" d="m4 10 13-4 14 5 13-4v31l-13 4-14-5-13 4z"/><path class="s" d="m17 6 14 5v31l-14-5z"/><path class="l" d="m4 10 13-4 14 5 13-4v31l-13 4-14-5-13 4z"/><path class="l" stroke-dasharray="3 5" d="M9 32q2-14 13-11t11 1"/><path fill="none" stroke="#c9502f" stroke-width="4" d="m33 14 7 7m0-7-7 7"/></symbol>
+  <symbol id="i-t13" viewBox="0 0 48 48"><path class="r" d="M24 2 47 17H1z"/><path class="s" d="M5 17h38v28H5z"/><path class="l" d="M5 17h38v28H5z"/><path class="p" d="M12 20h24v15H12z"/><path class="l" d="M12 20h24v15H12zl12 9 12-9"/><path class="k" d="M20 45v-6h8v6z"/></symbol>
+  <symbol id="i-t14" viewBox="0 0 48 48"><path class="s" d="M0 41q22-9 48 0v7H0z"/><path fill="none" stroke="#12343b" stroke-width="4.500" stroke-linecap="round" d="M20 41q0-14 7-24"/><path class="g" d="M27 17Q14 5 5 17q12-5 22 0zM27 17Q20 3 31 2q2 9-4 15zM27 17q12-14 19-1-10-3-19 1zM27 17q14 0 12 14-5-10-12-14zM27 17Q12 17 13 29q6-9 14-12z"/><circle class="k" cx="27" cy="19" r="3"/></symbol>
+  <symbol id="i-t15" viewBox="0 0 48 48"><path class="s" d="M2 14Q8 2 26 4t20 16-6 23-30-1T2 14z"/><path class="w" d="M7 15q4-8 14-7t8 8-13 8-9-9zM18 33q3-8 13-8t10 8-13 7-10-7z"/><path class="l" d="M7 15q4-8 14-7t8 8-13 8-9-9zM18 33q3-8 13-8t10 8-13 7-10-7z"/><path class="r" d="m38 8 2 5 5 0-4 4 2 5-5-3-4 3 1-5-4-3 5-1zM10 29l1.500 3.500 4 0-3 3 1 4-3.500-2-3.500 2 1-4-3-3 4 0z"/></symbol>
+  <symbol id="i-t16" viewBox="0 0 48 48"><path class="s" d="M0 48V30q10-6 18 4 10-14 30-8v22z"/><path class="l" d="M24 45Q23 20 33 5"/><path class="g" d="M24 35Q12 38 7 28q12-2 17 7zM24 35q10 4 18-4-11-4-18 4zM25 26Q14 26 11 16q12 0 14 10zM25 26q9 3 17-6-11-2-17 6zM28 17Q20 14 21 5q9 3 7 12zM28 17q9 1 14-8-10-1-14 8z"/></symbol>
+  <symbol id="i-t17" viewBox="0 0 48 48"><path class="k" d="M2 36q2-9 22-9t22 9-22 10T2 36z"/><path class="w" d="M7 35q3-5 17-5t17 5-17 6-17-6z"/><path fill="none" stroke="#c9502f" stroke-width="4" stroke-linecap="round" d="M13 24q-5-5 0-10t0-9M24 24q-5-5 0-10t0-10M35 24q-5-5 0-10t0-9"/></symbol>
+  <symbol id="i-t18" viewBox="0 0 48 48"><path class="g" d="M36 1q12 2 12 14t-10 12zM0 32q8-4 12 4T4 47H0z"/><path class="k" d="M4 36h42v4.500H4z"/><path class="r" d="M16 13Q17 3 26 3t11 11q0 12-8 22l-5 11h-6l2-12q-6-8-4-22z"/><path class="g" d="M24 17q10 4 5 19l-5 8q-5-14 0-27z"/><path class="p" d="M17 13a6 6 0 0 1 9-5q1 6-3 8z"/><circle class="k" cx="22" cy="11" r="1.800"/><path class="k" d="M17 11q-8 0-6 9 5-1 7-5z"/></symbol>
+  <symbol id="i-t19" viewBox="0 0 48 48"><path class="p" d="M2 45 14 13l7 5L30 4l16 41z"/><path class="l" d="M2 45 14 13l7 5L30 4l16 41z"/><path class="k" d="M12 45q-1-19 13-19t12 19z"/><path class="p" d="m18 27 2.500 9 3-10zM26 26l2.500 7 3-6zM19 45l3-7 3 7z"/></symbol>
+  <symbol id="i-t20" viewBox="0 0 48 48"><path class="s" d="M3 45V16h6Q14 3 24 3t15 13h6v29z"/><path class="l" d="M3 45V16h6Q14 3 24 3t15 13h6v29z"/><circle class="k" cx="24" cy="26" r="14.500"/><path class="p" d="M28 15a11.500 11.500 0 1 0 6 17A10 10 0 0 1 28 15z"/></symbol>
+  <symbol id="i-t21" viewBox="0 0 48 48"><path fill="none" stroke="#d9ae66" stroke-width="3" d="M1 38q23-10 46 0M1 45q23-9 46 0M1 31q8-4 12-4m22 0q6 0 12 4"/><path class="k" d="M10 36q0-7 14-7t14 7-14 6-14-6z"/><path class="r" d="M14 24q0-6 11-6t10 6-11 5-10-5z"/><path class="k" d="M18 13q0-5 7-5t7 5-7 4.500-7-4.500z"/><path class="s" d="M21 5q0-3 4-3t4 3-4 3-4-3z"/></symbol>
+  <symbol id="i-t22" viewBox="0 0 48 48"><path class="l" style="stroke-width:3" d="M12 30 3 27m9 8-9 2m12 2-6 6m27-15 9-3m-9 8 9 2m-12 2 6 6M14 24 9 18m25 6 5-6"/><path class="r" d="M8 30q0-10 16-10t16 10-16 13T8 30z"/><path class="r" d="M10 18Q1 14 5 4l5 5 3-6q7 8-3 15zM38 18q9-4 5-14l-5 5-3-6q-7 8 3 15z"/><path class="l" d="M20 21v-5m8 5v-5"/><circle class="k" cx="20" cy="14" r="2.500"/><circle class="k" cx="28" cy="14" r="2.500"/><path class="l" d="M19 33q5 4 10 0"/></symbol>
+  <symbol id="i-t23" viewBox="0 0 48 48"><path class="s" d="M0 40q24-7 48 0v8H0z"/><path fill="none" stroke="#12343b" stroke-width="6.500" stroke-linecap="round" d="M6 41Q3 15 15 7M19 41q-3-24 7-34M32 41q-2-22 5-31M42 41q0-14 2-22M5 41h39"/><path fill="none" stroke="#fffdf5" stroke-width="2.800" stroke-linecap="round" d="M6 41Q3 15 15 7M19 41q-3-24 7-34M32 41q-2-22 5-31M42 41q0-14 2-22M5 41h39"/></symbol>
+</svg>
+<style>.o { stroke: #12343b; stroke-width: 2; stroke-linejoin: round; }</style>
+
+<div id="i-sea" aria-hidden="true"><i></i><div id="i-gauge"><b style="--n:1"></b><b style="--n:2"></b><b style="--n:3"></b><b style="--n:4"></b><b style="--n:5"></b><b style="--n:6"></b><b style="--n:7"></b><b style="--n:8"></b><b style="--n:9"></b><b style="--n:10"></b></div></div>
+
+<canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+<nav class="top-navbar">
+  <a href="index.html" class="wordmark nav-brand" aria-label="Forbidden Island, back to all games">Forbidden Island</a>
+  <div class="nav-controls">
+    <button type="button" class="nav-room nav-btn" onclick="shareLink(event)" aria-label="Copy invite link">
+      <span class="network-status-dot disconnected" id="hud-status-dot"></span>
+      <span id="hud-room-code-text" translate="no">No room yet</span>
+    </button>
+    <button type="button" class="nav-btn sound-btn" onclick="toggleMute()" id="sound-btn" aria-label="Sound" aria-pressed="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 19V5L7.500 9.500z"/><path class="on" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="off" d="m16 9.500 5 5m0-5-5 5"/></svg>
+    </button>
+    <a href="index.html" class="nav-btn">All games</a>
+  </div>
+</nav>
+
+<main>
+
+<div id="landing-screen" class="screen opening active">
+  <h1 class="wordmark title">Forbidden Island</h1>
+  <p class="subtitle">Take the four treasures and fly off before the island sinks. You win or lose together. For 2 to 4 players, each with their own phone.</p>
+  <div class="stones-row" aria-hidden="true"><i><svg><use href="#i-t0"/></svg></i><i><svg><use href="#i-t2"/></svg></i><i><svg><use href="#i-t4"/></svg></i><i><svg><use href="#i-t6"/></svg></i></div>
+  <div class="panel entry-form" id="entry-form">
+    <div>
+      <label class="input-label" for="player-name-input">Your name</label>
+      <input type="text" class="text-input" id="player-name-input" name="player-name" maxlength="16" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false">
+    </div>
+    <button type="button" class="btn-primary create" id="create-btn" onclick="createRoom()">Make a room</button>
+    <div class="or" id="or-text">or join your friends</div>
+    <div class="join">
+      <div>
+        <label class="input-label" for="room-code-input">Room code</label>
+        <input type="text" class="text-input code-input" id="room-code-input" name="room-code" maxlength="12" placeholder="ISL-…" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+      </div>
+      <button type="button" class="btn-secondary" id="join-btn" onclick="joinEnteredRoom()">Join</button>
+    </div>
+  </div>
+</div>
+
+<div id="lobby-screen" class="screen">
+  <div class="room-code-display">
+    <div>
+      <p>Room code</p>
+      <div class="room-code-val" id="lobby-room-code-display" translate="no">----</div>
+    </div>
+    <button type="button" class="btn-secondary" onclick="shareLink(event)">Copy invite link</button>
+  </div>
+  <div class="row">
+    <h2>Who’s in</h2>
+    <span id="lobby-count-title"></span>
+  </div>
+  <ul class="people" id="lobby-roster"></ul>
+  <div class="panel" id="lobby-settings"></div>
+  <div id="lobby-actions"></div>
+  <details class="how">
+    <summary>How to play</summary>
+    <ul>
+      <li>You are one team. You win together or lose together, and everyone’s cards are open to all.</li>
+      <li>Take all four treasures, get everybody onto the Helipad and fly off with a Helicopter card.</li>
+      <li>On your turn you have 3 actions: move one tile (not diagonally), shore up a flooded tile under or beside you, give a treasure card to someone on your tile, or take a treasure.</li>
+      <li>Then you draw 2 treasure cards, and then flood cards. A dry tile floods. A flooded tile sinks for good.</li>
+      <li>Treasure cards (bell, lantern, mask, compass): 4 of a kind take that treasure on one of its two tiles.</li>
+      <li>Helicopter: at any time, even in another’s turn, fly pawns from one tile to any other.</li>
+      <li>Sandbags: at any time, shore up any flooded tile.</li>
+      <li>Waters Rise: the water goes up, more flood cards are drawn, and the tiles that already flooded come up again.</li>
+      <li>You hold at most 5 cards. With one too many, throw one away, or play a Helicopter or Sandbags instead.</li>
+      <li>If your tile sinks, you swim to a neighbor tile.</li>
+      <li>You lose if both tiles of a treasure you still need sink, if the Helipad sinks, if somebody cannot swim away, or if the water reaches the top.</li>
+      <li>Each player has one role with one power, drawn at the start.</li>
+    </ul>
+  </details>
+  <button type="button" class="btn-text leave" onclick="leaveRoom()">Leave room</button>
+</div>
+
+<div id="game-screen" class="screen">
+  <p id="room-note" class="note" role="status" hidden></p>
+  <div id="i-play">
+    <div id="i-map" role="group" aria-label="The island"></div>
+    <div id="i-side">
+      <div id="i-pick" aria-live="polite"></div>
+      <div id="i-role"></div>
+      <div id="i-hand"></div>
+      <div id="i-next"></div>
+      <div id="i-others"></div>
+    </div>
+  </div>
+  <button type="button" class="btn-text leave" onclick="confirmLeave()">Leave room</button>
+</div>
+
+<div id="results-screen" class="screen">
+  <div id="r-banner" aria-live="polite"></div>
+  <div id="r-board"></div>
+  <div id="results-actions"></div>
+  <button type="button" class="btn-text leave" onclick="leaveRoom()">Leave room</button>
+</div>
+</main>
+
+<dialog id="i-who" aria-labelledby="i-who-name"><div id="i-who-in"></div></dialog>
+
+<script>
+/* ==================== The screen: view in, screen out ====================
+   islandDraw(v, ui) draws the game screen. v = IslandRules.view(G, my id), with me null for a watcher.
+   ui (what only this phone knows): { names: { id: full name }, short: { id: name for buttons and lines },
+     picked: tile index or null, card: place in my hand or null, mode: a second question on its way
+     (null | "give" | "guide" | "lift" | "sand"), from, who, to, guide, give: what is answered so far,
+     news: what just happened, fresh: the tile that just flooded or null }
+   Taps: [data-tile] index, [data-do] a ready action as JSON, [data-card] place in my hand, [data-ask] a second
+   question or one of its answers (with data-id), [data-player] id. Every button has a data-k for the focus. */
+const R = IslandRules;
+const CARD = { bell: "Bell", lantern: "Lantern", mask: "Mask", compass: "Compass", lift: "Helicopter", sand: "Sandbags" };
+const A_CARD = { bell: "a Bell", lantern: "a Lantern", mask: "a Mask", compass: "a Compass", lift: "a Helicopter", sand: "Sandbags" };
+const POWER = {
+  explorer: ["Explorer", "Also moves and shores up diagonally."],
+  pilot: ["Pilot", "Once a turn, flies to any tile for one action."],
+  navigator: ["Navigator", "Moves another player up to two tiles for one action."],
+  engineer: ["Engineer", "Shores up two tiles for one action."],
+  diver: ["Diver", "Swims through flooded and missing tiles in one action."],
+  messenger: ["Messenger", "Gives cards to anyone, however far away."]
+};
+const $ = id => document.getElementById(id);
+const esc = s => escapeHTML(s);
+const icon = (id, cls) => `<svg${cls ? ` class="${cls}"` : ""} aria-hidden="true"><use href="#i-${id}"/></svg>`;
+const pawn = (role, mine) => `<i class="pawn${mine ? " mine" : ""}" style="fill:var(--${role})">${icon(role)}</i>`;
+const tileOf = (v, i) => R.TILES[+v.tiles[i].k.slice(1)];
+const meIn = v => v.me && v.players.find(p => p.id === v.me.id);
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const act = a => esc(JSON.stringify(a));
+const list = words => words.length > 1 ? words.slice(0, -1).join(", ") + " and " + words[words.length - 1] : words[0] || "";
+const special = c => c === "lift" || c === "sand";
+
+/* a flooded tile whose card is in the flood pile again: it sinks when it is drawn */
+const atRisk = (v, i) => v.tiles[i].state === "wet" && !v.floodSeen.includes(i);
+function stateWord(v, ui, i) {
+  if (v.tiles[i].state === "gone") return "Gone for good";
+  if (ui.fresh === i) return "Flooded just now";
+  return v.tiles[i].state === "dry" ? "Dry" : atRisk(v, i) ? "Could sink next" : "Flooded";
+}
+/* the tiles to light up: what I can tap now for what I've started */
+function litTiles(v, ui) {
+  if (!v.me || ui.paused) return [];
+  const c = v.me.can;
+  if (ui.mode === "sand") return c.sand;
+  if (ui.mode === "lift") return !c.lift ? [] : ui.from == null ? Object.keys(c.lift.from).map(Number) : c.lift.to.filter(i => i !== ui.from);
+  if (ui.mode === "guide") return ui.guide ? c.guide[ui.guide] || [] : ui.to == null ? [...new Set(Object.values(c.guide).flat())] : [];
+  if (ui.mode === "give") return [];
+  return [...new Set([...c.move, ...c.fly, ...c.shore, ...c.swim, ...(c.take ? [meIn(v).at] : [])])];
+}
+/* [words (markup), action] for the tapped tile; an action that needs a second question has { ask } */
+function choicesAt(v, ui, i) {
+  if (!v.me || ui.paused) return [];
+  const c = v.me.can, me = meIn(v), out = [];
+  const nm = id => `<span class="nm">${esc(ui.short[id])}</span>`;
+  if (ui.mode === "sand") return c.sand.includes(i) ? [["Use sandbags", { t: "sand", at: i }]] : [];
+  if (c.swim.includes(i)) out.push(["Swim here", { t: "swim", to: i }]);
+  if (c.move.includes(i)) out.push(["Move here", { t: "move", to: i }]);
+  else if (c.fly.includes(i)) out.push(["Fly here", { t: "fly", to: i }]);
+  if (c.shore.includes(i)) out.push(["Shore up", { t: "shore", at: i }]);
+  if (c.take && i === me.at) out.push([`Take the ${c.take} <small>4 cards</small>`, { t: "take" }]);
+  if (v.players.some(p => p.at === i && c.give[p.id])) out.push(["Give a card", { ask: "give" }]);
+  const sent = Object.keys(c.guide).filter(id => c.guide[id].includes(i));
+  if (sent.length === 1) out.push([`Send ${nm(sent[0])} here`, { t: "guide", id: sent[0], to: i }]);
+  else if (sent.length) out.push(["Send someone here", { ask: "guide" }]);
+  return out;
+}
+
+function tileHTML(v, ui, i, lit) {
+  const t = tileOf(v, i), s = v.tiles[i].state, [row, col] = R.SPOTS[i];
+  const on = v.players.filter(p => p.at === i && !p.gone);
+  const picked = ui.picked === i || ui.fresh === i || (ui.mode === "lift" && (ui.from === i || ui.to === i)) || (ui.mode === "guide" && ui.to === i);
+  const can = lit.includes(i);
+  const cls = ["tile", s, can && "lit", picked && "picked", ui.fresh === i && "fresh"].filter(Boolean).join(" ");
+  const label = [t.name, t.treasure && "place of the " + t.treasure, stateWord(v, ui, i).toLowerCase(),
+    on.length && on.map(p => ui.names[p.id]).join(", ") + (on.length > 1 ? " are here" : " is here"), can && "you can act here"].filter(Boolean).join(", ");
+  return `<button type="button" class="${cls}" data-tile="${i}" data-k="tile-${i}" style="grid-area:${row + 1}/${col + 1}" aria-pressed="${ui.picked === i}" aria-label="${esc(label)}">` +
+    (s === "gone" ? icon("gone") : `<span class="slab">${icon(v.tiles[i].k)}${t.treasure ? `<span class="chip" style="background:var(--${t.treasure})">${icon(t.treasure)}</span>` : ""}${s === "wet" ? icon("tide", "tide") : ""}</span>`) +
+    (atRisk(v, i) ? icon("warn", "warn") : "") +
+    (on.length ? `<span class="pawns n${on.length}">${on.map(p => pawn(p.role, v.me && p.id === v.me.id)).join("")}</span>` : "") +
+    (picked ? icon("hooks", "hooks") + icon("hooks", "hooks") : "") + `</button>`;
+}
+function mapHTML(v, ui) {
+  const lit = litTiles(v, ui), left = R.LAST_MARK - v.mark;
+  return `<div class="corner tl"><div class="found" aria-hidden="true">${R.TREASURES.map(t => v.got.includes(t) ? `<i class="yes" style="background:var(--${t})">${icon(t)}</i>` : `<i class="no">${icon(t)}</i>`).join("")}</div><span>${v.got.length} of 4 found</span><span class="sr">${v.got.join(", ")}</span></div>` +
+    `<div class="corner tr"><span><b>${v.rate}</b> flood cards</span><span><b>${left}</b> ${left === 1 ? "mark" : "marks"} left</span></div>` +
+    v.tiles.map((t, i) => tileHTML(v, ui, i, lit)).join("") +
+    `<div class="corner bl"><div class="stones" aria-hidden="true">${[1, 2, 3].map(n => icon("stone", n > v.left ? "used" : "")).join("")}</div><span>${plural(v.left, "action")} left</span></div>` +
+    // room.js writes the seconds into [data-clock] by itself, so the island is never redrawn for the clock
+    `<div class="corner br"><span data-clock role="timer"></span><span class="secs">seconds left</span></div>`;
+}
+
+/* ---------- The line under the island: what to do now ---------- */
+function doNow(v, ui) {
+  if (ui.paused) return ["Hold on", "The game goes on from here"];
+  const c = v.me && v.me.can, nm = id => ui.short[id];
+  const waiting = list(v.wait.who.map(nm));
+  if (c && c.win) return ["All four treasures", "Fly everyone off the island"];
+  if (v.phase === "swim") {
+    const who = v.players.find(p => v.wait.who.includes(p.id)), where = who ? tileOf(v, who.at).name : "A tile";
+    if (c && c.swim.length) return [`${where} sank`, "Swim to a lit tile."];
+    return [`${where} sank`, `Waiting for ${waiting} to swim`];
+  }
+  if (c && c.discard.length) return ["One card too many", "Tap one of your cards"];
+  if (v.phase === "discard") return [`${waiting} has one card too many`, "Waiting for them to choose"];
+  if (c && c.draw) return ["Your turn", "Draw your treasure cards"];
+  if (c && c.flood) return [v.turn === v.me.id ? "Your turn" : "You draw now", "Draw the flood cards"];
+  if (c && c.done) {
+    const all = v.got.length === 4 ? "All found: meet on the Helipad" : "";
+    if (v.left > 0) return ["Your turn", all || "Tap a lit tile"];
+    return ["Your turn", v.free && c.shore.length ? "Shore up one more tile for free" : "Tap Done"];
+  }
+  // somebody else's turn: what they are doing now
+  const turn = `${nm(v.turn)}’s turn`;
+  if (v.phase === "act") return [turn, `Moving, ${plural(v.left, "action")} left`];
+  if (v.phase === "draw") return [turn, "Drawing treasure cards"];
+  return [turn, v.wait.who[0] === v.turn ? "Drawing flood cards" : `${waiting} draws the flood cards`];
+}
+/* { title, sub, buttons: [{ words, a, k, off, back }], chips: markup, cls } */
+function rowFor(v, ui) {
+  const row = (title, sub, buttons, more) => Object.assign({ title, sub, buttons: buttons || [], chips: "", cls: "" }, more);
+  if (ui.paused) return row(...doNow(v, ui));
+  const c = v.me && v.me.can, nm = id => ui.short[id], name = i => tileOf(v, i).name;
+  const i = ui.picked;
+  const choices = () => choicesAt(v, ui, i).map(([words, a]) => ({ words, a, k: a.ask ? "ask-" + a.ask : "do-" + a.t }));
+  const cancel = { words: "Cancel", a: { ask: "cancel" }, k: "cancel", back: true };
+  const or = sub => ui.news || sub;
+  if (c && c.swim.length) {
+    if (i != null) return row(name(i), c.swim.includes(i) ? stateWord(v, ui, i) : "Swim to a lit tile.", choices());
+    return row(...doNow(v, ui));
+  }
+  if (ui.mode === "sand") {
+    if (!c.sand.length) return row("Sandbags", v.phase === "swim" ? "Not while pawns are swimming" : "No tile is flooded now", [cancel]);
+    if (i != null) return row(name(i), c.sand.includes(i) ? or(stateWord(v, ui, i)) : "Sandbags only work on flooded tiles", choices().concat(cancel));
+    return row("Sandbags", or("Tap a lit tile to shore it up"), [cancel]);
+  }
+  if (ui.mode === "lift") {
+    if (!c.lift) return row("Helicopter", "Not while pawns are swimming", [cancel]);
+    if (ui.from == null) return row("Helicopter", or("Tap the pawns that fly"), [cancel], { cls: "lift" });
+    const on = c.lift.from[ui.from] || [];
+    const chips = on.length < 2 ? "" : `<div class="chips" role="group" aria-label="Who flies">${on.map(id => {
+      const p = v.players.find(q => q.id === id);
+      return `<button type="button" data-ask="who" data-id="${esc(id)}" data-k="who-${esc(id)}" aria-pressed="${ui.who.includes(id)}">${pawn(p.role)}<span>${esc(nm(id))}</span></button>`;
+    }).join("")}</div>`;
+    // with several pawns the names are on their buttons
+    const flyers = !ui.who.length ? "Pick who flies" : chips ? `${plural(ui.who.length, "pawn")} ${ui.who.length > 1 ? "fly" : "flies"}` : `${nm(ui.who[0])} flies`;
+    if (ui.to == null) return row("Tap where to land", or(flyers), [cancel], { chips, cls: "lift" });
+    return row(name(ui.to), or(flyers), [{ words: "Fly here", a: { t: "lift", from: ui.from, to: ui.to, who: ui.who }, k: "do-lift", off: !ui.who.length }, cancel], { chips, cls: "lift" });
+  }
+  if (ui.mode === "guide") {
+    if (ui.guide) {
+      const words = `Send <span class="nm">${esc(nm(ui.guide))}</span> here`;
+      if (ui.to == null) return row(`Send ${nm(ui.guide)}`, or("Tap a lit tile"), [cancel]);
+      return row(name(ui.to), or(stateWord(v, ui, ui.to)), [{ words, a: { t: "guide", id: ui.guide, to: ui.to }, k: "do-guide" }, cancel]);
+    }
+    const whom = Object.keys(c.guide).filter(id => ui.to == null || c.guide[id].includes(ui.to));
+    return row(ui.to == null ? "Send someone" : name(ui.to), or("Whom?"),
+      whom.map(id => ({ words: `<span class="nm">${esc(nm(id))}</span>`, a: { ask: "whom", id }, k: "whom-" + id })).concat(cancel));
+  }
+  if (ui.mode === "give") {
+    if (ui.card == null) return row("Give a card", "Tap one of your cards", [cancel]);
+    const card = meIn(v).hand[ui.card];
+    let to = Object.keys(c.give).filter(id => c.give[id].includes(card));
+    if (ui.give && to.some(id => ui.give.includes(id))) to = to.filter(id => ui.give.includes(id));
+    // several to choose from stand two beside each other, "Give to" over the name
+    if (to.length) return row(CARD[card], or("Who gets it?"), to.map(id => {
+      const who = `<span class="nm">${esc(nm(id))}</span>`;
+      return { words: to.length > 1 ? `<small>Give to</small>${who}` : `Give to ${who}`, a: { t: "give", id, card }, k: "give-" + id };
+    }).concat(cancel), { cls: "give" });
+    const why = v.turn !== v.me.id ? "You can give cards on your turn" : v.phase !== "act" ? "Cards are given before you draw"
+      : v.left <= 0 ? "No actions left" : "Nobody else is on your tile";
+    return row(CARD[card], or(why), [cancel]);
+  }
+  if (c && c.discard.length && (i == null || ui.card != null)) {
+    const card = ui.card != null && meIn(v).hand[ui.card];
+    // the card that was one too many is still news: it stays in sight until one is chosen
+    return row("One card too many", card ? CARD[card] + " is chosen" : or("Tap one of your cards"),
+      special(card) ? [{ words: "Play it instead", a: { ask: card }, k: "ask-" + card }] : []);
+  }
+  if (i != null) return row(name(i), or(stateWord(v, ui, i)), choices());
+  const [title, sub] = doNow(v, ui);
+  const send = c && Object.keys(c.guide).length ? [{ words: "Send someone", a: { ask: "guide" }, k: "ask-guide" }] : [];
+  // what just happened comes first, and what to do stays under it
+  return ui.news && v.phase !== "swim" ? row(ui.news, `${title}: ${sub.charAt(0).toLowerCase() + sub.slice(1)}`, send, { cls: "news" }) : row(title, sub, send);
+}
+function pickHTML(v, ui) {
+  const r = rowFor(v, ui);
+  const button = b => `<button type="button" class="${b.back ? "back" : ""}" data-k="${esc(b.k)}" ${b.a.ask
+    ? `data-ask="${b.a.ask}"${b.a.id ? ` data-id="${esc(b.a.id)}"` : ""}` : `data-do="${act(b.a)}"`}${b.off || (!b.a.ask && ui.sending) ? " disabled" : ""}>${b.words}</button>`;
+  const long = r.buttons.reduce((n, b) => n + b.words.replace(/<[^>]*>/g, "").length, 0);
+  const many = r.buttons.length > 2 || long > 18 || !!r.chips;
+  const tall = r.buttons.length > 3 || long > 30 || !!r.chips;
+  return `<div class="${["pick", r.cls, many && "many", tall && "tall"].filter(Boolean).join(" ")}"><p><b>${esc(r.title)}</b><span>${esc(r.sub)}</span></p>${r.chips}${r.buttons.length ? `<div class="do">${r.buttons.map(button).join("")}</div>` : ""}</div>`;
+}
+function roleHTML(v) {
+  const me = meIn(v);
+  return me ? `<div class="role">${pawn(me.role)}<p><b>${POWER[me.role][0]}.</b> ${POWER[me.role][1]}</p></div>` : "";
+}
+const cardFace = c => `<svg aria-hidden="true"${R.TREASURES.includes(c) ? ` style="color:var(--${c})"` : ""}><use href="#i-${c}"/></svg><span>${CARD[c]}</span>`;
+function handHTML(v, ui) {
+  const me = meIn(v); if (!me) return "";
+  const drop = v.me.can.discard.length > 0, six = me.hand.length > R.LIMIT;
+  return `<div class="hand${six ? " six" : ""}" role="group" aria-label="My cards">${me.hand.map((c, n) =>
+    `<button type="button" class="card${special(c) ? " special" : ""}" data-card="${n}" data-k="card-${n}" aria-pressed="${ui.card === n}">${cardFace(c)}${drop && ui.card === n ? `<svg class="cross" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 3 10 10M13 3 3 13"/></svg>` : ""}</button>`).join("")}${
+    '<i class="slot" aria-hidden="true"></i>'.repeat(Math.max(0, R.LIMIT - me.hand.length))}</div>`;
+}
+/* the one button, or whose turn it is */
+function nextHTML(v, ui) {
+  const c = v.me && v.me.can;
+  const b = (words, a, cls) => `<button type="button" class="btn-primary${cls || ""}" data-k="next" ${a ? `data-do="${act(a)}"` : ""}${!a || ui.sending ? " disabled" : ""}>${words}</button>`;
+  if (ui.paused) return `<p>Paused</p>`;
+  if (c && c.win) return b("Fly everyone off the island", { t: "leaveIsland" }, " win");
+  if (c && c.discard.length) return ui.card == null ? b("Choose a card to throw away") : b(`Throw away ${CARD[meIn(v).hand[ui.card]].toLowerCase()}`, { t: "discard", card: meIn(v).hand[ui.card] });
+  if (c && c.swim.length) return b("Tap a lit tile to swim to");
+  if (c && c.draw) return b(`Draw a card ${3 - v.toDraw} of 2`, { t: "draw" });
+  if (c && c.flood) return b(`Draw a flood card ${v.rate - v.toDraw + 1} of ${v.rate}`, { t: "flood" });
+  if (c && c.done) return b("Done", { t: "done" });
+  const who = list(v.wait.who.map(id => esc(ui.short[id])));
+  return `<p>${who ? `<span>Waiting for ${who}</span>` : ""}</p>`;
+}
+const cardCounts = p => Object.keys(CARD).map(c => [c, p.hand.filter(x => x === c).length]).filter(x => x[1]);
+function othersHTML(v, ui) {
+  return `<div class="others">${v.players.filter(p => !v.me || p.id !== v.me.id).map(p => {
+    const name = `<b><span class="full">${esc(ui.names[p.id])}</span><span class="first">${esc(ui.short[p.id])}</span></b>`;
+    if (p.gone) return `<div class="other gone">${name}<span>left</span></div>`;
+    const count = cardCounts(p);
+    const read = `${ui.names[p.id]}, ${POWER[p.role][0]}, ${count.map(([c, n]) => n + " " + CARD[c]).join(", ") || "no cards"}${v.turn === p.id ? ", their turn" : ""}`;
+    return `<button type="button" class="other${v.turn === p.id ? " turn" : ""}" data-player="${esc(p.id)}" data-k="player-${esc(p.id)}" aria-label="${esc(read)}">${name}<span>${pawn(p.role)}${
+      count.map(([c, n]) => `<i class="mini">${icon(c)}${n > 1 ? n : ""}</i>`).join("")}</span></button>`;
+  }).join("")}</div>`;
+}
+/* a tapped player: role in words and their cards */
+function whoHTML(v, ui, id) {
+  const p = v.players.find(q => q.id === id);
+  if (!p || p.gone) return "";
+  const send = v.me && !ui.paused && v.me.can.guide[id];
+  return `<div class="who-head">${pawn(p.role)}<div><h2 id="i-who-name">${esc(ui.names[id])}</h2><p><b>${POWER[p.role][0]}.</b> ${POWER[p.role][1]}</p></div></div>` +
+    (p.hand.length ? `<ul class="who-cards" aria-label="Cards">${p.hand.map(c => `<li class="card${special(c) ? " special" : ""}">${cardFace(c)}</li>`).join("")}</ul>` : `<p>No cards.</p>`) +
+    (send ? `<button type="button" class="btn-secondary" data-ask="guide" data-id="${esc(id)}" data-k="who-send"><span>Send <span class="nm">${esc(ui.short[id])}</span> somewhere</span></button>` : "") +
+    `<button type="button" class="btn-primary" data-close data-k="who-close">Close</button>`;
+}
+
+function islandDraw(v, ui) {
+  document.body.style.setProperty("--m", v.mark);     // the sea follows by itself, one second
+  setHTML($("i-map"), mapHTML(v, ui));
+  setHTML($("i-pick"), pickHTML(v, ui));
+  setHTML($("i-role"), roleHTML(v));
+  setHTML($("i-hand"), handHTML(v, ui));
+  setHTML($("i-next"), nextHTML(v, ui));
+  setHTML($("i-others"), othersHTML(v, ui));
+}
+/* Waters Rise: call together with islandDraw() of the new view. keep = stays (pictures) */
+function islandRise(keep) {
+  const old = document.querySelector(".rise-band"); if (old && old.remove) old.remove();
+  const band = document.createElement("div");
+  band.className = "rise-band";
+  band.setAttribute("aria-hidden", "true");
+  band.innerHTML = icon("rise") + "<b>Waters rise</b>";
+  $("i-play").append(band);
+  if (!keep) setTimeout(() => band.remove(), 2400);
+}
+
+/* ==========================================================================
+   THE PAGE: what this phone has tapped, the lines about what happened, results, sounds.
+   js/shared/room.js does the rest.
+   ========================================================================== */
+const S = { picked: null, card: null, cardName: null, mode: null, from: null, who: [], to: null, guide: null, give: null, news: "", fresh: null };
+let shownGame = null;        // the game that S belongs to
+let sheetFor = null;         // the player whose sheet is open
+let want = null;             // a move of mine on its way to the host, to send once more if it comes back too late
+let newsTimer = 0, turnWas = null, ticked = 0;
+
+function clearFlow() { Object.assign(S, { card: null, cardName: null, mode: null, from: null, who: [], to: null, guide: null, give: null }); }
+
+// First names where nobody else has the same one
+function shortNames(players) {
+  const first = id => pname(id).trim().split(/\s+/)[0], count = {};
+  players.forEach(p => { const f = first(p.id).toLowerCase(); count[f] = (count[f] || 0) + 1; });
+  return Object.fromEntries(players.map(p => [p.id, count[first(p.id).toLowerCase()] === 1 ? first(p.id) : pname(p.id)]));
+}
+function uiNow() {
+  return Object.assign({}, S, {
+    names: Object.fromEntries(V.players.map(p => [p.id, pname(p.id)])),
+    short: shortNames(V.players), paused: gameState.paused, sending: sending()
+  });
+}
+
+/* What I have started stays while others play; only what can't be done any more is dropped */
+function sanitize() {
+  if (!V.me) { clearFlow(); return; }
+  const me = meIn(V), c = V.me.can;
+  if (c.swim.length && S.mode) { clearFlow(); S.picked = null; }
+  if (S.card != null && me.hand[S.card] !== S.cardName) {
+    const k = me.hand.indexOf(S.cardName);
+    if (k < 0) clearFlow(); else S.card = k;
+  }
+  if (S.card != null && !S.mode && !c.discard.length) clearFlow();
+  if (S.mode === "give" && c.discard.length) clearFlow();
+  if (S.mode === "give" && S.card == null && !Object.keys(c.give).length) clearFlow();
+  if (S.mode === "lift") {
+    const from = c.lift && c.lift.from;
+    if (!from) { S.from = S.to = null; return; }
+    if (S.from != null && !from[S.from]) S.from = S.to = null;
+    if (S.from == null && Object.keys(from).length === 1) { S.from = +Object.keys(from)[0]; S.who = from[S.from].slice(); }
+    if (S.from == null) return;
+    S.who = S.who.filter(id => from[S.from].includes(id));
+    // the one I had picked walked away: whoever is left there flies only to a tile picked anew
+    if (from[S.from].length === 1 && !S.who.length) { S.who = from[S.from].slice(); S.to = null; }
+    if (S.to != null && (S.to === S.from || !c.lift.to.includes(S.to))) S.to = null;
+  }
+  if (S.mode === "guide") {
+    const ids = Object.keys(c.guide);
+    if (!ids.length) { clearFlow(); return; }
+    if (S.guide && !c.guide[S.guide]) S.guide = null;
+    if (!S.guide && ids.length === 1) S.guide = ids[0];
+    if (S.to != null && !(S.guide ? c.guide[S.guide] : ids.flatMap(id => c.guide[id])).includes(S.to)) S.to = null;
+  }
+}
+
+/* ---------- Taps ---------- */
+const playing = () => !!V && gameState.status === "play";
+function tapTile(i) {
+  if (!playing()) return;
+  const c = V.me && V.me.can;
+  if (c && !gameState.paused && S.mode === "sand") S.picked = S.picked === i ? null : i;
+  else if (c && !gameState.paused && S.mode === "lift") {
+    if (!c.lift) return;
+    if (S.from == null) {
+      if (c.lift.from[i]) { S.from = i; S.who = c.lift.from[i].slice(); }
+    } else if (i !== S.from && c.lift.to.includes(i)) S.to = i;
+    freshTap();
+  } else if (c && !gameState.paused && S.mode === "guide") {
+    const ok = (S.guide ? c.guide[S.guide] || [] : Object.values(c.guide).flat()).includes(i);
+    if (ok) S.to = i;
+    else { clearFlow(); S.picked = i; }
+    freshTap();
+  } else {
+    if (S.mode === "give" || (S.card != null && !(c && c.discard.length))) clearFlow();
+    S.picked = S.picked === i ? null : i;
+  }
+  draw();
+}
+function tapCard(n) {
+  if (!playing() || !V.me || gameState.paused || V.me.can.swim.length) return;
+  if (S.card === n) clearFlow();
+  else {
+    const name = meIn(V).hand[n], keep = S.mode === "give" && S.card == null ? S.give : null;
+    if (!name) return;
+    clearFlow();
+    Object.assign(S, { card: n, cardName: name, picked: null, give: keep });
+    if (!V.me.can.discard.length) S.mode = special(name) ? name : "give";
+  }
+  sanitize();
+  draw();
+}
+function tapAsk(ask, id) {
+  if (!playing() || !V.me || gameState.paused) return;
+  if (ask === "who") {
+    S.who = S.who.includes(id) ? S.who.filter(x => x !== id) : S.who.concat(id);
+    draw();
+    return;
+  }
+  if (tooSoon()) return;
+  const c = V.me.can;
+  if (ask === "cancel") { clearFlow(); S.picked = null; }
+  else if (ask === "lift" || ask === "sand") { S.mode = ask; S.picked = null; }
+  else if (ask === "give") {
+    const here = V.players.filter(p => p.at === S.picked && c.give[p.id]).map(p => p.id);
+    clearFlow();
+    Object.assign(S, { mode: "give", give: here, picked: null });
+  } else if (ask === "guide") {
+    const to = id ? null : S.picked;
+    clearFlow();
+    Object.assign(S, { mode: "guide", to, guide: id || null, picked: null });
+    closeSheet();
+  } else if (ask === "whom") {
+    // the tile is chosen already: the name is the last answer
+    if (S.to != null) return tapDo({ t: "guide", id, to: S.to }, true);
+    S.guide = id;
+  }
+  freshTap();
+  sanitize();
+  draw();
+}
+
+// What the newest event of the log is numbered
+const lastN = () => V.log.length ? V.log[V.log.length - 1].n : 0;
+function tapDo(a, checked) {
+  if (!playing() || !V.me || gameState.paused || sending() || (!checked && tooSoon())) return;
+  // the button goes away: the keyboard's place moves to the tile it was about
+  const at = a.at !== undefined ? a.at : a.to, f = document.activeElement;
+  if (at !== undefined && f && f.closest && f.closest("#i-pick")) {
+    const tile = $("i-map").querySelector(`[data-tile="${at}"]`);
+    if (tile) tile.focus({ preventScroll: true });
+  }
+  if (a.t === "lift") a = { t: "lift", from: a.from, to: a.to, who: a.who.slice() };
+  clearFlow();
+  S.picked = null;
+  want = isHost() ? null : { a, step: V.step, phase: V.phase, turn: V.turn, ack: gameState.ack[clientId], n: lastN(), at: Date.now(), again: false };
+  freshTap();
+  send(a);
+  if (V) draw();
+}
+
+/* A move that somebody else's special card (or mine meeting theirs) made late: if it can still be done, send it
+   once more by itself; else say what changed */
+const canDo = a => {
+  const c = V.me.can;
+  switch (a.t) {
+    case "move": return c.move.includes(a.to);
+    case "fly": return c.fly.includes(a.to);
+    case "guide": return !!c.guide[a.id] && c.guide[a.id].includes(a.to);
+    case "shore": return c.shore.includes(a.at);
+    case "give": return !!c.give[a.id] && c.give[a.id].includes(a.card);
+    case "take": return !!c.take;
+    case "done": return c.done;
+    case "draw": return c.draw;
+    case "flood": return c.flood;
+    case "discard": return c.discard.includes(a.card);
+    case "swim": return c.swim.includes(a.to);
+    case "lift": return !!c.lift && !!c.lift.from[a.from] && a.who.every(id => c.lift.from[a.from].includes(id)) && c.lift.to.includes(a.to) && a.to !== a.from;
+    case "sand": return c.sand.includes(a.at);
+    case "leaveIsland": return c.win;
+  }
+  return false;
+};
+function whyNot(a, since) {
+  const name = i => tileOf(V, i).name, hand = meIn(V).hand;
+  if (since.some(e => e.k === "time")) return "the time ran out";
+  const at = a.at !== undefined ? a.at : a.to;
+  if (at !== undefined && V.tiles[at].state === "gone") return `${name(at)} has sunk`;
+  if ((a.t === "sand" || a.t === "shore") && V.tiles[at].state === "dry") return `${name(at)} is dry again`;
+  if ((a.t === "sand" || a.t === "lift") && !hand.includes(a.t)) return "you no longer have that card";
+  if (V.phase === "swim") return "pawns are swimming";
+  if (a.t === "lift") {
+    const moved = a.who.find(id => { const p = V.players.find(q => q.id === id); return !p || p.at !== a.from; });
+    if (moved) return `${shortNames(V.players)[moved]} is no longer on ${name(a.from)}`;
+  }
+  return "the game has moved on";
+}
+function settle() {
+  if (!want || !V || sending()) return;
+  const w = want;
+  if (gameState.ack[clientId] !== w.ack || gameState.status !== "play") { want = null; return; }
+  if (V.step === w.step) {
+    if (Date.now() - w.at > 8000) want = null;   // refused for another reason, which was shown
+    return;                                      // or the new state is still on its way
+  }
+  want = null;
+  setTimeout(() => sendAgain(w), 0);
+}
+function sendAgain(w) {
+  if (!playing() || !V.me || sending()) return;
+  const since = V.log.filter(e => e.n > w.n);
+  const free = ["sand", "lift", "leaveIsland"].includes(w.a.t);
+  const quiet = !since.some(e => e.k === "time" || e.k === "lift" && e.who.includes(clientId)) && V.phase === w.phase && V.turn === w.turn;
+  if (!w.again && !gameState.paused && canDo(w.a) && (free || quiet)) {
+    want = isHost() ? null : Object.assign({}, w, { again: true, step: V.step, ack: gameState.ack[clientId], n: lastN(), at: Date.now() });
+    send(w.a);
+  } else showToast(`Too late: ${whyNot(w.a, since)}.`);
+}
+// room.js would say "moved on" for the first try; this page says it better, or tries again
+const toast = window.showToast;
+window.showToast = (text, ms) => { if (!(want && text === "Too late, the game has moved on.")) toast(text, ms); };
+
+/* ---------- The player's sheet ---------- */
+let sheetStep = 0;   // opened while I have to throw away or swim, it stays until the next step
+function closeSheet() {
+  const d = $("i-who"), id = sheetFor;
+  sheetFor = null;
+  if (d.open !== true) return;
+  d.close();
+  const back = id && document.querySelector(`#i-others [data-player="${id}"]`);
+  if (back && back.focus) back.focus({ preventScroll: true });
+}
+function drawSheet(ui) {
+  if (!sheetFor) return;
+  const html = whoHTML(V, ui, sheetFor);
+  if (!html || sheetStep !== V.step && V.me && (V.me.can.swim.length || V.me.can.discard.length)) return closeSheet();
+  setHTML($("i-who-in"), html);
+}
+function tapPlayer(id) {
+  if (!playing()) return;
+  sheetFor = id;
+  sheetStep = V.step;
+  const d = $("i-who");
+  drawSheet(uiNow());
+  if (sheetFor && d.open !== true && d.showModal) d.showModal();
+}
+
+document.addEventListener("click", e => {
+  const t = e.target && e.target.closest && e.target.closest("[data-tile],[data-do],[data-card],[data-ask],[data-player],[data-close]");
+  if (!t || t.disabled) {
+    if (e.target && e.target.id === "i-who") closeSheet();   // a tap beside the sheet
+    return;
+  }
+  const d = t.dataset;
+  if (d.close !== undefined) closeSheet();
+  else if (d.tile !== undefined) tapTile(+d.tile);
+  else if (d.card !== undefined) tapCard(+d.card);
+  else if (d.ask !== undefined) tapAsk(d.ask, d.id);
+  else if (d.do !== undefined) tapDo(JSON.parse(d.do));
+  else if (d.player !== undefined) tapPlayer(d.player);
+});
+$("i-who").addEventListener("close", () => { if (sheetFor && $("i-who").open !== true) closeSheet(); });
+$("i-who").addEventListener("cancel", e => { e.preventDefault(); closeSheet(); });
+
+/* ---------- What happened, in words ---------- */
+function tell(e) {
+  const short = shortNames(V.players);
+  const who = id => id === clientId ? "You" : short[id] || pname(id);
+  const them = id => id === clientId ? "you" : short[id] || pname(id);
+  const name = i => tileOf(V, i).name;
+  switch (e.k) {
+    case "draw": return `${who(e.a)} drew ${e.card === "rise" ? "Waters Rise" : A_CARD[e.card]}`;
+    case "rise": return `Waters rise: ${V.rate} flood cards a turn`;
+    case "wet": return `${name(e.at)} flooded`;
+    case "sink": return `${name(e.at)} sank`;
+    case "throw": return `${who(e.a)} threw away ${A_CARD[e.card]}`;
+    case "move": return `${who(e.a)} moved to ${name(e.at)}`;
+    case "fly": return `${who(e.a)} flew to ${name(e.at)}`;
+    case "guide": return `${who(e.a)} sent ${them(e.b)} to ${name(e.at)}`;
+    case "shore": return `${who(e.a)} shored up ${name(e.at)}`;
+    case "give": return `${who(e.a)} gave ${them(e.b)} ${A_CARD[e.card]}`;
+    case "take": return `${who(e.a)} took the ${e.card}`;
+    case "swim": return `${who(e.a)} swam to ${name(e.at)}`;
+    case "lift": {
+      const others = e.who.filter(id => id !== e.a).map(them);
+      if (!others.length) return `${who(e.a)} flew to ${name(e.at)}`;
+      return e.who.includes(e.a) ? `${who(e.a)} flew to ${name(e.at)} with ${list(others)}` : `${who(e.a)} flew ${list(others)} to ${name(e.at)}`;
+    }
+    case "sand": return `${who(e.a)} used Sandbags on ${name(e.at)}`;
+    case "left": return `${pname(e.a)} left the island`;
+    case "time": return "Time ran out";
+  }
+  return "";
+}
+// The one thing in a batch that most needs saying
+const WEIGHT = ["rise", "left", "sink", "wet", "take", "lift", "sand", "draw", "give", "throw", "guide", "swim", "fly", "move", "shore", "time"];
+function headline(events) {
+  const known = events.filter(e => WEIGHT.includes(e.k));
+  if (!known.length) return "";
+  const rise = known.find(e => e.k === "rise"), drawn = known.find(e => e.k === "draw" && e.card === "rise");
+  if (rise && drawn) return `${tell(drawn)}: ${V.rate} flood cards a turn`;
+  return tell(known.slice().sort((a, b) => WEIGHT.indexOf(a.k) - WEIGHT.indexOf(b.k))[0]);
+}
+
+const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+function changed(events) {
+  const got = k => events.some(e => e.k === k);
+  if (got("won")) {
+    playVictoryFanfare();
+    if (V.me) launchConfetti();
+  } else if (got("lost")) playBuzzer();
+  else if (got("rise")) playBuzzer();
+  else if (got("sink")) playDynamite();
+  else if (got("take")) playSuccess();
+  else if (got("lift") || got("sand") || got("give")) playChime();
+  else if (got("draw") || got("wet")) playCardDraw();
+  if (!playing()) return;
+  if (got("rise") && !still()) islandRise();
+  const news = headline(events);
+  if (!news) return;
+  S.news = news;
+  const flooded = events.filter(e => e.k === "wet" || e.k === "sink").pop();
+  S.fresh = flooded ? flooded.at : null;
+  clearTimeout(newsTimer);
+  newsTimer = setTimeout(() => { S.news = ""; S.fresh = null; draw(); }, 4000);
+  draw();
+}
+
+/* ---------- Results ---------- */
+function reasonText(v) {
+  const w = v.why || {}, name = id => v.me && v.me.id === id ? "You" : pname(id);
+  if (v.won) return "Everyone flew off the island with all four treasures.";
+  if (w.k === "meter") return "The water reached the top of the meter.";
+  if (w.k === "landing") return "The Helipad sank, so nobody can fly off.";
+  if (w.k === "treasure") return `${list(R.TILES.filter(t => t.treasure === w.treasure).map(t => t.name))} both sank before you took the ${w.treasure}.`;
+  if (w.k === "swim") return `${name(w.a)} had nowhere to swim when ${tileOf(v, w.at).name} sank.`;
+  if (w.k === "left") return `${pname(w.a)} left, and the island needs at least two players.`;
+  return "";
+}
+function artHTML(v) {
+  if (v.won) {
+    const flyers = v.players.filter(p => !p.gone);
+    return `<div class="flight">${icon("lift", "heli")}<div>${flyers.map(p => pawn(p.role)).join("")}</div></div>`;
+  }
+  const w = v.why || {};
+  const tiles = w.k === "treasure" ? v.tiles.map((t, i) => i).filter(i => tileOf(v, i).treasure === w.treasure)
+    : w.at !== undefined ? [w.at] : [];
+  if (!tiles.length) return `<div class="drowned">${icon("rise")}</div>`;
+  return `<div class="drowned">${tiles.map(i => `<span><span class="slab">${icon(v.tiles[i].k)}${icon("tide", "tide")}</span><b>${tileOf(v, i).name}</b></span>`).join("")}</div>`;
+}
+function results() {
+  const level = { novice: "Novice", normal: "Normal", elite: "Elite", legendary: "Legendary" }[gameState.opts.level] || "Novice";
+  document.body.style.setProperty("--m", V.won ? V.mark : R.LAST_MARK);
+  setHTML($("r-banner"), `<h1 class="wordmark">${V.won ? (V.me ? "You got away" : "They got away") : "The island is lost"}</h1><p>${esc(reasonText(V))}</p>`);
+  setHTML($("r-board"), artHTML(V) + `<div class="tally"><p>${level}. ${V.got.length} of 4 treasures found.</p><div class="found" aria-hidden="true">${
+    R.TREASURES.map(t => V.got.includes(t) ? `<i class="yes" style="background:var(--${t})">${icon(t)}</i>` : `<i class="no">${icon(t)}</i>`).join("")}</div></div>`);
+}
+
+/* ---------- Drawing ---------- */
+function reset() {
+  clearFlow();
+  Object.assign(S, { picked: null, news: "", fresh: null });
+  want = null; turnWas = null;
+  clearTimeout(newsTimer);
+  closeSheet();
+}
+function draw() {
+  if (!V) {
+    if (shownGame) { shownGame = null; reset(); }
+    document.body.style.setProperty("--m", 1);
+    return;
+  }
+  if (shownGame !== gameState.gameId) { reset(); shownGame = gameState.gameId; }
+  if (V.over) {
+    if (gameState.status === "done") { closeSheet(); results(); }
+    return;
+  }
+  sanitize();
+  const ui = uiNow();
+  islandDraw(V, ui);
+  drawSheet(ui);
+  // the first picture of a game, also after a reload, stands still: the water does not climb to where it was
+  if (document.body.classList.contains("still")) requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove("still")));
+  if (turnWas !== null && turnWas !== V.turn && V.me && V.turn === V.me.id) setTimeout(playChime, 450);
+  turnWas = V.turn;
+  settle();
+}
+
+// A tick for each of my last five seconds; and a move that was never answered is given up
+setInterval(() => {
+  const s = secondsLeft();
+  if (V && V.me && V.wait.who.includes(V.me.id) && s > 0 && s <= 5) { if (s !== ticked) playTimerTick(); ticked = s; }
+  else ticked = 0;
+  if (want && playing()) settle();
+}, 250);
+
+window.CONFETTI_COLORS = ["#12343b", "#f8eed6", "#ffd23f", "#1f8c86"];
+startRoom({
+  key: "island", title: "Forbidden Island", prefix: "ISL-", min: 2, max: 4,
+  rules: IslandRules,
+  opts: [
+    { name: "level", label: "How hard", note: "The harder, the higher the water starts.", value: "novice",
+      choices: [["novice", "Novice"], ["normal", "Normal"], ["elite", "Elite"], ["legendary", "Legendary"]] },
+    { name: "turn", label: "Time for a turn", value: 120, choices: [[120, "2 minutes"], [0, "No limit"]] }
+  ],
+  draw, changed
+});
+</script>
+</body>
+</html>
