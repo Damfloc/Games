@@ -7,16 +7,19 @@
 <meta name="description" content="Settle an island together: roll, trade and build with 3 or 4 friends, each on their own phone.">
 <link rel="manifest" href="site.webmanifest">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="apple-touch-icon" href="img/icon-180.png">
 <meta name="theme-color" content="#46551f">
 
 <meta property="og:type" content="website">
 <meta property="og:title" content="Catan - Join Room">
 <meta property="og:description" content="You’re invited to Catan. Settle an island together: roll, trade and build.">
-<meta property="og:image" content="favicon.svg">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="https://damfloc.github.io/Games/img/catan.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Catan - Join Room">
 <meta name="twitter:description" content="Play Catan with 3 or 4 friends on any phone or desktop.">
-<meta name="twitter:image" content="favicon.svg">
+<meta name="twitter:image" content="https://damfloc.github.io/Games/img/catan.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Catan">
@@ -28,7 +31,9 @@
 <link rel="stylesheet" href="css/box.css">
 <link rel="stylesheet" href="css/room.css">
 <link rel="stylesheet" href="css/guide.css">
+<link rel="stylesheet" href="css/invite.css">
 <script src="js/shared/ui.js"></script>
+<script src="js/shared/invite.js"></script>
 <script src="js/shared/audio.js"></script>
 <script src="js/shared/network.js"></script>
 <script src="js/catan-rules.js"></script>
@@ -462,7 +467,7 @@
 <nav class="top-navbar">
   <a href="index.html" class="wordmark nav-brand" aria-label="Catan, back to all games">Catan</a>
   <div class="nav-controls">
-    <button type="button" class="nav-room nav-btn" onclick="shareLink(event)" aria-label="Copy invite link">
+    <button type="button" class="nav-room nav-btn" onclick="shareLink(event)" aria-label="Invite friends">
       <span class="network-status-dot disconnected" id="hud-status-dot"></span>
       <span id="hud-room-code-text" translate="no">No room yet</span>
     </button>
@@ -502,7 +507,7 @@
       <p>Room code</p>
       <div class="room-code-val" id="lobby-room-code-display" translate="no">----</div>
     </div>
-    <button type="button" class="btn-secondary" onclick="shareLink(event)">Copy invite link</button>
+    <button type="button" class="btn-secondary invite-btn" onclick="shareLink(event)">Invite friends</button>
   </div>
   <div class="row">
     <h2>Who’s in</h2>

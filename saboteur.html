@@ -6,6 +6,7 @@
 <title>Saboteur - Online Game for 3-10 Players</title>
 <meta name="description" content="Dig to the gold together, but watch out: somebody in the crew doesn’t want you to get there. Free, for 3 to 10 players on their own phones.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="apple-touch-icon" href="img/icon-180.png">
 <link rel="manifest" href="site.webmanifest">
 <meta name="theme-color" content="#442a1b">
 
@@ -13,13 +14,15 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="Saboteur - Join Room">
 <meta property="og:description" content="You’re invited to Saboteur. Dig to the gold together, but watch out: somebody in the crew doesn’t want you to get there.">
-<meta property="og:image" content="favicon.svg">
+<meta property="og:image" content="https://damfloc.github.io/Games/img/saboteur.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 
 <!-- Twitter Card -->
-<meta name="twitter:card" content="summary">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Saboteur - Join Room">
 <meta name="twitter:description" content="Play Saboteur with 3 to 10 friends on any phone or desktop.">
-<meta name="twitter:image" content="favicon.svg">
+<meta name="twitter:image" content="https://damfloc.github.io/Games/img/saboteur.png">
 
 <!-- iOS Mobile Web App -->
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -38,7 +41,9 @@
 <link rel="stylesheet" href="css/guide.css">
 
 <!-- Shared Modular Libraries -->
+<link rel="stylesheet" href="css/invite.css">
 <script src="js/shared/ui.js"></script>
+<script src="js/shared/invite.js"></script>
 <script src="js/shared/audio.js"></script>
 <script src="js/shared/network.js"></script>
 <script src="js/shared/board.js"></script>
@@ -355,7 +360,7 @@
 <nav class="top-navbar">
   <a href="index.html" class="wordmark nav-brand" aria-label="Saboteur, back to all games">Saboteur</a>
   <div class="nav-controls">
-    <button type="button" class="nav-room nav-btn" onclick="shareLink(event)" aria-label="Copy invite link">
+    <button type="button" class="nav-room nav-btn" onclick="shareLink(event)" aria-label="Invite friends">
       <span class="network-status-dot disconnected" id="hud-status-dot"></span>
       <span id="hud-room-code-text" translate="no">No room yet</span>
     </button>
@@ -397,7 +402,7 @@
       <p>Room code</p>
       <div class="room-code-val" id="lobby-room-code-display" translate="no">----</div>
     </div>
-    <button type="button" class="btn-secondary" onclick="shareLink(event)">Copy invite link</button>
+    <button type="button" class="btn-secondary invite-btn" onclick="shareLink(event)">Invite friends</button>
   </div>
   <div class="row">
     <h2>Who’s in</h2>

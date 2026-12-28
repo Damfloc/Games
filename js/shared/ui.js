@@ -1,7 +1,6 @@
 /**
  * Shared UI Utilities for Party Games Platform
  * - Toast notifications
- * - Standardized room invite link copying with clipboard fallback & feedback
  * - Confetti celebrations
  * - Modal helpers
  */
@@ -29,69 +28,7 @@
     }, duration);
   }
 
-  // 2. Room Invite Link Copying
-  function copyRoomLink(roomCode, gameName, clickEvent) {
-    let code = roomCode;
-    if (!code && typeof currentRoom !== 'undefined') code = currentRoom;
-    if (!code && global.gameState && global.gameState.room) code = global.gameState.room;
-    if (!code) {
-      const params = new URLSearchParams(window.location.search);
-      code = params.get('room') || '';
-    }
-
-    const url = window.location.origin + window.location.pathname + (code ? `?room=${encodeURIComponent(code)}` : '');
-
-    // Check for button trigger to provide inline feedback
-    const evt = clickEvent || (typeof window !== 'undefined' ? window.event : null);
-    let btn = null;
-    if (evt) {
-      if (evt.currentTarget && evt.currentTarget.tagName === 'BUTTON') {
-        btn = evt.currentTarget;
-      } else if (evt.target) {
-        btn = evt.target.closest('button');
-      }
-    }
-
-    const origHtml = btn ? btn.innerHTML : null;
-
-    function applySuccess() {
-      if (btn && origHtml && !btn.dataset.copied) {
-        btn.dataset.copied = 'true';
-        btn.innerHTML = '<span>Link copied</span>';
-        setTimeout(() => {
-          btn.innerHTML = origHtml;
-          delete btn.dataset.copied;
-        }, 2200);
-      }
-      showToast('Invite link copied. Send it to your friends.');
-    }
-
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(url).then(applySuccess).catch(() => {
-        execFallback(url, applySuccess);
-      });
-    } else {
-      execFallback(url, applySuccess);
-    }
-  }
-
-  function execFallback(url, onSuccess) {
-    try {
-      const input = document.createElement('input');
-      input.style.position = 'fixed';
-      input.style.opacity = '0';
-      input.value = url;
-      document.body.appendChild(input);
-      input.select();
-      const success = document.execCommand('copy');
-      document.body.removeChild(input);
-      if (success) {
-        onSuccess();
-        return;
-      }
-    } catch (e) {}
-    prompt('Copy this room invite link:', url);
-  }
+  // 2. Inviting friends to a room: see invite.js
 
   // 3. Confetti Celebration Effect
   // A page can set window.CONFETTI_COLORS to match its box
@@ -239,8 +176,6 @@
   global.watchSleep = watchSleep;
   global.rejoinRoom = rejoinRoom;
   global.showToast = showToast;
-  global.copyRoomLink = copyRoomLink;
-  global.copyInviteLink = copyRoomLink;
   global.launchConfetti = launchConfetti;
   global.triggerConfetti = launchConfetti;
   global.openModal = openModal;

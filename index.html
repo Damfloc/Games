@@ -6,6 +6,7 @@
 <title>Game Night Hub - Play Free Party Games Online</title>
 <meta name="description" content="Free party games for your phones. Say how many of you there are and pick a game.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="apple-touch-icon" href="img/icon-180.png">
 <link rel="manifest" href="site.webmanifest">
 <meta name="theme-color" content="#c3cbea">
 
@@ -13,11 +14,13 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="Game Night Hub - Play Free Party Games Online">
 <meta property="og:description" content="Free party games for your phones. Say how many of you there are and pick a game.">
-<meta property="og:image" content="favicon.svg">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="https://damfloc.github.io/Games/img/home.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Game Night Hub - Play Free Party Games Online">
 <meta name="twitter:description" content="Free party games for your phones. Say how many of you there are and pick a game.">
-<meta name="twitter:image" content="favicon.svg">
+<meta name="twitter:image" content="https://damfloc.github.io/Games/img/home.png">
 
 <!-- Added to an iPhone home screen -->
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -125,6 +128,18 @@
   .code input:focus-visible, .code button:focus-visible { outline: 3px solid var(--pawn); outline-offset: 2px; }
   .code p:empty { display: none; }
   .code p { margin-top: 6px; line-height: 1.3; font-weight: 600; color: #9c1c15; }
+
+  /* ---------- Search, and the kinds of games as one-tap searches ---------- */
+  .search { margin-top: 26px; }
+  .search label { font-size: 1.25rem; font-weight: 700; }
+  .search input { display: block; width: 100%; max-width: 340px; min-height: 48px; margin-top: 8px; padding: 0 14px; font: inherit; font-size: 1.125rem; font-weight: 600; color: var(--ink); background: #fff; border: 2px solid var(--ink); border-radius: 6px; -webkit-appearance: none; appearance: none; }
+  .search input::placeholder { color: #6b6890; font-weight: 400; }
+  .search input:focus-visible { outline: 3px solid var(--pawn); outline-offset: 2px; }
+  .kinds { display: flex; flex-wrap: wrap; gap: 0 18px; margin-top: 4px; }
+  .kinds button { min-height: 44px; padding: 0; font: inherit; font-weight: 600; color: var(--ink-soft); background: none; border: 0; cursor: pointer; touch-action: manipulation; text-decoration: underline; text-decoration-color: transparent; text-decoration-thickness: 3px; text-underline-offset: 5px; }
+  .kinds button:hover { color: var(--ink); text-decoration-color: rgba(29, 26, 59, .35); }
+  .kinds button[aria-pressed="true"] { color: var(--ink); font-weight: 800; text-decoration-color: var(--pawn); }
+  .kinds button:focus-visible { outline: 3px solid var(--ink); outline-offset: -2px; }
 
   .result { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: center; margin-top: 8px; min-height: 44px; }
   .result button {
@@ -250,6 +265,21 @@
     text-align: center;
   }
 
+  /* A laptop: the whole column stays in view next to the boxes */
+  @media (min-width: 1141px) and (max-height: 960px) {
+    .room { padding-top: 32px; }
+    .ask { top: 32px; }
+    h1 { font-size: 3rem; }
+    .how { margin-top: 12px; }
+    .code, .search, .picker { margin-top: 16px; }
+    .code div, .search input { margin-top: 5px; }
+    .code label, .search label, .picker legend { font-size: 1.125rem; }
+    .kinds { margin-top: 0; }
+    .pawns { margin-top: 4px; }
+    .timers { margin-top: 0; }
+    .result { margin-top: 0; }
+  }
+
   @media (max-width: 1140px) {
     .room { display: block; padding: 24px 14px 0; min-height: 0; }
     .ask { position: static; padding: 0 6px; }
@@ -265,7 +295,10 @@
     .pawns label { padding-inline: 1px; }
     .how { display: none; }   /* the boxes and the code box say it */
     h1 { font-size: clamp(2.2rem, 10.6vw, 2.75rem); }
-    .code label, .picker legend { font-size: 1.125rem; }
+    .code label, .search label, .picker legend { font-size: 1.125rem; }
+    .search { margin-top: 14px; }
+    .search input { margin-top: 5px; max-width: none; }
+    .kinds { gap: 0 clamp(11px, 4.2vw, 18px); margin-top: 0; }
     .code div { margin-top: 5px; }
     .code, .picker { margin-top: 14px; }
     .pawns { margin-top: 4px; }
@@ -304,6 +337,8 @@
 
   @media (max-width: 350px) {
     .timers { gap: 0 12px; }
+    .kinds { gap: 0 10px; }
+    .kinds button { font-size: 1rem; }
     .name { font-size: 1.55rem; }
     .battleship .name { font-size: 1.4rem; }
   }
@@ -332,6 +367,12 @@
       <p id="code-note" role="status"></p>
     </form>
 
+    <div class="search" role="search" hidden>
+      <label for="find">Find a game</label>
+      <input id="find" type="search" placeholder="Name or kind of game" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+      <div class="kinds" role="group" aria-label="Kinds of games"></div>
+    </div>
+
     <fieldset class="picker" hidden>
       <legend>How many of you are there?</legend>
       <div class="pawns"></div>
@@ -347,7 +388,7 @@
   </section>
 
   <ul class="stack">
-    <li data-time="short" data-min="2" style="--w:88%;--x:5%">
+    <li data-kind="teams words" data-find="guess dial mind reading" data-time="short" data-min="2" style="--w:88%;--x:5%">
       <a class="box wavelength" href="wavelength.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <path d="M6 72a54 54 0 0 1 108 0z" fill="#fdf3dc"/>
@@ -362,7 +403,7 @@
         <p class="seats">2 or more <span>20&nbsp;min</span> <span>one phone will do</span></p>
       </a>
     </li>
-    <li data-time="medium" data-min="1" data-max="8" style="--w:94%;--x:1%">
+    <li data-kind="cards bluffing" data-find="western cowboy sheriff wild west" data-time="medium" data-min="1" data-max="8" style="--w:94%;--x:1%">
       <a class="box bang flip" href="bang.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <g fill="#7a3a1a">
@@ -378,7 +419,7 @@
         <p class="seats">1 to 8 <span>30&nbsp;min</span> <span>with bots</span></p>
       </a>
     </li>
-    <li data-time="medium" data-min="4" style="--w:85%;--x:9%">
+    <li data-kind="bluffing" data-find="werewolf murder night vote" data-time="medium" data-min="4" style="--w:85%;--x:9%">
       <a class="box mafia" href="mafia.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <circle cx="86" cy="26" r="20" fill="#f3d9a4"/>
@@ -391,7 +432,7 @@
         <p class="seats">4 or more <span>30&nbsp;min</span></p>
       </a>
     </li>
-    <li data-time="medium" data-min="3" data-max="10" style="--w:95%;--x:3%">
+    <li data-kind="cards funny words" data-find="cards against humanity judge" data-time="medium" data-min="3" data-max="10" style="--w:95%;--x:3%">
       <a class="box apples flip" href="apples-to-apples.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <path d="M40 24c-5-4-27-5-27 19 0 17 11 32 20 32 4 0 5-2 8-2s4 2 8 2c9 0 19-15 19-32 0-24-22-23-28-19z" fill="#c5281c"/>
@@ -406,7 +447,7 @@
         <p class="seats">3 to 10 <span>30&nbsp;min</span></p>
       </a>
     </li>
-    <li data-time="short" data-min="2" data-max="10" style="--w:95%;--x:1%">
+    <li data-kind="cards" data-find="cat cats bomb" data-time="short" data-min="2" data-max="10" style="--w:95%;--x:1%">
       <a class="box kittens" href="exploding-kittens.html">
         <svg class="art" viewBox="16 1 100 78.500" aria-hidden="true">
           <g fill="#fffafa" stroke="#2e1018" stroke-width="1.600" stroke-linejoin="round"><path d="M30 74h54v4.500H30zM28 69.500h54V74H28zM31 65h54v4.500H31z"/></g>
@@ -425,7 +466,7 @@
         <p class="seats">2 to 10 <span>15&nbsp;min</span></p>
       </a>
     </li>
-    <li data-time="short" data-min="3" data-max="16" style="--w:94%;--x:3%">
+    <li data-kind="funny words" data-find="jokes jackbox answers" data-time="short" data-min="3" data-max="16" style="--w:94%;--x:3%">
       <a class="box quiplash flip" href="quiplash.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <g fill="none" stroke="#fff" stroke-width="1.800"><path d="M4 62h112M4 68h112M4 74h112"/></g>
@@ -442,7 +483,7 @@
         <p class="seats">3 to 16 <span>15&nbsp;min</span></p>
       </a>
     </li>
-    <li data-time="short" data-min="2" data-max="6" style="--w:91%;--x:4%">
+    <li data-kind="cards bluffing" data-find="lie lying" data-time="short" data-min="2" data-max="6" style="--w:91%;--x:4%">
       <a class="box coup" href="coup.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <g fill="none" stroke="#2a0d16" stroke-width="1.600"><path d="M20 14 34 4l14 10M70 14 84 4l16 13"/></g>
@@ -471,7 +512,7 @@
         <p class="seats">2 to 6 <span>15&nbsp;min</span></p>
       </a>
     </li>
-    <li data-time="medium" data-min="3" data-max="10" style="--w:95%;--x:3%">
+    <li data-kind="cards bluffing board" data-find="mine gold dwarf tunnel" data-time="medium" data-min="3" data-max="10" style="--w:95%;--x:3%">
       <a class="box saboteur flip" href="saboteur.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <path d="M4 5 40 2l42 2 34-1 3 36-3 37-42 3-38-2-34 1L1 40z" fill="#1d110a"/>
@@ -498,7 +539,7 @@
         <p class="seats">3 to 10 <span>30&nbsp;min</span></p>
       </a>
     </li>
-    <li data-time="short" data-min="2" style="--w:90%;--x:3%">
+    <li data-kind="words" data-find="guess who am i heads up hedbanz" data-time="short" data-min="2" style="--w:90%;--x:3%">
       <a class="box headbands" href="headbands.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <path d="M34 54V46a27 27 0 0 1 54 0v8a27 25 0 0 1-54 0z" fill="#8a4b2a"/>
@@ -514,7 +555,7 @@
         <p class="seats">2 or more <span>15&nbsp;min</span></p>
       </a>
     </li>
-    <li data-time="short" data-min="4" style="--w:96%;--x:2%">
+    <li data-kind="teams words" data-find="spy spymaster clue" data-time="short" data-min="4" style="--w:96%;--x:2%">
       <a class="box codenames flip" href="codenames.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <g fill="#ecdcba"><rect x="4" y="5" width="34" height="20" rx="2"/><rect x="82" y="5" width="34" height="20" rx="2"/><rect x="43" y="30" width="34" height="20" rx="2"/><rect x="4" y="55" width="34" height="20" rx="2"/></g>
@@ -528,7 +569,7 @@
         <p class="seats">4 or more <span>20&nbsp;min</span></p>
       </a>
     </li>
-    <li data-time="medium" data-min="4" data-max="12" style="--w:87%;--x:10%">
+    <li data-kind="drawing teams board" data-find="draw sketch picture" data-time="medium" data-min="4" data-max="12" style="--w:87%;--x:10%">
       <a class="box pictionary" href="Pictionary.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
           <path d="M20 72c0-12-1-22 1-32 14-1 28 0 42-1 1 11 0 22 1 33-15 1-29-1-44 0z" stroke="#1b2a52" stroke-width="3.500"/>
@@ -542,7 +583,7 @@
         <p class="seats">4 to 12 <span>30&nbsp;min</span></p>
       </a>
     </li>
-    <li data-time="short" data-min="2" data-max="10" style="--w:87%;--x:4%">
+    <li data-kind="cards" data-find="no mercy color" data-time="short" data-min="2" data-max="10" style="--w:87%;--x:4%">
       <a class="box uno flip" href="uno.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <g stroke="#18171c" stroke-width="2.500">
@@ -558,7 +599,7 @@
         <p class="seats">2 to 10 <span>20&nbsp;min</span></p>
       </a>
     </li>
-    <li data-time="medium long" data-min="3" data-max="6" style="--w:92%;--x:5%">
+    <li data-kind="board" data-find="cluedo murder mystery detective" data-time="medium long" data-min="3" data-max="6" style="--w:92%;--x:5%">
       <a class="box clue" href="clue.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <path d="M8 80V44l9-8V22h7v8l8-7 21 19V26l19-19 19 19v16l14-9 13 11v36z" fill="#17212e"/>
@@ -575,7 +616,7 @@
         <p class="seats">3 to 6 <span>45&nbsp;min</span></p>
       </a>
     </li>
-    <li data-time="medium" data-min="2" data-max="4" style="--w:96%;--x:1%">
+    <li data-kind="board teams" data-find="cooperative co-op treasure pandemic" data-time="medium" data-min="2" data-max="4" style="--w:96%;--x:1%">
       <a class="box island flip" href="forbidden-island.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <g stroke="#12343b" stroke-width="2.200" stroke-linejoin="round" fill="#fbf0d6">
@@ -592,7 +633,7 @@
         <p class="seats">2 to 4 <span>30&nbsp;min</span></p>
       </a>
     </li>
-    <li data-time="short" data-min="3" style="--w:92%;--x:4%">
+    <li data-kind="bluffing words" data-find="impostor spyfall spy undercover" data-time="short" data-min="3" style="--w:92%;--x:4%">
       <a class="box imposter" href="imposter.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <defs><path id="who" d="M0 76c0-15 5-22 8-27a13 13 0 1 1 13 0c3 5 8 12 8 27z"/></defs>
@@ -606,7 +647,7 @@
         <p class="seats">3 or more <span>15&nbsp;min</span></p>
       </a>
     </li>
-    <li data-time="short" data-min="2" data-max="6" style="--w:97%;--x:0%">
+    <li data-kind="board" data-find="battleship ships navy" data-time="short" data-min="2" data-max="6" style="--w:97%;--x:0%">
       <a class="box battleship flip" href="battleship.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <path d="M6 46h108l-12 20H20z" fill="#a9bccd"/>
@@ -620,7 +661,7 @@
         <p class="seats">2 to 6 <span>20&nbsp;min</span></p>
       </a>
     </li>
-    <li data-time="short" data-min="4" style="--w:89%;--x:8%">
+    <li data-kind="teams funny" data-find="act acting mime" data-time="short" data-min="4" style="--w:89%;--x:8%">
       <a class="box charades" href="charades.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <ellipse cx="60" cy="73" rx="46" ry="6" fill="#8f1647"/>
@@ -635,7 +676,7 @@
         <p class="seats">4 or more <span>20&nbsp;min</span> <span>one phone</span></p>
       </a>
     </li>
-    <li data-time="short" data-min="3" data-max="10" style="--w:93%;--x:2%">
+    <li data-kind="drawing funny" data-find="gartic phone telestrations sketch" data-time="short" data-min="3" data-max="10" style="--w:93%;--x:2%">
       <a class="box telephone flip" href="draw-telephone.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <path d="M30 34c20 34 26-22 38 4s6 26 24 8" fill="none" stroke="#143c30" stroke-width="3" stroke-linecap="round"/>
@@ -647,7 +688,7 @@
         <p class="seats">3 to 10 <span>20&nbsp;min</span></p>
       </a>
     </li>
-    <li data-time="long" data-min="3" data-max="4" style="--w:99%;--x:0%">
+    <li data-kind="board" data-find="settlers trade" data-time="long" data-min="3" data-max="4" style="--w:99%;--x:0%">
       <a class="box catan" href="catan.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <g stroke="#fbf0c8" stroke-width="2.400" stroke-linejoin="round"><polygon points="42.7,2.0 60.0,12.0 60.0,32.0 42.7,42.0 25.4,32.0 25.4,12.0" fill="#2f6b3c"/><polygon points="77.3,2.0 94.6,12.0 94.6,32.0 77.3,42.0 60.0,32.0 60.0,12.0" fill="#e9ae34"/><polygon points="25.4,32.0 42.7,42.0 42.7,62.0 25.4,72.0 8.0,62.0 8.0,42.0" fill="#c65a33"/><polygon points="60.0,32.0 77.3,42.0 77.3,62.0 60.0,72.0 42.7,62.0 42.7,42.0" fill="#a8cf4c"/><polygon points="94.6,32.0 112.0,42.0 112.0,62.0 94.6,72.0 77.3,62.0 77.3,42.0" fill="#8b90a5"/></g>
@@ -664,7 +705,7 @@
         <p class="seats">3 to 4 <span>1½&nbsp;hours</span></p>
       </a>
     </li>
-    <li data-time="long" data-min="2" data-max="5" style="--w:93%;--x:4%">
+    <li data-kind="board" data-find="trains railway" data-time="long" data-min="2" data-max="5" style="--w:93%;--x:4%">
       <a class="box ticket flip" href="ticket-to-ride.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <path d="M8 20c26-16 44 10 66-4 14-8 26-6 38-4" fill="none" stroke="#f2e3c0" stroke-width="9" stroke-dasharray="17 4"/>
@@ -683,7 +724,7 @@
         <p class="seats">2 to 5 <span>1&nbsp;hour</span></p>
       </a>
     </li>
-    <li data-time="short" data-min="3" data-max="8" style="--w:86%;--x:7%">
+    <li data-kind="bluffing funny words" data-find="trivia lie jackbox quiz" data-time="short" data-min="3" data-max="8" style="--w:86%;--x:7%">
       <a class="box fibbage" href="Fibbage.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <circle cx="36" cy="42" r="32" fill="#c5e04c"/>
@@ -696,7 +737,7 @@
         <p class="seats">3 to 8 <span>20&nbsp;min</span></p>
       </a>
     </li>
-    <li data-time="short medium" data-min="1" data-max="16" style="--w:91%;--x:1%">
+    <li data-kind="teams words" data-find="trivia quiz survey steve harvey" data-time="short medium" data-min="1" data-max="16" style="--w:91%;--x:1%">
       <a class="box feud flip" href="family-feud.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <path d="M22 60v18M98 60v18" stroke="#2c1233" stroke-width="7"/>
@@ -712,7 +753,7 @@
         <p class="seats">1 to 16 <span>20&nbsp;min</span></p>
       </a>
     </li>
-    <li data-time="medium long" data-min="2" data-max="6" style="--w:100%;--x:0%">
+    <li data-kind="board" data-find="property money" data-time="medium long" data-min="2" data-max="6" style="--w:100%;--x:0%">
       <a class="box monopoly" href="Monopoly.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <path d="M8 74V34h22v40zM34 74V14h24v60zM62 74V26l13-11 13 11v48zM92 74V42h20v32z" fill="#f3ead2"/>
@@ -746,7 +787,15 @@
     const count = document.getElementById('count'), all = document.getElementById('all');
     const stack = document.querySelector('.stack');
     const calm = matchMedia('(prefers-reduced-motion: reduce)');
-    let players = 0, time = '';
+    const KINDS = ['Board', 'Cards', 'Bluffing', 'Drawing', 'Words'];   // one line on a phone; "funny" and "teams" can be typed
+    const find = document.getElementById('find'), kinds = document.querySelector('.kinds');
+    let players = 0, time = '', kind = '';
+
+    // Capitals, accents and signs don't matter: "Co-op" is "coop"
+    const plain = t => t.toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g, '');
+    const words = li => plain([li.querySelector('.name').textContent, li.querySelector('.what').textContent, li.dataset.kind, li.dataset.find].join(' ')).split(/\s+/);
+    // every word typed has to start a word of the game, or be the start of its name without spaces
+    const found = (li, q) => q.split(/\s+/).filter(Boolean).every(w => words(li).some(x => x.startsWith(w))) || plain(li.querySelector('.name').textContent).replace(/ /g, '').startsWith(q.replace(/ /g, ''));
 
     // The three games played last lie on top (js/shared/ui.js writes them down)
     let played = {};
@@ -772,6 +821,12 @@
         `<span>${t.label}</span>`;
       timers.append(label);
     });
+    KINDS.forEach(k => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = k;
+      kinds.append(b);
+    });
     const labels = [...pawns.children];
 
     function draw() {
@@ -785,40 +840,59 @@
         l.classList.toggle('on', on);
         l.firstElementChild.checked = on;
       });
+      [...kinds.children].forEach(b => b.setAttribute('aria-pressed', b.textContent === kind));
+      const q = plain(find.value).replace(/\bgames?\b/g, '').trim();   // "board game" is "board"
       let fit = 0;
       games.forEach(li => {
         const ok = (!players || (players >= +li.dataset.min && players <= (+li.dataset.max || Infinity))) &&
-          (!time || li.dataset.time.split(' ').includes(time));
+          (!time || li.dataset.time.split(' ').includes(time)) &&
+          (!kind || li.dataset.kind.split(' ').includes(kind.toLowerCase())) && (!q || found(li, q));
         li.hidden = !ok;
         if (ok) fit++;
       });
       stack.classList.toggle('few', fit <= FEW);
-      const kind = time ? TIMES.find(t => t.key === time).word + ' ' : '';
+      const long = time ? TIMES.find(t => t.key === time).word + ' ' : '';
+      const sort = { Board: 'board ', Cards: 'card ', Bluffing: 'bluffing ', Drawing: 'drawing ', Words: 'word ' }[kind] || '';
       const who = !players ? '' : ' for ' + (players === 1 ? 'just you' : players === TOP ? '10 or more' : players + ' players');
-      count.textContent = players || time ? `${fit || 'No'} ${kind}${fit === 1 ? 'game' : 'games'}${who}.`
+      const some = players || time || kind || q;
+      count.textContent = some ? `${fit || 'No'} ${long}${sort}${fit === 1 ? 'game' : 'games'}${who}${q ? ` with “${find.value.trim()}”` : ''}.`
         : `${fit} games in the cupboard.` + (last.length > 1 ? ' The ones you played last are on top.' : last.length ? ' The one you played last is on top.' : '');
-      all.hidden = !players && !time;
+      all.hidden = !some;
     }
 
-    function pick(n, t) {
-      players = n; time = t;
+    // The address remembers the choice, so coming back from a game shows the same boxes
+    function changed() {
       const url = new URL(location.href);
-      if (n) url.searchParams.set('players', n); else url.searchParams.delete('players');
-      if (t) url.searchParams.set('time', t); else url.searchParams.delete('time');
+      Object.entries({ players: players || '', time, kind: kind.toLowerCase(), find: find.value.trim() }).forEach(([k, v]) => { if (v) url.searchParams.set(k, v); else url.searchParams.delete(k); });
       try { history.replaceState(null, '', url); } catch (e) {}
+    }
+    function slide() {
+      changed();
       if (document.startViewTransition && !calm.matches) { const t = document.startViewTransition(draw); [t.ready, t.finished].forEach(p => p.catch(() => {})); }   // two quick taps: the first one's slide is cut short
       else draw();
     }
 
-    pawns.addEventListener('change', e => pick(+e.target.value, time));
-    timers.addEventListener('change', e => pick(players, e.target.value));
-    all.addEventListener('click', () => { pick(0, ''); labels[0].firstElementChild.focus({ preventScroll: true }); });
+    pawns.addEventListener('change', e => { players = +e.target.value; slide(); });
+    timers.addEventListener('change', e => { time = e.target.value; slide(); });
+    kinds.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (b) { kind = kind === b.textContent ? '' : b.textContent; slide(); }
+    });
+    find.addEventListener('input', () => { changed(); draw(); });   // no slide: it would hold up typing
+    find.addEventListener('keydown', e => {
+      if (e.key !== 'Enter') return;
+      const left = games.filter(li => !li.hidden);
+      if (find.value.trim() && left.length === 1) left[0].querySelector('a').click(); else find.blur();
+    });
+    all.addEventListener('click', () => { players = 0; time = kind = find.value = ''; slide(); labels[0].firstElementChild.focus({ preventScroll: true }); });
 
     const asked = new URLSearchParams(location.search), n = parseInt(asked.get('players'), 10);
     players = n >= 1 ? Math.min(n, TOP) : 0;
     time = TIMES.some(t => t.key === asked.get('time')) ? asked.get('time') : '';
+    kind = KINDS.find(k => k.toLowerCase() === asked.get('kind')) || '';
+    find.value = (asked.get('find') || '').slice(0, 40);
     draw();
-    document.querySelectorAll('.picker').forEach(p => { p.hidden = false; });
+    document.querySelectorAll('.picker, .search').forEach(p => { p.hidden = false; });
   })();
 
   // A room code starts with its game's letters, so it opens the right game

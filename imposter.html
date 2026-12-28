@@ -6,6 +6,7 @@
 <title>Imposter - Online Social Deduction Party Game</title>
 <meta name="description" content="The viral party game of secret identities! Everyone knows the secret word except 1 Imposter who only gets a clue. Bluff, interrogate, and vote!">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="apple-touch-icon" href="img/icon-180.png">
 <link rel="manifest" href="site.webmanifest">
 <meta name="theme-color" content="#f47a5b">
 
@@ -13,13 +14,15 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="Imposter - Room Invite">
 <meta property="og:description" content="You've been invited to play Imposter! Join the lobby, bluff your friends, and discover who the imposter is.">
-<meta property="og:image" content="favicon.svg">
+<meta property="og:image" content="https://damfloc.github.io/Games/img/imposter.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 
 <!-- Twitter Card -->
-<meta name="twitter:card" content="summary">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Imposter - Room Invite">
 <meta name="twitter:description" content="The viral online party game! Bluff, vote, and figure out who is fake.">
-<meta name="twitter:image" content="favicon.svg">
+<meta name="twitter:image" content="https://damfloc.github.io/Games/img/imposter.png">
 
 <!-- iOS Mobile Web App -->
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -36,7 +39,9 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&display=swap&text=s">
 
 <!-- Shared Modular Libraries -->
+<link rel="stylesheet" href="css/invite.css">
 <script src="js/shared/ui.js"></script>
+<script src="js/shared/invite.js"></script>
 <script src="js/shared/audio.js"></script>
 <script src="js/shared/network.js"></script>
 <script src="js/imposter-data.js"></script>
@@ -392,7 +397,7 @@
           <p>Room code</p>
           <div class="room-code-val" id="display-room-code" translate="no">----</div>
         </div>
-        <button type="button" class="btn-secondary" onclick="copyRoomLink()">Copy invite link</button>
+        <button type="button" class="btn-secondary invite-btn" onclick="copyRoomLink()">Invite friends</button>
       </div>
 
       <div class="row">
@@ -1319,18 +1324,6 @@
     });
   }
 
-  function copyRoomLink() {
-    const url = `${window.location.origin}${window.location.pathname}?room=${currentRoom}`;
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(url).then(() => {
-        showToast("Invite link copied. Send it to your friends.");
-      }).catch(() => {
-        prompt("Copy this invite link:", url);
-      });
-    } else {
-      prompt("Copy this invite link:", url);
-    }
-  }
 
   function updateSettingsUI() {
     const diffPills = document.querySelectorAll("#difficulty-pill-group .pill-option");

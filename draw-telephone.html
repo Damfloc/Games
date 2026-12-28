@@ -6,6 +6,7 @@
 <title>Draw Telephone - Draw and Describe Relay Game for 3-10 Players</title>
 <meta name="description" content="Play Draw Telephone online with friends. Write a phrase, then pass it along as drawings and descriptions and see how wrong it went. Free party game for 3 to 10 players.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="apple-touch-icon" href="img/icon-180.png">
 <link rel="manifest" href="site.webmanifest">
 <meta name="theme-color" content="#a5dfc2">
 
@@ -13,13 +14,15 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="Draw Telephone - Join Room">
 <meta property="og:description" content="You’re invited to a game of Draw Telephone. Write, draw, describe, repeat, and see how wrong it went.">
-<meta property="og:image" content="favicon.svg">
+<meta property="og:image" content="https://damfloc.github.io/Games/img/draw-telephone.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 
 <!-- Twitter Card -->
-<meta name="twitter:card" content="summary">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Draw Telephone - Join Room">
 <meta name="twitter:description" content="Play Draw Telephone with 3 to 10 friends on your own phones.">
-<meta name="twitter:image" content="favicon.svg">
+<meta name="twitter:image" content="https://damfloc.github.io/Games/img/draw-telephone.png">
 
 <!-- iOS Mobile Web App -->
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -35,7 +38,9 @@
 <link rel="stylesheet" href="css/box.css">
 
 <!-- Shared Modular Libraries -->
+<link rel="stylesheet" href="css/invite.css">
 <script src="js/shared/ui.js"></script>
+<script src="js/shared/invite.js"></script>
 <script src="js/shared/audio.js"></script>
 <script src="js/shared/network.js"></script>
 <script src="js/shared/canvas.js"></script>
@@ -261,7 +266,7 @@
 <nav class="top-navbar">
   <a href="index.html" class="wordmark nav-brand" aria-label="Draw Telephone, back to all games">Draw Telephone</a>
   <div class="nav-controls">
-    <button type="button" class="nav-room nav-btn" onclick="setTimeout(shareLink)" title="Copy invite link">
+    <button type="button" class="nav-room nav-btn" onclick="setTimeout(shareLink)" title="Invite friends">
       <span class="network-status-dot disconnected" id="hud-status-dot"></span>
       <span id="hud-room-code-text" translate="no">No room yet</span>
     </button>
@@ -321,7 +326,7 @@
       <p>Room code</p>
       <div class="room-code-val" id="lobby-room-code-display" translate="no">----</div>
     </div>
-    <button type="button" class="btn-secondary" onclick="shareLink(event)">Copy invite link</button>
+    <button type="button" class="btn-secondary invite-btn" onclick="shareLink(event)">Invite friends</button>
   </div>
 
   <div class="row">

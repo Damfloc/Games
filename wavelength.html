@@ -6,6 +6,7 @@
 <title>Wavelength - Read Your Friends’ Minds</title>
 <meta name="description" content="Play Wavelength on your phones, or pass one around. One person gives a clue, the rest turn the dial to where they think it belongs.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="apple-touch-icon" href="img/icon-180.png">
 <link rel="manifest" href="site.webmanifest">
 <meta name="theme-color" content="#0c6470">
 
@@ -13,7 +14,9 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="Wavelength - Room Invite">
 <meta property="og:description" content="You’ve been invited to play Wavelength. Read your friend’s mind and turn the dial to match their clue.">
-<meta property="og:image" content="favicon.svg">
+<meta property="og:image" content="https://damfloc.github.io/Games/img/wavelength.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 
 <!-- iOS Mobile Web App -->
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -31,7 +34,9 @@
 <link rel="stylesheet" href="css/box.css">
 
 <!-- Shared Modular Libraries & Spectrum Data -->
+<link rel="stylesheet" href="css/invite.css">
 <script src="js/shared/ui.js"></script>
+<script src="js/shared/invite.js"></script>
 <script src="js/shared/audio.js"></script>
 <script src="js/shared/network.js"></script>
 <script src="js/wavelength-data.js"></script>
@@ -326,7 +331,7 @@
           <p>Room code</p>
           <div class="room-code-val" id="display-room-code" translate="no">----</div>
         </div>
-        <button type="button" class="btn-secondary" onclick="copyRoomLink()">Copy invite link</button>
+        <button type="button" class="btn-secondary invite-btn" onclick="copyRoomLink()">Invite friends</button>
       </div>
 
       <div class="radio-wrap">

@@ -9,23 +9,28 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="Quiplash - Join Room">
 <meta property="og:description" content="You’re invited to Quiplash. Write the funnier joke and win the round.">
-<meta property="og:image" content="favicon.svg">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="https://damfloc.github.io/Games/img/quiplash.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Quiplash - Join Room">
 <meta name="twitter:description" content="Play Quiplash with 3 to 16 friends on any phone or desktop.">
-<meta name="twitter:image" content="favicon.svg">
+<meta name="twitter:image" content="https://damfloc.github.io/Games/img/quiplash.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Quiplash">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="apple-touch-icon" href="img/icon-180.png">
 <meta name="theme-color" content="#ff8f1f">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Gabarito:wght@400..800&display=swap">
 <link rel="stylesheet" href="css/box.css">
 <link rel="stylesheet" href="css/room.css">
+<link rel="stylesheet" href="css/invite.css">
 <script src="js/shared/ui.js"></script>
+<script src="js/shared/invite.js"></script>
 <script src="js/shared/audio.js"></script>
 <script src="js/shared/network.js"></script>
 <script src="js/quiplash-data.js"></script>
@@ -451,7 +456,7 @@
 <nav class="top-navbar">
   <a href="index.html" class="wordmark nav-brand" aria-label="Quiplash, back to all games">Quiplash</a>
   <div class="nav-controls">
-    <button type="button" class="nav-room nav-btn" onclick="shareLink(event)" aria-label="Copy invite link">
+    <button type="button" class="nav-room nav-btn" onclick="shareLink(event)" aria-label="Invite friends">
       <span class="network-status-dot disconnected" id="hud-status-dot"></span>
       <span id="hud-room-code-text" translate="no">No room yet</span>
     </button>
@@ -493,7 +498,7 @@
       <p>Room code</p>
       <div class="room-code-val" id="lobby-room-code-display" translate="no">----</div>
     </div>
-    <button type="button" class="btn-secondary" onclick="shareLink(event)">Copy invite link</button>
+    <button type="button" class="btn-secondary invite-btn" onclick="shareLink(event)">Invite friends</button>
   </div>
   <div class="row">
     <h2>Who’s in</h2>

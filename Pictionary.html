@@ -6,6 +6,7 @@
 <title>Pictionary - Team Drawing Race Board Game for 4-12 Players</title>
 <meta name="description" content="Play Pictionary online with friends. Teams race along a winding board by drawing secret words for their teammates to guess. Free, for 4 to 12 players on their own phones.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="apple-touch-icon" href="img/icon-180.png">
 <link rel="manifest" href="site.webmanifest">
 <meta name="theme-color" content="#fcfcf8">
 
@@ -13,13 +14,15 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="Pictionary - Join Room">
 <meta property="og:description" content="You’re invited to a game of Pictionary. Draw for your team and race to the finish.">
-<meta property="og:image" content="favicon.svg">
+<meta property="og:image" content="https://damfloc.github.io/Games/img/pictionary.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 
 <!-- Twitter Card -->
-<meta name="twitter:card" content="summary">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Pictionary - Join Room">
 <meta name="twitter:description" content="Play Pictionary with 4 to 12 friends on your own phones.">
-<meta name="twitter:image" content="favicon.svg">
+<meta name="twitter:image" content="https://damfloc.github.io/Games/img/pictionary.png">
 
 <!-- iOS Mobile Web App -->
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -35,7 +38,9 @@
 <link rel="stylesheet" href="css/box.css">
 
 <!-- Shared Modular Libraries -->
+<link rel="stylesheet" href="css/invite.css">
 <script src="js/shared/ui.js"></script>
+<script src="js/shared/invite.js"></script>
 <script src="js/shared/audio.js"></script>
 <script src="js/shared/network.js"></script>
 <script src="js/shared/canvas.js"></script>
@@ -374,7 +379,7 @@
 <nav class="top-navbar">
   <a href="index.html" class="wordmark nav-brand" aria-label="Pictionary, back to all games">Pictionary</a>
   <div class="nav-controls">
-    <button type="button" class="nav-room nav-btn" onclick="setTimeout(shareLink)" title="Copy invite link">
+    <button type="button" class="nav-room nav-btn" onclick="setTimeout(shareLink)" title="Invite friends">
       <span class="network-status-dot disconnected" id="hud-status-dot"></span>
       <span id="hud-room-code-text" translate="no">No room yet</span>
     </button>
@@ -437,7 +442,7 @@
       <p>Room code</p>
       <div class="room-code-val" id="lobby-room-code-display" translate="no">----</div>
     </div>
-    <button type="button" class="btn-secondary" onclick="shareLink(event)">Copy invite link</button>
+    <button type="button" class="btn-secondary invite-btn" onclick="shareLink(event)">Invite friends</button>
   </div>
 
   <div class="row">

@@ -6,6 +6,7 @@
 <title>Fibbage - Online Bluffing Trivia Game for 3-8 Players</title>
 <meta name="description" content="Play Fibbage online with friends! Write fake answers to obscure trivia, fool your friends, and spot the real answer. Free bluffing party game for 3 to 8 players.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="apple-touch-icon" href="img/icon-180.png">
 <link rel="manifest" href="site.webmanifest">
 <meta name="theme-color" content="#3d2f8f">
 
@@ -13,13 +14,15 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="Fibbage - Join Room">
 <meta property="og:description" content="You've been invited to Fibbage! Write fake answers and fool your friends.">
-<meta property="og:image" content="favicon.svg">
+<meta property="og:image" content="https://damfloc.github.io/Games/img/fibbage.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 
 <!-- Twitter Card -->
-<meta name="twitter:card" content="summary">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Fibbage - Join Room">
 <meta name="twitter:description" content="Play Fibbage with 3 to 8 friends on any phone or desktop!">
-<meta name="twitter:image" content="favicon.svg">
+<meta name="twitter:image" content="https://damfloc.github.io/Games/img/fibbage.png">
 
 <!-- iOS Mobile Web App -->
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -35,7 +38,9 @@
 <link rel="stylesheet" href="css/box.css">
 
 <!-- Shared Modular Libraries -->
+<link rel="stylesheet" href="css/invite.css">
 <script src="js/shared/ui.js"></script>
+<script src="js/shared/invite.js"></script>
 <script src="js/shared/audio.js"></script>
 <script src="js/shared/network.js"></script>
 <script src="js/fibbage-data.js"></script>
@@ -214,7 +219,7 @@
 <nav class="top-navbar">
   <a href="index.html" class="wordmark nav-brand" aria-label="Fibbage, back to all games">Fibbage</a>
   <div class="nav-controls">
-    <button type="button" class="nav-room nav-btn" onclick="shareLink({})" aria-label="Copy invite link">
+    <button type="button" class="nav-room nav-btn" onclick="shareLink({})" aria-label="Invite friends">
       <span class="network-status-dot disconnected" id="hud-status-dot"></span>
       <span id="hud-room-code-text" translate="no">No room yet</span>
     </button>
@@ -262,7 +267,7 @@
       <p>Room code</p>
       <div class="room-code-val" id="lobby-room-code-display" translate="no">----</div>
     </div>
-    <button type="button" class="btn-secondary" onclick="shareLink(event)">Copy invite link</button>
+    <button type="button" class="btn-secondary invite-btn" onclick="shareLink(event)">Invite friends</button>
   </div>
   <div class="row">
     <h2>Who’s in</h2>

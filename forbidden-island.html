@@ -6,17 +6,20 @@
 <title>Forbidden Island - Online Game for 2-4 Players</title>
 <meta name="description" content="Take the four treasures and fly off before the island sinks. Free, for 2 to 4 players on their own phones.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="apple-touch-icon" href="img/icon-180.png">
 <link rel="manifest" href="site.webmanifest">
-<meta name="theme-color" content="#e6c88f">
+<meta name="theme-color" content="#e8d3a6">
 
 <meta property="og:type" content="website">
 <meta property="og:title" content="Forbidden Island - Join Room">
 <meta property="og:description" content="You’re invited to Forbidden Island. Take the four treasures and fly off before the island sinks.">
-<meta property="og:image" content="favicon.svg">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="https://damfloc.github.io/Games/img/forbidden-island.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Forbidden Island - Join Room">
 <meta name="twitter:description" content="Play Forbidden Island with 2 to 4 friends on any phone or desktop.">
-<meta name="twitter:image" content="favicon.svg">
+<meta name="twitter:image" content="https://damfloc.github.io/Games/img/forbidden-island.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Forbidden Island">
@@ -28,7 +31,9 @@
 <link rel="stylesheet" href="css/box.css">
 <link rel="stylesheet" href="css/room.css">
 <link rel="stylesheet" href="css/guide.css">
+<link rel="stylesheet" href="css/invite.css">
 <script src="js/shared/ui.js"></script>
+<script src="js/shared/invite.js"></script>
 <script src="js/shared/audio.js"></script>
 <script src="js/shared/network.js"></script>
 <script src="js/island-rules.js"></script>
@@ -41,7 +46,7 @@
      the island is cut stone with ink prints, everything else is ink on sand or sea.
      Ink on sand 8.2:1, ink on sea 6:1: all text outside the cards is --ink, so it reads at every mark. */
   :root {
-    --lid: #e6c88f;            /* sand: the box, and the beach above the water */
+    --lid: #e8d3a6;            /* sand: the box, and the beach above the water */
     --print: #12343b;
     --print-soft: #12343b;     /* the same ink: a softer one fails on the sea */
     --card: #f8eed6;           /* pale stone: tiles, cards, panels */
@@ -52,7 +57,7 @@
     --on-accent: #12343b;
     --lettering: "Caesar Dressing";
     --sea: #4fbfb4;
-    --sea-line: #41ada3;
+    --water: #87cec3;          /* the sea around the island: softer than the water printed on the tiles */
     --deep: #22767a;           /* a missing tile */
     --foam: #f4fbf3;
     --cliff: #a97f45;
@@ -84,11 +89,11 @@
     position: absolute; inset: 0; margin-top: 11px;
     transform: translateY(var(--line));
     transition: transform 1s cubic-bezier(.45, 0, .3, 1);
-    background: var(--sea) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='84'%3E%3Cpath fill='none' stroke='%2341ada3' stroke-width='3' stroke-linecap='round' d='M12 24q8-7 16 0t16 0M84 62q8-7 16 0t16 0 16 0'/%3E%3C/svg%3E");
+    background: var(--water);   /* flat: the busy pictures are the tiles */
   }
   #i-sea i::before, .rise-band::before, .rise-band::after {
     content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 14px; margin-bottom: -1px;
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='14'%3E%3Cpath fill='%234fbfb4' d='M0 14V8Q16-3 32 8T64 8V14z'/%3E%3Cpath fill='none' stroke='%23f4fbf3' stroke-width='4' d='M-2 9.300Q0 8 0 8 16-3 32 8T64 8l2 1.300'/%3E%3C/svg%3E") 0 0 / 64px 14px repeat-x;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='14'%3E%3Cpath fill='%2387cec3' d='M0 14V8Q16-3 32 8T64 8V14z'/%3E%3Cpath fill='none' stroke='%23f4fbf3' stroke-width='4' d='M-2 9.300Q0 8 0 8 16-3 32 8T64 8l2 1.300'/%3E%3C/svg%3E") 0 0 / 64px 14px repeat-x;
   }
   /* the ten marks, cut into the right edge at the heights the water will reach */
   #i-gauge { position: absolute; right: 0; top: var(--top); }
@@ -101,7 +106,7 @@
     display: flex; align-items: center; justify-content: center; gap: 14px;
     height: calc(var(--t) * 1.32);
     transform: translateY(calc(var(--line) - var(--nav) + 11px));
-    color: var(--ink); background: var(--sea);
+    color: var(--ink); background: var(--water);
   }
   .rise-band::after { bottom: auto; top: 100%; margin: -1px 0 0; transform: scaleY(-1); }
   .rise-band svg { width: 48px; height: 48px; }
@@ -442,7 +447,7 @@
 <nav class="top-navbar">
   <a href="index.html" class="wordmark nav-brand" aria-label="Forbidden Island, back to all games">Forbidden Island</a>
   <div class="nav-controls">
-    <button type="button" class="nav-room nav-btn" onclick="shareLink(event)" aria-label="Copy invite link">
+    <button type="button" class="nav-room nav-btn" onclick="shareLink(event)" aria-label="Invite friends">
       <span class="network-status-dot disconnected" id="hud-status-dot"></span>
       <span id="hud-room-code-text" translate="no">No room yet</span>
     </button>
@@ -482,7 +487,7 @@
       <p>Room code</p>
       <div class="room-code-val" id="lobby-room-code-display" translate="no">----</div>
     </div>
-    <button type="button" class="btn-secondary" onclick="shareLink(event)">Copy invite link</button>
+    <button type="button" class="btn-secondary invite-btn" onclick="shareLink(event)">Invite friends</button>
   </div>
   <div class="row">
     <h2>Who’s in</h2>
