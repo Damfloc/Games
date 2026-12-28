@@ -1,0 +1,1352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ticket to Ride - Online Game for 2-5 Players</title>
+<meta name="description" content="Collect wagons, claim routes and join the cities on your secret tickets. A free party game for 2 to 5 players on their own phones.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="manifest" href="site.webmanifest">
+<meta name="theme-color" content="#9c3516">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Ticket to Ride - Join Room">
+<meta property="og:description" content="You’re invited to Ticket to Ride. Claim routes and join the cities on your secret tickets.">
+<meta property="og:image" content="favicon.svg">
+<meta name="twitter:card" content="summary">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ticket to Ride">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Gabarito:wght@400..800&display=swap">
+<link rel="stylesheet" href="css/box.css">
+<link rel="stylesheet" href="css/room.css">
+<link rel="stylesheet" href="css/board.css">
+<script src="js/shared/ui.js"></script>
+<script src="js/shared/audio.js"></script>
+<script src="js/shared/network.js"></script>
+<script src="js/shared/board.js"></script>
+<script src="js/ticket-map.js"></script>
+<script src="js/ticket-rules.js"></script>
+<script src="js/shared/room.js"></script>
+<style>
+  /* Ticket to Ride: a railway poster of a country, printed in flat inks. The map is the one bold place; the trains of
+     the players fill it during the game. Everything else is the box: rust lid, cream tray with my cards. */
+  :root {
+    --lid: #9c3516;            /* rust: the box */
+    --print: #fff8ea;
+    --print-soft: #ffdfc9;
+    --card: #fff4dc;           /* cream: the tray, sheets */
+    --ink: #14262e;            /* blue-black: text and every outline in the drawings */
+    --ink-soft: #47565c;
+    --base: #e3c48e;
+    --accent: #ffd23f;         /* signal yellow: picked city, my turn, last turns */
+    --on-accent: #14262e;
+    --lettering: "Alfa Slab One";
+    --sea: #1c5566;
+    --surf: #3b7f8d;
+    --land: #dde6c4;
+    --upland: #c9d8b0;
+    --field: #ebe9b9;
+  }
+
+  /* ---------- Frame: phone = one column as high as the screen; from 900px the map is on the left ---------- */
+  body:has(#game-screen.active) { --width: 1280px; }
+  #game-screen { padding: 0 0 max(24px, env(safe-area-inset-bottom)); }
+  .play { --nav: 48px; display: flex; flex-direction: column; height: calc(100vh - var(--nav)); height: calc(100svh - var(--nav)); min-height: 500px; }
+  body:has(#game-screen.active) .top-navbar { min-height: 48px; }
+  body:has(#game-screen.active) .nav-brand { padding-block: 10px; }
+  .sprites { position: absolute; width: 0; height: 0; }
+  .slab { font-family: var(--lettering), Gabarito, sans-serif; font-weight: 400; }
+
+  /* ---------- Players: a row of tiles on a phone (.riders), a table in the sheet and on wide screens (.ledger) ---------- */
+  .riders { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; width: 100%; padding: 0 6px 6px; border: 0; background: none; text-align: left; color: var(--print); }
+  .rider { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 1px; padding: 3px 4px 4px; border: 2px solid transparent; border-radius: 5px; background: #7d260b; line-height: 1.15; font-size: .8125rem; }
+  .rider .name { grid-column: 1 / -1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
+  .rider .pts { font-size: 1rem; line-height: 1.2; }
+  .rider small { display: flex; align-items: center; gap: 2px; font-size: .8125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .rider small svg { height: 11px; width: auto; }
+  .rider .left { font-weight: 700; }
+  .rider .pts.three { font-size: .9375rem; letter-spacing: -.02em; }
+  .rider .left { gap: 2px; }
+  .rider .far-off { grid-column: 1 / -1; justify-content: space-between; }
+  .rider .far-off span { display: flex; align-items: center; gap: 2px; }
+  .rider .left svg { width: 16px; height: 9px; }
+  /* on turn: the tile turns cream and points at the map */
+  .rider.on { color: var(--ink); background: var(--card); border-color: var(--ink); }
+  .rider.on::after { content: ""; position: absolute; left: 50%; bottom: -9px; width: 14px; height: 8px; margin-left: -7px; background: var(--card); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+  .rider.gone .name { text-decoration: line-through; }
+
+  .ledger { width: 100%; border-collapse: collapse; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .ledger th { padding: 2px 4px 4px; font-size: .875rem; font-weight: 500; color: var(--soft); text-align: right; }
+  .ledger th:first-child, .ledger td:first-child { text-align: left; }
+  .ledger td { height: 34px; padding: 2px 4px; text-align: right; border-top: 2px solid color-mix(in srgb, currentColor 20%, transparent); }
+  .ledger td:last-child, .ledger th:last-child { padding-right: 8px; }
+  .ledger td:first-child > span { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  .ledger td:first-child b { font-weight: inherit; }
+  .ledger svg { flex: none; width: 34px; height: 15px; }
+  .ledger .on td { color: var(--ink); background: var(--card); }
+  .ledger .on td:first-child { border-radius: 5px 0 0 5px; box-shadow: inset 6px 0 0 var(--accent); padding-left: 12px; }
+  .ledger .on td:last-child { border-radius: 0 5px 5px 0; }
+  .ledger .on em { display: block; font-style: normal; font-weight: 500; font-size: .875rem; }
+  .sheet .ledger .on td { background: var(--accent); }
+  .wide { display: none; }
+
+  /* ---------- What to do now, and the clock ---------- */
+  .now { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 2px 12px 5px; line-height: 1.2; }
+  .now > div { flex: 1; min-width: 0; }
+  .now h1 { font-size: 1.125rem; font-weight: 800; letter-spacing: 0; }
+  .now p { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .9375rem; color: var(--soft); }
+  .now [data-clock] { font: 400 1.375rem/1.3 var(--lettering), Gabarito, sans-serif; min-width: 2em; }
+  .band { display: flex; justify-content: space-between; gap: 10px; padding: 5px 12px; font-weight: 800; line-height: 1.25; color: var(--on-accent); background: var(--accent); border-block: 2px solid var(--ink); }
+  .band span { font-weight: 600; }
+
+  /* ---------- The map ---------- */
+  #map { flex: 1 1 170px; min-height: 150px; background: var(--sea); border-block: 3px solid var(--ink); }
+  .with-sheet .board-bar { display: none; }
+  /* The buttons lie on the map (no height of their own, so the whole country may use the window). In the overview only
+     "Zoom in" is left, in the bay, where there is nothing to cover */
+  #map .board-bar { height: 0; align-items: flex-end; }
+  @media (max-width: 899px) {
+    #map:has(.is-far) .board-bar { right: auto; left: calc(50% - 2px); }
+    #map:has(.is-far) .board-bar button:not([data-board="in"]) { display: none; }
+  }
+  .poster { --fs: 13px; --k: 1; font-family: Gabarito, "Trebuchet MS", sans-serif; }
+  /* Two drawings of the same routes. near: slots and wagons, every name. far (svg has class "far"): who built what. */
+  .poster .near, .poster .far { transition: opacity .2s; }
+  .poster .far, .poster.is-far .near { opacity: 0; pointer-events: none; visibility: hidden; }
+  .poster.is-far .far { opacity: 1; visibility: visible; }
+  .poster text { font-weight: 700; fill: var(--ink); }
+  .city text, .fname { paint-order: stroke; stroke: var(--land); stroke-linejoin: round; }
+  .city text { font-size: var(--fs); stroke-width: 4px; }
+  .city { cursor: pointer; }
+  .city:focus { outline: none; }
+  .city:focus-visible .halo { stroke: var(--ink); stroke-width: 4; stroke-dasharray: 5 3; }
+  .city .hit { fill: transparent; }
+  .city .dot { fill: #fff; stroke: var(--ink); stroke-width: 3.2; }
+  .city .halo { fill: none; }
+  .city.picked .halo { fill: var(--accent); stroke: var(--ink); stroke-width: 2.4; }
+  .city.picked .dot { fill: var(--ink); }
+  .city.picked text { stroke: var(--accent); stroke-width: 7px; font-weight: 800; }
+  .k { transform: scale(var(--k)); }
+  .slots { stroke: var(--ink); stroke-width: 1; }
+  .casing { fill: #fff; stroke: var(--ink); stroke-width: 1.8; }
+  .shut path { fill: none; stroke: var(--ink-soft); stroke-width: 1.2; }
+  .shut .slots { stroke-dasharray: 3 2.4; }
+  .track { stroke: var(--ink); stroke-width: 4; }
+  .wagons { stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; }
+  .trail { fill: none; stroke: var(--accent); stroke-width: 21; stroke-linecap: round; }
+  .trail-edge { fill: none; stroke: var(--ink); stroke-width: 24; stroke-linecap: round; }
+  .is-far .trail { stroke-width: 30; }
+  .is-far .trail-edge { stroke-width: 40; }
+
+  /* ---------- Sheets: a city's routes, my tickets, the players. They take the place of the open cards ---------- */
+  .sheet { --page: var(--card); --on-page: var(--ink); --soft: var(--ink-soft); flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 12px 8px; color: var(--ink); background: var(--card); border-bottom: 2px solid var(--base); }
+  .sheet header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; background: var(--card); }
+  .sheet h2 { font: 400 1.25rem/1.1 var(--lettering), Gabarito, sans-serif; letter-spacing: 0; }
+  .sheet header .btn-text { padding-inline: 4px; }
+  .ways { list-style: none; }
+  .way { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 0 10px; min-height: 58px; padding: 6px 0; border-top: 2px solid var(--base); line-height: 1.22; }
+  .way > svg { width: 40px; height: 18px; }
+  .way b { display: block; font-size: 1.0625rem; }
+  .way p { font-size: .9375rem; color: var(--ink-soft); }
+  .way .need { max-width: 88px; font-size: .9375rem; font-weight: 700; text-align: right; }
+  .way .claim { width: auto; min-width: 88px; min-height: 46px; padding: 4px 10px; font-size: 1.0625rem; flex-direction: column; gap: 0; }
+  .way .claim small { font-size: .875rem; font-weight: 500; }
+  .way.taken b { font-weight: 600; }
+  .way.open > div:not(.pay) > p { display: none; }
+  .pay { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 0 4px; }
+  .pay > p { flex-basis: 100%; color: var(--ink); font-weight: 600; }
+  .pay-with { display: flex; align-items: center; gap: 7px; min-height: 46px; padding: 4px 11px; border: 2px solid var(--ink); border-radius: 6px; background: #fff; font-weight: 700; line-height: 1.1; }
+  .pay-with svg { width: 34px; height: 15px; }
+  .pay-with svg.eng { width: 30px; height: 20px; }
+  @media (hover: hover) { .pay-with:hover, .take:hover:not([aria-disabled="true"]) { background: var(--accent); } }
+
+  /* ---------- My tickets: card tickets with notched ends; the conductor punches a hole when the cities are joined ---------- */
+  .tickets { list-style: none; display: grid; gap: 6px; padding: 8px 0 2px; }
+  @media (max-width: 899px) { .with-tickets .now p { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } .with-tickets .now { min-height: 36px; } }
+  .tick { display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; }
+  .tick > span { position: relative; display: grid; grid-template-columns: 32px minmax(0, 1fr) auto auto; align-items: center; gap: 0 10px; min-height: 56px; padding: 4px 18px 4px 12px; line-height: 1.2; background: #fff; border: 2px solid var(--ink); border-radius: 3px; clip-path: inset(0); }
+  .tick > span::before, .tick > span::after { content: ""; position: absolute; top: 50%; width: 18px; height: 18px; margin-top: -9px; border: 2px solid var(--ink); border-radius: 50%; background: var(--card); }
+  .tick > span::before { left: -12px; }
+  .tick > span::after { right: -12px; }
+  .tick .no { align-self: stretch; display: grid; place-items: center; margin-block: -4px; border-right: 2px dashed var(--ink); font-size: 1.125rem; }
+  .tick b { display: block; font-size: 1.0625rem; }
+  .tick small { font-size: .9375rem; color: var(--ink-soft); }
+  .tick .worth { text-align: center; font-size: .875rem; }
+  .tick .worth i { display: block; font: 400 1.375rem/1 var(--lettering), Gabarito, sans-serif; }
+  .tick.shown > span { background: var(--accent); }
+  .tick.shown small { color: var(--ink); }
+  .tick .hole { grid-column: 3; width: 30px; height: 30px; }
+  .tick .worth { grid-column: 4; }
+  .tick.done small { font-weight: 700; color: var(--ink); }
+
+  /* ---------- The tray: open cards, my hand, two buttons ---------- */
+  .tray { flex: none; display: grid; gap: 7px; padding: 8px 8px 8px; color: var(--ink); background: var(--card); --on-page: var(--ink); }
+  .market { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(0, 1.12fr); gap: 5px; }
+  .with-sheet .market { display: none; }
+  .take { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; height: 60px; padding: 3px 0 2px; border: 2px solid var(--ink); border-radius: 5px; background: #fff; font-size: .875rem; font-weight: 700; line-height: 1; box-shadow: 0 3px 0 var(--ink); }
+  .take > svg { width: 88%; max-width: 74px; height: 32px; }
+  .take:active:not([aria-disabled="true"]) { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+  .take[aria-disabled="true"] { box-shadow: none; border-color: var(--ink-soft); cursor: default; }
+  /* a locomotive as the second card: crossed out */
+  .take.barred { border-style: dashed; background: none; }
+  .take.barred > svg { opacity: .4; }
+  .take.barred::before { content: ""; position: absolute; left: 12%; right: 12%; top: 18px; border-top: 3px solid var(--ink); transform: rotate(-24deg); }
+  .take.empty { border-style: dashed; background: none; }
+  .take.pile { color: #fff; background: var(--ink); }
+  .take.pile .slab { font-size: 1.25rem; }
+  .take.pile::after { content: ""; position: absolute; inset: 3px; border: 1.5px solid #fff; border-radius: 3px; opacity: .55; }
+  @media (hover: hover) { .take.pile:hover:not([aria-disabled="true"]) { color: var(--ink); } }
+
+  /* My hand: always the same nine places on the same white card, whatever is in them. Color only in a small stripe */
+  .hand { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); background: #fff; border: 2px solid var(--ink); border-radius: 5px; }
+  .stack { position: relative; display: grid; justify-items: center; align-content: center; height: 54px; line-height: 1; font-size: .75rem; }
+  .stack:has(.new) .slab { margin-right: 14px; }
+  .nn { font-size: .75rem; letter-spacing: -.02em; white-space: nowrap; }
+  .stack + .stack { border-left: 1px solid var(--base); }
+  .stack .slab { font-size: 1.125rem; line-height: 1; }
+  .stack svg { width: 25px; height: 11px; margin: 3px 0; }
+  .stack.none .slab { color: var(--ink-soft); font-family: inherit; font-weight: 500; }
+  .stack.none svg { opacity: .45; }
+  .stack .new { position: absolute; right: 0; top: 0; padding: 3px 3px; font-size: .75rem; font-weight: 800; border-radius: 0 0 0 4px; background: var(--accent); }
+
+  .deeds { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .deed { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 3px 6px; border: 2px solid var(--ink); border-radius: 6px; background: none; font-weight: 700; line-height: 1.1; text-align: left; }
+  .deed svg { flex: none; width: 27px; height: 18px; }
+  .deed small { display: block; font-size: .875rem; font-weight: 500; }
+  .deed[aria-expanded="true"] { color: var(--card); background: var(--ink); }
+  .deed[aria-disabled="true"] { border-style: dashed; border-color: var(--ink-soft); cursor: default; }
+
+  @media (max-width: 359px) {
+    .rider .far-off { display: none; }
+    .rider .left { grid-column: 1 / -1; }
+    .rider .left svg { width: 18px; }
+    .now { min-height: 38px; }
+    .stack { font-size: .6875rem; }
+    .take { height: 54px; font-size: .8125rem; }
+    .nn { font-size: .6875rem; }
+    .take > svg { height: 28px; }
+    .tray { gap: 6px; padding: 7px 6px; }
+    .deed { min-height: 44px; font-size: 1rem; }
+    .way .need { max-width: 76px; }
+    .tick > span { grid-template-columns: 24px minmax(0, 1fr) auto auto; gap: 0 7px; padding-inline: 11px 14px; }
+    .tick b { font-size: 1rem; }
+    .tick .hole { width: 24px; }
+    .sheet .ledger svg { width: 26px; }
+    .ledger th { font-size: .8125rem; padding-inline: 2px; }
+  }
+
+  @media (max-height: 600px) and (max-width: 899px) { .with-sheet #map { min-height: 116px; flex-basis: 116px; } .with-tickets #map { min-height: 176px; flex-basis: 176px; } .with-sheet .now p { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } .with-sheet .now { min-height: 32px; } }
+
+  @media (min-width: 900px) {
+    .play { --nav: 56px; display: grid; grid-template-columns: minmax(0, 1fr) 396px; grid-template-rows: auto auto auto minmax(0, 1fr) auto; gap: 0 20px; padding: 0 16px 8px; min-height: 640px; }
+    body:has(#game-screen.active) .top-navbar { min-height: 56px; }
+    #map { grid-column: 1; grid-row: 1 / -1; border: 3px solid var(--ink); border-radius: 6px; }
+    .play > :not(#map) { grid-column: 2; }
+    .phone { display: none; }
+    .wide { display: block; }
+    .now { grid-row: 1; padding: 0 0 8px; }
+    .now h1 { font-size: 1.5rem; }
+    .now p { font-size: 1.0625rem; white-space: normal; }
+    .now [data-clock] { font-size: 2rem; }
+    .band { grid-row: 2; margin-bottom: 8px; border: 2px solid var(--ink); border-radius: 5px; }
+    .ledger.wide { display: table; grid-row: 3; }
+    .news.wide { grid-row: 4; align-self: end; margin-bottom: 14px; list-style: none; line-height: 1.3; color: var(--print-soft); }
+    .news li { padding: 4px 0; }
+    .sheet { grid-row: 4; align-self: end; max-height: 100%; margin-top: 10px; border: 0; border-radius: 6px 6px 0 0; }
+    .with-sheet .news { display: none; }
+    .tray { grid-row: 5; padding: 10px; border-radius: 6px 6px 3px 3px; box-shadow: 0 6px 0 var(--base); }
+    .with-sheet .tray { border-radius: 0 0 3px 3px; border-top: 2px solid var(--base); }
+    .with-sheet .market { display: grid; }
+    .with-sheet .board-bar { display: flex; }
+    .take { height: 66px; }
+  }
+
+  /* ---------- The opening screen: a little train under the title ---------- */
+  .train { display: flex; gap: 2px; margin-top: 18px; max-width: 420px; }
+  .train svg { flex: 1; min-width: 0; height: auto; }
+  .entry-form { color: var(--ink); }
+
+  /* ---------- The line at the top also tells what the others did: room for two lines, always the same height ---------- */
+  .band { flex-wrap: wrap; }
+  .band b { font-weight: 800; }
+  .keepbar { position: sticky; bottom: -8px; padding: 6px 0 8px; background: var(--card); }
+  .keepbar .btn-primary { min-height: 46px; padding-block: 6px; }
+  .keepbar .btn-primary[aria-disabled="true"] { color: var(--ink); background: none; border-style: dashed; cursor: default; }
+  .choosing .deeds { display: none; }
+  div.tick { color: var(--ink); }
+  .sheet h2[tabindex="-1"]:focus { outline: none; }
+  .tick.missed > span { border-style: dashed; }
+  .tick.missed small { font-weight: 700; color: var(--ink); }
+
+  /* 16 wide letters still fit the table of players */
+  .ledger td:first-child b { min-width: 0; overflow-wrap: anywhere; }
+  .ledger em { display: block; font-style: normal; font-weight: 500; font-size: .875rem; }
+
+  @media (max-width: 899px) {
+    .now { min-height: 56px; padding-block: 1px 3px; }
+    .now h1 { font-size: 1.0625rem; line-height: 1.15; }
+    .now p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: normal; font-size: .875rem; line-height: 1.15; }
+    .band { font-size: .9375rem; padding-block: 3px; gap: 0 10px; }
+    .band span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 100%; }
+    .with-tickets .now { min-height: 36px; }
+    /* an open sheet may cover the map down to a strip; while marks matter the map keeps more */
+    .with-sheet #map { min-height: 60px; flex-basis: 60px; }
+    .with-tickets #map, .choosing #map { min-height: 108px; flex-basis: 108px; }
+  }
+  @media (max-width: 359px) {
+    .choosing .tick > span, .with-tickets .tick > span { min-height: 50px; }
+    .choosing .tickets { gap: 5px; padding-top: 6px; }
+    .choosing .tick b, .with-tickets .tick b { font-size: .9375rem; }
+  }
+  /* a short phone gives the others' place to the map while tickets are read, so the cities stay apart */
+  @media (max-height: 750px) and (max-width: 899px) {
+    .choosing .riders, .with-tickets .riders { display: none; }
+    .with-tickets #map { min-height: 150px; flex-basis: 150px; }
+  }
+  @media (max-width: 899px) {
+    .riding #map { display: none; }
+    .riding .sheet { flex: 1 1 0; }
+    /* "Paused" or "You\u2019re watching" takes its room from the map, not from my cards */
+    #game-screen > #room-note { margin-bottom: 4px; padding-block: 4px; font-size: .9375rem; line-height: 1.2; }
+    #game-screen:has(> #room-note:not([hidden])) .play { --nav: 100px; min-height: 448px; }
+    #game-screen:has(> #room-note:not([hidden])) #map { min-height: 96px; }
+  }
+
+  /* a room code of five wide letters must still leave room for "All games" */
+  @media (max-width: 420px) {
+    body:not(:has(.opening.active)) .top-navbar { gap: 6px; padding-inline: 10px; }
+    body:not(:has(.opening.active)) .nav-controls { gap: 8px; }
+    body:not(:has(.opening.active)) .nav-brand { font-size: .9375rem; }
+    .nav-room { gap: 5px; font-size: .875rem; }
+    .nav-controls .nav-btn { font-size: .9375rem; }
+  }
+
+  /* ---------- The end: the map again, the tickets one player after the other, then the table ---------- */
+  body:has(#results-screen.active) { --width: 1280px; }
+  body:has(#results-screen.active) .top-navbar { min-height: 48px; }
+  body:has(#results-screen.active) .nav-brand { padding-block: 10px; }
+  #results-screen { padding: 0 0 max(24px, env(safe-area-inset-bottom)); }
+  .end { display: flex; flex-direction: column; }
+  .end.showing { height: calc(100vh - 48px); height: calc(100svh - 48px); min-height: 480px; }
+  .end.showing #results-actions, .end.showing .e-more { display: none; }
+  .end.settling #results-actions { visibility: hidden; }
+  .e-head { padding: 2px 12px 8px; }
+  .e-head h1 { font: 400 1.375rem/1.15 var(--lettering), Gabarito, sans-serif; letter-spacing: 0; }
+  .e-head p { line-height: 1.25; color: var(--print-soft); }
+  .e-mapslot { flex: none; height: min(64vw + 6px, 44vh); }
+  .showing .e-mapslot { flex: 1 1 200px; height: auto; min-height: 140px; }
+  .e-mapslot > #map { width: 100%; height: 100%; min-height: 0; border-block: 3px solid var(--ink); }
+  .e-panel { min-height: 0; padding: 0 8px; }
+  .showing .e-panel { flex: 0 1 auto; overflow-y: auto; }
+  .e-panel .tickets { --card: var(--lid); }
+  .e-skip { flex: none; width: auto; margin: 8px 8px 0; }
+  #results-actions { margin: 16px 12px 0; }
+  .e-more { padding: 0 8px; }
+  .e-card { margin-top: 10px; padding: 6px 8px; color: var(--ink); background: var(--card); border-radius: 6px; }
+  .e-more .e-card { margin-top: 14px; }
+  .e-card h2 { overflow-wrap: anywhere; font: 400 1.0625rem/1.2 var(--lettering), Gabarito, sans-serif; letter-spacing: 0; }
+  .deedlist { list-style: none; }
+  .deedlist li { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-top: 2px solid var(--base); line-height: 1.2; }
+  .deedlist li svg { flex: none; width: 27px; height: 18px; }
+  .deedlist li span { flex: 1; min-width: 0; font-weight: 600; }
+  .deedlist small { display: block; font-size: .875rem; font-weight: 500; color: var(--ink-soft); }
+  .deedlist b { font: 400 1.125rem var(--lettering), Gabarito, sans-serif; white-space: nowrap; }
+
+  .final { width: 100%; border-collapse: collapse; table-layout: fixed; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .final thead th { padding: 2px 3px 4px; font-size: .8125rem; font-weight: 500; color: var(--ink-soft); text-align: right; }
+  .final thead th:first-child { width: 38%; text-align: left; }
+  .final tbody th, .final td { padding: 6px 3px; text-align: right; border-top: 2px solid var(--base); }
+  .final tbody th { text-align: left; font-weight: 600; }
+  .final th span { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .final th svg { flex: none; width: 26px; height: 12px; }
+  .final th b { min-width: 0; overflow-wrap: anywhere; font-weight: inherit; }
+  .final em { display: block; font-style: normal; font-weight: 500; font-size: .8125rem; }
+  .final small { display: block; font-size: .75rem; white-space: nowrap; color: var(--ink-soft); }
+  .final td.slab { font-size: 1.25rem; }
+  .final tr.won > * { background: var(--accent); }
+  .final tr.won small { color: var(--ink); }
+
+  @media (min-width: 900px) {
+    /* a low window or a long band: the oldest lines give way, not the table above them */
+    .news.wide { min-height: 0; max-height: calc(100% - 14px); overflow: auto; }
+    #game-screen:has(> #room-note:not([hidden])) .play { --nav: 122px; min-height: 560px; }
+    body:has(#results-screen.active) .top-navbar { min-height: 56px; }
+    .end { display: grid; grid-template-columns: minmax(0, 1fr) 396px; grid-template-rows: auto auto auto auto minmax(0, 1fr); gap: 0 20px; padding: 0 16px; align-items: start; }
+    .end.showing { grid-template-rows: auto minmax(0, 1fr) auto; height: calc(100vh - 56px); height: calc(100svh - 56px); }
+    .end > * { grid-column: 2; }
+    .end > .e-mapslot { grid-column: 1; grid-row: 1 / -1; position: sticky; top: 56px; height: calc(100vh - 72px); height: calc(100svh - 72px); }
+    .e-mapslot > #map { border: 3px solid var(--ink); border-radius: 6px; }
+    .e-head { padding: 0 0 8px; }
+    .e-panel, .e-more { padding: 0; }
+    .showing .e-panel { max-height: 100%; }
+    .e-skip { margin: 10px 0 8px; }
+    #results-actions { margin: 16px 0 0; }
+  }
+  @media (max-width: 359px) {
+    .final thead th { padding-inline: 1px; font-size: .75rem; }
+    .final thead th:first-child { width: 34%; }
+    .final th svg { width: 20px; height: 9px; }
+    .final th span { gap: 4px; }
+    .final tbody th { font-size: .9375rem; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+<nav class="top-navbar">
+  <a href="index.html" class="wordmark nav-brand" aria-label="Ticket to Ride, back to all games">Ticket to Ride</a>
+  <div class="nav-controls">
+    <button type="button" class="nav-room nav-btn" onclick="shareLink(event)" aria-label="Copy invite link">
+      <span class="network-status-dot disconnected" id="hud-status-dot"></span>
+      <span id="hud-room-code-text" translate="no">No room yet</span>
+    </button>
+    <button type="button" class="nav-btn sound-btn" onclick="toggleMute()" id="sound-btn" aria-label="Sound" aria-pressed="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 19V5L7.500 9.500z"/><path class="on" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="off" d="m16 9.500 5 5m0-5-5 5"/></svg>
+    </button>
+    <a href="index.html" class="nav-btn">All games</a>
+  </div>
+</nav>
+
+<main>
+
+<div id="landing-screen" class="screen opening active">
+  <h1 class="wordmark title">Ticket to Ride</h1>
+  <p class="subtitle">Collect wagons, claim routes and join the cities on your secret tickets. For 2 to 5 players, each with their own phone.</p>
+  <div class="train" id="e-train" aria-hidden="true"></div>
+  <div class="panel entry-form" id="entry-form">
+    <div>
+      <label class="input-label" for="player-name-input">Your name</label>
+      <input type="text" class="text-input" id="player-name-input" name="player-name" maxlength="16" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false">
+    </div>
+    <button type="button" class="btn-primary create" id="create-btn" onclick="createRoom()">Make a room</button>
+    <div class="or" id="or-text">or join your friends</div>
+    <div class="join">
+      <div>
+        <label class="input-label" for="room-code-input">Room code</label>
+        <input type="text" class="text-input code-input" id="room-code-input" name="room-code" maxlength="12" placeholder="TTR-…" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+      </div>
+      <button type="button" class="btn-secondary" id="join-btn" onclick="joinEnteredRoom()">Join</button>
+    </div>
+  </div>
+</div>
+
+<div id="lobby-screen" class="screen">
+  <div class="room-code-display">
+    <div>
+      <p>Room code</p>
+      <div class="room-code-val" id="lobby-room-code-display" translate="no">----</div>
+    </div>
+    <button type="button" class="btn-secondary" onclick="shareLink(event)">Copy invite link</button>
+  </div>
+  <div class="row">
+    <h2>Who’s in</h2>
+    <span id="lobby-count-title"></span>
+  </div>
+  <ul class="people" id="lobby-roster"></ul>
+  <div class="panel" id="lobby-settings"></div>
+  <div id="lobby-actions"></div>
+  <details class="how">
+    <summary>How to play</summary>
+    <ul>
+      <li>Your tickets are secret. Each one names two cities: join them with your own trains.</li>
+      <li>On your turn you do one thing: take two cards, claim one route, or draw new tickets.</li>
+      <li>Cards: take two, from the five open ones or unseen from the pile. A locomotive stands for any color. An open locomotive counts as both cards, and you can’t take one as your second.</li>
+      <li>Claiming a route: pay one card for each space, all in the route’s color. A grey route takes any one color. Locomotives fill any gap. No need to join your other routes.</li>
+      <li>A route of 1 to 6 spaces gives 1, 2, 4, 7, 10 or 15 points.</li>
+      <li>Some cities are joined twice. Nobody can have both, and with 2 or 3 players only one of the two can be used.</li>
+      <li>At the start you keep at least two of three tickets. Later you draw three and keep at least one.</li>
+      <li>At the end a ticket you have joined adds its points. One you have not takes them away.</li>
+      <li>When somebody has 2 trains or fewer, everyone has one last turn, that player too.</li>
+      <li>The longest unbroken line of trains gets 10 points more.</li>
+    </ul>
+  </details>
+  <button type="button" class="btn-text leave" onclick="leaveRoom()">Leave room</button>
+</div>
+
+<div id="game-screen" class="screen">
+  <p id="room-note" class="note" role="status" hidden></p>
+  <!-- #play gets class "with-sheet" while #t-sheet is open, "with-tickets" if it shows my tickets, "choosing" while I pick -->
+  <div class="play" id="play">
+    <button type="button" class="riders phone" id="t-riders" data-k="riders" aria-expanded="false"></button>
+    <table class="ledger wide" id="t-ledger"></table>
+    <div class="now">
+      <div id="t-now" aria-live="polite"></div>
+      <span data-clock role="timer" aria-label="Seconds left"></span>
+    </div>
+    <p class="band" id="t-band" role="status" hidden></p>
+    <div id="map"><div></div></div>
+    <ul class="news wide" id="t-news"></ul>
+    <section class="sheet" id="t-sheet" data-scroll="sheet" hidden></section>
+    <div class="tray">
+      <div class="market" id="t-market"></div>
+      <div class="hand" id="t-hand" role="list" aria-label="My cards"></div>
+      <div class="deeds" id="t-deeds"></div>
+    </div>
+  </div>
+  <button type="button" class="btn-text leave" onclick="confirmLeave()">Leave room</button>
+</div>
+
+<div id="results-screen" class="screen">
+  <div class="end table" id="e-end">
+    <div class="e-head" id="e-head" aria-live="polite"></div>
+    <div class="e-mapslot" id="e-mapslot"></div>
+    <div class="e-panel" id="e-panel"></div>
+    <button type="button" class="btn-secondary e-skip" id="e-skip" data-skip data-k="skip" hidden>Skip</button>
+    <div id="results-actions"></div>
+    <div class="e-more" id="e-more"></div>
+  </div>
+  <button type="button" class="btn-text leave" onclick="leaveRoom()">Leave room</button>
+</div>
+</main>
+
+<script>
+  /* ==========================================================================
+     DRAWING. Everything in this block stays. Input: the view v (v.me = my secrets), output: SVG or HTML text.
+     Needs from the page: clientId, pname(id), escapeHTML(s) (room.js).
+     ========================================================================== */
+  const CITY = {}, ROUTES = TICKET_MAP.routes, ROUTE = {}, TICKET = {}, TWIN = {};
+  for (const c of TICKET_MAP.cities) CITY[c.id] = c;
+  for (const t of TICKET_MAP.tickets) TICKET[t.id] = t;
+  for (const r of ROUTES) {
+    ROUTE[r.id] = r;
+    const twin = ROUTES.find(q => q !== r && ((q.a === r.a && q.b === r.b) || (q.a === r.b && q.b === r.a)));
+    if (twin) TWIN[r.id] = twin.id;
+  }
+  const HAND = ["red", "orange", "yellow", "green", "blue", "pink", "white", "black", "loco"];
+  const WORD = { loco: "loco" };                 // on small cards; in sentences it is "locomotive"
+  const POINTS = [0, 1, 2, 4, 7, 10, 15];
+  const many = (n, one, more = one + "s") => `${n} ${n === 1 ? one : more}`;
+  const f1 = x => Math.round(x * 10) / 10;
+
+  // The eight card colors: ink, the mark's ink, and the mark itself (LIVERY). The mark is the same on map, cards and hand.
+  const PAINT = {
+    red: ["#cf3527", "#ffe3da"], orange: ["#f08a1d", "#4a2300"], yellow: ["#f7cb2b", "#574000"], green: ["#2c8443", "#dcf5d6"],
+    blue: ["#2465bd", "#dbe9ff"], pink: ["#ec83ba", "#5a1140"], white: ["#ffffff", "#6d777b"], black: ["#2b2c33", "#d2d3da"], grey: ["#b3bab5", ""]
+  };
+  // The five players, by seat: ink, mark's ink, shape. None of them is a card color.
+  const PLAYER = [
+    { ink: "#6d3fae", mark: "#fff", shape: "circle" }, { ink: "#54cfb4", mark: "#14262e", shape: "square" },
+    { ink: "#7d4a28", mark: "#fff", shape: "triangle" }, { ink: "#bfe03c", mark: "#14262e", shape: "diamond" },
+    { ink: "#9ad4f7", mark: "#14262e", shape: "cross" }
+  ];
+
+  // A color's mark, filling a w x h box around 0,0. lines: draw as a stroke, else as a fill
+  const LIVERY = {
+    red: (w, h) => row(w, h * .8, x => `M${f1(x - h * .32)} ${f1(h / 2)}L${f1(x + h * .32)} ${f1(-h / 2)}`),
+    orange: (w, h) => row(w, h * .75, x => `M${f1(x - h * .17)} ${f1(-h * .3)}l${f1(h * .34)} ${f1(h * .3)}l${f1(-h * .34)} ${f1(h * .3)}`),
+    yellow: (w, h) => row(w, h * .8, x => `M${f1(x - h * .19)} 0a${f1(h * .19)} ${f1(h * .19)} 0 1 0 ${f1(h * .38)} 0a${f1(h * .19)} ${f1(h * .19)} 0 1 0 ${f1(-h * .38)} 0z`),
+    green: (w, h) => row(w, h * .55, x => `M${f1(x)} ${f1(-h / 2)}V${f1(h / 2)}`),
+    blue: (w, h) => {
+      const n = Math.max(2, Math.round(w / (h * .62))), s = (w - 2) / n;
+      let d = `M${f1(1 - w / 2)} 0`;
+      for (let i = 0; i < n; i++) d += `q${f1(s / 2)} ${f1((i % 2 ? 1 : -1) * h * .62)} ${f1(s)} 0`;
+      return d;
+    },
+    pink: (w, h) => {
+      const n = Math.max(3, Math.round(w / (h * .55))), s = w / n;
+      let d = "";
+      for (let i = 0; i < n; i++) d += `M${f1(i * s - w / 2)} ${i % 2 ? 0 : f1(-h / 2)}h${f1(s)}v${f1(h / 2)}h${f1(-s)}z`;
+      return d;
+    },
+    white: (w, h) => `M${f1(-w / 2)} ${f1(-h * .17)}H${f1(w / 2)}M${f1(-w / 2)} ${f1(h * .17)}H${f1(w / 2)}`,
+    black: (w, h) => row(w, h * .95, x => `M${f1(x - h * .24)} ${f1(-h * .24)}l${f1(h * .48)} ${f1(h * .48)}m0 ${f1(-h * .48)}l${f1(-h * .48)} ${f1(h * .48)}`),
+    grey: () => ""
+  };
+  const LINES = { red: .17, orange: .16, green: .15, blue: .15, white: .1, black: .14 };   // stroke as a part of the height
+  function row(w, step, one) {
+    const n = Math.max(1, Math.floor((w - step * .35) / step));
+    let d = "";
+    for (let i = 0; i < n; i++) d += one((i - (n - 1) / 2) * step);
+    return d;
+  }
+  const ink = (c, h) => (LINES[c] ? `fill="none" stroke="${PAINT[c][1]}" stroke-width="${f1(h * LINES[c])}"` : `fill="${PAINT[c][1]}"`);
+  // Upright shape of a player around x,y; s = half its size
+  function shapeAt(shape, x, y, s) {
+    const m = `M${f1(x)} ${f1(y)}`;
+    if (shape === "circle") return `${m}m${-s} 0a${s} ${s} 0 1 0 ${2 * s} 0a${s} ${s} 0 1 0 ${-2 * s} 0z`;
+    if (shape === "square") { const q = f1(s * .88); return `${m}m${-q} ${-q}h${2 * q}v${2 * q}h${-2 * q}z`; }
+    if (shape === "triangle") return `${m}m0 ${f1(-s * 1.1)}l${f1(s * 1.15)} ${f1(s * 1.95)}h${f1(-s * 2.3)}z`;
+    if (shape === "diamond") return `${m}m0 ${f1(-s * 1.3)}l${f1(s * 1.15)} ${f1(s * 1.3)}l${f1(-s * 1.15)} ${f1(s * 1.3)}l${f1(-s * 1.15)} ${f1(-s * 1.3)}z`;
+    const a = f1(s * .4), b = f1(s * 1.15), c = f1(b - a);
+    return `${m}m${-a} ${-b}h${2 * a}v${c}h${c}v${2 * a}h${-c}v${c}h${-2 * a}v${-c}h${-c}v${-2 * a}h${c}z`;
+  }
+
+  // Symbols: w-<color> and w-loco (cards, side view), s-<color> (a stripe of the color), p-<seat> (a player's train piece),
+  // ticket, punched, cards. Put sprites() into the page once, then use pic("w-red", "class").
+  const pic = (id, cls = "", label = "") => `<svg viewBox="${VIEW[id.split("-")[0]] || VIEW[id]}" class="${cls}" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}><use href="#${id}"/></svg>`;
+  const VIEW = { w: "0 0 64 32", s: "0 0 40 18", p: "0 0 40 18", ticket: "0 0 27 18", punched: "0 0 27 18", cards: "0 0 14 16", hole: "0 0 16 16" };
+  function sprites() {
+    const I = "#14262e";
+    const wheels = xs => xs.map(x => `<circle cx="${x}" cy="27" r="3.6" fill="#fff" stroke="${I}" stroke-width="2.4"/>`).join("");
+    let out = "";
+    for (const c of HAND) if (c !== "loco") {
+      out += `<symbol id="w-${c}" viewBox="0 0 64 32"><path d="M0 23.500H64" stroke="${I}" stroke-width="2.4"/>${wheels([14, 23, 41, 50])}` +
+        `<rect x="5.500" y="6" width="53" height="17.500" rx="2" fill="${PAINT[c][0]}"/><path transform="translate(32 14.700)" d="${LIVERY[c](51, 16)}" ${ink(c, 16)}/>` +
+        `<rect x="5.500" y="6" width="53" height="17.500" rx="2" fill="none" stroke="${I}" stroke-width="2.4"/><path d="M4 5.500Q32 -1 60 5.500z" fill="${I}" stroke="${I}" stroke-width="2" stroke-linejoin="round"/></symbol>`;
+      out += `<symbol id="s-${c}" viewBox="-20 -9 40 18">${slab(c)}</symbol>`;
+    }
+    // the locomotive: every color in its stripe, because it stands for any of them
+    const stripe = HAND.slice(0, 8).map((c, i) => `<rect x="${23 + i * 4}" y="14" width="4" height="5" fill="${PAINT[c][0]}"/>`).join("");
+    out += `<symbol id="w-loco" viewBox="0 0 64 32"><path d="M0 23.500H64" stroke="${I}" stroke-width="2.4"/><path d="M5 3h16v4h-2v3h28V3.500h-2V1h9v2.500h-2V10h3q5 1 5 7v7H7V7H5z" fill="${I}"/>` +
+      `<rect x="10" y="8" width="6.500" height="6" fill="#ffd23f"/>${stripe}<path d="M58 24l5 4H52z" fill="${I}"/><circle cx="15" cy="25" r="5" fill="#fff" stroke="${I}" stroke-width="2.6"/><circle cx="29" cy="25" r="5" fill="#fff" stroke="${I}" stroke-width="2.6"/>${wheels([43, 52])}<path d="M15 25H29" stroke="${I}" stroke-width="2"/></symbol>`;
+    out += `<symbol id="s-loco" viewBox="-20 -9 40 18"><rect x="-18" y="-7" width="36" height="14" rx="2" fill="${I}" stroke="${I}" stroke-width="2"/>${HAND.slice(0, 8).map((c, i) => `<rect x="${-16 + i * 4}" y="-3.500" width="4" height="7" fill="${PAINT[c][0]}"/>`).join("")}</symbol>`;
+    out += `<symbol id="s-grey" viewBox="-20 -9 40 18">${slab("grey")}</symbol>`;
+    PLAYER.forEach((p, i) => (out += `<symbol id="p-${i}" viewBox="-20 -9 40 18"><path d="M-20 0H20" stroke="${I}" stroke-width="4"/><rect x="-16.500" y="-7" width="33" height="14" rx="3.500" fill="${p.ink}" stroke="${I}" stroke-width="2.4"/><path d="${shapeAt(p.shape, 0, 0, 4)}" fill="${p.mark}"/></symbol>`));
+    const paper = "M1.500 1.500h24v4.500a3 3 0 0 0 0 6v4.500h-24v-4.500a3 3 0 0 0 0-6z";
+    out += `<symbol id="ticket" viewBox="0 0 27 18"><path d="${paper}M8 9h11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></symbol>`;
+    out += `<symbol id="punched" viewBox="0 0 27 18"><path d="${paper}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><circle cx="13.500" cy="9" r="3.600" fill="currentColor"/></symbol>`;
+    out += `<symbol id="cards" viewBox="0 0 14 16"><path d="M4 1.200h8.800v11M1.200 3.800h8.300v11H1.200z" fill="none" stroke="currentColor" stroke-width="2"/></symbol>`;
+    out += `<symbol id="hole" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="#fff4dc"/><path d="M1 8a7 7 0 0 1 14 0a7.200 6 0 0 0-14 0z" fill="${I}"/><circle cx="8" cy="8" r="7" fill="none" stroke="${I}" stroke-width="1.300"/></symbol>`;
+    return `<svg class="sprites" aria-hidden="true">${out}</svg>`;
+  }
+  const slab = c => `<rect x="-18" y="-7" width="36" height="14" rx="1.500" fill="${PAINT[c][0]}"/><path d="${LIVERY[c](34, 13)}" ${ink(c, 13)}/><rect x="-18" y="-7" width="36" height="14" rx="1.500" fill="none" stroke="#14262e" stroke-width="2"/>`;
+
+  /* ---------- The map ---------- */
+  const SLOT_H = 9.5, WAGON_H = 13, TWIN_OFF = 7, INSET = 13;
+  // Where a route lies: middle, direction in degrees, length, one place per wagon
+  const LINE = {};
+  for (const r of ROUTES) {
+    let a = CITY[r.a], b = CITY[r.b];
+    if (a.x > b.x || (a.x === b.x && a.y > b.y)) [a, b] = [b, a];
+    const D = Math.hypot(b.x - a.x, b.y - a.y), ux = (b.x - a.x) / D, uy = (b.y - a.y) / D;
+    const off = TWIN[r.id] === undefined ? 0 : r.id < TWIN[r.id] ? -TWIN_OFF : TWIN_OFF;
+    const len = D - 2 * INSET, cell = len / r.n;
+    LINE[r.id] = { x: (a.x + b.x) / 2 - uy * off, y: (a.y + b.y) / 2 + ux * off, ux, uy, deg: f1(Math.atan2(uy, ux) * 180 / Math.PI), len, cell,
+      at: Array.from({ length: r.n }, (_, i) => (i - (r.n - 1) / 2) * cell) };
+  }
+  const boxes = (l, w, h) => l.at.map(x => `M${f1(x - w / 2)} ${-h / 2}h${f1(w)}v${h}h${f1(-w)}z`).join("");
+  const spot = l => `transform="translate(${f1(l.x)} ${f1(l.y)}) rotate(${l.deg})"`;
+  const poly = pts => "M" + pts.map(p => p.join(" ")).join("L");
+
+  // Land, sea, river, mountains: never changes
+  function posterLand() {
+    const coast = poly(TICKET_MAP.land) + "z", river = poly(TICKET_MAP.river);
+    const waves = [[-60, 90], [-50, 300], [-70, 470], [30, 625], [500, 612], [560, 560], [640, 622], [930, 620], [1030, 480], [1040, 250], [1025, 30], [880, -10], [640, 12], [420, -12], [190, 0], [5, 20], [330, 655], [820, 660], [560, 680], [250, -60], [700, -60], [100, 700]];
+    const peak = ([x, y]) => `<path d="M${x - 21} ${y + 14}L${x} ${y - 19}L${x + 21} ${y + 14}z" fill="#8fb09a"/><path d="M${x} ${y - 19}L${x + 21} ${y + 14}H${x + 4}L${x - 3} ${y}z" fill="#6d9583"/><path d="M${x - 7.500} ${y - 7}L${x} ${y - 19}L${x + 7.500} ${y - 7}L${x + 3} ${y - 9.500}L${x} ${y - 5}L${x - 3.500} ${y - 9.500}z" fill="#fff"/>`;
+    return `<clipPath id="coast"><path d="${coast}"/></clipPath>
+      <path d="${waves.map(([x, y]) => `M${x} ${y}q6-6 12 0t12 0t12 0`).join("")}" fill="none" stroke="#3b7f8d" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="${coast}" fill="none" stroke="#3b7f8d" stroke-width="15" stroke-linejoin="round"/>
+      <path d="${coast}" transform="translate(0 7)" fill="#103d4b"/>
+      <path d="${coast}" fill="#dde6c4"/>
+      <g clip-path="url(#coast)">
+        <path d="M120 250C110 150 170 60 260 75C340 85 385 130 372 210C362 280 330 350 270 372C190 398 130 340 120 250z" fill="#cbdbb2"/>
+        <path d="M600 -20C620 90 700 140 690 230C684 320 620 330 640 420C655 500 740 500 800 560C850 610 1010 700 1040 600V-20z" fill="#eaeabb"/>
+        <path d="M60 640C90 560 170 500 280 520C380 540 420 600 520 560V660H60z" fill="#eaeabb"/>
+      </g>
+      <path d="${river}" fill="none" stroke="#1c5566" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      ${TICKET_MAP.mountains.slice().sort((a, b) => a[1] - b[1]).map(peak).join("")}
+      <g class="near" transform="translate(592 588)"><path d="M-30 4H30L22 16H-22z" fill="#fff4dc"/><path d="M-16 -5H14V4H-16z" fill="#fff"/><path d="M-4 -18H5V-5H-4z" fill="#cf5a33"/><path d="M-1 -25q8-9 18-4t18-3" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M-40 19q6-6 12 0t12 0t12 0t12 0t12 0t12 0" fill="none" stroke="#3b7f8d" stroke-width="3" stroke-linecap="round"/></g>`;
+  }
+
+  // One free route, one closed route, one claimed route
+  function freeRoute(r, can) {
+    const l = LINE[r.id], w = l.cell - 2.5;
+    return `<g ${spot(l)} data-r="${r.id}">${can ? `<rect class="casing" x="${f1(-l.len / 2 - 2)}" y="-8" width="${f1(l.len + 4)}" height="16" rx="3"/>` : ""}` +
+      `<path class="slots" d="${boxes(l, w, SLOT_H)}" fill="${PAINT[r.color][0]}"/>` +
+      (r.color === "grey" ? "" : l.at.map(x => `<path transform="translate(${f1(x)} 0)" d="${LIVERY[r.color](w - 2, SLOT_H - 1)}" ${ink(r.color, SLOT_H)}/>`).join("")) + "</g>";
+  }
+  function shutRoute(r) {
+    const l = LINE[r.id];
+    return `<g class="shut" ${spot(l)} data-r="${r.id}"><path class="slots" d="${boxes(l, l.cell - 2.5, SLOT_H - 1.5)}"/><path d="${l.at.map(x => `M${f1(x - 3)} -3l6 6m0-6l-6 6`).join("")}"/></g>`;
+  }
+  function wagons(r, seat) {
+    const l = LINE[r.id], p = PLAYER[seat], w = l.cell - 3.5, h = WAGON_H;
+    const body = l.at.map(x => `<rect x="${f1(x - w / 2)}" y="${-h / 2}" width="${f1(w)}" height="${h}" rx="3.500"/>`).join("");
+    return `<g data-r="${r.id}"><g ${spot(l)}><path class="track" d="M${f1(-l.len / 2 - 3)} 0H${f1(l.len / 2 + 3)}"/><g class="wagons" fill="${p.ink}">${body}</g></g>` +
+      `<path d="${l.at.map(x => shapeAt(p.shape, l.x + l.ux * x, l.y + l.uy * x, 3.5)).join("")}" fill="${p.mark}"/></g>`;
+  }
+  // All routes, in both drawings. way: route ids of the picked ticket's way (from ticketWay)
+  function posterRoutes(v, way = []) {
+    const seat = {}, can = v.me ? v.me.can.claim : {};
+    for (const p of v.players) seat[p.id] = p.seat;
+    const own = r => v.owner[r.id] !== undefined, shut = r => v.closed.includes(r.id);
+    const ends = r => { const l = LINE[r.id], h = l.len / 2; return `M${f1(l.x - l.ux * h)} ${f1(l.y - l.uy * h)}L${f1(l.x + l.ux * h)} ${f1(l.y + l.uy * h)}`; };
+    const free = ROUTES.filter(r => !own(r) && !shut(r)), taken = ROUTES.filter(own);
+    // the ones I can claim lie under the others, so that a white band never covers a neighbor
+    const lit = free.filter(r => can[r.id]), rest = free.filter(r => !can[r.id]);
+    const trail = way.map(id => ends(ROUTE[id])).join("");
+    const far = v.players.map(p => {
+      const mine = taken.filter(r => v.owner[r.id] === p.id), k = PLAYER[p.seat];
+      return `<path d="${mine.map(ends).join("")}" fill="none" stroke="#14262e" stroke-width="22" stroke-linecap="round"/><path d="${mine.map(ends).join("")}" fill="none" stroke="${k.ink}" stroke-width="14" stroke-linecap="round"/>` +
+        mine.filter(r => r.n > 1).map(r => `<path d="${shapeAt(k.shape, LINE[r.id].x, LINE[r.id].y, 10)}" fill="${k.mark}" stroke="#14262e" stroke-width="3" paint-order="stroke"/>`).join("");
+    }).join("");
+    const mark = lit.length <= free.length * .4;
+    return (trail ? `<path class="trail-edge" d="${trail}"/><path class="trail" d="${trail}"/>` : "") +
+      `<g class="near">${lit.map(r => freeRoute(r, mark)).join("")}${rest.map(r => freeRoute(r)).join("")}${ROUTES.filter(r => shut(r) && !own(r)).map(shutRoute).join("")}${taken.map(r => wagons(r, seat[v.owner[r.id]])).join("")}</g>` +
+      `<g class="far"><path d="${free.map(ends).join("")}" stroke="#8aa58c" stroke-width="6"/>${far}${trail ? `<g fill="none" stroke-linecap="round"><path d="${trail}" stroke="#14262e" stroke-width="34"/><path d="${trail}" stroke="#ffd23f" stroke-width="27"/>${v.players.map(p => `<path d="${way.filter(id => v.owner[id] === p.id).map(id => ends(ROUTE[id])).join("")}" stroke="${PLAYER[p.seat].ink}" stroke-width="13"/>`).join("")}</g>` : ""}</g>`;
+  }
+
+  // Cities with names. mark: { picked: city id, tickets: [ticket ids whose two cities get the same number],
+  //   still: the cities open nothing now, so they are no buttons }
+  const NAME_AT = { top: [0, -14, "middle"], bottom: [0, 23.5, "middle"], left: [-13, 4.5, "end"], right: [13, 4.5, "start"] };
+  function posterCities(v, mark = {}) {
+    const tags = {};
+    (mark.tickets || []).forEach((t, i) => [TICKET[t].a, TICKET[t].b].forEach(c => (tags[c] = tags[c] || []).push(i + 1)));
+    const list = TICKET_MAP.cities.slice().sort((a, b) => (a.id === mark.picked) - (b.id === mark.picked) || !!tags[a.id] - !!tags[b.id]);
+    return list.map(c => {
+      const [dx, dy, anchor] = NAME_AT[c.side];
+      const tag = tags[c.id] ? `<g class="k">${tags[c.id].map((n, i, all) => ticketTag(n, (i - (all.length - 1) / 2) * 25)).join("")}</g>` : "";
+      const can = v.me ? ROUTES.filter(r => (r.a === c.id || r.b === c.id) && v.me.can.claim[r.id]).length : 0;
+      return `<g class="city${c.id === mark.picked ? " picked" : ""}" data-city="${c.id}" data-k="city-${c.id}"${mark.still ? "" : ' role="button" tabindex="0"'} aria-label="${c.name}${tags[c.id] ? ", on ticket " + tags[c.id].join(" and ") : ""}${can ? `, you can claim ${many(can, "route")} here` : ""}" transform="translate(${c.x} ${c.y})">` +
+        `<circle class="hit" r="21"/><g class="k"><circle class="halo" r="13"/><circle class="dot" r="6.500"/></g><text class="near" x="${dx}" y="${dy}" text-anchor="${anchor}">${c.name}</text>${tag}</g>`;
+    }).join("");
+  }
+  const ticketTag = (n, x) => `<g transform="translate(${x} 0)"><path d="M-12-8.500h24v5a3.500 3.500 0 0 0 0 7v5h-24v-5a3.500 3.500 0 0 0 0-7z" fill="#ffd23f" stroke="#14262e" stroke-width="2"/><text y="5" text-anchor="middle" style="font-size:14px;font-weight:800;stroke:none">${n}</text></g>`;
+
+  // The overview: names of a few big places only, or of the cities that matter now. 13 screen px whatever the zoom
+  const LANDMARKS = ["bri", "gul", "ott", "iro", "amb", "har", "umb", "dus", "lar", "yar"];
+  function farNames(scale, first = []) {
+    const fs = 13 / scale, h = fs * 1.15, used = [];
+    let out = "";
+    for (const id of new Set([...first, ...(first.length ? [] : LANDMARKS)])) {
+      const c = CITY[id], w = c.name.length * fs * .56, gap = (first.length ? 11 : 9) / scale;
+      const x = Math.min(1000 - w / 2 - 4, Math.max(w / 2 + 4, c.x));
+      const y = [c.y - gap - h / 2, c.y + gap + h / 2].find(y => y > h / 2 && y < 640 && !used.some(u => Math.abs(u.x - x) < (u.w + w) / 2 && Math.abs(u.y - y) < h));
+      if (y === undefined) continue;
+      used.push({ x, y, w });
+      out += `<text class="fname" x="${f1(x)}" y="${f1(y + fs * .34)}" text-anchor="middle" style="font-size:${f1(fs)}px;stroke-width:${f1(4 / scale)}px">${c.name}</text>`;
+    }
+    return out;
+  }
+
+  // The whole poster, to go once into the board's child. Later only #m-routes, #m-cities and #m-far change.
+  const poster = () => `<svg class="poster" xmlns="http://www.w3.org/2000/svg"><g aria-hidden="true">${posterLand()}<g id="m-routes"></g></g><g id="m-cities"></g><g id="m-far" class="far" aria-hidden="true"></g></svg>`;
+  const FAR_BELOW = .68;                          // screen px per unit: smaller than this is the overview
+  // Call after every change of zoom or marks
+  function setZoom(svg, scale, first) {
+    const far = scale < FAR_BELOW;
+    svg.classList.toggle("is-far", far);
+    svg.style.setProperty("--k", far ? f1(1 / scale) * .8 : 1);
+    svg.style.setProperty("--fs", f1(Math.max(13, 12.6 / scale)) + "px");
+    svg.querySelector("#m-far").innerHTML = far ? farNames(scale, first) : "";
+  }
+  // Look at a place so close that its names can be read (about a third of the country on a phone)
+  function lookAt(board, el, x, y, quick) {
+    const s = Math.max(board.scale(), el.clientWidth < 700 ? 1.05 : .8), w = el.clientWidth * .4 / s, h = (el.clientHeight - 12) * .4 / s;
+    board.show(x - w / 2, y - h / 2, w, h, quick);
+  }
+
+  /* ---------- What a route asks of me ---------- */
+  // kind: can (claim it now) | ready (enough cards, not my turn) | short (lack cards) | few (too few trains) | mine | taken | shut | twin
+  function routeState(v, r) {
+    if (v.owner[r.id] !== undefined) return { kind: v.owner[r.id] === clientId ? "mine" : "taken", by: v.owner[r.id] };
+    if (v.closed.includes(r.id)) return { kind: "shut" };
+    if (TWIN[r.id] !== undefined && v.owner[TWIN[r.id]] === clientId) return { kind: "twin" };
+    if (!v.me) return { kind: "free" };
+    const h = v.me.hand, best = r.color !== "grey" ? r.color : HAND.slice(0, 8).reduce((b, c) => (h[c] > h[b] ? c : b));
+    const lack = r.n - h[best] - h.loco, trains = v.players.find(p => p.id === clientId).trains;
+    const ways = v.me.can.claim[r.id];
+    return { kind: ways ? "can" : trains < r.n ? "few" : lack > 0 ? "short" : "ready", best, lack, trains, ways };
+  }
+  function haveText(v, r, s) {
+    const h = v.me.hand, l = h.loco ? ` and ${many(h.loco, "locomotive")}` : "";
+    if (r.color !== "grey") return `${r.n} ${r.color}: you have ${h[r.color] || (l ? "0" : "none")}${l}`;
+    return `${r.n} of one color: you have ${h[s.best] ? h[s.best] + " " + s.best : "none"}${l}`;
+  }
+  // Ways to pay without wasting locomotives: for each color the one with the fewest. The rest under "more"
+  function payWays(list) {
+    const seen = {}, main = [], more = [];
+    for (const w of list) (seen[w[0]] || (w[0] === "loco" && main.length) ? more : main).push(w), (seen[w[0]] = true);
+    return { main, more };
+  }
+  const payButton = (r, [c, wild]) => {
+    const n = r.n - wild, words = c === "loco" ? many(wild, "locomotive") : `${n} ${c}` + (wild ? ` and ${many(wild, "locomotive")}` : "");
+    return `<button type="button" class="pay-with" data-claim="${r.id}" data-color="${c}" data-wild="${wild}" data-k="pay-${r.id}-${c}-${wild}" aria-label="Claim with ${words}">` +
+      (c === "loco" ? "" : `${n} ${pic("s-" + c)} ${c}`) + (wild ? `${c === "loco" ? "" : "<span>+</span>"} ${wild} ${pic("w-loco", "eng")}` : "") + "</button>";
+  };
+
+  // One route in a sheet. open: route id whose ways to pay are shown; more: also the ones that cost more locomotives
+  function wayLine(v, r, s, to, open, more) {
+    const seat = s.by !== undefined ? v.players.find(p => p.id === s.by).seat : 0, worth = many(POINTS[r.n], "point");
+    let text = "", side = "", pay = "";
+    if (s.kind === "mine") text = `Your trains, ${worth}`;
+    else if (s.kind === "taken") text = `Taken by ${escapeHTML(pname(s.by))}`;
+    else if (s.kind === "shut") text = "Closed: one of the two routes is taken";
+    else if (s.kind === "twin") text = "You have the other route between these cities";
+    else if (s.kind === "free") text = r.color === "grey" ? `${r.n} of one color` : `${r.n} ${r.color}`;
+    else text = haveText(v, r, s);
+    if (s.kind === "can") {
+      const w = payWays(s.ways), pick = s.ways.length > 1;
+      if (pick && open === r.id) {
+        side = `<span class="need">${worth}</span>`;
+        pay = `<div class="pay"><p>Claim it with</p>${(more ? s.ways : w.main).map(x => payButton(r, x)).join("")}${w.more.length && !more ? `<button type="button" class="btn-text" data-more="${r.id}" data-k="more-${r.id}">More locomotives</button>` : ""}</div>`;
+      } else side = `<button type="button" class="btn-primary claim" ${pick ? `data-pay="${r.id}" aria-expanded="false"` : `data-claim="${r.id}" data-color="${s.ways[0][0]}" data-wild="${s.ways[0][1]}"`} data-k="claim-${r.id}" aria-label="Claim the route to ${to}, ${worth}"><span>Claim</span><small>${worth}</small></button>`;
+    } else if (s.kind === "short") side = `<span class="need">${s.lack} more needed</span>`;
+    else if (s.kind === "few") side = `<span class="need">Only ${many(s.trains, "train")} left</span>`;
+    else if (s.kind === "ready") side = `<span class="need">You can pay</span>`;
+    else if (s.kind === "free") side = `<span class="need">${worth}</span>`;
+    return `<li class="way ${s.kind}${pay ? " open" : ""}">${pic(s.by !== undefined ? "p-" + seat : "s-" + r.color)}<div><b>to ${to}</b><p>${text}</p></div>${side}${pay}</li>`;
+  }
+  // The sheet of a city
+  function citySheet(v, city, open = null, more = false) {
+    const order = { can: 0, ready: 1, short: 2, few: 3, free: 3, twin: 4, taken: 5, mine: 5, shut: 6 };
+    const list = ROUTES.filter(r => r.a === city || r.b === city).map(r => ({ r, s: routeState(v, r), to: CITY[r.a === city ? r.b : r.a].name }))
+      .sort((x, y) => order[x.s.kind] - order[y.s.kind] || x.to.localeCompare(y.to));
+    return sheetTop(CITY[city].name) + `<ul class="ways">${list.map(({ r, s, to }) => wayLine(v, r, s, to, open, more)).join("")}</ul>`;
+  }
+  const sheetTop = title => `<header><h2 tabindex="-1">${title}</h2><button type="button" class="btn-text" data-close data-k="close">Close</button></header>`;
+
+  /* ---------- My tickets ---------- */
+  // The shortest way that is still open: { left: spaces still to claim (Infinity: none), routes: all routes on it }
+  function ticketWay(v, id) {
+    const t = TICKET[id], best = { [t.a]: 0 }, from = {}, done = new Set();
+    const cost = r => (v.owner[r.id] === clientId ? 0 : v.owner[r.id] !== undefined || v.closed.includes(r.id) || (TWIN[r.id] !== undefined && v.owner[TWIN[r.id]] === clientId) ? Infinity : r.n);
+    for (;;) {
+      let at = null;
+      for (const c in best) if (!done.has(c) && best[c] < Infinity && (at === null || best[c] < best[at])) at = c;
+      if (at === null) return { left: Infinity, routes: [] };
+      if (at === t.b) break;
+      done.add(at);
+      for (const r of ROUTES) if (r.a === at || r.b === at) {
+        const to = r.a === at ? r.b : r.a, d = best[at] + cost(r);
+        if (d < (best[to] === undefined ? Infinity : best[to])) { best[to] = d; from[to] = r; }
+      }
+    }
+    const routes = [];
+    for (let c = t.b; c !== t.a;) { const r = from[c]; routes.push(r.id); c = r.a === c ? r.b : r.a; }
+    return { left: best[t.b], routes };
+  }
+  const ticketCount = v => `${many(v.me.tickets.length, "ticket")}<small>${v.me.tickets.filter(t => t.done).length} done</small>`;
+  // One ticket. no: its number on the map; shown: its way is drawn on the map. still: only read, with these points
+  function ticketCard(id, { no = "", done = false, shown = false, text = "", attrs = "", still = "" } = {}) {
+    const t = TICKET[id], tag = still ? "div" : "button";
+    return `<${tag} ${still ? "" : `type="button" data-ticket="${id}" data-k="ticket-${id}" aria-pressed="${shown}" `}class="tick${done ? " done" : ""}${shown ? " shown" : ""}${still && !done ? " missed" : ""}" ${attrs}><span><i class="no slab" style="font-style:normal">${no}</i>` +
+      `<span><b>${CITY[t.a].name} to ${CITY[t.b].name}</b><small>${text}</small></span>${done ? pic("hole", "hole") : ""}<span class="worth"><i>${still || t.pts}</i>points</span></span></${tag}>`;
+  }
+  function ticketSheet(v, shown) {
+    const trains = v.players.find(p => p.id === clientId).trains;
+    return `<h2 class="sr" tabindex="-1">My tickets</h2><ul class="tickets">${v.me.tickets.map((t, i) => {
+      const left = t.done ? 0 : ticketWay(v, t.id).left;
+      const text = t.done ? "Done" : left === Infinity ? "Can’t be joined any more" : left > trains ? `Needs ${left} trains, you have ${trains}` : `Needs ${left} more ${left === 1 ? "train" : "trains"}`;
+      return `<li>${ticketCard(t.id, { no: i + 1, done: t.done, shown: t.id === shown, text })}</li>`;
+    }).join("")}</ul>`;
+  }
+
+  /* ---------- Players, cards, hand, buttons ---------- */
+  const nameOf = id => (id === clientId ? "You" : escapeHTML(pname(id)));
+  const onTurn = (v, p) => p.id === v.turn && !v.over && v.phase !== "pick";
+  function ridersRow(v) {        // into <button class="riders">: tapping it opens ridersSheet
+    return v.players.map(p => `<span class="rider${onTurn(v, p) ? " on" : ""}${p.gone ? " gone" : ""}">` +
+      `<span class="name">${nameOf(p.id)}</span><span class="pts slab${p.points > 99 ? " three" : ""}">${p.points}</span><small class="left">${pic("p-" + p.seat)}${p.trains}</small>` +
+      `<small class="far-off"><span>${pic("cards")}${p.cards}</span><span>${pic("ticket")}${p.tickets}</span></small></span>`).join("") + `<span class="sr">Show all numbers of the players</span>`;
+  }
+  function ledger(v) {           // into <table class="ledger">
+    return `<thead><tr><th scope="col">Player</th><th scope="col">Points</th><th scope="col">Trains</th><th scope="col">Cards</th><th scope="col">Tickets</th></tr></thead><tbody>` +
+      v.players.map(p => { const on = onTurn(v, p), picking = v.phase === "pick" && v.wait.who.includes(p.id); return `<tr class="${on ? "on" : ""}"><td><span>${pic("p-" + p.seat)}<b>${nameOf(p.id)}${p.gone ? "<em>Left the game</em>" : on ? "<em>On turn</em>" : picking ? "<em>Choosing tickets</em>" : ""}</b></span></td><td class="slab">${p.points}</td><td>${p.trains}</td><td>${p.cards}</td><td>${p.tickets}</td></tr>`; }).join("") + "</tbody>";
+  }
+  const ridersSheet = v => sheetTop("Players") + `<table class="ledger">${ledger(v)}</table>`;
+
+  // The five open cards and the pile. second: one card is taken (phase "second" and it is me)
+  function market(v) {
+    const second = v.phase === "second", can = v.me ? v.me.can : { open: [], blind: false };
+    return v.open.map((c, i) => {
+      if (!c) return `<span class="take empty"></span>`;
+      const ok = can.open.includes(i), barred = second && c === "loco" && v.turn === clientId;
+      return `<button type="button" class="take${barred ? " barred" : ""}" data-open="${i}" data-card="${c}" data-k="open-${i}" aria-disabled="${!ok}" aria-label="Take ${c === "loco" ? "the locomotive" + (barred ? ", not as your second card" : ", counts as both cards") : c}">${pic("w-" + c)}${barred ? "<span class=\"nn\">not now</span>" : WORD[c] || c}</button>`;
+    }).join("") + `<button type="button" class="take pile" data-blind data-k="blind" aria-disabled="${!can.blind}" aria-label="Take a card from the pile, ${v.piles.cards} left"><span class="slab">${v.piles.cards}</span>pile</button>`;
+  }
+  // got: { color: n } cards that just came in, marked for a moment
+  const hand = (v, got = {}) => HAND.map(c => { const n = v.me.hand[c]; return `<div class="stack${n ? "" : " none"}" role="listitem" aria-label="${n} ${c === "loco" ? "locomotives" : c}"><span class="slab">${n}</span>${pic("s-" + c)}<span>${WORD[c] || c}</span>${got[c] ? `<span class="new">+${got[c]}</span>` : ""}</div>`; }).join("");
+  const deeds = (v, open) => `<button type="button" class="deed" data-tickets data-k="tickets" aria-expanded="${!!open}">${pic("punched")}<span>${open ? "Close tickets" : ticketCount(v)}</span></button>` +
+    `<button type="button" class="deed" data-draw data-k="draw" aria-disabled="${!v.me.can.tickets}">${pic("ticket")}<span>New tickets<small>${v.piles.tickets} left</small></span></button>`;
+
+  // The news, as sentences
+  function tell(e) {
+    const a = e.a !== undefined && !Array.isArray(e.a) ? nameOf(e.a) : "", r = e.k === "claim" && ROUTE[e.r];
+    if (r) return `${a} claimed ${CITY[r.a].name} to ${CITY[r.b].name}, ${many(e.points, "point")}`;
+    if (e.k === "open") return `${a} took ${e.b === "loco" ? "a locomotive" : "a " + e.b + " card"}`.replace("a orange", "an orange");
+    if (e.k === "blind") return `${a} took a card from the pile`;
+    if (e.k === "wipe") return "Three locomotives: five new cards";
+    if (e.k === "tickets") return `${a} kept ${many(e.count, "ticket")}`;
+    if (e.k === "pass") return `${a} had nothing to do and passed`;
+    if (e.k === "last") return `${a} ${e.a === clientId ? "have" : "has"} almost no trains left`;
+    if (e.k === "time") return `${a} ran out of time`;
+    if (e.k === "left") return `${a} left the game`;
+    if (e.k === "start") return `${a} ${e.a === clientId ? "begin" : "begins"}`;
+    return "";
+  }
+  const news = (v, n = 1) => v.log.map(tell).filter(Boolean).slice(-n).reverse();
+</script>
+
+<script>
+  /* ==========================================================================
+     THE PAGE: what this phone has open, what happened in words, the end of the game, sounds.
+     js/shared/room.js does the rest.
+     ========================================================================== */
+  const $ = id => document.getElementById(id);
+  const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const NOTHING = { open: [], blind: false, tickets: false, claim: {} };
+  const S = {};                // what only this phone knows about the game on the screen
+  let E = null;                // the end of the game: { game, at (step of the show, -1 the table), timer }
+  let touchAt = 0;
+
+  function reset() {
+    clearTimeout(S.tellTimer); clearTimeout(S.gotTimer); clearTimeout(S.glanceTimer);
+    Object.assign(S, { game: null, city: null, route: null, pay: null, more: false, tickets: false, ticket: null, riders: false, opener: null,
+      offer: null, keep: [], shown: null, fresh: false, got: {}, queue: [], tell: "", hand: null, pile: null, mine: false, since: 0, lastBy: null, glance: null, byKey: false });
+  }
+  reset();
+
+  const playing = () => !!V && gameState.status === "play" && !V.over;
+  const choosing = () => playing() && !!V.me && V.me.offer.length > 0 && (V.phase === "pick" || V.phase === "keep") && V.wait.who.includes(V.me.id);
+  // the view to draw buttons from: while the game is paused nothing can be done
+  const shownView = () => (gameState.paused && V.me ? Object.assign({}, V, { me: Object.assign({}, V.me, { can: NOTHING }) }) : V);
+  const andList = w => (w.length > 1 ? w.slice(0, -1).join(", ") + " and " + w[w.length - 1] : w[0] || "");
+
+  /* ---------- The map ---------- */
+  const mapEl = $("map");
+  mapEl.firstElementChild.innerHTML = poster();
+  const svg = mapEl.querySelector(".poster");
+  // the simulated phones of the tests have no layout: there the board does nothing
+  const board = Object.assign({ size() {}, show() {}, whole() {}, release() {}, scale: () => 1 },
+    makeBoard(mapEl, { width: TICKET_MAP.width, height: TICKET_MAP.height, max: 2.4, label: "Map of the country", onTap: mapTap }));
+  mapEl.querySelector('[data-board="whole"]').textContent = "Whole map";
+  board.size(8, 10, 986, 624);          // the land, without the sea around it
+  if (window.MutationObserver) new MutationObserver(() => zoomed()).observe(mapEl.firstElementChild, { attributes: true, attributeFilter: ["style"] });
+  mapEl.addEventListener("pointerdown", () => (touchAt = Date.now()), true);
+  mapEl.addEventListener("wheel", () => (touchAt = Date.now()), { passive: true });
+
+  let farFirst = [];
+  const zoomed = () => setZoom(svg, board.scale(), farFirst);
+  function drawMap(v, way, marks) {
+    setHTML($("m-routes"), posterRoutes(v, way));
+    setHTML($("m-cities"), posterCities(v, marks));
+    farFirst = marks.picked ? [marks.picked] : (marks.tickets || []).flatMap(t => [TICKET[t].a, TICKET[t].b]);
+    zoomed();
+  }
+  // where the board is now: zoom, the window in screen px, and the middle of what it shows in map units
+  function viewNow() {
+    const css = mapEl.firstElementChild.style, m = css && /translate\(([-\d.]+)px, ([-\d.]+)px\) scale\(([\d.e-]+)\)/.exec(css.transform);
+    if (!m || !mapEl.clientWidth) return null;
+    const bar = mapEl.querySelector(".board-bar").offsetHeight, w = mapEl.clientWidth, h = Math.max(mapEl.clientHeight - bar - 12, mapEl.clientHeight / 2);
+    const s = +m[3];
+    return { s, w, h, x: (w / 2 - m[1]) / s, y: (h / 2 - m[2]) / s, whole: s * 986 <= w + 1 && s * 624 <= h + 1 };
+  }
+  // the middle of the window goes to x, y at the zoom it has
+  const panTo = (v, x, y) => board.show(x - v.w * .425 / v.s, y - v.h * .425 / v.s, v.w * .85 / v.s, v.h * .85 / v.s);
+  const onMap = (x, y) => requestAnimationFrame(() => requestAnimationFrame(() => { board.release(); lookAt(board, mapEl, x, y); }));
+
+  function routeAt(x, y) {
+    let best = null, near = Math.max(11, 14 / board.scale());
+    for (const r of ROUTES) {
+      const l = LINE[r.id], along = Math.max(-l.len / 2, Math.min(l.len / 2, (x - l.x) * l.ux + (y - l.y) * l.uy));
+      const d = Math.hypot(x - l.x - l.ux * along, y - l.y - l.uy * along);
+      if (d < near) { near = d; best = r; }
+    }
+    return best;
+  }
+  function mapTap(x, y, target) {
+    if (!playing() || choosing()) return;
+    const hit = target && target.closest && target.closest("[data-city]");
+    if (hit) return openSheet({ city: hit.dataset.city });
+    const r = routeAt(x, y);
+    if (r) return openSheet({ route: r.id });
+    const near = TICKET_MAP.cities.reduce((b, c) => (Math.hypot(c.x - x, c.y - y) < Math.hypot(b.x - x, b.y - y) ? c : b));
+    if (Math.hypot(near.x - x, near.y - y) < Math.max(24, 24 / board.scale())) openSheet({ city: near.id });
+  }
+
+  /* ---------- Sheets ---------- */
+  function openSheet(change) {
+    if (!playing() || choosing()) return;
+    const f = document.activeElement, k = f && f.getAttribute && f.getAttribute("data-k");
+    const opener = change.city ? "city-" + change.city : k;
+    Object.assign(S, { city: null, route: null, pay: null, more: false, tickets: false, ticket: null, riders: false, glance: null, opener }, change);
+    $("t-sheet").scrollTop = 0;
+    freshTap();
+    draw();
+    if (S.city || S.route !== null || S.riders) {
+      const h = $("t-sheet").querySelector("h2");
+      if (h) h.focus({ preventScroll: true });
+    }
+    if (S.city) onMap(CITY[S.city].x, CITY[S.city].y);
+    else if (S.route !== null) onMap(LINE[S.route].x, LINE[S.route].y);
+    else if (S.tickets) requestAnimationFrame(() => board.whole());
+  }
+  const sheetOpen = () => !!(S.city || S.route !== null || S.tickets || S.riders);
+  function closeSheet() {
+    const back = S.opener;
+    openSheet({});
+    const el = back && document.querySelector(`#play [data-k="${back}"]`);
+    if (el) el.focus({ preventScroll: true });
+  }
+  function routeSheet(v, r) {
+    const two = [r].concat(TWIN[r.id] === undefined ? [] : [ROUTE[TWIN[r.id]]]);
+    return sheetTop(`${CITY[r.a].name} to ${CITY[r.b].name}`) + `<ul class="ways">${two.map(x => wayLine(v, x, routeState(v, x), CITY[r.b].name, S.pay, S.more)).join("")}</ul>`;
+  }
+  function offerSheet(v) {
+    const n = S.keep.length, min = v.me.min, off = n < min || gameState.paused;
+    return `<h2 class="sr" tabindex="-1">Choose tickets</h2><ul class="tickets">${v.me.offer.map((id, i) => {
+      const on = S.keep.includes(id), left = ticketWay(v, id).left;
+      const text = !on ? "Putting it back" : left === 0 ? "Keeping: done already" : left === Infinity ? "Keeping: no way left" : `Keeping: ${many(left, "train")} to go`;
+      return `<li>${ticketCard(id, { no: i + 1, shown: on, text, attrs: `data-offer="${id}"` })}</li>`;
+    }).join("")}</ul><div class="keepbar"><button type="button" class="btn-primary" data-keep data-k="keep" aria-disabled="${off}">${n < min ? `Choose at least ${min}` : `Keep ${many(n, "ticket")}`}</button></div>`;
+  }
+
+  /* ---------- What to do now ---------- */
+  function nowLine() {
+    const me = V.me, mine = me && V.turn === me.id;
+    if (gameState.paused) return ["Paused", "The game goes on when they are back"];
+    if (choosing()) return [`Keep at least ${many(me.min, "ticket")}`, "Tap a ticket to keep it or put it back"];
+    if (V.phase === "pick") {
+      const who = V.wait.who.map(nameOf);
+      return ["Tickets are being chosen", `${andList(who)} ${who.length > 1 ? "are" : "is"} still choosing`];
+    }
+    if (V.phase === "keep") return [`${nameOf(V.turn)} is choosing tickets`, ""];
+    if (!mine) return [`${nameOf(V.turn)} is playing`, V.phase === "second" ? "Taking a second card" : me ? "Your turn comes" : ""];
+    if (V.phase === "second") return ["Take one more", "An open card or one from the pile"];
+    const title = V.last ? "Your last turn" : "Your turn";
+    if (S.pay !== null) return [title, "Choose the cards to pay with"];
+    if (S.city || S.route !== null) return [title, "Claim a route, or close this"];
+    const cards = me.can.open.length || me.can.blind, claim = Object.keys(me.can.claim).length;
+    return [title, cards ? "Take cards, or tap a city to claim" : claim ? "Tap a city to claim a route" : "Draw new tickets"];
+  }
+  function drawNow() {
+    if (!playing()) return;
+    const [title, sub] = nowLine();
+    setHTML($("t-now"), `<h1>${title}</h1><p>${S.tell || sub}</p>`);
+  }
+  // one thing after the other, each long enough to read
+  function nextTell() {
+    clearTimeout(S.tellTimer);
+    S.tell = S.queue.shift() || "";
+    if (S.tell) S.tellTimer = setTimeout(nextTell, S.queue.length > 2 ? 1700 : 2400);
+    drawNow();
+  }
+  function queueLine(text) {
+    if (!text) return;
+    S.queue.push(text);
+    if (S.queue.length > 6) S.queue.shift();
+    if (!S.tell) nextTell();
+  }
+
+  function lastBand(v) {
+    const here = v.players.filter(p => !p.gone), turn = here.findIndex(p => p.id === v.turn);
+    const by = here.find(p => p.id === S.lastBy) || here[(turn + v.last - 1) % here.length];
+    const at = v.me ? (here.findIndex(p => p.id === v.me.id) - turn + here.length) % here.length : -1;
+    const yours = at < 0 ? "" : at === 0 ? ", this one is yours" : at < v.last ? ", one is yours" : ", yours is done";
+    const who = !by ? "" : v.me && by.id === v.me.id ? "Your trains ran low" : `${nameOf(by.id)} is low on trains`;
+    return `<b>Last turns: ${v.last} left${yours}</b><span>${who}</span>`;
+  }
+
+  /* ---------- The game screen ---------- */
+  // what changed since the last look, apart from the events
+  function track() {
+    const me = V.me, top = V.log.length ? V.log[V.log.length - 1].n : 0;
+    const started = V.log.find(e => e.k === "last");
+    if (started) S.lastBy = started.a;
+    if (S.pile !== null && V.piles.cards > S.pile) queueLine("The discards were shuffled into a new pile");
+    S.pile = V.piles.cards;
+    if (me && S.hand) {
+      const came = HAND.filter(c => me.hand[c] > S.hand[c]);
+      if (came.length) {
+        for (const c of came) S.got[c] = (S.got[c] || 0) + me.hand[c] - S.hand[c];
+        const words = came.map(c => {       // as many as the +N in my hand says
+          const n = S.got[c];
+          if (c === "loco") return n > 1 ? `${n} locomotives` : "a locomotive";
+          return n > 1 ? `${n} ${c} cards` : `${c === "orange" ? "an" : "a"} ${c} card`;
+        });
+        S.queue.unshift(`You got ${andList(words)}`);
+        nextTell();
+        clearTimeout(S.gotTimer);
+        S.gotTimer = setTimeout(() => { S.got = {}; draw(); }, 3000);
+      }
+    }
+    S.hand = me ? Object.assign({}, me.hand) : null;
+    const mine = !!me && V.turn === me.id && V.phase !== "pick";
+    if (mine && !S.mine) {
+      const claim = V.log.filter(e => e.k === "claim" && e.a !== me.id && e.n > S.since).pop();
+      if (claim && V.phase === "turn") setTimeout(() => glance(claim.r), 80);
+    }
+    if (!mine && S.mine) S.since = top;
+    S.mine = mine;
+  }
+  // at the start of my turn: the last route the others claimed, then back to where I was
+  function glance(r) {
+    if (!playing() || !V.me || V.turn !== V.me.id || sheetOpen() || choosing()) return;
+    const busy = () => Date.now() - touchAt < 1200;
+    const before = viewNow();
+    S.glance = r;
+    draw();
+    let moved = false;
+    if (before && !busy()) {
+      const l = LINE[r], dx = Math.abs(l.ux) * l.len / 2, dy = Math.abs(l.uy) * l.len / 2;
+      moved = Math.abs(l.x - before.x) + dx > before.w / 2 / before.s || Math.abs(l.y - before.y) + dy > before.h / 2 / before.s;
+      if (moved) { board.release(); panTo(before, l.x, l.y); }
+    }
+    const since = Date.now();
+    clearTimeout(S.glanceTimer);
+    S.glanceTimer = setTimeout(() => {
+      S.glance = null;
+      if (!playing()) return;
+      draw();
+      if (!moved || touchAt > since || sheetOpen() || choosing()) return;
+      board.release();
+      if (before.whole) board.whole(); else panTo(before, before.x, before.y);
+    }, 1900);
+  }
+
+  // on a phone the colors can only be read close up: once my tickets are chosen, look at where the first one starts
+  function closeUp() {
+    if (V.phase === "pick" && choosing()) S.fresh = true;
+    if (!S.fresh || choosing() || !V.me || !V.me.tickets.length) return;
+    S.fresh = false;
+    const c = CITY[TICKET[V.me.tickets[0].id].a];
+    setTimeout(() => { if (playing() && mapEl.clientWidth < 700 && !sheetOpen() && !choosing() && Date.now() - touchAt > 1500) onMap(c.x, c.y); }, 150);
+  }
+
+  function drawGame() {
+    if (S.game !== gameState.gameId) {
+      reset();
+      S.game = gameState.gameId;
+      stopShow();
+      requestAnimationFrame(() => board.whole(true));
+    }
+    track();
+    const me = V.me, play = $("play"), pick = choosing();
+    // a choice of payment goes when its route can no longer be claimed
+    if (S.pay !== null && !(me && me.can.claim[S.pay])) { S.pay = null; S.more = false; }
+    // the keyboard goes into the ticket choice and out again with it; who is somewhere else is left there
+    const closing = !pick && S.offer !== null && $("t-sheet").contains(document.activeElement);
+    let opening = false;
+    if (pick) {
+      const key = V.me.offer.join();
+      if (S.offer !== key) {
+        opening = true;
+        Object.assign(S, { offer: key, keep: V.phase === "pick" ? me.offer.slice() : [], shown: null, city: null, route: null, pay: null, tickets: false, riders: false, glance: null });
+        $("t-sheet").scrollTop = 0;
+        requestAnimationFrame(() => requestAnimationFrame(() => board.whole()));
+      }
+    } else S.offer = null;
+    if (!me) S.tickets = false;
+    const v = shownView();
+    setHTML($("t-riders"), ridersRow(v));
+    setHTML($("t-ledger"), ledger(v));
+    drawNow();
+    $("t-band").hidden = !v.last;
+    setHTML($("t-band"), v.last ? lastBand(v) : "");
+    setHTML($("t-news"), news(v, 5).map(x => `<li>${x}</li>`).join(""));
+    setHTML($("t-market"), market(v));
+    $("t-hand").hidden = $("t-deeds").hidden = !me;
+    setHTML($("t-hand"), me ? hand(v, S.got) : "");
+    setHTML($("t-deeds"), me ? deeds(v, S.tickets) : "");
+    const sheet = pick ? offerSheet(v) : S.route !== null ? routeSheet(v, ROUTE[S.route]) : S.city ? citySheet(v, S.city, S.pay, S.more)
+      : S.tickets ? ticketSheet(v, S.ticket) : S.riders ? ridersSheet(v) : "";
+    $("t-sheet").hidden = !sheet;
+    play.classList.toggle("with-sheet", !!sheet);
+    play.classList.toggle("with-tickets", !pick && S.tickets);
+    play.classList.toggle("choosing", pick);
+    play.classList.toggle("riding", !pick && S.riders);
+    setHTML($("t-sheet"), sheet);
+    const way = pick ? (S.shown !== null && S.keep.includes(S.shown) ? ticketWay(v, S.shown).routes : [])
+      : S.tickets && S.ticket !== null ? ticketWay(v, S.ticket).routes
+      : S.route !== null ? [S.route] : S.glance !== null ? [S.glance] : [];
+    drawMap(v, way, { picked: S.city, tickets: pick ? me.offer : S.tickets ? me.tickets.map(t => t.id) : [], still: pick });
+    if (opening && S.byKey) {
+      S.byKey = false;
+      const f = document.activeElement;
+      if (!f || f === document.body || f.getAttribute("data-k") === "draw") $("t-sheet").querySelector("h2").focus({ preventScroll: true });
+    } else if (closing) {
+      const next = play.querySelector("[data-draw]") || play.querySelector("[data-blind]");
+      if (next) next.focus({ preventScroll: true });
+    }
+    closeUp();
+  }
+
+  function draw() {
+    if (!V) { stopShow(); S.game = null; return; }
+    if (gameState.status === "done" && V.over) drawEnd();
+    else drawGame();
+  }
+
+  /* ---------- A claimed route: its wagons roll in ---------- */
+  function roll(r) {
+    if (still()) return;
+    const l = LINE[r], g = $("m-routes").querySelector(`.near g[data-r="${r}"]`);
+    if (g) {
+      g.querySelectorAll(".wagons rect").forEach((w, i) => w.animate([{ transform: `translateX(${-l.len / 2 - l.at[i]}px)`, opacity: 0 }, { opacity: 1, offset: .25 }, { transform: "none", opacity: 1 }],
+        { duration: 480, delay: i * 60, easing: "ease-out", fill: "backwards" }));
+      const marks = g.lastElementChild;
+      marks.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, delay: 480 + (ROUTE[r].n - 1) * 60, fill: "backwards" });
+    }
+    if (!svg.classList.contains("is-far")) return;
+    const p = document.createElementNS("http://www.w3.org/2000/svg", "path"), h = l.len / 2;
+    p.setAttribute("d", `M${l.x - l.ux * h} ${l.y - l.uy * h}L${l.x + l.ux * h} ${l.y + l.uy * h}`);
+    p.setAttribute("style", `stroke:var(--accent);stroke-width:26;stroke-linecap:round;fill:none;stroke-dasharray:${l.len};`);
+    $("m-routes").appendChild(p);
+    p.animate([{ strokeDashoffset: l.len, opacity: 1 }, { strokeDashoffset: 0, opacity: 1, offset: .7 }, { strokeDashoffset: 0, opacity: 0 }], { duration: 900 }).onfinish = () => p.remove();
+  }
+
+  function changed(events) {
+    const got = k => events.some(e => e.k === k), me = V && V.me ? V.me.id : null;
+    if (got("win")) {
+      playVictoryFanfare();
+      if (me && V.winners.includes(me)) launchConfetti();
+    } else if (got("last")) playSaloonChime();
+    else if (got("claim")) playChime();
+    else if (got("open") || got("blind") || got("tickets")) playCardDraw();
+    if (!playing()) return;
+    for (const e of events) {
+      if (e.k === "claim") {
+        if (e.a === me && (S.city || S.route !== null)) closeSheet();
+        roll(e.r);
+      }
+      // while tickets are chosen the line says who is still choosing
+      if (V.phase === "pick" && (e.k === "tickets" || e.k === "start")) continue;
+      // my own moves are in front of me; what the others did is told
+      if (e.a !== me || ["time", "pass", "last"].includes(e.k)) queueLine(tell(e));
+    }
+  }
+
+  /* ---------- The end: the map, the tickets one player after the other, the longest line, the table ---------- */
+  function stopShow() {
+    if (!E) return;
+    clearTimeout(E.timer);
+    E = null;
+    $("play").insertBefore(mapEl, $("t-news"));
+    $("e-head").innerHTML = ""; $("e-panel")._h = null; $("e-panel").innerHTML = ""; $("e-head")._h = null; $("e-more")._h = null; $("e-more").innerHTML = "";
+  }
+  const gone = id => V.players.find(p => p.id === id).gone;
+  const seatOf = id => V.players.find(p => p.id === id).seat;
+  const signed = n => (n > 0 ? "+" + n : n < 0 ? "−" + -n : "0");
+  const showOrder = () => V.final.filter(r => !gone(r.id)).reverse();
+  const longest = () => V.final.filter(r => r.bonus);
+  function step(at) {
+    clearTimeout(E.timer);
+    const n = showOrder().length;
+    E.at = at > n + 1 || (at === n + 1 && !longest().length) ? -1 : at;
+    if (E.at >= 0) E.timer = setTimeout(() => step(E.at + 1), E.at === 0 ? 2000 : E.at > n ? 3500 : 3800);
+    drawEnd();
+  }
+  function drawEnd() {
+    if (!E || E.game !== gameState.gameId) {
+      // whoever sat through the game gets the show; after a reload it is the table at once
+      const live = S.game === gameState.gameId && !still();
+      stopShow();
+      E = { game: gameState.gameId, at: -1, timer: 0, safe: 0 };
+      S.game = null;
+      $("e-mapslot").appendChild(mapEl);
+      requestAnimationFrame(() => requestAnimationFrame(() => board.whole(true)));
+      if (live) return step(0);
+    }
+    const table = E.at < 0, box = $("e-end"), n = showOrder().length;
+    const was = box.classList.contains("showing");
+    box.classList.toggle("showing", !table);
+    box.classList.toggle("table", table);
+    if (was && table) {
+      // the button that was tapped goes away: a second tap must not fall on "Play again"
+      box.classList.add("settling");
+      setTimeout(() => box.classList.remove("settling"), 600);
+      window.scrollTo({ top: 0 });
+    }
+    let title, sub, panel = "", more = "", way = [], tickets = [];
+    if (!table && E.at === 0) {
+      title = "The last train is in"; sub = "Now the tickets";
+    } else if (!table && E.at <= n) {
+      const r = showOrder()[E.at - 1], done = r.tickets.filter(t => t.done).length;
+      title = r.id === clientId ? "Your tickets" : `${nameOf(r.id)}: tickets`;
+      sub = `${done} of ${r.tickets.length} done, ${signed(r.tix)} points`;
+      tickets = r.tickets.map(t => t.id);
+      way = ROUTES.filter(x => V.owner[x.id] === r.id).map(x => x.id);
+      panel = `<ul class="tickets">${r.tickets.map((t, i) => `<li>${ticketCard(t.id, { no: i + 1, done: t.done, still: signed(t.done ? TICKET[t.id].pts : -TICKET[t.id].pts), text: t.done ? "Done" : "Not done" })}</li>`).join("")}</ul>`;
+    } else if (!table) {
+      const who = longest();
+      title = "Longest line";
+      sub = `${andList(who.map(r => nameOf(r.id)))}: ${many(who[0].path, "space")}, +10 points${who.length > 1 ? " each" : ""}`;
+      way = who.flatMap(r => V.paths[r.id]);
+    } else {
+      const won = V.winners, mine = won.includes(clientId), top = V.final.find(r => r.id === won[0]);
+      title = won.length > 1 ? `${andList(won.map(nameOf))} share the win` : mine ? "You win!" : `${nameOf(won[0])} wins`;
+      sub = V.players.filter(p => !p.gone).length < 2 ? "Everyone else left" : `With ${many(top.total, "point")}`;
+      way = longest().flatMap(r => V.paths[r.id]);
+      panel = `<div class="e-card"><table class="final"><thead><tr><th scope="col">Player</th><th scope="col">Routes</th><th scope="col">Tickets</th><th scope="col">Longest</th><th scope="col">Total</th></tr></thead><tbody>${V.final.map(r => {
+        const left = gone(r.id), winner = won.includes(r.id);
+        return `<tr class="${winner ? "won" : ""}"><th scope="row"><span>${pic("p-" + seatOf(r.id))}<b>${nameOf(r.id)}</b></span>${left ? "<em>Left the game</em>" : winner ? "<em>Winner</em>" : ""}</th><td>${r.routes}</td><td>${signed(r.tix)}</td><td>${r.bonus ? "+10" : "0"}<small>${r.path} long</small></td><td class="slab">${r.total}</td></tr>`;
+      }).join("")}</tbody></table></div>`;
+      more = V.final.filter(r => r.tickets.length).map(r => `<section class="e-card"><h2>${r.id === clientId ? "Your tickets" : `${nameOf(r.id)}’s tickets`}</h2><ul class="deedlist">${r.tickets.map(t =>
+        `<li>${pic(t.done ? "punched" : "ticket")}<span>${CITY[TICKET[t.id].a].name} to ${CITY[TICKET[t.id].b].name}<small>${t.done ? "Done" : "Not done"}</small></span><b>${signed(t.done ? TICKET[t.id].pts : -TICKET[t.id].pts)}</b></li>`).join("")}</ul></section>`).join("");
+    }
+    setHTML($("e-head"), `<h1>${title}</h1><p>${sub}</p>`);
+    setHTML($("e-panel"), panel);
+    setHTML($("e-more"), more);
+    $("e-skip").hidden = table;
+    drawMap(V, way, { tickets, still: true });
+  }
+
+  /* ---------- Taps ---------- */
+  const mayMove = () => playing() && !!V.me && !gameState.paused && !sending() && !tooSoon();
+  document.addEventListener("click", e => {
+    const city = e.target.closest && e.target.closest("[data-city][role]");
+    if (city) {
+      // a screen reader or voice control clicks with no finger or key behind it (a finger's tap comes through the board)
+      if (e.detail === 0 && S.city !== city.dataset.city) openSheet({ city: city.dataset.city });
+      return;
+    }
+    const b = e.target.closest && e.target.closest("[data-close], [data-tickets], [data-offer], [data-ticket], [data-pay], [data-more], [data-claim], [data-open], [data-blind], [data-draw], [data-keep], [data-skip], #t-riders");
+    if (!b || b.getAttribute("aria-disabled") === "true") return;
+    const d = b.dataset;
+    if (d.skip !== undefined) { if (E && !tooSoon()) { freshTap(); step(-1); } return; }
+    if (!playing()) return;
+    if (d.close !== undefined) closeSheet();
+    else if (b.id === "t-riders") openSheet(S.riders ? {} : { riders: true });
+    else if (d.tickets !== undefined) {
+      if (S.tickets) openSheet({});
+      else if (V.me) openSheet({ tickets: true, ticket: (V.me.tickets.find(t => !t.done) || V.me.tickets[0] || { id: null }).id });
+    } else if (d.offer !== undefined) {
+      if (!choosing() || tooSoon()) return;
+      const id = +d.offer;
+      S.keep = S.keep.includes(id) ? S.keep.filter(x => x !== id) : S.keep.concat(id);
+      S.shown = id;
+      draw();
+    } else if (d.ticket !== undefined) { S.ticket = +d.ticket; draw(); }
+    else if (d.pay !== undefined || d.more !== undefined) {
+      S.pay = +(d.pay || d.more);
+      S.more = d.more !== undefined;
+      freshTap();
+      draw();
+      const sheet = $("t-sheet"), pay = sheet.querySelector(".pay");
+      if (pay) {
+        sheet.scrollTop = pay.closest(".way").offsetTop - sheet.offsetTop - 48;      // never scrollIntoView: it moves the page
+        const first = pay.querySelector("button");
+        if (first) first.focus({ preventScroll: true });
+      }
+    } else if (!mayMove()) return;
+    else if (d.claim !== undefined) {
+      const r = +d.claim, wild = +d.wild, ways = V.me.can.claim[r];
+      if (ways && ways.some(w => w[0] === d.color && w[1] === wild)) send({ t: "claim", r, color: d.color, wild });
+    } else if (d.open !== undefined) send({ t: "open", i: +d.open, card: d.card });       // the card as I saw it
+    else if (d.blind !== undefined) send({ t: "blind" });
+    else if (d.draw !== undefined) { S.byKey = e.detail === 0; send({ t: "tickets" }); }    // 0: by keyboard or a screen reader
+    else if (d.keep !== undefined) {
+      if (choosing() && S.keep.length >= V.me.min) send({ t: "keep", list: V.me.offer.filter(t => S.keep.includes(t)) });
+    }
+  });
+  document.addEventListener("keydown", e => {
+    const c = e.target.closest && e.target.closest("[data-city]");
+    if (c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openSheet({ city: c.dataset.city }); }
+    else if (e.key === "Escape" && playing() && sheetOpen() && !choosing()) closeSheet();
+  });
+
+  // a tick for my last five seconds
+  let ticked = 0;
+  setInterval(() => {
+    const s = secondsLeft();
+    if (playing() && V.me && V.wait.who.includes(V.me.id) && s > 0 && s <= 5) { if (s !== ticked) playTimerTick(); ticked = s; }
+    else ticked = 0;
+  }, 250);
+
+  document.body.insertAdjacentHTML("afterbegin", sprites());
+  $("e-train").innerHTML = ["loco", "red", "orange", "yellow", "green", "blue"].map(c => pic("w-" + c)).join("");
+  window.CONFETTI_COLORS = ["#9c3516", "#fff4dc", "#ffd23f", "#1c5566"];
+  startRoom({
+    key: "ticket", title: "Ticket to Ride", prefix: "TTR-", min: 2, max: 5,
+    rules: TicketRules,
+    opts: [{ name: "turn", label: "Time for a turn", note: "Normal: 75 seconds a turn.", value: "normal", choices: [["normal", "Normal"], ["none", "No limit"]] }],
+    draw, changed, icon: (id, i) => pic("p-" + i)
+  });
+</script>
+</body>
+</html>

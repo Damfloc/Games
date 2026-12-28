@@ -88,4 +88,12 @@
     <loc>forbidden-island.html</loc>
     <priority>0.9</priority>
   </url>
+  <url>
+    <loc>ticket-to-ride.html</loc>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>catan.html</loc>
+    <priority>0.9</priority>
+  </url>
 </urlset>

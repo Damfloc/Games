@@ -72,6 +72,7 @@ let V = null;                 // my view of the game: public part + me. null in 
   const KEEP_SEAT_MS = 120000;   // someone who is gone keeps their seat this long
   const AWAY_MS = 6000;          // everyone who is awaited is away: the clock is this short
   const TAP_MS = 400;            // a tap this soon after the buttons changed was meant for the old ones
+  const MORE_MS = 30000;         // wait.more went up (a deal, something built): at least this much time again
   const QUIET_MS = 20000;        // wait.quiet: the clock shows only this long before the end
   const RESUME_MS = 8000;        // least time left after a new host takes over, or after a pause
   const STANDBY_STEP_MS = 3000;  // the second standby waits this long for the first
@@ -490,6 +491,7 @@ let V = null;                 // my view of the game: public part + me. null in 
       const p = GAME.rules.view(G, null), w = p.wait, now = Date.now();
       if (gameState.step !== stepBefore) ends = 0;
       gameState.step = p.step;
+      moreSeen = w.more || 0;
       if (w.ms > 0) base = Math.max(ends || now + w.ms, now + RESUME_MS);
     }
     gameState.ends = base;
@@ -704,6 +706,7 @@ let V = null;                 // my view of the game: public part + me. null in 
     gameChanged();
   }
 
+  let moreSeen = 0;
   // After the start, a move, a timeout or somebody leaving: clock, winners, everyone informed
   function gameChanged() {
     const st = gameState;
@@ -716,6 +719,11 @@ let V = null;                 // my view of the game: public part + me. null in 
       base = ms > 0 ? Date.now() + ms : 0;
       pausedLeft = ms;
       st.ends = st.paused ? 0 : base;
+      moreSeen = (p.wait && p.wait.more) || 0;
+    } else if (p.wait && p.wait.more && p.wait.more !== moreSeen) {
+      // the same step goes on, but they did something: time is put back on the clock
+      moreSeen = p.wait.more;
+      if (base && !st.paused && !awayAt) st.ends = base = Math.max(base, Date.now() + MORE_MS);
     }
     if (p.over && st.status === "play") {
       st.status = "done";
@@ -857,6 +865,8 @@ let V = null;                 // my view of the game: public part + me. null in 
     return Math.ceil(left / 1000);
   }
   let freshAt = 0, freshStep = "";   // when the buttons last changed, and the step that was drawn then
+  // Enter held down presses a button once: "Roll" may have become "End my turn" under the finger
+  document.addEventListener("keydown", e => { if (e.repeat && e.key === "Enter" && e.target.closest && e.target.closest("button")) e.preventDefault(); }, true);
   function freshTap() { freshAt = Date.now(); }
   function tooSoon() { const ms = Date.now() - freshAt; return ms >= 0 && ms < TAP_MS; }
 
@@ -956,7 +966,7 @@ let V = null;                 // my view of the game: public part + me. null in 
       if (data.fresh && data.senderId === hostId && hasSynced && removePlayer(hostId)) onRosterChanged();
       if (isHost()) {
         delete backupSent[data.senderId];
-        if (G && gameState.status !== "lobby" && gameState.seats.includes(data.senderId) && gameState.mv[data.senderId]) sendMine(data.senderId);
+        if (G && gameState.status !== "lobby" && gameState.seats.includes(data.senderId) && gameState.mv[data.senderId]) delete meSent[data.senderId];   // sent anew with the state below, under a new number: the two always belong together
         broadcastState(true);
       }
     } else if (data.type === "STATE") {

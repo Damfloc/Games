@@ -28,7 +28,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..800&display=swap">
 <!-- Box lettering: text= downloads only the letters used in the game names -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Black+Ops+One&family=Bowlby+One&family=Bungee&family=Cabin+Sketch:wght@700&family=Caesar+Dressing&family=Chango&family=Cinzel:wght@700&family=Corben:wght@700&family=DM+Serif+Display&family=Elsie+Swash+Caps:wght@900&family=Fontdiner+Swanky&family=Lilita+One&family=Limelight&family=Luckiest+Guy&family=Permanent+Marker&family=Piedra&family=Righteous&family=Rye&family=Saira+Stencil+One&family=Shrikhand&display=swap&text=WavelengthBangMafiaApplestoHeadbandsCodenamesPictionaryUNOImposterBattleshipsCharadesDrawTelephoneFibbageTriviaMonopolyCoupSaboteurQuiplashExplodingKittens%20">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Bangers&family=Black+Ops+One&family=Bowlby+One&family=Bungee&family=Cabin+Sketch:wght@700&family=Caesar+Dressing&family=Chango&family=Cinzel:wght@700&family=Corben:wght@700&family=DM+Serif+Display&family=Elsie+Swash+Caps:wght@900&family=Fontdiner+Swanky&family=Lilita+One&family=Limelight&family=Luckiest+Guy&family=MedievalSharp&family=Permanent+Marker&family=Piedra&family=Righteous&family=Rye&family=Saira+Stencil+One&family=Shrikhand&display=swap&text=WavelengthBangMafiaApplestoHeadbandsCodenamesPictionaryUNOImposterBattleshipsCharadesDrawTelephoneFibbageTriviaMonopolyCoupSaboteurQuiplashExplodingKittensTicketRide%20">
 
 <style>
   :root {
@@ -182,6 +182,10 @@
   .clue .name { font-family: "Elsie Swash Caps", Georgia, serif; font-weight: 900; font-size: 2.9rem; line-height: 1; }
   .island { --lid: #e6c98f; --base: #43b5aa; --print: #12343b; --h: 104px; }
   .island .name { font-family: "Caesar Dressing", Gabarito, sans-serif; font-size: 1.95rem; line-height: 1; }
+  .ticket { --lid: #b4482a; --base: #f2e3c0; --print: #fff3d9; --h: 108px; }
+  .ticket .name { font-family: "Alfa Slab One", Georgia, serif; font-size: 1.95rem; line-height: 1.02; }
+  .catan { --lid: #4a5a22; --base: #efc850; --print: #fbf6e4; --h: 112px; }
+  .catan .name { font-family: MedievalSharp, Georgia, serif; font-size: 3rem; line-height: .95; }
   .coup { --lid: #c9ccd3; --base: #7a1730; --print: #2a0d16; --h: 102px; }
   .coup .name { font-family: Cinzel, Georgia, serif; font-weight: 700; font-size: 2.3rem; }
   .saboteur { --lid: #442a1b; --base: #e2a72e; --print: #fbe9c6; --h: 104px; }
@@ -244,6 +248,8 @@
     .quiplash .name { font-size: 2.25rem; }
     .clue .name { font-size: 2.5rem; }
     .island .name { font-size: 1.7rem; }
+    .ticket .name { font-size: 1.6rem; }
+    .catan .name { font-size: 2.6rem; }
     .coup .name { font-size: 1.95rem; }
     .saboteur .name { font-size: 2.1rem; }
     .telephone .name { font-size: 1.65rem; }
@@ -584,6 +590,42 @@
         <h2 class="name">Draw Telephone</h2>
         <p class="what">Write, draw, describe, repeat. See how wrong it went.</p>
         <p class="seats">3 to 10 <span>own phones</span></p>
+      </a>
+    </li>
+    <li data-min="3" data-max="4" style="--w:99%;--x:0%">
+      <a class="box catan" href="catan.html">
+        <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
+          <g stroke="#fbf0c8" stroke-width="2.400" stroke-linejoin="round"><polygon points="42.7,2.0 60.0,12.0 60.0,32.0 42.7,42.0 25.4,32.0 25.4,12.0" fill="#2f6b3c"/><polygon points="77.3,2.0 94.6,12.0 94.6,32.0 77.3,42.0 60.0,32.0 60.0,12.0" fill="#e9ae34"/><polygon points="25.4,32.0 42.7,42.0 42.7,62.0 25.4,72.0 8.0,62.0 8.0,42.0" fill="#c65a33"/><polygon points="60.0,32.0 77.3,42.0 77.3,62.0 60.0,72.0 42.7,62.0 42.7,42.0" fill="#a8cf4c"/><polygon points="94.6,32.0 112.0,42.0 112.0,62.0 94.6,72.0 77.3,62.0 77.3,42.0" fill="#8b90a5"/></g>
+          <path d="m36 13 6 11H30zM46 17l6 11H40zM35 24l6 11H29z" fill="#174a2b"/>
+          <path d="M72 33V16M77 33V13M82 33V16M87 33V14" stroke="#a66a12" stroke-width="2.200" stroke-linecap="round"/>
+          <path d="M14 58v-4a5 5 0 0 1 10 0v4M26 58v-4a5 5 0 0 1 10 0v4" fill="none" stroke="#7d2c14" stroke-width="2.600"/>
+          <path d="m84 60 9-17 5 8 3-4 6 13z" fill="#4d5268"/><path d="m93 43 3.200 5.500-3 2-3.400-1.500z" fill="#fff"/>
+          <ellipse cx="55" cy="60" rx="5" ry="3.600" fill="#fff"/><ellipse cx="66" cy="63" rx="5" ry="3.600" fill="#fff"/>
+          <path d="M60 33 77.300 43" stroke="#c4165a" stroke-width="5"/>
+          <path d="M51 38V27l9-8 9 8v11z" fill="#c4165a" stroke="#fff" stroke-width="2.200" stroke-linejoin="round"/>
+        </svg>
+        <h2 class="name">Catan</h2>
+        <p class="what">Settle the island. Trade your sheep for brick, build roads and towns, and mind the robber.</p>
+        <p class="seats">3 to 4 <span>own phones</span></p>
+      </a>
+    </li>
+    <li data-min="2" data-max="5" style="--w:93%;--x:4%">
+      <a class="box ticket flip" href="ticket-to-ride.html">
+        <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
+          <path d="M8 20c26-16 44 10 66-4 14-8 26-6 38-4" fill="none" stroke="#f2e3c0" stroke-width="9" stroke-dasharray="17 4"/>
+          <g stroke="#3b1509" stroke-width="2.200" stroke-linejoin="round">
+            <circle cx="9" cy="20" r="6.500" fill="#fff3d9"/><circle cx="112" cy="12" r="6.500" fill="#fff3d9"/>
+            <path d="M16 38h13v-9h-3v-4h22v4h-3v9h33V28h-3v-5h26v5h-3v32H16z" fill="#1f5f78"/>
+            <path d="M81 32h13v11H81z" fill="#ffd65c"/>
+            <path d="M8 60h97v6H12z" fill="#f2e3c0"/>
+            <circle cx="28" cy="66" r="9" fill="#3b1509"/><circle cx="50" cy="66" r="9" fill="#3b1509"/><circle cx="86" cy="64" r="12" fill="#3b1509"/>
+          </g>
+          <g fill="#f2e3c0"><circle cx="28" cy="66" r="3"/><circle cx="50" cy="66" r="3"/><circle cx="86" cy="64" r="4"/></g>
+          <path d="M16 46h62" stroke="#ffd65c" stroke-width="3"/>
+        </svg>
+        <h2 class="name">Ticket to Ride</h2>
+        <p class="what">Collect wagons, claim the tracks between two cities, and keep your tickets to yourself.</p>
+        <p class="seats">2 to 5 <span>own phones</span></p>
       </a>
     </li>
     <li data-min="3" data-max="8" style="--w:86%;--x:7%">

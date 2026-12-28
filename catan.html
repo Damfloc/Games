@@ -1,0 +1,1497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Catan - Online Game for 3-4 Players</title>
+<meta name="description" content="Settle an island together: roll, trade and build with 3 or 4 friends, each on their own phone.">
+<link rel="manifest" href="site.webmanifest">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<meta name="theme-color" content="#46551f">
+
+<meta property="og:type" content="website">
+<meta property="og:title" content="Catan - Join Room">
+<meta property="og:description" content="You’re invited to Catan. Settle an island together: roll, trade and build.">
+<meta property="og:image" content="favicon.svg">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Catan - Join Room">
+<meta name="twitter:description" content="Play Catan with 3 or 4 friends on any phone or desktop.">
+<meta name="twitter:image" content="favicon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Catan">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..800&family=MedievalSharp&display=swap">
+<link rel="stylesheet" href="css/box.css">
+<link rel="stylesheet" href="css/room.css">
+<script src="js/shared/ui.js"></script>
+<script src="js/shared/audio.js"></script>
+<script src="js/shared/network.js"></script>
+<script src="js/catan-rules.js"></script>
+<script src="js/shared/room.js"></script>
+<style>
+  /* Catan: the island lives by what you build. It is the one bold place: a cut-out island on a thick wheat slab in
+     a pale sea. A tile that pays out jumps up and stays up while the others go dark. All around it is plain moss. */
+  :root {
+    --lid: #46551f;            /* moss green: the box */
+    --print: #ffffff;
+    --print-soft: #e2e8c9;
+    --card: #f8faef;
+    --ink: #232b10;
+    --ink-soft: #4b5333;
+    --base: #dcae4a;           /* wheat: the lower half of the box, and what the island stands on */
+    --accent: #f0c850;         /* chosen, picked */
+    --on-accent: #232b10;
+    --lettering: "MedievalSharp";
+    --sea: #bfe0dc;
+    --wave: #8fc4c0;
+    --nav: 46px;
+  }
+  body:has(#game-screen.active) { --width: 1240px; }
+  body:has(#game-screen.active) .top-navbar { min-height: var(--nav); }
+  body:has(#game-screen.active) .nav-brand { display: flex; align-items: center; min-height: 44px; padding-block: 0; }
+
+  /* ---------- Frame: players, island (takes the room that is left), dock ---------- */
+  #game-screen { padding: 0 8px; }
+  .play { display: flex; flex-direction: column; min-height: calc(100vh - var(--nav)); min-height: calc(100svh - var(--nav)); }
+  .sea { position: relative; flex: 1 1 auto; min-height: 86vw; margin-inline: calc(50% - 50vw); overflow: hidden; background: var(--sea); }
+  .sea > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; touch-action: manipulation; }
+  .dock { position: sticky; bottom: 0; z-index: 20; display: grid; gap: 5px; padding: 4px 0 max(5px, env(safe-area-inset-bottom)); background: var(--lid); }
+
+  /* ---------- Players ---------- */
+  .players { list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding-bottom: 7px; }
+  .player { position: relative; min-width: 0; padding: 3px 5px 4px; border: 2px solid transparent; border-radius: 6px; line-height: 1.15; }
+  .player .who { display: flex; align-items: center; gap: 4px; font-size: .875rem; font-weight: 700; }
+  .player .who svg { flex: none; width: 17px; height: 17px; }
+  .player .who b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .player .nums { display: flex; align-items: center; justify-content: space-between; gap: 2px; font-size: .875rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .player .nums span { display: inline-flex; align-items: center; gap: 3px; }
+  .player .nums svg { flex: none; width: 13px; height: 13px; }
+  .player .pts b { font-size: 1.0625rem; font-weight: 800; }
+  /* the longest road, the largest army: the number stands on a flag */
+  .player .award { padding: 0 8px 0 3px; margin: 0 -3px; color: var(--on-accent); background: var(--accent); clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 50%, 100% 100%, 0 100%); }
+  /* on turn: a light card with a point toward the island */
+  .player.turn { color: var(--ink); background: var(--card); }
+  .player.turn::after { content: ""; position: absolute; left: 50%; bottom: -8px; width: 16px; height: 8px; margin-left: -8px; background: var(--card); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+  .player.gone { opacity: .6; text-decoration: line-through; }
+  .plus { font-weight: 800; }
+
+  /* ---------- The island ---------- */
+  .tile .top { transition: transform .15s; }
+  .tile.pays .top { transform: translateY(-6px); }
+  .tile .shade { display: none; }
+  .paying .tile:not(.pays) .shade { display: inline; }
+  .paying .tile:not(.pays) .stone { opacity: .72; }
+  .pays .rim { stroke: #fff; stroke-width: 3; }
+  .jump .pays .top { animation: jump .55s cubic-bezier(.3, 0, .4, 1) both; }
+  @keyframes jump { 0% { transform: none; } 40% { transform: translateY(-15px); } 70% { transform: translateY(-3px); } 100% { transform: translateY(-6px); } }
+  .place { cursor: pointer; outline: none; }
+  .place:focus-visible .hit { stroke: var(--ink); stroke-width: 3; }
+  .place .hit { fill: #fff; fill-opacity: 0; }
+
+  /* ---------- What is going on: dice, one sentence, clock ---------- */
+  .status { display: flex; align-items: center; gap: 8px; min-height: 26px; font-weight: 600; line-height: 1.12; }
+  .status .say { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+  .status .dice { flex: none; display: flex; gap: 3px; }
+  .status .dice svg { width: 24px; height: 24px; }
+  .status p { flex: 1; min-width: 0; font-size: 1rem; }
+  .status [data-clock] { flex: none; font-size: 1.125rem; }
+  .res { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: -.22em; }
+  .bag { white-space: nowrap; }
+
+  /* ---------- My hand: five stacks that never change size or color, whatever is in them ---------- */
+  .hand { list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px 7px; padding-right: 3px; }
+  .stack { display: grid; grid-template: "i n" auto "w w" auto / 1fr 1fr; align-items: center; justify-items: center; min-width: 0; padding: 2px 2px 3px; color: var(--ink); background: var(--card); border-radius: 5px; box-shadow: 3px 3px 0 -1px var(--lid), 3px 3px 0 0 var(--print-soft); line-height: 1.05; }
+  .stack svg { width: 25px; height: 25px; }
+  .stack b { justify-self: start; font-size: 1.1875rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stack span { grid-area: w; font-size: .8125rem; font-weight: 600; }
+
+  /* ---------- What can I do now ---------- */
+  .slot { min-height: 52px; }
+  .acts { display: grid; grid-template-columns: 44fr 74fr 69fr 53fr 48fr; gap: 4px; }
+  .act { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; min-height: 52px; padding: 3px 0; border: 2px solid var(--print); border-radius: 6px; font-size: .84rem; font-weight: 700; line-height: 1.1; white-space: nowrap; background: none; }
+  .act .price { display: flex; gap: 0; height: 15px; font-weight: 700; }
+  .act .price svg { width: 14px; height: 15px; }
+  .act.can { color: var(--ink); background: var(--card); }
+  .act.short { color: var(--ink); background: #bfc8a0; border: 2px dashed var(--ink); }
+  .act[aria-pressed="true"] { color: var(--on-accent); background: var(--accent); border-color: var(--accent); box-shadow: inset 0 -5px 0 var(--ink); }
+  .log .res, .status .res { box-sizing: content-box; padding: 1px 2px; background: var(--card); border-radius: 3px; }   /* dark outlines on the dark green */
+  /* a shape still missing from my hand: only its dashed outline */
+  .short .res, .act .res { overflow: visible; }
+  .hollow { --a: transparent; --b: transparent; --c: transparent; --detail: 0; --line: currentColor; --dash: 3 2.2; }
+
+  /* ---------- The main button and my development cards ---------- */
+  .main { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 6px; }
+  .main .btn-primary { min-height: 50px; padding: 6px 10px; }
+  .main .btn-primary:not(:disabled) { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+  @media (hover: hover) { .main .btn-primary:hover:not(:disabled) { background: var(--print); border-color: var(--print); } }
+  .main.three { grid-template-columns: 1fr 1.5fr 1.2fr; }
+  .main.three button { min-height: 50px; padding: 6px 4px; }
+  .mycards { display: grid; grid-template: "i n" auto "w w" auto / auto auto; align-items: center; justify-content: center; gap: 0 5px; min-height: 50px; border: 2px solid var(--print); border-radius: 6px; background: none; font-size: .8125rem; font-weight: 600; line-height: 1.1; }
+  .mycards svg { width: 20px; height: 22px; }
+  .mycards b { font-size: 1.125rem; }
+  .mycards span { grid-area: w; }
+
+  /* ---------- In place of the five buttons: whom to rob, or somebody's offer ---------- */
+  .victims { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; }
+  .victim { display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: center; gap: 0 5px; min-height: 52px; padding: 3px 6px; border: 2px solid var(--print); border-radius: 6px; background: none; text-align: left; font-size: .875rem; line-height: 1.15; }
+  .victim svg { grid-row: 1 / 3; width: 22px; height: 22px; }
+  .victim b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .victim[aria-checked="true"] { color: var(--on-accent); background: var(--accent); border-color: var(--accent); box-shadow: inset 0 -5px 0 var(--ink); }
+  .offer { display: grid; align-content: center; min-height: 52px; padding: 5px 10px; color: var(--ink); background: var(--card); border-radius: 6px; font-weight: 600; line-height: 1.2; }
+  .offer .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; }
+
+  /* ---------- Trade sheet: lies over the players and the island; my hand and the main button stay ---------- */
+  .sheet { display: none; flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 10px 10px; line-height: 1.2; box-shadow: none; border-radius: 6px; }
+  .trading { height: calc(100vh - var(--nav)); height: calc(100svh - var(--nav)); }
+  .trading .sheet { display: block; }
+  .trading .status, .trading .slot { display: none; }
+  .trading .players { display: none; }
+  @media (max-width: 899px) { .trading .sea { display: none; } }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+  .sheet-head h2 { font: 400 1.5rem/1 var(--lettering), Gabarito, sans-serif; letter-spacing: 0; }
+  .mine .btn-text { flex: none; }
+  .mine { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 700; }
+  .answers { list-style: none; margin-bottom: 8px; }
+  .answers li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 0 8px; min-height: 50px; padding: 3px 0; border-top: 2px solid color-mix(in srgb, currentColor 22%, transparent); }
+  .answers li > svg { width: 24px; height: 24px; }
+  .answers .name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+  .answers .said { display: flex; align-items: center; gap: 5px; font-size: .9375rem; color: var(--soft); }
+  .answers .said > svg:first-child { flex: none; width: 16px; height: 16px; }
+  .answers button { width: auto; min-height: 44px; padding: 4px 12px; font-size: 1rem; }
+  .table { display: grid; gap: 2px; }
+  .table > div { display: grid; grid-template-columns: 116px minmax(0, 1fr) 116px; align-items: center; text-align: center; }
+  .table .cols { font-weight: 700; }
+  .kind { display: grid; justify-items: center; font-size: .875rem; font-weight: 600; line-height: 1.05; }
+  .kind svg { width: 24px; height: 24px; }
+  .step { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; height: 44px; box-shadow: inset 0 0 0 2px var(--ink); border-radius: 6px; }
+  .step button { display: grid; place-items: center; height: 44px; border: 0; background: none; }
+  .step button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; }
+  .step button:disabled { cursor: default; }
+  .step button:disabled svg { opacity: .3; }
+  .step b { font-size: 1.125rem; font-variant-numeric: tabular-nums; }
+  .step.some { background: var(--accent); }
+  .bank { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
+  .bank button { width: auto; flex: none; min-height: 44px; padding: 4px 12px; font-size: 1rem; }
+
+  /* ---------- Small and short phones ---------- */
+  @media (max-width: 359px) {
+    .player { padding-inline: 3px; }
+    .player .who, .player .nums { font-size: .8125rem; }
+    .player .who svg { width: 15px; height: 15px; }
+    .act { font-size: .8125rem; }
+    .act .price svg { width: 13px; }
+    .status p { font-size: .9375rem; line-height: 1; }
+    .sheet { padding-inline: 8px; }
+    .player .pts { letter-spacing: -.02em; }
+    .player .nums span { gap: 2px; }
+    .player .nums svg { width: 12px; }
+    .table > div { grid-template-columns: 110px minmax(0, 1fr) 110px; }
+  }
+  @media (max-height: 620px) and (max-width: 899px) {
+    :root { --nav: 44px; }
+    .players { padding-bottom: 6px; }
+    .player { padding-block: 0 1px; }
+    .dock { gap: 4px; padding-block: 2px 3px; }
+    .stack { padding-block: 0 2px; }
+    .stack svg { width: 22px; height: 22px; }
+    .slot, .act, .victim, .offer { min-height: 46px; }
+    .main .btn-primary, .main button, .main.three button { min-height: 46px; }
+    .status { min-height: 30px; }
+  }
+  /* ---------- Wide: the island on the left, everything else beside it ---------- */
+  @media (min-width: 900px) {
+    :root { --nav: 56px; }
+    #game-screen { padding: 0 16px; }
+    .play { display: grid; grid-template: "sea players" auto "sea sheet" 1fr "sea dock" auto / minmax(0, 1fr) 430px; gap: 0 28px; height: calc(100vh - var(--nav)); min-height: 560px; padding-bottom: 24px; }
+    .sea { grid-area: sea; min-height: 0; margin: 0; border-radius: 6px 6px 3px 3px; box-shadow: 0 8px 0 var(--base); }
+    .players { grid-area: players; grid-auto-flow: row; gap: 4px; align-content: start; }
+    .player { padding: 9px 12px; }
+    .player > div { display: grid; grid-template-columns: minmax(0, 1fr) 52px 46px 42px 42px; align-items: center; gap: 4px; }
+    .player .who, .player .nums { font-size: 1.0625rem; gap: 6px; }
+    .player .who svg { width: 24px; height: 24px; }
+    .player .nums { display: contents; }
+    .player .nums > span { font-size: 1.0625rem; font-weight: 600; justify-self: start; }
+    .player .nums svg { width: 18px; height: 18px; }
+    .player.turn::after { left: -9px; top: 50%; bottom: auto; width: 9px; height: 18px; margin: -9px 0 0; clip-path: polygon(100% 0, 100% 100%, 0 50%); }
+    .sheet { grid-area: sheet; margin: 0 0 12px; padding-inline: 16px; }
+    .dock { grid-area: dock; position: static; gap: 14px; padding: 0; }
+    .status .dice svg { width: 36px; height: 36px; }
+    .status p { font-size: 1.1875rem; }
+    .stack { padding: 8px 4px; }
+    .stack svg { width: 34px; height: 34px; }
+    .stack b { font-size: 1.5rem; }
+    .stack span { font-size: .9375rem; }
+    .act { min-height: 64px; font-size: 1rem; }
+    .act .price, .act .price svg { height: 17px; }
+    .act .price svg { width: 16px; }
+  }
+
+  /* ---------- Added for the working page ---------- */
+  .nm { display: inline-block; max-width: 8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+  .status p { overflow-wrap: anywhere; }
+
+  /* a player's card opens what is known about them */
+  .peek { position: absolute; inset: -2px; border: 0; border-radius: 6px; background: none; }
+  .player .who .first, .player .who .full { display: block; overflow: hidden; text-overflow: ellipsis; }
+  .player .who .full { display: none; }
+
+  /* the one line of a sheet, and the clock beside its heading */
+  .head-right { display: flex; align-items: center; gap: 10px; }
+  .sheet-line { margin-bottom: 6px; font-weight: 700; overflow-wrap: anywhere; }
+  .sheet .btn-secondary[aria-pressed="true"] { box-shadow: inset 0 -5px 0 var(--ink); }
+
+  /* the bank's price stays in sight while the rest of the sheet scrolls */
+  .sheet { scroll-padding-bottom: 66px; }
+  .sheet:has(.bank) { padding-bottom: 0; }
+  .bank { position: sticky; bottom: 0; z-index: 1; padding-block: 5px 8px; background: var(--page); }
+
+  /* throwing away and year of plenty: one stepper a kind */
+  .picks > div { display: grid; grid-template-columns: 26px minmax(0, 1fr) 116px; align-items: center; gap: 8px; padding: 2px 0; line-height: 1.15; }
+  .picks svg.res { width: 26px; height: 26px; }
+  .picks b { display: block; }
+  .picks small { display: block; font-size: .875rem; color: var(--soft); }
+  .picks .step { width: 116px; }
+
+  /* monopoly: one of the five */
+  .monos { display: grid; gap: 5px; }
+  .monos button { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 4px 12px; border: 2px solid var(--ink); border-radius: 6px; background: none; font-weight: 700; text-align: left; }
+  .monos svg.res { width: 26px; height: 26px; }
+  .monos button[aria-checked="true"] { color: var(--on-accent); background: var(--accent); box-shadow: inset 0 -5px 0 var(--ink); }
+
+  /* my development cards */
+  .devs { list-style: none; }
+  .devs li { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 0 10px; padding: 8px 0; border-top: 2px solid color-mix(in srgb, currentColor 22%, transparent); }
+  .devs li > svg { width: 32px; height: 32px; }
+  .devs b, .devs small { display: block; }
+  .devs small { font-size: .9375rem; line-height: 1.2; }
+  .devs .why { font-weight: 700; color: var(--soft); }
+  .devs button { width: auto; min-height: 44px; padding: 4px 14px; font-size: 1rem; }
+  .secret { margin-bottom: 6px; font-weight: 700; }
+
+  /* in place of the five buttons */
+  .offer.theirs { grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; }
+  .offer.theirs > span { grid-column: 1; min-width: 0; }
+  .offer.theirs > button { grid-column: 2; grid-row: 1 / 3; align-self: center; min-width: 44px; }
+  .offer.info { font-size: .9375rem; }
+  .plays .victim { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 2px; padding: 3px 2px; font-size: .8125rem; text-align: center; }
+  .plays .victim svg { grid-row: auto; }
+  .plays .victim b { max-width: 100%; }
+  .main button[aria-pressed="true"] { box-shadow: inset 0 -5px 0 currentColor; }
+  .main .back { min-height: 50px; padding: 6px 4px; }
+  .main button:disabled { font-size: 1rem; }
+
+  /* the last eight things that happened, in the empty middle of the right column (wide screens) */
+  .log { display: none; }
+
+  #room-note { margin: 0 0 6px; padding-block: 6px; line-height: 1.2; color: var(--ink); background: var(--card); }
+  /* a note above the island takes its room from the sea, so that the whole island stays above the dock */
+  @media (max-width: 899px) { .play > #room-note:not([hidden]) + .sea { min-height: calc(86vw - 52px); } }
+  #game-screen > .leave { margin-top: 14px; padding-bottom: 8px; }
+
+  /* opening: four of the lands in a row */
+  .lands { display: flex; justify-content: center; gap: 6px; margin-top: 18px; }
+  .lands svg { width: 62px; height: 72px; }
+  .opening .entry-form { margin-top: 22px; }
+  .people li > svg { width: 30px; height: 30px; }
+
+  /* results */
+  #results-screen { text-align: center; }
+  #r-banner h1 { font: 400 clamp(2.4rem, 11vw, 4rem)/1.05 var(--lettering), Gabarito, sans-serif; }
+  #r-banner p { max-width: 34ch; margin: 8px auto 18px; font-size: 1.1875rem; font-weight: 700; line-height: 1.3; text-wrap: balance; }
+  .score { list-style: none; text-align: left; }
+  .score > li { padding: 8px 0; border-top: 2px solid color-mix(in srgb, currentColor 25%, transparent); }
+  .score .top-line { display: flex; align-items: center; gap: 8px; font-weight: 800; }
+  .score .top-line svg { flex: none; width: 24px; height: 24px; }
+  .score .top-line b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .score .top-line span { flex: none; font-variant-numeric: tabular-nums; }
+  .parts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .parts span { display: flex; align-items: center; justify-content: center; gap: 5px; font-weight: 700; }
+  .parts svg, .key svg { flex: none; width: 18px; height: 18px; }
+  .key { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; margin-top: 12px; font-size: .875rem; color: var(--soft); }
+  .key span { display: inline-flex; align-items: center; gap: 4px; }
+  #results-actions { margin-top: 22px; }
+
+  /* a tapped player */
+  #c-who { width: 100%; max-width: 420px; max-height: calc(100dvh - 24px); margin: auto auto 0; padding: 0; border: 0; border-radius: 10px 10px 0 0; color: var(--ink); background: var(--card); }
+  #c-who::backdrop { background: rgba(20, 26, 8, .65); }
+  #c-who-in { display: grid; gap: 12px; padding: 16px 16px max(16px, env(safe-area-inset-bottom)); --page: var(--card); --on-page: var(--ink); }
+  .who-head { display: flex; align-items: center; gap: 12px; }
+  .who-head svg { flex: none; width: 40px; height: 40px; }
+  .who-head h2 { min-width: 0; }
+  .facts { list-style: none; }
+  .facts li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-top: 2px solid color-mix(in srgb, currentColor 18%, transparent); }
+  .facts b { font-variant-numeric: tabular-nums; }
+
+  /* five cards of one price need their room on the narrowest phone */
+  @media (max-width: 359px) {
+    body:has(#game-screen.active) .top-navbar { gap: 6px; padding-inline: 10px; }
+    body:has(#game-screen.active) .nav-controls { gap: 6px; }
+    body:has(#game-screen.active) .nav-controls .nav-btn { font-size: .9375rem; }
+    .acts { grid-template-columns: 46fr 76fr 76fr 52fr 46fr; gap: 3px; }
+    .act .price svg { width: 14px; }
+    .picks > div { gap: 6px; }
+    .main .btn-primary:disabled { font-size: .9375rem; }
+  }
+  @media (min-width: 900px) {
+    .player .who .first { display: none; }
+    .player .who .full { display: block; }
+    #room-note { grid-area: sea; align-self: start; z-index: 5; margin: 10px; }
+    .log { display: block; grid-area: sheet; min-height: 0; overflow-y: auto; list-style: none; margin: 12px 0; padding: 0 12px; font-size: .9375rem; line-height: 1.25; color: var(--print-soft); }
+    .log li { padding: 3px 0; }
+    .log li:first-child { color: var(--print); font-weight: 700; }
+    .trading .log { display: none; }
+    .picks .step, .table .step { height: 44px; }
+  }
+</style>
+</head>
+<body>
+<!-- ==========================================================================
+     DRAWINGS (our own). Use: <svg><use href="#res-wool"/></svg>, or icon("res-wool")
+       res-lumber, res-wool, res-grain, res-brick, res-ore      24 x 24; class "hollow" on the svg = missing
+       dev-knight, dev-vp, dev-roads, dev-plenty, dev-mono      32 x 32; dev-back = the card from behind
+       land-forest, -pasture, -fields, -hills, -mountains, -desert   middle at 0,0; a side is 36
+       piece-robber                                              middle at 0,0
+       ico-cards, ico-knight, ico-road, ico-yes, ico-no, ico-swap    24 x 24, in the text color
+     Roads, settlements and cities come from roadPiece() and townPiece(): each player has a shape and a pattern.
+     ========================================================================== -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <clipPath id="hexcut"><path d="M0-34.400 29.800-17.200V17.200L0 34.400-29.800 17.200V-17.200Z"/></clipPath>
+    <pattern id="waves" width="54" height="30" patternUnits="userSpaceOnUse"><path d="M4 9q5-5 10 0t10 0M31 24q5-5 10 0t10 0" fill="none" stroke="#8fc4c0" stroke-width="1.800" stroke-linecap="round"/></pattern>
+
+    <g id="fir"><path d="M0-11 5-3H2.600L7 5H1.300V9H-1.300V5H-7L-2.600-3H-5Z"/></g>
+    <g id="sheep">
+      <path d="M-4.500 4V8M3.500 4V8" stroke="#232b10" stroke-width="1.700" stroke-linecap="round"/>
+      <path d="M-7 2.500A3.600 3.600 0 0 1-6.500-3 3.800 3.800 0 0 1-.5-5 3.800 3.800 0 0 1 5.500-3 3.500 3.500 0 0 1 6 3 3.600 3.600 0 0 1 .5 5 4 4 0 0 1-7 2.500Z" fill="#fff"/>
+      <path d="M5-3.500Q9.500-6 11-1.500 10.500 1.500 7.500 1.500 5 .5 5-3.500Z" fill="#232b10"/>
+    </g>
+    <g id="ear">
+      <path d="M0 16V-6" stroke="#8a5a10" stroke-width="1.500"/>
+      <path d="M0-13q2.600 3 0 6.500-2.600-3.500 0-6.500ZM.5-3q.5-4 4.300-5 .3 4.200-4.300 5ZM-.5-3q-.5-4-4.300-5-.3 4.200 4.300 5ZM.5 2.500q.5-4 4.300-5 .3 4.200-4.300 5ZM-.5 2.500q-.5-4-4.300-5-.3 4.200 4.300 5Z" fill="#fff0b0"/>
+    </g>
+
+    <g id="land-forest" clip-path="url(#hexcut)">
+      <path d="M-36-36H36V36H-36Z" fill="#3f8a57"/>
+      <path d="M-36-8Q-18-17 0-10T36-12V36H-36Z" fill="#2c6b42"/>
+      <g fill="#5fae74"><use href="#fir" x="-13" y="-17"/><use href="#fir" x="13" y="-17"/></g>
+      <g fill="#143a25"><use href="#fir" x="0" y="-20"/><use href="#fir" x="-22" y="-6"/><use href="#fir" x="22" y="-6"/><use href="#fir" x="-23" y="14"/><use href="#fir" x="23" y="14"/></g>
+    </g>
+    <g id="land-pasture" clip-path="url(#hexcut)">
+      <path d="M-36-36H36V36H-36Z" fill="#b9d968"/>
+      <path d="M-36-12Q-16-24 4-13T36-16V36H-36Z" fill="#9cc447"/>
+      <path d="M-36 14Q-10 2 12 15T36 14V36H-36Z" fill="#84ae35"/>
+      <use href="#sheep" x="-13" y="-13"/><use href="#sheep" transform="translate(13 -18) scale(-.85 .85)"/><use href="#sheep" transform="translate(21 6) scale(-.75 .75)"/>
+      <path d="M-24 6l2 5 2-5M-21 21l2 4 2-4M15 24l2 4 2-4" fill="none" stroke="#55791c" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <g id="land-fields" clip-path="url(#hexcut)">
+      <path d="M-36-36H36V36H-36Z" fill="#e9b23a"/>
+      <path d="M-4-2-36 10V26ZM-2 0-24 36H-10ZM2 0 10 36H24ZM4-2 36 26V10Z" fill="#c98a1b"/>
+      <use href="#ear" x="-22" y="-2"/><use href="#ear" x="-11.500" y="-10"/><use href="#ear" x="0" y="-16"/><use href="#ear" x="11.500" y="-10"/><use href="#ear" x="22" y="-2"/>
+    </g>
+    <g id="land-hills" clip-path="url(#hexcut)">
+      <path d="M-36-36H36V36H-36Z" fill="#eb9a6c"/>
+      <path d="M-36 4C-26-30-8-30 2-8 12-32 28-26 36 0V36H-36Z" fill="#b34a26"/>
+      <path d="M-29-5Q-14-14 0-2M-24-14Q-14-20-5-13M4-4Q18-16 31-4M10-14Q18-20 26-13" fill="none" stroke="#eb9a6c" stroke-width="2.200" stroke-linecap="round"/>
+      <path d="M-36 16Q0 2 36 16V36H-36Z" fill="#cf6538"/>
+      <path d="M-28 9h11v5h-11ZM-28 15h5v5h-5ZM-22 15h8v5h-8ZM17 9h11v5H17ZM14 15h8v5h-8ZM23 15h5v5h-5Z" fill="#7c2c12"/>
+    </g>
+    <g id="land-mountains" clip-path="url(#hexcut)">
+      <path d="M-36-36H36V36H-36Z" fill="#c3c9d6"/>
+      <path d="M-40 18-17-19 0 8 13-28 40 18V36H-40Z" fill="#6d7488"/>
+      <path d="M-17-19-13 0-20 18H4L-6-1ZM13-28 11-4 18 18H40Z" fill="#474d60"/>
+      <path d="M-17-19-23-9-18-11-15-7-11-10ZM13-28 7-13 12-16 15-11 21-15Z" fill="#fff"/>
+      <path d="M-36 20-20 14-6 21 8 15 22 21 36 15V36H-36Z" fill="#596075"/>
+    </g>
+    <g id="land-desert" clip-path="url(#hexcut)">
+      <path d="M-36-36H36V36H-36Z" fill="#f3e3b3"/>
+      <path d="M-36-6Q-14-20 6-6T36-10V36H-36Z" fill="#e3cb8c"/>
+      <path d="M-36 14Q-16 0 4 12T36 8V36H-36Z" fill="#d3b56e"/>
+      <path d="M13 12V-14M13-1H6V-8M13-4H20V-12" fill="none" stroke="#5d7a34" stroke-width="4.500" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M-22-2q5-4 10 0M-14 22q6-5 12 0M-24 10q4-3 8 0" fill="none" stroke="#a98a43" stroke-width="1.700" stroke-linecap="round"/>
+    </g>
+
+    <g id="piece-robber" stroke-linejoin="round">
+      <path d="M-10 15Q-11 1-4-1V-4H4V-1Q11 1 10 15Z" fill="#232b10" stroke="#fff" stroke-width="4.500"/>
+      <path d="M-11-6Q-7-8-6.500-9L-5-16Q0-13.500 5-16L6.500-9Q7-8 11-6 0-1 -11-6Z" fill="#232b10" stroke="#fff" stroke-width="4.500"/>
+      <path d="M-10 15Q-11 1-4-1V-4H4V-1Q11 1 10 15Z" fill="#232b10"/>
+      <path d="M-5-6V-3A5 5 0 0 0 5-3V-6Z" fill="#fff"/>
+      <path d="M-5-4.500H5V-1.500Q2.500-.5 0-2-2.500-.5-5-1.500Z" fill="#232b10"/>
+      <path d="M-11-6Q-7-8-6.500-9L-5-16Q0-13.500 5-16L6.500-9Q7-8 11-6 0-1-11-6Z" fill="#232b10"/>
+      <circle cx="4" cy="9" r="5" fill="#fff"/><path d="M4 6.500V11.500M2 9H6" stroke="#232b10" stroke-width="1.600"/>
+    </g>
+  </defs>
+
+  <symbol id="res-lumber" viewBox="0 0 24 24"><g style="stroke:var(--line,#232b10);stroke-dasharray:var(--dash,none)" stroke-width="1.700" stroke-linejoin="round">
+    <path d="M2.800 14.200 14.500 3.200Q18.500 2.500 20.800 7.300L9.300 19.800Z" style="fill:var(--a,#a5622b)"/><ellipse cx="6" cy="17" rx="3.600" ry="4.600" transform="rotate(-42 6 17)" style="fill:var(--b,#f1cf98)"/>
+    <path d="M12 9.500l3.500-3.300M13.500 12.500l2-2" fill="none" style="opacity:var(--detail,1)" stroke-linecap="round"/></g></symbol>
+  <symbol id="res-wool" viewBox="0 0 24 24"><g style="stroke:var(--line,#232b10);stroke-dasharray:var(--dash,none)" stroke-width="1.700" stroke-linecap="round">
+    <circle cx="11.500" cy="11" r="8.700" style="fill:var(--a,#fff)"/>
+    <path d="M4 7.500Q11 7 17.500 17M8 3.200Q16 5 19.700 13M3.200 13.500Q8 13 11.500 19.500" fill="none" style="opacity:var(--detail,1)"/><path d="M14 19.500Q18 22.500 22 19.500" fill="none"/></g></symbol>
+  <symbol id="res-grain" viewBox="0 0 24 24"><g style="stroke:var(--line,#232b10);stroke-dasharray:var(--dash,none);fill:var(--a,#f0bd3c)" stroke-width="1.500" stroke-linejoin="round">
+    <path d="M12 23V8" fill="none"/><path d="M12 1.200Q15.500 4.700 12 8.500 8.500 4.700 12 1.200ZM12.500 12.700Q12.500 7.700 18 6.700 18.500 12 12.500 12.700ZM11.500 12.700Q11.500 7.700 6 6.700 5.500 12 11.500 12.700ZM12.500 18.700Q12.500 13.700 18 12.700 18.500 18 12.500 18.700ZM11.500 18.700Q11.500 13.700 6 12.700 5.500 18 11.500 18.700Z"/></g></symbol>
+  <symbol id="res-brick" viewBox="0 0 24 24"><g style="stroke:var(--line,#232b10);stroke-dasharray:var(--dash,none);fill:var(--a,#cf5a30)" stroke-width="1.700" stroke-linejoin="round">
+    <path d="M6.500 4.500H17.500V12H6.500ZM1.500 12H11.800V19.500H1.500ZM12.200 12H22.500V19.500H12.200Z"/></g></symbol>
+  <symbol id="res-ore" viewBox="0 0 24 24"><g style="stroke:var(--line,#232b10);stroke-dasharray:var(--dash,none)" stroke-width="1.700" stroke-linejoin="round">
+    <path d="M2 15.500 6 5.500 14 2.500 21.500 9 22 17 14.500 21.500 6 20.500Z" style="fill:var(--a,#8d96ae)"/><path d="M6 5.500 11 11 21.500 9M11 11 9 20.800M11 11 2 15.500" fill="none" style="opacity:var(--detail,1)"/></g></symbol>
+
+  <symbol id="ico-cards" viewBox="0 0 24 24"><path d="M3 6.500 12.500 3.500 17 18 7.500 21ZM15 3H21V17H19" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linejoin="round"/></symbol>
+  <symbol id="ico-knight" viewBox="0 0 24 24"><path d="M12 2.500 20 5.500V11Q20 18 12 22 4 18 4 11V5.500Z" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linejoin="round"/><path d="M12 7V17M8 11H16" stroke="currentColor" stroke-width="2.600"/></symbol>
+  <symbol id="ico-road" viewBox="0 0 24 24"><path d="M3 20 9 8 16 14 21 3" fill="none" stroke="currentColor" stroke-width="4.500" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+  <symbol id="ico-yes" viewBox="0 0 24 24"><path d="M3 13 9.500 19.500 21 5" fill="none" stroke="currentColor" stroke-width="4"/></symbol>
+  <symbol id="ico-no" viewBox="0 0 24 24"><path d="M4.500 4.500 19.500 19.500M19.500 4.500 4.500 19.500" stroke="currentColor" stroke-width="4"/></symbol>
+  <symbol id="ico-swap" viewBox="0 0 24 24"><path d="M2 8H18M13 2.500 19 8 13 13.500M22 17H6M11 11.500 5 17 11 22.500" fill="none" stroke="currentColor" stroke-width="2.800"/></symbol>
+
+  <symbol id="dev-back" viewBox="0 0 32 32"><rect x="5" y="1.500" width="22" height="29" rx="3" fill="#f0c850" stroke="#232b10" stroke-width="2"/><path d="M16 8 23 12V20L16 24 9 20V12Z" fill="#46551f"/></symbol>
+  <symbol id="dev-knight" viewBox="0 0 32 32"><g stroke="#232b10" stroke-width="1.800" stroke-linejoin="round"><path d="M16 5Q21-1 28 4 23 5 19 8Z" fill="#c2185b"/><path d="M6 28V16Q6 6 16 6T26 16V20L20 28Z" fill="#b9c0cf"/><path d="M12 15H26V19H18L15 28" fill="#fff"/><path d="M19 17H24" stroke-width="2.200"/></g></symbol>
+  <symbol id="dev-vp" viewBox="0 0 32 32"><path d="M16 3 20 11.500 29.500 12.700 22.500 19.200 24.300 28.500 16 24 7.700 28.500 9.500 19.200 2.500 12.700 12 11.500Z" fill="#f0c850" stroke="#232b10" stroke-width="1.800" stroke-linejoin="round"/></symbol>
+  <symbol id="dev-roads" viewBox="0 0 32 32"><path d="M3 21 13 3M14 30 28 12" stroke="#232b10" stroke-width="10"/><path d="M4 19.200 12 4.800M15.200 28.400 26.800 13.600" stroke="#f0c850" stroke-width="6.400"/><path d="M4 19.200 12 4.800M15.200 28.400 26.800 13.600" stroke="#232b10" stroke-width="1.600" stroke-dasharray="4 3"/></symbol>
+  <symbol id="dev-plenty" viewBox="0 0 32 32"><g stroke="#232b10" stroke-width="1.800" stroke-linejoin="round"><path d="M3 14 15 10V25L3 29Z" fill="#fff"/><path d="M12 11H24V28H12Z" fill="#f0c850"/><path d="M18 15V24M13.700 19.500H22.300" stroke-width="2.600"/><path d="M22 2V9M18.500 5.500H25.500" stroke-width="2.600"/></g></symbol>
+  <symbol id="dev-mono" viewBox="0 0 32 32"><path d="M11 11H21V21H11Z" fill="#f0c850" stroke="#232b10" stroke-width="1.800"/><path d="M16 1V8M12.500 5 16 8.500 19.500 5M16 31V24M12.500 27 16 23.500 19.500 27M1 16H8M5 12.500 8.500 16 5 19.500M31 16H24M27 12.500 23.500 16 27 19.500" fill="none" stroke="#232b10" stroke-width="2.200"/></symbol>
+</svg>
+
+<canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+<nav class="top-navbar">
+  <a href="index.html" class="wordmark nav-brand" aria-label="Catan, back to all games">Catan</a>
+  <div class="nav-controls">
+    <button type="button" class="nav-room nav-btn" onclick="shareLink(event)" aria-label="Copy invite link">
+      <span class="network-status-dot disconnected" id="hud-status-dot"></span>
+      <span id="hud-room-code-text" translate="no">No room yet</span>
+    </button>
+    <button type="button" class="nav-btn sound-btn" onclick="toggleMute()" id="sound-btn" aria-label="Sound" aria-pressed="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 19V5L7.500 9.500z"/><path class="on" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="off" d="m16 9.500 5 5m0-5-5 5"/></svg>
+    </button>
+    <a href="index.html" class="nav-btn">All games</a>
+  </div>
+</nav>
+
+<main>
+
+<div id="landing-screen" class="screen opening active">
+  <h1 class="wordmark title">Catan</h1>
+  <p class="subtitle">Settle an island together: roll, trade and build. The first to 10 points wins. For 3 or 4 players, each with their own phone.</p>
+  <div class="lands" aria-hidden="true"><svg viewBox="-31 -35 62 70"><use href="#land-forest"/></svg><svg viewBox="-31 -35 62 70"><use href="#land-pasture"/></svg><svg viewBox="-31 -35 62 70"><use href="#land-fields"/></svg><svg viewBox="-31 -35 62 70"><use href="#land-mountains"/></svg></div>
+  <div class="panel entry-form" id="entry-form">
+    <div>
+      <label class="input-label" for="player-name-input">Your name</label>
+      <input type="text" class="text-input" id="player-name-input" name="player-name" maxlength="16" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false">
+    </div>
+    <button type="button" class="btn-primary create" id="create-btn" onclick="createRoom()">Make a room</button>
+    <div class="or" id="or-text">or join your friends</div>
+    <div class="join">
+      <div>
+        <label class="input-label" for="room-code-input">Room code</label>
+        <input type="text" class="text-input code-input" id="room-code-input" name="room-code" maxlength="12" placeholder="CTN-…" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+      </div>
+      <button type="button" class="btn-secondary" id="join-btn" onclick="joinEnteredRoom()">Join</button>
+    </div>
+  </div>
+</div>
+
+<div id="lobby-screen" class="screen">
+  <div class="room-code-display">
+    <div>
+      <p>Room code</p>
+      <div class="room-code-val" id="lobby-room-code-display" translate="no">----</div>
+    </div>
+    <button type="button" class="btn-secondary" onclick="shareLink(event)">Copy invite link</button>
+  </div>
+  <div class="row">
+    <h2>Who’s in</h2>
+    <span id="lobby-count-title"></span>
+  </div>
+  <ul class="people" id="lobby-roster"></ul>
+  <div class="panel" id="lobby-settings"></div>
+  <div id="lobby-actions"></div>
+  <details class="how">
+    <summary>How to play</summary>
+    <ul>
+      <li>Build settlements and cities on the corners where the tiles meet. A settlement is 1 point, a city 2. Whoever has 10 points on their own turn wins.</li>
+      <li>Everyone starts with two settlements, each with a road. The second one gives you one card for each tile it touches.</li>
+      <li>On your turn you roll. Every tile with that number gives a card to each settlement on it, and two to each city. The tile under the robber gives nothing.</li>
+      <li>Then build and trade in any order. A road costs 1 brick and 1 lumber. A settlement costs 1 brick, 1 lumber, 1 wool and 1 grain. A city takes the place of a settlement and costs 3 ore and 2 grain. A development card costs 1 ore, 1 wool and 1 grain.</li>
+      <li>A road goes next to your own road or building. A settlement goes on your road, never on a corner next to another building.</li>
+      <li>On a 7 nobody gets cards. Everyone with more than 7 throws away half. The roller moves the robber to another tile and takes one card from a player there.</li>
+      <li>Trade with the bank: 4 of one kind for any 1. At a 3:1 harbor 3 are enough, at a 2:1 harbor 2 of the kind shown.</li>
+      <li>Trade with players: only whoever is on turn. They make an offer, everyone answers, they pick one.</li>
+      <li>Longest road: the first line of 5 roads or more, 2 points. Largest army: the first to play 3 knights, 2 points. Whoever has more takes them over.</li>
+      <li>Development cards: knight (move the robber), victory point (hidden, counts by itself), road building (2 free roads), year of plenty (2 cards from the bank), monopoly (everyone’s cards of one kind). Play one a turn, never one you have just bought.</li>
+    </ul>
+  </details>
+  <button type="button" class="btn-text leave" onclick="leaveRoom()">Leave room</button>
+</div>
+
+<div id="game-screen" class="screen">
+  <p id="c-says" class="sr" role="status"></p>   <!-- an open sheet's line, for screen readers -->
+  <div id="c-play" class="play">
+    <ul id="c-players" class="players" aria-label="Players"></ul>
+    <p id="room-note" class="note" role="status" hidden></p>
+    <div id="c-sea" class="sea"></div>
+    <div id="c-sheet" class="panel sheet" data-scroll="sheet"></div>
+    <ol id="c-log" class="log" aria-label="What happened"></ol>
+    <div class="dock">
+      <div class="status"><div id="c-status" class="say" role="status"></div><span data-clock role="timer"></span></div>
+      <ul id="c-hand" class="hand" aria-label="My resources"></ul>
+      <div id="c-slot" class="slot"></div>
+      <div id="c-main" class="main"></div>
+    </div>
+  </div>
+  <button type="button" class="btn-text leave" onclick="confirmLeave()">Leave room</button>
+</div>
+
+<div id="results-screen" class="screen">
+  <div id="r-banner" aria-live="polite"></div>
+  <div id="r-board" class="panel"></div>
+  <div id="results-actions"></div>
+  <button type="button" class="btn-text leave" onclick="leaveRoom()">Leave room</button>
+</div>
+</main>
+
+<dialog id="c-who" aria-labelledby="c-who-name"><div id="c-who-in"></div></dialog>
+
+<script>
+/* ==========================================================================
+   DRAWING. Every function takes the view v (CatanRules.view) and gives back HTML or SVG; none keeps anything.
+   ui = what this phone knows besides the view (uiNow() makes it):
+     { build: "road" | "town" | "city" | "robber" | null, at, from, sheet: null | "trade" | "counter" | "toss" |
+       "plenty" | "mono" | "cards", draft: { give, get }, toss, plenty, mono, hidden (number of the offer put away),
+       names: { id: full name }, short: { id: first name if nobody else has it }, line (the sentence now, or ""),
+       paying, jump, paused, sending }
+   drawPlay(v, ui) fills the whole screen.
+   ========================================================================== */
+const U = 36;                                   // a tile's side in drawing units
+const { TILES, CORNERS, EDGES, KINDS, COST, DOTS, LAND } = CatanRules;
+const LAND_NAME = { forest: "Forest", pasture: "Pasture", fields: "Fields", hills: "Hills", mountains: "Mountains", desert: "Desert" };
+const SEAT = [                                  // by seat: a color, the color of the pattern, and its name
+  { color: "#c81e63", mark: "#ffffff", name: "red, pointed roof" },
+  { color: "#1d49c9", mark: "#ffffff", name: "blue, round roof" },
+  { color: "#ffffff", mark: "#232b10", name: "white, flat roof" },
+  { color: "#1a1d12", mark: "#f0c850", name: "black, tent" }
+];
+const $ = id => document.getElementById(id);
+const esc = s => escapeHTML(s);
+const total = b => KINDS.reduce((s, k) => s + (b[k] || 0), 0);
+const icon = (id, cls) => `<svg class="${cls || ""}" aria-hidden="true"><use href="#${id}"/></svg>`;
+const res = (k, cls) => icon("res-" + k, "res " + (cls || ""));
+const listed = b => KINDS.filter(k => b[k]);
+const bagWords = b => listed(b).map(k => b[k] + " " + k).join(", ") || "nothing";
+const bagHTML = b => listed(b).map(k => `<span class="bag">${b[k]} ${res(k)} ${k}</span>`).join(", ") || "nothing";
+// many kinds in little room: the shapes alone, the words for a screen reader
+const bagShort = b => listed(b).map(k => `<span class="bag">${b[k]} ${res(k)}<span class="sr">${k}</span></span>`).join(" ") || "nothing";
+const seatOf = (v, id) => v.players.find(p => p.id === id).seat;
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const andList = words => words.length > 1 ? words.slice(0, -1).join(", ") + " and " + words[words.length - 1] : words[0] || "";
+const who = (ui, id) => `<span class="nm">${esc(ui.short[id])}</span>`;
+const DEV_NAME = { knight: "Knight", roads: "Road building", plenty: "Year of plenty", mono: "Monopoly", vp: "Victory point" };
+const DEV_TEXT = {
+  knight: "Move the robber and take a card; 3 knights can win the largest army.",
+  roads: "Build two roads for free.",
+  plenty: "Take any two cards from the bank.",
+  mono: "Name a resource: everyone else gives you all of theirs.",
+  vp: "1 point, counted by itself."
+};
+
+/* ---------- pieces ---------- */
+const TOWN = ["M-8 8V-1.500L0-9.500 8-1.500V8Z", "M-8.500 8V-1A8.500 8.500 0 0 1 8.500-1V8Z", "M-7 8V-3H-9.500V-8.500H9.500V-3H7V8Z", "M-10 8 0-12 10 8Z"];
+const CITY = ["M-13 10V-7L-6.500-15 0-7V-2L6.500-8 13-2V10Z", "M-13 10V-8A6.500 6.500 0 0 1 0-8V1A6.500 6.500 0 0 1 13 1V10Z",
+  "M-12 10V-9H-14V-14.500H2V-9H0V-3H14V2.500H12V10Z", "M-15 10-6.500-17 1-2 5.500-9 15 10Z"];
+const TOWN_MARK = ["", "M-8.500 1.500H8.500", "M0 2.500h.01", "M0-5V8"];
+const CITY_MARK = ["M-13 4H13", "M-13 4H13M-13-3H0", "M-6-4h.01M-6 4h.01M6 4h.01", "M-6.500-9V10M5.500-3V10"];
+// a settlement or city, middle at 0,0 (about 20 x 20 and 30 x 26 units)
+function townPiece(seat, city) {
+  const d = (city ? CITY : TOWN)[seat], m = (city ? CITY_MARK : TOWN_MARK)[seat], s = SEAT[seat];
+  return `<path d="${d}" fill="#fff" stroke="#fff" stroke-width="5.500" stroke-linejoin="round"/><path d="${d}" fill="${s.color}" stroke="#232b10" stroke-width="1.800" stroke-linejoin="round"/>` +
+    (m ? `<path d="${m}" fill="none" stroke="${s.mark}" stroke-width="${seat === 2 ? 3.4 : 2.2}" stroke-linecap="${seat === 2 ? "round" : "butt"}"/>` : "");
+}
+// a road lying flat, middle at 0,0, 23 long
+const ROAD_MARK = ["", "M-6.500-3V3M0-3V3M6.500-3V3", "M-6.500 0h.01M0 0h.01M6.500 0h.01", "M-10 0H10"];
+function roadPiece(seat) {
+  const s = SEAT[seat], m = ROAD_MARK[seat];
+  return `<rect x="-13" y="-5.800" width="26" height="11.600" rx="3" fill="#fff"/><rect x="-11.500" y="-4" width="23" height="8" rx="1.500" fill="${s.color}" stroke="#232b10" stroke-width="1.700"/>` +
+    (m ? `<path d="${m}" fill="none" stroke="${s.mark}" stroke-width="${seat === 1 ? 3 : seat === 2 ? 3.6 : 2}" stroke-linecap="${seat === 2 ? "round" : "butt"}"/>` : "");
+}
+const pieceIcon = (seat, city) => `<svg viewBox="-16 -18 32 32" aria-hidden="true">${townPiece(seat, city !== false)}</svg>`;
+const houseIcon = seat => `<svg viewBox="-13 -14 26 26" aria-hidden="true">${townPiece(seat, false)}</svg>`;
+
+/* ---------- places on the board ---------- */
+const cornerAt = c => `translate(${CORNERS[c].x * U} ${CORNERS[c].y * U})`;
+function edgeAt(e) {
+  const [a, b] = EDGES[e].corners.map(c => CORNERS[c]);
+  return `translate(${EDGES[e].x * U} ${EDGES[e].y * U}) rotate(${Math.round(Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI)})`;
+}
+const tileWords = (v, t) => LAND_NAME[v.tiles[t].kind] + (v.tiles[t].num ? " " + v.tiles[t].num : "");
+const cornerWords = (v, c) => {
+  const h = v.harbors.find(x => x.at.includes(+c));
+  return CORNERS[c].tiles.map(t => tileWords(v, t)).join(", ") + (h ? (h.kind === "any" ? ", 3:1 harbor" : `, ${h.kind} harbor`) : "");
+};
+// what stands on a tile, by owner: "Ana settlement, Ben city and 2 settlements"
+function thereWords(v, ui, t) {
+  const by = {};
+  for (const c of TILES[t].corners) {
+    const b = v.towns[c];
+    if (b) (by[b.id] = by[b.id] || { city: 0, town: 0 })[b.city ? "city" : "town"]++;
+  }
+  const some = (n, one, many) => n ? [n > 1 ? `${n} ${many}` : one] : [];
+  return Object.keys(by).map(id => `${v.me && v.me.id === id ? "you" : ui.names[id]} ${andList(some(by[id].city, "city", "cities").concat(some(by[id].town, "settlement", "settlements")))}`).join(", ") || "nobody there";
+}
+// the legal places for ui.build, straight from me.can
+function legal(v, ui) {
+  if (!v.me || !ui.build) return [];
+  if (ui.build === "robber") return Object.keys(v.me.can.rob).map(Number);
+  if (ui.build === "town") return v.me.can.town.concat(v.me.can.put);
+  return v.me.can[ui.build];
+}
+// The legal place nearest to a tap on the svg, or null if the finger was further than 1 tile side away
+function placeAt(svg, ui, v, event) {
+  const m = svg.getScreenCTM().inverse(), p = new DOMPoint(event.clientX, event.clientY).matrixTransform(m);
+  const where = ui.build === "road" ? EDGES : ui.build === "robber" ? TILES : CORNERS;
+  let best = null, far = U;
+  for (const i of legal(v, ui)) {
+    const d = Math.hypot(where[i].x * U - p.x, where[i].y * U - p.y);
+    if (d < far) { far = d; best = i; }
+  }
+  return best;
+}
+
+/* ---------- the island ---------- */
+const HEX = "M0-34.400 29.800-17.200V17.200L0 34.400-29.800 17.200V-17.200Z";
+function numberStone(n) {
+  const red = n === 6 || n === 8, w = red ? 15 : 12.5, h = red ? 27 : 23, y = red ? -4 : -1, dots = DOTS[n], d = [];
+  for (let i = 0; i < dots; i++) d.push(`<circle cx="${(i - (dots - 1) / 2) * 4.4}" cy="${y + h - 4}" r="1.500"/>`);
+  return `<g fill="${red ? "#b3201f" : "#232b10"}"><path d="M${-w} ${y + h}V${y + 6}Q${-w} ${y} ${-w + 6} ${y}H${w - 6}Q${w} ${y} ${w} ${y + 6}V${y + h}Z" fill="#fff" stroke="#232b10" stroke-width="1.500"/>` +
+    `<text y="${y + (red ? 16.500 : 14.500)}" text-anchor="middle" font-size="${red ? 19 : 15.500}" font-weight="800">${n}</text>` +
+    (red ? `<path d="M-8 ${y + 18.200}H8" stroke="#b3201f" stroke-width="1.800"/>` : "") + d.join("") + `</g>`;
+}
+function tileSVG(v, t, pays, robbed) {
+  const { kind, num } = v.tiles[t], x = TILES[t].x * U, y = TILES[t].y * U;
+  return `<g transform="translate(${x} ${y})"><g class="tile${pays ? " pays" : ""}" data-tile="${t}" role="img" aria-label="${tileWords(v, t)}${pays ? ", pays out" : ""}${v.robber === t ? ", the robber is here" : ""}">` +
+    (pays ? `<path d="${HEX}" fill="#232b10" transform="translate(0 2)"/>` : "") +
+    `<g class="top"><use href="#land-${kind}"/><path class="rim" d="${HEX}" fill="none"/><path class="shade" d="${HEX}" fill="#232b10" fill-opacity=".5"/>${num ? `<g class="stone"${robbed ? ' transform="translate(9 0)"' : ""}>${numberStone(num)}</g>` : ""}</g></g></g>`;
+}
+function harborSVG(h) {
+  const [a, b] = h.at.map(c => CORNERS[c]), t = TILES[CORNERS[h.at[0]].tiles.find(x => CORNERS[h.at[1]].tiles.includes(x))];
+  const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, out = Math.abs(my - t.y) < .1 ? .82 : .64, x = (mx + (mx - t.x) * out) * U, y = (my + (my - t.y) * out) * U;
+  const pier = p => `M${p.x * U} ${p.y * U}L${x} ${y}`, any = h.kind === "any";
+  const flat = Math.abs(my - 4) > 3.5, w = any ? 26 : flat ? 32 : 21, hh = any || flat ? 16 : 26;      // above and below the island they lie, at the sides they stand
+  return `<g role="img" aria-label="Harbor, ${any ? "any three the same for one" : "two " + h.kind + " for one"}"><path d="${pier(a)}${pier(b)}" stroke="#232b10" stroke-width="5.500"/><path d="${pier(a)}${pier(b)}" stroke="#e9c58a" stroke-width="3" stroke-dasharray="2.500 1.200"/>` +
+    `<rect x="${x - w / 2}" y="${y - hh / 2}" width="${w}" height="${hh}" rx="3" fill="#fff" stroke="#232b10" stroke-width="1.500"/>` +
+    (any ? "" : `<use href="#res-${h.kind}" x="${flat ? x - 14.500 : x - 6.500}" y="${flat ? y - 6.500 : y - 12}" width="13" height="13"/>`) +
+    `<text x="${any ? x : flat ? x + 7 : x}" y="${any || flat ? y + 4.300 : y + 10.500}" text-anchor="middle" font-size="${any ? 13 : 11.500}" font-weight="800" fill="#232b10">${any ? "3:1" : "2:1"}</text></g>`;
+}
+function placeSVG(v, ui, i) {
+  const on = ui.at === i, seat = seatOf(v, v.me.id), what = ui.build;
+  const open = (where, words) => `<g class="place${on ? " picked" : ""}" transform="${where}" role="button" tabindex="0" data-k="place-${i}" data-place="${i}" aria-pressed="${on}" aria-label="${words}">`;
+  if (what === "robber") return open(`translate(${TILES[i].x * U} ${TILES[i].y * U})`, `Robber to ${tileWords(v, i)}: ${esc(thereWords(v, ui, i))}`) +
+    `<path class="hit" d="${HEX}"/>` + (on ? `<path d="${HEX}" fill="none" stroke="#232b10" stroke-width="10"/><path d="${HEX}" fill="none" stroke="#fff" stroke-width="6"/><use href="#piece-robber" transform="translate(${v.tiles[i].num ? -16 : 0} 0)"/>`
+      : `<path d="${HEX}" transform="scale(.9)" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="6 4"/>`) + `</g>`;
+  if (what === "road") return open(edgeAt(i), "Road between " + EDGES[i].corners.map(c => cornerWords(v, c)).join(" and ")) +
+    (on ? `<rect class="hit" x="-18" y="-18" width="36" height="36"/><rect x="-17" y="-10" width="34" height="20" rx="6" fill="#f0c850" stroke="#232b10" stroke-width="2"/>${roadPiece(seat)}`
+      : `<rect class="hit" x="-18" y="-18" width="36" height="36"/><rect x="-11" y="-4.500" width="22" height="9" rx="4.500" fill="#fff" stroke="#232b10" stroke-width="2"/><path d="M-5 0H5" stroke="#232b10" stroke-width="2"/>`) + `</g>`;
+  const city = what === "city";
+  return open(cornerAt(i), (city ? "City at " : "Settlement at ") + cornerWords(v, i)) + `<circle class="hit" r="18"/>` +
+    (on ? `<circle r="${city ? 22 : 18}" fill="#f0c850" stroke="#232b10" stroke-width="2.500"/>${townPiece(seat, city)}`
+      : city ? `<circle r="16" fill="none" stroke="#232b10" stroke-width="5.500"/><circle r="16" fill="none" stroke="#fff" stroke-width="3"/>`
+        : `<circle r="8.500" fill="#fff" stroke="#232b10" stroke-width="2.200"/><circle r="3" fill="#232b10"/>`) + `</g>`;
+}
+// The whole board as one svg. It fits itself into whatever box .sea has; no zoom is needed.
+function islandSVG(v, ui) {
+  const sum = v.dice && v.phase === "main" && ui.paying ? v.dice[0] + v.dice[1] : 0;
+  const pays = t => sum > 0 && v.tiles[t].num === sum && t !== v.robber && TILES[t].corners.some(c => v.towns[c]);
+  const order = TILES.map((x, t) => t).sort((a, b) => pays(a) - pays(b));
+  const slab = (r, dy) => TILES.map(t => { const k = r / 34.4; return `<path transform="translate(${t.x * U} ${t.y * U + dy}) scale(${k})" d="${HEX}"/>`; }).join("");
+  const moving = ui.build === "robber" && ui.at !== null && ui.at !== undefined;
+  // lit tiles lie under roads and buildings, lit corners and edges on top of them
+  const places = legal(v, ui).slice().sort((a, b) => (a === ui.at) - (b === ui.at)).map(i => placeSVG(v, ui, i)).join("");
+  return `<svg viewBox="-7 -17 326 327" class="${order.some(pays) ? "paying" : ""}${ui.jump ? " jump" : ""}" role="group" aria-label="The island" font-family="Gabarito, sans-serif">` +
+    `<rect x="-1500" y="-900" width="3300" height="2100" fill="url(#waves)"/><g fill="#8fc4c0">${slab(42.5, 7)}</g><g fill="#232b10">${slab(39.5, 6.500)}</g><g fill="#dcae4a">${slab(38, 5.500)}</g><g fill="#232b10">${slab(39.5, 0)}</g><g fill="#f7ebc4">${slab(38, 0)}</g>` +
+    v.harbors.map(harborSVG).join("") + order.map(t => tileSVG(v, t, pays(t), t === v.robber || moving && t === ui.at)).join("") + (ui.build === "robber" ? places : "") +
+    Object.keys(v.roads).map(e => `<g transform="${edgeAt(e)}">${roadPiece(seatOf(v, v.roads[e]))}</g>`).join("") +
+    `<use href="#piece-robber" opacity="${moving ? .45 : 1}" transform="translate(${TILES[v.robber].x * U - (v.tiles[v.robber].num ? 16 : 0)} ${TILES[v.robber].y * U})"/>` +
+    Object.keys(v.towns).map(c => `<g transform="${cornerAt(c)}">${townPiece(seatOf(v, v.towns[c].id), v.towns[c].city)}</g>`).join("") +
+    (ui.build === "robber" ? "" : places) + `</svg>`;
+}
+
+/* ---------- players on top: public facts only (my hidden points belong with my cards) ---------- */
+function playersHTML(v, ui) {
+  return v.players.map(p => {
+    const army = v.army === p.id, long = v.longest === p.id, turn = v.turn === p.id && !v.over, me = v.me && v.me.id === p.id;
+    const got = ui.paying && v.gain[p.id] ? total(v.gain[p.id]) : 0;
+    const words = `${ui.names[p.id]}${me ? " (you)" : ""}${p.gone ? ", left" : ""}${turn ? ", on turn" : ""}: ${plural(p.points, "point")}, ${plural(p.cards, "card")}, ${plural(p.knights, "knight")}${army ? " (largest army)" : ""}, road of ${p.road}${long ? " (longest road)" : ""}. ${SEAT[p.seat].name}. More about them`;
+    return `<li class="player${turn ? " turn" : ""}${p.gone ? " gone" : ""}" data-player="${esc(p.id)}"><div aria-hidden="true">` +
+      `<div class="who">${houseIcon(p.seat)}<b>${me ? "You" : `<span class="first">${esc(ui.short[p.id])}</span><span class="full">${esc(ui.names[p.id])}</span>`}</b></div>` +
+      `<div class="nums"><span class="pts"><b>${p.points}</b>pts</span><span>${icon("ico-cards")}${got ? `<span class="plus">+${got}</span>` : p.cards}</span></div>` +
+      `<div class="nums"><span class="${army ? "award" : ""}">${icon("ico-knight")}${p.knights}</span><span class="${long ? "award" : ""}">${icon("ico-road")}${p.road}</span></div></div>` +
+      `<button type="button" class="peek" data-who="${esc(p.id)}" data-k="who-${esc(p.id)}" aria-label="${esc(words)}"></button></li>`;
+  }).join("");
+}
+
+/* ---------- the one line: what to do now ---------- */
+const PIPS = { 1: "12 12", 2: "7 7,17 17", 3: "7 7,12 12,17 17", 4: "7 7,17 7,7 17,17 17", 5: "7 7,17 7,12 12,7 17,17 17", 6: "7 6,17 6,7 12,17 12,7 18,17 18" };
+const dieSVG = n => `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="4" fill="#fff" stroke="#232b10" stroke-width="1.500"/>${PIPS[n].split(",").map(p => `<circle cx="${p.split(" ")[0]}" cy="${p.split(" ")[1]}" r="2.300" fill="#232b10"/>`).join("")}</svg>`;
+const NOUN = { road: "road", town: "settlement", city: "city" };
+const townsOf = (v, id) => Object.values(v.towns).filter(t => t.id === id).length;
+const playable = can => can.knight || can.roads || can.plenty || can.mono;
+function short(v, o) {                            // what I still lack of the offer's price
+  const need = {};
+  for (const k of KINDS) if (v.me.hand[k] < (o.get[k] || 0)) need[k] = o.get[k] - v.me.hand[k];
+  return need;
+}
+function offerNews(v, ui) {
+  const a = v.offer.answers, ids = v.players.filter(p => p.id !== v.turn && !p.gone).map(p => p.id);
+  const yes = ids.filter(id => a[id] && a[id] !== "no" && a[id].yes), other = ids.filter(id => a[id] && a[id] !== "no" && !a[id].yes);
+  if (yes.length) return `${andList(yes.map(id => who(ui, id)))} said yes.`;
+  if (other.length) return `${andList(other.map(id => who(ui, id)))} changed your offer.`;
+  return ids.every(id => a[id]) ? "Everyone said no." : "Your offer is open.";
+}
+function doNow(v, ui) {
+  if (ui.paused) return "Paused until they are back.";
+  const me = v.me, can = me && me.can, mine = !!me && v.turn === me.id, picked = ui.at !== null && ui.at !== undefined;
+  const them = who(ui, v.turn);
+  if (v.phase === "place") {
+    if (!mine) return v.want === "town" ? `${them} is placing a settlement.` : `${them} is placing a road.`;
+    if (v.want === "town") return picked ? "A settlement here?" : townsOf(v, me.id) ? "Place your second settlement." : "Place a settlement.";
+    return picked ? "A road here?" : "Now a road next to it.";
+  }
+  if (v.phase === "toss") {
+    if (me && me.toss) return `Throw away ${plural(me.toss, "card")}.`;
+    return `Waiting for ${andList(v.wait.who.map(id => who(ui, id)))} to throw away.`;
+  }
+  if (v.phase === "robber") {
+    if (!mine) return `${them} is moving the robber.`;
+    if (!picked) return "Pick a tile for the robber.";
+    if (!(can.rob[ui.at] || []).length) return "Move it here? Nobody to rob.";
+    return ui.from ? `Take one card from ${who(ui, ui.from)}.` : "Whom do you rob?";
+  }
+  if (mine) {
+    if (v.free > 0) return picked ? "A road here?" : v.free > 1 ? "Two free roads: place the first." : "Place your free road.";
+    if (v.phase === "roll") return playable(can) ? "Roll, or play a card first." : "Your turn. Roll the dice.";
+    if (ui.build) return picked ? `A ${NOUN[ui.build]} here?` : `Pick a place for your ${NOUN[ui.build]}.`;
+    if (v.offer) return offerNews(v, ui);
+    return "Your turn: build or trade.";
+  }
+  if (can && can.answer) {
+    const a = v.offer.answers[me.id];
+    if (a) return a === "no" ? "You said no." : a.yes ? `You said yes. ${them} decides.` : `${them} has your offer.`;
+    if (ui.hidden === v.offer.n) return `${them} has an offer open.`;
+    if (!total(v.offer.give) || !total(v.offer.get)) return "What would you trade?";
+    return can.yes ? "An offer for you." : `You don’t have ${bagHTML(short(v, v.offer))}.`;
+  }
+  if (v.free > 0) return `${them} is placing free roads.`;
+  return v.phase === "roll" ? `${them} is rolling.` : `${them} is building.`;
+}
+function statusHTML(v, ui) {
+  return (v.dice ? `<span class="dice" role="img" aria-label="Dice: ${v.dice.join(" and ")}">${v.dice.map(dieSVG).join("")}</span>` : "") + `<p>${ui.line || doNow(v, ui)}</p>`;
+}
+
+/* ---------- the dock ---------- */
+const handHTML = me => KINDS.map(k => `<li class="stack" data-kind="${k}">${icon("res-" + k)}<b>${me.hand[k]}</b><span>${k}</span></li>`).join("");
+
+const ACTS = [["road", "Road", "road", "roads"], ["town", "Settlement", "town", "towns"], ["city", "City", "city", "cities"], ["buy", "Card", "dev", null]];
+const canBuild = v => v.me && v.turn === v.me.id && v.phase === "main" && !v.free;
+function actionsHTML(v, ui) {
+  const me = v.me, self = v.players.find(p => p.id === me.id), live = canBuild(v) && !ui.paused;
+  const out = ACTS.map(([act, name, cost, left]) => {
+    const price = COST[cost], can = act === "buy" ? me.can.buy : me.can[act].length > 0;
+    const need = {}; for (const k of listed(price)) if (me.hand[k] < price[k]) need[k] = price[k] - me.hand[k];
+    const none = left ? !self[left] : !v.devLeft, missing = total(need) > 0;
+    // Only on my own turn: at other times all prices look the same, so the row gives nothing away
+    const shapes = none ? (act === "road" || act === "buy" ? "none" : "none left") : listed(price).map(k => Array.from({ length: price[k] }, (x, i) => res(k, live && i >= me.hand[k] ? "hollow" : "")).join("")).join("");
+    const words = `${name}, costs ${bagWords(price)}` + (!live ? "" : none ? ", none left" : missing ? `, you still need ${bagWords(need)}` : can ? ", you can" : ", no free place");
+    return `<button type="button" class="act ${live && can ? "can" : "short"}" data-k="act-${act}" data-act="${act}" aria-pressed="${ui.build === act}" aria-label="${words}"><span>${name}</span><span class="price">${!none && live && !missing && !can ? "no place" : shapes}</span></button>`;
+  });
+  const best = Math.min(...KINDS.map(k => me.can.rates[k] || 4)), open = v.offer && v.turn === me.id;
+  out.push(`<button type="button" class="act ${live ? "can" : "short"}" data-k="act-trade" data-act="trade" aria-pressed="false" aria-label="Trade, the bank takes ${best} for 1${open ? ", your offer is open" : ""}"><span>Trade</span><span class="price">${open ? "offer" : best + ":1"}</span></button>`);
+  return `<div class="acts" role="group" aria-label="What can I do now">${out.join("")}</div>`;
+}
+function victimsHTML(v, ui) {
+  const ids = v.me.can.rob[ui.at] || [];
+  if (!ids.length) return `<p class="offer info">${ui.at === null ? "The tile you pick makes nothing while the robber is there." : "Nobody there has a card to take."}</p>`;
+  return `<div class="victims" role="radiogroup" aria-label="Whom do you rob?">${ids.map(id => { const p = v.players.find(x => x.id === id);
+    return `<button type="button" class="victim" role="radio" data-k="rob-${esc(id)}" data-from="${esc(id)}" aria-checked="${ui.from === id}">${houseIcon(p.seat)}<b>${esc(ui.short[id])}</b><span>${plural(p.cards, "card")}</span></button>`; }).join("")}</div>`;
+}
+function termsHTML(o) {
+  const g = total(o.give), w = total(o.get), bag = listed(o.give).length + listed(o.get).length > 2 ? bagShort : bagHTML;
+  return `${g ? `gives ${bag(o.give)}` : "asks what you want"}, ${w ? `wants ${bag(o.get)}` : "asks what you give"}`;
+}
+function offerHTML(v, ui) {
+  return `<div class="offer theirs"><span class="name">${esc(ui.names[v.turn])}</span><span>${termsHTML(v.offer)}</span><button type="button" class="btn-text" data-k="hide" data-do="hide" aria-label="Put the offer away">Hide</button></div>`;
+}
+// before the roll: the cards that can be played now, one tap away
+function playRow(v) {
+  return `<div class="victims plays" role="group" aria-label="Play a card before the roll">${["knight", "roads", "plenty", "mono"].filter(k => v.me.can[k]).map(k =>
+    `<button type="button" class="victim" data-k="play-${k}" data-play="${k}" aria-label="Play ${DEV_NAME[k]}">${icon("dev-" + k)}<b>${k === "roads" ? "Roads" : k === "plenty" ? "Plenty" : DEV_NAME[k]}</b></button>`).join("")}</div>`;
+}
+// what a corner pays when the second settlement goes there
+function pays(v, c) {
+  const out = {};
+  for (const t of CORNERS[c].tiles) { const k = LAND[v.tiles[t].kind]; if (k) out[k] = (out[k] || 0) + 1; }
+  return out;
+}
+function setupHTML(v, ui) {
+  const me = v.me, mine = v.turn === me.id, n = townsOf(v, me.id);
+  let text = "Two settlements each, with a road. The second one gives you cards.";
+  if (mine && v.want === "town" && n) text = ui.at === null ? "This one pays a card for each tile it touches." : `This corner pays ${bagShort(pays(v, ui.at))}.`;
+  else if (mine && v.want === "road" && n === 2 && v.gain[me.id]) text = `You got ${bagShort(v.gain[me.id])}.`;
+  return `<p class="offer info"><span>${text}</span></p>`;
+}
+const offerShown = (v, ui) => v.me.can.answer && ui.hidden !== v.offer.n;
+function slotHTML(v, ui) {
+  if (v.phase === "place") return setupHTML(v, ui);
+  if (offerShown(v, ui)) return offerHTML(v, ui);
+  if (ui.build === "robber") return victimsHTML(v, ui);
+  if (v.phase === "roll" && v.turn === v.me.id && !ui.paused && !v.free && playable(v.me.can)) return playRow(v);
+  return actionsHTML(v, ui);
+}
+function mainHTML(v, ui) {
+  const me = v.me, can = me.can, mine = v.turn === me.id, stop = ui.sending || ui.paused;
+  const cards = `<button type="button" class="mycards" data-k="mycards" data-do="cards" aria-expanded="${ui.sheet === "cards"}" aria-label="My development cards: ${me.dev.length}">${icon("dev-back")}<b>${me.dev.length}</b><span>My cards</span></button>`;
+  const back = `<button type="button" class="btn-secondary back" data-k="back" data-do="back">Back</button>`;
+  const big = (what, text, ok) => `<button type="button" class="btn-primary" data-k="main" data-do="${what}"${ok ? "" : " disabled"}>${text}</button>`;
+  const picked = ui.at !== null && ui.at !== undefined;
+  if (ui.sheet === "cards") return cards + big("close", "Back to the island", true);
+  if (ui.sheet === "trade") {
+    if (!can.offer) return cards + big("offer", "No more offers this turn", false);
+    return cards + big("offer", v.offer ? "Offer this instead" : "Offer this", !stop && total(ui.draft.give) + total(ui.draft.get) > 0);
+  }
+  if (ui.sheet === "counter") return cards + big("counter", "Send this back", !stop && total(ui.draft.give) > 0 && total(ui.draft.get) > 0);
+  if (ui.sheet === "toss") {
+    const left = me.toss - total(ui.toss);
+    return cards + big("toss-send", left > 0 ? `${left} more to throw away` : `Throw away ${plural(me.toss, "card")}`, !stop && left === 0);
+  }
+  if (ui.sheet === "plenty") {
+    const left = Math.min(2, total(v.bank)) - total(ui.plenty);
+    return cards + big("plenty", left > 0 ? `Choose ${left} more` : total(ui.plenty) > 1 ? "Take these two" : "Take this one", !stop && left === 0);
+  }
+  if (ui.sheet === "mono") return cards + big("mono", ui.mono ? `Take all the ${ui.mono}` : "Name a resource", !stop && !!ui.mono);
+  if (offerShown(v, ui)) {
+    const a = v.offer.answers[me.id], two = !total(v.offer.give) || !total(v.offer.get);
+    const said = a === "no" ? "no" : a ? (a.yes ? "yes" : "change") : "";
+    const b = (what, text, cls, ok) => `<button type="button" class="${cls}" data-k="${what}" data-do="${what}" aria-pressed="${said === what}"${ok ? "" : " disabled"}>${text}</button>`;
+    return b("no", "No", "btn-secondary", !stop) + b("change", two ? "Make an offer" : "Change it", "btn-secondary", !stop) +
+      (two ? "" : b("yes", "Yes", "btn-primary", !stop && can.yes));
+  }
+  if (can.answer) return cards + big("see", "See the offer", !ui.paused);
+  if (me.toss) return cards + big("toss-open", `Throw away ${plural(me.toss, "card")}`, !ui.paused);
+  if (ui.build === "robber") return cards + big("rob", picked ? "Move the robber" : "Pick a tile", !stop && picked && (!!ui.from || !(can.rob[ui.at] || []).length));
+  if (ui.build) {
+    const place = big("build", picked ? "Build here" : "Pick a place", !stop && picked);
+    return (v.phase === "place" || v.free > 0 ? cards : back) + place;
+  }
+  if (can.roll) return cards + big("roll", "Roll", !stop);
+  if (can.end) return cards + big("end", "End my turn", !stop);
+  return cards + big("wait", mine ? "Wait for the others" : "Not your turn", false);
+}
+
+/* ---------- the sheets ---------- */
+const MINUS = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16"/></svg>`, PLUS = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M12 4v16"/></svg>`;
+const SIDE_WORDS = { give: "I give", get: "I want", toss: "Throw away", plenty: "Take" };
+function stepper(side, k, n, most) {
+  const what = SIDE_WORDS[side];
+  return `<div class="step${n ? " some" : ""}" role="group" aria-label="${what}, ${k}"><button type="button" data-k="${side}-${k}-less" data-side="${side}" data-kind="${k}" data-by="-1" aria-label="${what}: less ${k}"${n > 0 ? "" : " disabled"}>${MINUS}</button><b>${n}</b><button type="button" data-k="${side}-${k}-more" data-side="${side}" data-kind="${k}" data-by="1" aria-label="${what}: more ${k}"${n < most ? "" : " disabled"}>${PLUS}</button></div>`;
+}
+const sheetHead = (title, close, line) => `<div class="sheet-head"><h2>${title}</h2><span class="head-right"><span data-clock role="timer"></span><button type="button" class="btn-text" data-k="close" data-do="close">${close}</button></span></div><p class="sheet-line">${line}</p>`;
+function answersHTML(v, ui) {
+  return `<ul class="answers">${v.players.filter(p => p.id !== v.turn && !p.gone).map(p => {
+    const a = v.offer.answers[p.id], hold = a && a !== "no" && KINDS.every(k => v.me.hand[k] >= (a.get[k] || 0));
+    const said = !a ? "Thinking" : a === "no" ? icon("ico-no") + "No" : a.yes ? icon("ico-yes") + "<span>Yes" + (hold ? "" : ", but you no longer have it") + "</span>" : icon("ico-swap") + `<span>Wants ${bagHTML(a.get)} for ${bagHTML(a.give)}${hold ? "" : " (you don’t have it)"}</span>`;
+    return `<li>${houseIcon(p.seat)}<div><span class="name">${esc(ui.names[p.id])}</span><span class="said">${said}</span></div>${a && a !== "no" ? `<button type="button" class="btn-secondary" data-k="deal-${esc(p.id)}" data-deal="${esc(p.id)}" aria-label="Trade with ${esc(ui.names[p.id])}"${hold && !ui.sending && !ui.paused ? "" : " disabled"}>Trade</button>` : ""}</li>`;
+  }).join("")}</ul>`;
+}
+// The bank's price for the same thing: the first resource I give for the first one I want
+function bankHTML(v, ui) {
+  const give = listed(ui.draft.give)[0], get = listed(ui.draft.get)[0], me = v.me;
+  if (!give || !get) return `<div class="bank"><span>The bank trades too. Choose what you give and want to see its price.</span></div>`;
+  const n = me.can.rates[give], ok = me.hand[give] >= n && v.bank[get] > 0 && !ui.sending && !ui.paused;
+  return `<div class="bank"><span>The bank wants ${bagHTML({ [give]: n })} for ${bagHTML({ [get]: 1 })}${v.bank[get] ? "" : ", but has none left"}</span><button type="button" class="btn-secondary" data-k="bank" data-do="bank" data-give="${give}" data-get="${get}"${ok ? "" : " disabled"}>Ask the bank</button></div>`;
+}
+const tradeTable = (v, ui) => { const d = ui.draft; return `<div class="table"><div class="cols"><span>I give</span><span></span><span>I want</span></div>` +
+  KINDS.map(k => `<div>${stepper("give", k, d.give[k] || 0, d.get[k] ? 0 : v.me.hand[k])}<span class="kind">${icon("res-" + k)}${k}</span>${stepper("get", k, d.get[k] || 0, d.give[k] ? 0 : 19)}</div>`).join("") + `</div>`; };
+function tradeHTML(v, ui) {
+  const o = v.offer;
+  const line = ui.line || (!v.me.can.offer ? "No more offers this turn. The bank still trades." : o ? offerNews(v, ui) : "Choose what you give and what you want.");
+  return sheetHead("Trade", "Back to the island", line) +
+    (o ? `<div class="mine"><span>You offer ${bagHTML(o.give)} for ${bagHTML(o.get)}</span><button type="button" class="btn-text" data-k="drop" data-do="drop">Take back</button></div>${answersHTML(v, ui)}` : "") +
+    tradeTable(v, ui) + bankHTML(v, ui);
+}
+const counterHTML = (v, ui) => sheetHead("Your offer", "Back", ui.line || `${who(ui, v.turn)} ${termsHTML(v.offer)}.`) + tradeTable(v, ui);
+const pickRow = (k, sub, step) => `<div>${res(k)}<span><b>${k}</b><small>${sub}</small></span>${step}</div>`;
+function tossHTML(v, ui) {
+  const me = v.me, have = total(me.hand), full = total(ui.toss) >= me.toss;
+  return sheetHead("Throw away", "Back", ui.line || `A 7. You have ${have} cards and keep ${have - me.toss}.`) +
+    `<div class="picks">${KINDS.map(k => pickRow(k, "you have " + me.hand[k], stepper("toss", k, ui.toss[k] || 0, full ? ui.toss[k] || 0 : me.hand[k]))).join("")}</div>`;
+}
+function plentyHTML(v, ui) {
+  const full = total(ui.plenty) >= Math.min(2, total(v.bank));
+  return sheetHead("Year of plenty", "Back", ui.line || "Pick two cards from the bank.") +
+    `<div class="picks">${KINDS.map(k => pickRow(k, "the bank has " + v.bank[k], stepper("plenty", k, ui.plenty[k] || 0, full ? ui.plenty[k] || 0 : Math.min(2, v.bank[k])))).join("")}</div>`;
+}
+function monoHTML(v, ui) {
+  return sheetHead("Monopoly", "Back", ui.line || "Everyone else gives you all of one kind.") +
+    `<div class="monos" role="radiogroup" aria-label="Which resource">${KINDS.map(k => `<button type="button" role="radio" data-k="mono-${k}" data-mono="${k}" aria-checked="${ui.mono === k}">${res(k)}${k}</button>`).join("")}</div>`;
+}
+// why a card can't be played now; "" when it can
+function whyNot(v, k, fresh, ready) {
+  const me = v.me;
+  if (v.turn !== me.id) return "Play it on your turn.";
+  if (!ready) return "Bought this turn: play it next turn.";
+  if (me.can[k]) return "";
+  if (v.phase !== "roll" && v.phase !== "main") return "Not right now.";
+  if (v.free > 0) return "Place your free roads first.";
+  if (k === "roads") {
+    const self = v.players.find(p => p.id === me.id);
+    const touches = c => v.towns[c] ? v.towns[c].id === me.id : CORNERS[c].edges.some(e => v.roads[e] === me.id);
+    if (!self.roads) return "You have no roads left.";
+    if (!EDGES.some((e, i) => v.roads[i] === undefined && e.corners.some(touches))) return "No free place for a road.";
+  }
+  if (k === "plenty" && !total(v.bank)) return "The bank is empty.";
+  return "One card a turn.";
+}
+function cardsHTML(v, ui) {
+  const me = v.me, have = ["knight", "roads", "plenty", "mono", "vp"].filter(k => me.dev.some(d => d.k === k));
+  const hidden = me.dev.filter(d => d.k === "vp").length;
+  const line = ui.line || (v.turn !== me.id && me.can.answer ? `${who(ui, v.turn)} has made an offer.` : `You have ${plural(me.points, "point")}.`);
+  const list = have.map(k => {
+    const mine = me.dev.filter(d => d.k === k), ready = mine.filter(d => !d.fresh).length;
+    const why = k === "vp" ? "" : whyNot(v, k, mine.length - ready, ready);
+    const fresh = mine.length - ready;
+    return `<li>${icon("dev-" + k)}<div><b>${DEV_NAME[k]}${mine.length > 1 ? " × " + mine.length : ""}</b><small>${DEV_TEXT[k]}</small>` +
+      (why ? `<small class="why">${why}</small>` : k !== "vp" && fresh ? `<small class="why">${fresh} bought this turn.</small>` : "") +
+      `</div>${k !== "vp" && !why && !ui.paused ? `<button type="button" class="btn-secondary" data-k="play-${k}" data-play="${k}" aria-label="Play ${DEV_NAME[k]}"${ui.sending ? " disabled" : ""}>Play</button>` : "<span></span>"}</li>`;
+  }).join("");
+  return sheetHead("My cards", "Back to the island", line) +
+    (hidden ? `<p class="secret">${plural(hidden, "hidden point")}. Only you see these.</p>` : "") +
+    (have.length ? `<ul class="devs">${list}</ul>` : `<p>You have none. A development card costs ${bagHTML(COST.dev)}.</p>`);
+}
+const SHEETS = { trade: tradeHTML, counter: counterHTML, toss: tossHTML, plenty: plentyHTML, mono: monoHTML, cards: cardsHTML };
+
+function drawPlay(v, ui) {
+  const put = (id, html) => setHTML($(id), html);
+  put("c-players", playersHTML(v, ui));
+  put("c-sea", islandSVG(v, ui));
+  put("c-status", statusHTML(v, ui));
+  put("c-hand", v.me ? handHTML(v.me) : "");
+  put("c-slot", v.me ? slotHTML(v, ui) : "");
+  put("c-main", v.me ? mainHTML(v, ui) : "");
+  put("c-sheet", ui.sheet ? SHEETS[ui.sheet](v, ui) : "");
+  put("c-log", logHTML(v, ui));
+  $("c-hand").hidden = $("c-slot").hidden = $("c-main").hidden = !v.me;
+  $("c-play").classList.toggle("trading", !!ui.sheet);
+  $("c-main").classList.toggle("three", !!v.me && !ui.sheet && offerShown(v, ui) && !!total(v.offer.give) && !!total(v.offer.get));
+}
+
+/* ==========================================================================
+   WHAT HAPPENED, IN WORDS
+   ========================================================================== */
+// batch: the events this one came with. Empty string: nothing worth a line.
+function tell(e, v, ui, batch) {
+  const meId = v.me && v.me.id, I = id => id === meId;
+  const Who = id => I(id) ? "You" : who(ui, id);
+  const them = id => I(id) ? "you" : who(ui, id);
+  const has = id => I(id) ? "You now have" : `${who(ui, id)} now has`;
+  switch (e.k) {
+    case "start": return `${Who(e.a)} ${I(e.a) ? "place" : "places"} first.`;
+    case "put": return `${Who(e.a)} placed a settlement.`;
+    case "road": return `${Who(e.a)} built a road.`;
+    case "town": return `${Who(e.a)} built a settlement.`;
+    case "city": return `${Who(e.a)} built a city.`;
+    case "roll": {
+      const sum = e.v[0] + e.v[1];
+      if (sum === 7) return `${Who(e.a)} rolled 7: the robber moves.`;
+      const got = batch.find(x => x.k === "gain" && x.n === e.n + 1);
+      return `${Who(e.a)} rolled ${sum}.` + (!got ? " Nobody gets a card." : got.v[meId] ? ` You get ${bagShort(got.v[meId])}.` : "");
+    }
+    case "gain": {
+      // after a roll, my own share is told with the number
+      const rolled = batch.some(x => x.k === "roll" && x.n === e.n - 1);
+      const ids = Object.keys(e.v).filter(id => !(rolled && I(id))).sort((a, b) => I(b) - I(a));
+      return ids.length ? ids.map(id => `${I(id) ? "You get" : who(ui, id) + " gets"} ${bagShort(e.v[id])}`).join(", ") + "." : "";
+    }
+    case "toss": return `${Who(e.a)} threw away ${plural(e.v, "card")}.`;
+    case "rob": {
+      if (!e.b) return `${Who(e.a)} moved the robber to ${tileWords(v, e.at)}.`;
+      // what was taken: only the two of them have it in their view
+      const last = v.log.filter(x => x.k === "rob").pop();
+      const card = last && last.n === e.n && v.me ? (I(e.a) ? v.me.stole : I(e.b) ? v.me.lost : null) : null;
+      return `${Who(e.a)} took ${card ? `1 ${res(card)} ${card}` : "a card"} from ${them(e.b)}.`;
+    }
+    case "buy": return `${Who(e.a)} bought a development card.`;
+    case "bank": return `${Who(e.a)} gave the bank ${e.v} ${res(e.give)} for 1 ${res(e.get)}<span class="sr">, ${e.give} for ${e.get}</span>.`;
+    case "offer": return `${Who(e.a)} ${I(e.a) ? "offer" : "offers"} ${bagShort(e.give)} for ${bagShort(e.get)}.`;
+    case "deal": return `${Who(e.a)} gave ${them(e.b)} ${bagShort(e.give)} for ${bagShort(e.get)}.`;
+    case "knight": return `${Who(e.a)} played a knight.`;
+    case "roads": return `${Who(e.a)} played road building.`;
+    case "plenty": return `${Who(e.a)} took ${bagShort(e.get)} from the bank.`;
+    case "mono": {
+      const ids = Object.keys(e.v);
+      if (!ids.length) return `${Who(e.a)} named ${e.kind}. Nobody had any.`;
+      return `${Who(e.a)} took all the ${e.kind}: ${ids.map(id => `${e.v[id]} from ${them(id)}`).join(", ")}.`;
+    }
+    case "army": return e.a ? `${has(e.a)} the largest army: 2 points.` : "Nobody has the largest army now.";
+    case "longest": return e.a ? `${has(e.a)} the longest road: 2 points.` : "Nobody has the longest road now.";
+    case "time": return e.a ? `Time ran out for ${them(e.a)}.` : "Time ran out.";
+    case "left": return `${who(ui, e.a)} left the game.`;
+    case "win": return e.a ? `${Who(e.a)} ${I(e.a) ? "win" : "wins"}.` : "";
+  }
+  return "";
+}
+function logHTML(v, ui) {
+  const out = [];
+  for (let i = v.log.length - 1; i >= 0 && out.length < 8; i--) {
+    const s = tell(v.log[i], v, ui, v.log);
+    if (s) out.push(`<li>${s}</li>`);
+  }
+  return out.join("");
+}
+
+/* ==========================================================================
+   THE PAGE: what this phone has tapped, the line about what happens, results, sounds.
+   js/shared/room.js does the rest.
+   ========================================================================== */
+const S = {};
+function fresh() {
+  clearTimeout(S.newsTimer); clearTimeout(S.payTimer); clearTimeout(S.whyTimer);
+  Object.assign(S, { said: "", lost: "", game: null, step: null, turn: null, build: null, at: null, from: null, sheet: null, opener: null, draft: { give: {}, get: {} },
+    toss: {}, tossStep: null, plenty: {}, mono: null, hidden: 0, why: "", queue: [], now: null, newsTimer: 0, whyTimer: 0, payTimer: 0,
+    paying: false, jumpUntil: 0, offerSeen: "", after: null, wasSending: false, myDev: [], mine: null });
+}
+fresh();
+
+// First names where nobody else has the same one
+function shortNames(players) {
+  const first = id => pname(id).trim().split(/\s+/)[0] || pname(id), count = {};
+  players.forEach(p => { const f = first(p.id).toLowerCase(); count[f] = (count[f] || 0) + 1; });
+  return Object.fromEntries(players.map(p => [p.id, count[first(p.id).toLowerCase()] === 1 ? first(p.id) : pname(p.id)]));
+}
+function buildNow(v) {
+  if (!v.me || v.turn !== v.me.id || gameState.paused) return null;
+  if (v.phase === "place") return v.want;
+  if (v.phase === "robber") return "robber";
+  if (v.free > 0) return "road";
+  return v.phase === "main" ? S.build : null;
+}
+function uiNow() {
+  const ui = {
+    build: buildNow(V), at: S.at, from: S.from, sheet: S.sheet, draft: S.draft, toss: S.toss, plenty: S.plenty, mono: S.mono, hidden: S.hidden,
+    names: Object.fromEntries(V.players.map(p => [p.id, pname(p.id)])), short: shortNames(V.players),
+    paying: S.paying, jump: Date.now() < S.jumpUntil, paused: gameState.paused, sending: sending(), line: ""
+  };
+  // the line: why something can't be done, then what just happened, else (empty) what to do now
+  if (!ui.paused) ui.line = S.why ? esc(S.why) : S.now && ui.at === null && !S.build ? S.now.html : "";
+  return ui;
+}
+
+/* What I have started stays while others play; only what can't be done any more is dropped */
+function sanitize() {
+  const v = V, me = v.me;
+  if (S.step !== v.step) {
+    S.step = v.step; S.at = S.from = null; S.build = null; S.why = "";
+    if (S.sheet === "plenty" || S.sheet === "mono") S.sheet = null;
+  }
+  if (S.turn !== v.turn) { S.turn = v.turn; S.draft = { give: {}, get: {} }; if (S.sheet === "counter") S.sheet = null; }
+  if (!me) { S.sheet = null; S.build = null; return; }
+  const c = me.can, mine = v.turn === me.id;
+  // an offer or an answer that changed under the finger: the tap on its way was meant for the old one
+  const seen = v.offer ? v.offer.n + (mine ? JSON.stringify(v.offer.answers) : "") : "";
+  if (seen !== S.offerSeen) { S.offerSeen = seen; freshTap(); }
+  if (S.build && !(canBuild(v) && c[S.build].length)) { S.build = null; S.at = null; }
+  const build = buildNow(v), places = legal(v, { build });
+  if (S.at !== null && !places.includes(S.at)) S.at = null;
+  if (build === "robber" && S.at !== null) {
+    const list = c.rob[S.at] || [];
+    if (!list.includes(S.from)) S.from = null;
+    if (list.length === 1) S.from = list[0];
+  } else S.from = null;
+
+  if (S.sheet === "trade" && !canBuild(v)) S.sheet = null;
+  if (S.sheet === "counter" && !c.answer) { S.sheet = null; if (!S.now) queueNews("The offer is gone."); }
+  if (S.sheet === "plenty" && !c.plenty) S.sheet = null;
+  if (S.sheet === "mono" && !c.mono) S.sheet = null;
+  if (S.sheet === "toss" && !me.toss) S.sheet = null;
+  if (me.toss && S.tossStep !== v.step) { S.tossStep = v.step; S.toss = {}; S.sheet = "toss"; }
+  // never more in a choice than there is
+  let room = me.toss;
+  for (const k of KINDS) {
+    S.toss[k] = Math.min(S.toss[k] || 0, me.hand[k], room); room -= S.toss[k];
+    if (S.draft.give[k] > me.hand[k]) S.draft.give[k] = me.hand[k];
+    if (S.plenty[k] > v.bank[k]) S.plenty[k] = v.bank[k];
+  }
+}
+
+function draw() {
+  if (!V) {
+    if (S.game) { fresh(); closeWho(); }
+    return;
+  }
+  // room.js can for a moment pair my new part with an older public view: the matching one follows
+  if (V.me && V.me.can.answer && !V.offer) return;
+  if (S.game !== gameState.gameId) { fresh(); closeWho(); S.game = gameState.gameId; S.myDev = V.me ? V.me.dev.map(d => d.k) : []; }
+  if (V.over) {
+    if (gameState.status === "done") { closeWho(); results(); }
+    return;
+  }
+  // a choice is put away once the move it made has been answered
+  if (S.after && !sending()) { const f = S.after; S.after = null; f(); }
+  if (S.wasSending && !sending()) freshTap();
+  S.wasSending = sending();
+  sanitize();
+  const ui = uiNow();
+  drawPlay(V, ui);
+  saySheet(ui);
+  keepFocus();
+  drawWho();
+  const s = secondsLeft();
+  document.querySelectorAll("[data-clock]").forEach(el => { el.textContent = s === null ? "" : String(s); el.classList.toggle("urgent", s !== null && s <= 5); });
+  const myTurn = !!V.me && V.turn === V.me.id;
+  if (S.mine === false && myTurn) setTimeout(playChime, 450);
+  S.mine = myTurn;
+}
+
+// The status line is away while a sheet is open, and the sheet is rebuilt at every redraw: this one stays
+function saySheet(ui) {
+  const line = S.sheet && $("c-sheet").querySelector(".sheet-line"), out = $("c-says");
+  let text = line ? line.textContent : "";
+  if (S.sheet === "toss" && !ui.line && V.me.toss) text = `Throw away ${plural(V.me.toss, "card")}. ${text}`;
+  if (!line) S.said = "";
+  // back to the sentence already said, after one that only passed by: not a second time
+  if (!ui.line && text === S.said) { if (out.textContent !== text) out.textContent = ""; return; }
+  if (!ui.line) S.said = text;
+  if (out.textContent !== text) out.textContent = text;
+}
+// The button under the keyboard went away with what it did: Close if a sheet is still open, else the main button
+function keepFocus() {
+  if (!S.lost || sending()) return;
+  const gone = !$("game-screen").querySelector(S.lost);
+  S.lost = "";
+  const f = document.activeElement;
+  if (!gone || (f && f !== document.body)) return;
+  const to = S.sheet ? $("c-sheet").querySelector('[data-k="close"]')
+    : $("c-main").querySelector(".btn-primary:not(:disabled)") || $("c-main").querySelector("button:not(:disabled)");
+  if (to) to.focus({ preventScroll: true });
+}
+
+/* ---------- The line: one thing after the other ---------- */
+function queueNews(html, keep) {
+  S.queue.push({ html, keep, ms: Math.min(4500, 1500 + 40 * html.replace(/<[^>]*>/g, "").length) });
+  while (S.queue.length > 5) S.queue.splice(Math.max(0, S.queue.findIndex(x => !x.keep)), 1);
+  if (!S.now) nextNews();
+}
+function nextNews() {
+  clearTimeout(S.newsTimer);
+  S.now = S.queue.shift() || null;
+  if (S.now) S.newsTimer = setTimeout(() => { nextNews(); draw(); }, S.now.ms);
+}
+// my own tap: the line is about what I am doing again
+function quiet() {
+  S.why = "";
+  S.queue = S.queue.filter(x => x.keep);
+  if (S.now && !S.now.keep) nextNews();
+}
+function sayWhy(text) {
+  S.why = text;
+  clearTimeout(S.whyTimer);
+  S.whyTimer = setTimeout(() => { S.why = ""; draw(); }, 3500);
+}
+
+/* ---------- Taps ---------- */
+const playing = () => !!V && gameState.status === "play" && !V.over;
+const may = () => playing() && !!V.me && !gameState.paused;
+function doMove(a, after) {
+  if (!may() || sending()) return false;
+  freshTap();
+  quiet();
+  S.after = after || null;
+  send(a);
+  draw();
+  return true;
+}
+const byKeys = () => { const f = document.activeElement; try { return !!f && f !== document.body && f.matches(":focus-visible"); } catch (e) { return false; } };
+function openSheet(name) {
+  if (!S.sheet) S.opener = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.k : null;
+  const keyboard = byKeys();
+  S.sheet = name;
+  S.why = "";
+  freshTap();
+  draw();
+  $("c-sheet").scrollTop = 0;
+  window.scrollTo(0, 0);
+  const c = keyboard && S.sheet && $("c-sheet").querySelector('[data-k="close"]');
+  if (c && c.focus) c.focus({ preventScroll: true });
+}
+function closeSheet() {
+  S.sheet = null;
+  freshTap();
+  draw();
+  const back = S.opener && $("game-screen").querySelector(`[data-k="${S.opener}"]`);
+  if (back && back.focus) back.focus({ preventScroll: true });
+}
+function pickPlace(i) {
+  if (!may() || !legal(V, { build: buildNow(V) }).includes(i)) return;
+  if (S.at !== i) { S.at = i; S.from = null; quiet(); }
+  draw();
+}
+function tapAct(act) {
+  if (!may() || tooSoon()) return;
+  freshTap();
+  quiet();
+  const v = V, me = v.me, self = v.players.find(p => p.id === me.id), live = canBuild(v);
+  const notNow = verb => v.turn !== me.id ? `You ${verb} on your turn.` : v.phase === "roll" ? "Roll first." : "Not right now.";
+  if (act === "trade") {
+    if (!live) sayWhy(notNow("trade"));
+    else {
+      if (v.offer) S.draft = JSON.parse(JSON.stringify({ give: v.offer.give, get: v.offer.get }));
+      S.build = null; S.at = null;
+      return openSheet("trade");
+    }
+  } else if (S.build === act) { S.build = null; S.at = null; }
+  else if (!live) sayWhy(notNow("build"));
+  else if (act === "buy" ? me.can.buy : me.can[act].length) {
+    if (act === "buy") return void doMove({ t: "buy" }, () => { S.build = null; });
+    S.build = act; S.at = null;
+  } else {
+    const price = COST[act === "buy" ? "dev" : act], need = {};
+    for (const k of listed(price)) if (me.hand[k] < price[k]) need[k] = price[k] - me.hand[k];
+    if (act === "buy" && !v.devLeft) sayWhy("No development cards left.");
+    else if (act === "road" && !self.roads) sayWhy("You have no roads left.");
+    else if (act === "town" && !self.towns) sayWhy("You have no settlements left.");
+    else if (act === "city" && !self.cities) sayWhy("You have no cities left.");
+    else if (total(need)) sayWhy(`You still need ${bagWords(need)}.`);
+    else sayWhy(act === "road" ? "No free place for a road." : act === "town" ? "No free corner on your roads." : "No settlement to make a city.");
+  }
+  draw();
+}
+function tapPlay(k) {
+  if (!may() || tooSoon() || !V.me.can[k]) return;
+  if (k === "plenty" || k === "mono") { S.plenty = {}; S.mono = null; S.build = null; return openSheet(k); }
+  S.sheet = null; S.build = null;
+  doMove({ t: k });
+}
+function tapStep(side, kind, by) {
+  if (!may() || !V.me) return;
+  const keyboard = byKeys();
+  const bag = side === "toss" ? S.toss : side === "plenty" ? S.plenty : S.draft[side];
+  bag[kind] = Math.max(0, (bag[kind] || 0) + by);
+  S.why = "";
+  draw();
+  // the button under the keyboard went off: its partner takes the place
+  const f = document.activeElement, mine = $("c-sheet").querySelector(`[data-k="${side}-${kind}-${by > 0 ? "more" : "less"}"]`);
+  if (keyboard && mine && mine.disabled && (!f || f === document.body)) {
+    const other = $("c-sheet").querySelector(`[data-k="${side}-${kind}-${by > 0 ? "less" : "more"}"]`);
+    if (other && !other.disabled) other.focus({ preventScroll: true });
+  }
+}
+function answerWith(yes) { doMove({ t: "answer", n: V.offer.n, yes }); }
+function tapDo(what, data) {
+  if (!playing() || !V.me) return;
+  if (what === "cards") return S.sheet === "cards" ? closeSheet() : void (tooSoon() || openSheet("cards"));
+  if (what === "close") return closeSheet();
+  if (gameState.paused || tooSoon()) return;
+  const c = V.me.can, picked = S.at !== null, o = V.offer;
+  switch (what) {
+    case "back": S.build = null; S.at = null; quiet(); freshTap(); return draw();
+    case "hide": S.hidden = o.n; freshTap(); return draw();
+    case "see": S.hidden = 0; freshTap(); return draw();
+    case "toss-open": return openSheet("toss");
+    case "roll": return void (c.roll && doMove({ t: "roll" }));
+    case "end": return void (c.end && doMove({ t: "end" }));
+    case "build": {
+      const build = buildNow(V);
+      if (!build || !picked) return;
+      const a = V.phase === "place" ? { t: V.want === "town" ? "put" : "road", at: S.at } : V.free > 0 ? { t: "road", at: S.at } : { t: "build", what: build, at: S.at };
+      return void doMove(a, () => { S.build = null; S.at = null; });
+    }
+    case "rob": {
+      if (!picked) return;
+      const a = { t: "rob", tile: S.at };
+      if (S.from) a.from = S.from;
+      return void doMove(a);
+    }
+    case "offer": return void doMove({ t: "offer", give: clean(S.draft.give), get: clean(S.draft.get) });
+    case "bank": return void doMove({ t: "bank", give: data.give, get: data.get });
+    case "drop": return void doMove({ t: "drop" }, () => { S.draft = { give: {}, get: {} }; });
+    case "yes": return void (c.yes && answerWith(true));
+    case "no": return answerWith(false);
+    case "change": {
+      const mine = o.answers[V.me.id];
+      S.draft = mine && mine !== "no" && !mine.yes ? { give: Object.assign({}, mine.give), get: Object.assign({}, mine.get) }
+        : { give: Object.fromEntries(KINDS.map(k => [k, Math.min(o.get[k] || 0, V.me.hand[k])])), get: Object.assign({}, o.give) };
+      return openSheet("counter");
+    }
+    case "counter": return void doMove({ t: "answer", n: o.n, give: clean(S.draft.give), get: clean(S.draft.get) }, () => { S.sheet = null; });
+    case "toss-send": return void doMove({ t: "toss", cards: clean(S.toss) });
+    case "plenty": {
+      const two = KINDS.flatMap(k => Array(S.plenty[k] || 0).fill(k));
+      if (!two.length) return;
+      return void doMove(two.length > 1 ? { t: "plenty", a: two[0], b: two[1] } : { t: "plenty", a: two[0] }, () => { S.sheet = null; });
+    }
+    case "mono": return void (S.mono && doMove({ t: "mono", kind: S.mono }, () => { S.sheet = null; }));
+  }
+}
+const clean = bag => Object.fromEntries(KINDS.filter(k => bag[k] > 0).map(k => [k, bag[k]]));
+function tapDeal(id) {
+  if (!may() || tooSoon() || !V.offer) return;
+  const a = V.offer.answers[id];
+  if (!a || a === "no") return;
+  // the answer as it stands on my screen goes with it: one changed on the way is not taken
+  doMove({ t: "deal", n: V.offer.n, with: id, give: a.give, get: a.get }, () => { if (V && !V.offer) S.draft = { give: {}, get: {} }; });
+}
+
+document.addEventListener("click", e => {
+  const at = e.target;
+  if (!at || !at.closest) return;
+  if (at.id === "c-who") return closeWho();           // a tap beside the sheet
+  if (at.closest("#c-sea svg")) {
+    if (!may()) return;
+    const ui = uiNow();
+    if (!ui.build) return;
+    let i = e.clientX || e.clientY ? placeAt(at.closest("#c-sea svg"), ui, V, e) : null;
+    const place = at.closest("[data-place]");
+    if (i === null && !e.clientX && !e.clientY && place) i = +place.dataset.place;   // a screen reader presses the place itself
+    if (i !== null) pickPlace(i);
+    return;
+  }
+  const t = at.closest("[data-act],[data-do],[data-from],[data-who],[data-by],[data-deal],[data-play],[data-mono],[data-close]");
+  if (!t || t.disabled) return;
+  const d = t.dataset;
+  const goes = d.deal !== undefined ? `[data-deal="${d.deal}"]` : ["back", "hide", "see", "drop", "counter", "close"].includes(d.do) ? `[data-do="${d.do}"]` : "";
+  S.lost = goes && document.activeElement === t ? goes : "";
+  if (d.close !== undefined) closeWho();
+  else if (d.who !== undefined) openWho(d.who);
+  else if (d.act !== undefined) tapAct(d.act);
+  else if (d.from !== undefined) { if (may() && !tooSoon()) { S.from = d.from; quiet(); draw(); } }
+  else if (d.by !== undefined) tapStep(d.side, d.kind, +d.by);
+  else if (d.deal !== undefined) tapDeal(d.deal);
+  else if (d.play !== undefined) tapPlay(d.play);
+  else if (d.mono !== undefined) { if (may()) { S.mono = d.mono; S.why = ""; draw(); } }
+  else if (d.do !== undefined) tapDo(d.do, d);
+});
+document.addEventListener("keydown", e => {
+  const place = e.target && e.target.closest && e.target.closest("[data-place]");
+  if (!place || (e.key !== "Enter" && e.key !== " ")) return;
+  e.preventDefault();
+  if (!e.repeat) pickPlace(+place.dataset.place);
+});
+
+/* ---------- A tapped player ---------- */
+let whoIs = null;
+function whoHTML(v, id) {
+  const p = v.players.find(q => q.id === id);
+  if (!p) return "";
+  const facts = [["Points", p.points], ["Resource cards", p.cards], ["Development cards", p.dev],
+    ["Knights played", p.knights + (v.army === id ? ", largest army" : "")], ["Longest line of roads", p.road + (v.longest === id ? ", the longest" : "")],
+    ["Roads left to build", p.roads], ["Settlements left", p.towns], ["Cities left", p.cities]];
+  return `<div class="who-head">${houseIcon(p.seat)}<h2 id="c-who-name">${esc(pname(id))}${v.me && v.me.id === id ? " (you)" : ""}</h2></div>` +
+    (p.gone ? "<p>Left the game. Their pieces stay.</p>" : "") +
+    `<ul class="facts">${facts.map(([a, b]) => `<li><span>${a}</span><b>${b}</b></li>`).join("")}</ul>` +
+    `<button type="button" class="btn-primary" data-close data-k="who-close">Close</button>`;
+}
+function drawWho() {
+  if (!whoIs) return;
+  const html = whoHTML(V, whoIs);
+  if (!html) return closeWho();
+  setHTML($("c-who-in"), html);
+}
+function openWho(id) {
+  if (!playing()) return;
+  whoIs = id;
+  const d = $("c-who");
+  drawWho();
+  if (whoIs && d.open !== true && d.showModal) d.showModal();
+}
+function closeWho() {
+  const d = $("c-who"), id = whoIs;
+  whoIs = null;
+  if (d.open !== true) return;
+  d.close();
+  const back = id && $("c-players").querySelector(`[data-who="${id}"]`);
+  if (back && back.focus) back.focus({ preventScroll: true });
+}
+$("c-who").addEventListener("close", () => { if (whoIs && $("c-who").open !== true) closeWho(); });
+$("c-who").addEventListener("cancel", e => { e.preventDefault(); closeWho(); });
+
+/* ---------- Sounds, and the line about what happened ---------- */
+function changed(events) {
+  if (!V) return;
+  const got = k => events.some(e => e.k === k);
+  if (got("win")) {
+    playVictoryFanfare();
+    if (V.me && V.winners.includes(V.me.id)) launchConfetti();
+  } else if (got("longest") || got("army")) playSaloonChime();
+  else if (got("deal")) playSuccess();
+  else if (got("rob") || events.some(e => e.k === "roll" && e.v[0] + e.v[1] === 7)) playBuzzer();
+  else if (got("put") || got("road") || got("town") || got("city")) playTone(220, .09, "triangle", .2);
+  else if (got("roll") || got("buy") || got("bank") || got("plenty") || got("mono")) playCardDraw();
+  else if (got("offer") && V.me && V.me.can.answer) playChime();
+  if (!playing()) return;
+  const roll = events.filter(e => e.k === "roll").pop();
+  if (roll && roll.v[0] + roll.v[1] !== 7 && V.phase === "main") {
+    S.paying = true;
+    S.jumpUntil = Date.now() + 700;
+    clearTimeout(S.payTimer);
+    S.payTimer = setTimeout(() => { S.paying = false; draw(); }, 3500);
+  }
+  const me = V.me && V.me.id, ui = { short: shortNames(V.players) };
+  // what I did myself is in front of me already
+  const own = ["put", "road", "town", "city", "knight", "roads", "offer", "plenty", "bank"];
+  for (const e of events) {
+    if (e.k === "offer" && V.me) continue;           // the offer itself is on their screen
+    if (e.a === me && own.includes(e.k)) continue;
+    if (e.k === "start" && !V.me) continue;
+    let s = tell(e, V, ui, events);
+    if (e.k === "buy" && e.a === me) {
+      const left = S.myDev.slice(), card = V.me.dev.map(d => d.k).find(k => { const i = left.indexOf(k); if (i < 0) return true; left.splice(i, 1); return false; });
+      if (card) s = `You got: ${DEV_NAME[card]}.`;
+    }
+    if (s) queueNews(s, e.k === "army" || e.k === "longest" || e.k === "left");
+  }
+  S.myDev = V.me ? V.me.dev.map(d => d.k) : [];
+  // my turn to act: only the newest of what others did stands before it
+  if (me && V.turn === me && V.wait.who.includes(me) && events.some(e => e.k === "end")) {
+    S.queue = S.queue.filter((x, i, all) => x.keep || i >= all.length - 2);
+    if (S.now && !S.now.keep && S.queue.length) nextNews();
+  }
+  draw();
+}
+
+/* ---------- Results ---------- */
+function results() {
+  const v = V, me = v.me && v.me.id, short = shortNames(v.players);
+  const rows = v.players.map(p => {
+    const mine = Object.values(v.towns).filter(t => t.id === p.id);
+    const towns = mine.filter(t => !t.city).length, cities = 2 * mine.filter(t => t.city).length;
+    const road = v.longest === p.id ? 2 : 0, army = v.army === p.id ? 2 : 0, hidden = (v.reveal && v.reveal[p.id]) || 0;
+    return { p, parts: [towns, cities, road, army, hidden], sum: towns + cities + road + army + hidden, won: v.winners.includes(p.id) };
+  }).sort((a, b) => b.won - a.won || a.p.gone - b.p.gone || b.sum - a.sum);
+  const top = rows[0], name = top.won && top.p.id !== me ? `<span class="nm">${esc(short[top.p.id])}</span>` : "You";
+  const title = v.winners.includes(me) ? "You win" : top.won ? `${esc(short[top.p.id])} wins` : "Game over";
+  const why = !top.won ? "" : top.sum >= 10 ? `${name} reached ${top.sum} points.` : "Everyone else left.";
+  setHTML($("r-banner"), `<h1 class="wordmark">${title}</h1><p>${why}</p>`);
+  const LABEL = ["settlements", "cities", "longest road", "largest army", "hidden cards"];
+  const mark = (seat, i) => i === 0 ? houseIcon(seat) : i === 1 ? pieceIcon(seat, true) : icon(["ico-road", "ico-knight", "dev-vp"][i - 2]);
+  setHTML($("r-board"), `<ol class="score">${rows.map(r => `<li><div class="top-line">${houseIcon(r.p.seat)}<b>${esc(pname(r.p.id))}${r.p.gone ? " (left)" : ""}</b><span>${plural(r.sum, "point")}</span></div>` +
+    `<div class="parts">${r.parts.map((n, i) => `<span>${mark(r.p.seat, i)}<span class="sr">${LABEL[i]}: </span>${n}</span>`).join("")}</div></li>`).join("")}</ol>` +
+    `<p class="key" aria-hidden="true">${LABEL.map((l, i) => `<span>${mark(0, i)}${l}</span>`).join("")}</p>`);
+}
+
+// A tick for each of my last five seconds
+let ticked = 0;
+setInterval(() => {
+  const s = secondsLeft();
+  if (V && V.me && V.wait.who.includes(V.me.id) && s > 0 && s <= 5) { if (s !== ticked) playTimerTick(); ticked = s; }
+  else ticked = 0;
+}, 250);
+
+window.CONFETTI_COLORS = ["#46551f", "#dcae4a", "#f0c850", "#bfe0dc"];
+startRoom({
+  key: "catan", title: "Catan", prefix: "CTN-", min: 3, max: 4,
+  rules: CatanRules,
+  opts: [{ name: "turn", label: "Time for a turn", value: "normal", choices: [["normal", "Normal"], ["none", "No limit"]] }],
+  draw, changed,
+  icon: (id, i) => houseIcon(i % 4)
+});
+</script>
+</body>
+</html>
