@@ -218,6 +218,23 @@
     return true;
   }
 
+  // The home page puts the games played last on top: a page open for a minute in sight counts as played
+  (function () {
+    if (!global.document || !global.location) return;
+    let seen = 0;
+    const timer = setInterval(() => {
+      if (document.hidden || (seen += 5) < 60) return;
+      clearInterval(timer);
+      try {
+        let page = decodeURIComponent(location.pathname.split('/').pop());
+        if (page && !/\.html$/.test(page)) page += '.html';
+        const played = JSON.parse(localStorage.getItem('game_night_played') || '{}') || {};
+        played[page] = Date.now();
+        localStorage.setItem('game_night_played', JSON.stringify(played));
+      } catch (e) {}
+    }, 5000);
+  })();
+
   // Bind to global window
   global.watchSleep = watchSleep;
   global.rejoinRoom = rejoinRoom;

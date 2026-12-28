@@ -154,6 +154,16 @@ a.nav-btn { text-decoration-line: underline; }
 .invited .or { order: 2; }
 .invited .create { order: 3; }
 
+/* Phones: the whole form, room code included, fits on the first screen */
+@media (max-width: 480px) {
+  .opening { padding-top: 4px; }
+  .opening .subtitle { margin-top: 6px; font-size: 1rem; line-height: 1.35; }
+  .opening .entry-form { gap: 9px; padding: 14px 16px 16px; }
+  .opening .entry-form .input-label { margin-bottom: 3px; }
+  .opening .entry-form .text-input, .opening .entry-form .btn-primary, .opening .entry-form .btn-secondary { min-height: 48px; padding-block: 6px; }
+  .opening .or { line-height: 1.2; }
+}
+
 /* ---------- Room code ---------- */
 .room-code-display { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 26px; }
 .room-code-display > div { flex: none; font-weight: 600; }

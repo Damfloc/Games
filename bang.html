@@ -350,6 +350,12 @@
     #my-hand-cards { flex-wrap: wrap; }
     .turn-status-strip { min-height: 104px; }
   }
+  /* phones: room code on the first screen */
+  @media (max-width: 480px) {
+    .opening .hero { zoom: .64; margin-top: 14px; }
+    .opening .create { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .opening .create > * { margin: 0; padding-inline: 8px; font-size: 1.0625rem; }
+  }   /* end */
 </style>
 </head>
 <body>

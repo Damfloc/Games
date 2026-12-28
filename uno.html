@@ -306,6 +306,11 @@
   #g-hand.came .hand { animation: came .5s ease-out both; }
   @keyframes came { from { opacity: 0; transform: translateX(var(--from, 60px)); } }
   @media (prefers-reduced-motion: reduce) { .moment strong, .travel i, .spun i, #g-hand.came .hand { animation: none; } }
+  /* phones: room code on the first screen */
+  @media (max-width: 480px) {
+    .opening .title { font-size: 20vw; }
+    .opening .fan { zoom: .8; }
+  }   /* end */
 </style>
 </head>
 <body>

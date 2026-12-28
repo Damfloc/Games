@@ -28,7 +28,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..800&display=swap">
 <!-- Box lettering: text= downloads only the letters used in the game names -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Bangers&family=Black+Ops+One&family=Bowlby+One&family=Bungee&family=Cabin+Sketch:wght@700&family=Caesar+Dressing&family=Chango&family=Cinzel:wght@700&family=Corben:wght@700&family=DM+Serif+Display&family=Elsie+Swash+Caps:wght@900&family=Fontdiner+Swanky&family=Lilita+One&family=Limelight&family=Luckiest+Guy&family=MedievalSharp&family=Permanent+Marker&family=Piedra&family=Righteous&family=Rye&family=Saira+Stencil+One&family=Shrikhand&display=swap&text=WavelengthBangMafiaApplestoHeadbandsCodenamesPictionaryUNOImposterBattleshipsCharadesDrawTelephoneFibbageTriviaMonopolyCoupSaboteurQuiplashExplodingKittensTicketRide%20">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Bangers&family=Black+Ops+One&family=Bowlby+One&family=Bungee&family=Cabin+Sketch:wght@700&family=Caesar+Dressing&family=Chango&family=Cinzel:wght@700&family=Corben:wght@700&family=DM+Serif+Display&family=Elsie+Swash+Caps:wght@900&family=Fontdiner+Swanky&family=Lilita+One&family=Limelight&family=Luckiest+Guy&family=Almendra:wght@700&family=Permanent+Marker&family=Piedra&family=Righteous&family=Rye&family=Saira+Stencil+One&family=Shrikhand&display=swap&text=WavelengthBangMafiaApplestoHeadbandsCodenamesPictionaryUNOImposterBattleshipsCharadesDrawTelephoneFibbageTriviaMonopolyCoupSaboteurQuiplashExplodingKittensTicketRide%20">
 
 <style>
   :root {
@@ -76,7 +76,7 @@
   .how { margin-top: 20px; max-width: 34ch; color: var(--ink-soft); }
 
   /* ---------- Player picker: a row of pawns ---------- */
-  .picker { border: 0; margin-top: 36px; }
+  .picker { border: 0; margin-top: 28px; }
   .picker legend { font-size: 1.25rem; font-weight: 700; }
   .pawns { display: flex; margin: 10px 0 0 -4px; }
   .pawns label {
@@ -102,6 +102,30 @@
   .pawns label.in:hover svg { fill: #b3231b; }
   .pawns label:focus-within:has(:focus-visible) { outline: 3px solid var(--ink); }
 
+  /* ---------- Time picker: three sand timers, each with more sand ---------- */
+  .timers { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 0 18px; margin: 8px 0 0 -4px; }
+  .timers label { position: relative; display: flex; align-items: center; gap: 7px; min-height: 48px; padding: 4px; line-height: 1.1; font-weight: 600; color: var(--ink-soft); cursor: pointer; touch-action: manipulation; border-radius: 6px; }
+  .timers input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .timers svg { flex: none; width: 24px; height: 34px; color: rgba(29, 26, 59, .45); }
+  .timers .sand { fill: currentColor; }
+  .timers label.on { color: var(--ink); font-weight: 800; }
+  .timers label.on svg { color: var(--ink); }
+  .timers label.on .sand { fill: var(--pawn); }
+  .timers label:hover svg { color: var(--ink); }
+  .timers label:focus-within:has(:focus-visible) { outline: 3px solid var(--ink); }
+
+  /* ---------- A friend's code goes straight to the right game ---------- */
+  .code { margin-top: 26px; max-width: 340px; }
+  .code label { font-size: 1.25rem; font-weight: 700; }
+  .code div { display: flex; gap: 8px; margin-top: 8px; }
+  .code input { flex: 1; min-width: 0; min-height: 48px; padding: 0 14px; font: inherit; font-size: 1.125rem; font-weight: 600; text-transform: uppercase; color: var(--ink); background: #fff; border: 2px solid var(--ink); border-radius: 6px; }
+  .code input::placeholder { color: #6b6890; font-weight: 400; }
+  .code button { min-height: 48px; padding: 0 22px; font: inherit; font-weight: 700; color: #fff; background: var(--ink); border: 2px solid var(--ink); border-radius: 6px; cursor: pointer; touch-action: manipulation; }
+  .code button:hover { background: #37325f; }
+  .code input:focus-visible, .code button:focus-visible { outline: 3px solid var(--pawn); outline-offset: 2px; }
+  .code p:empty { display: none; }
+  .code p { margin-top: 6px; line-height: 1.3; font-weight: 600; color: #9c1c15; }
+
   .result { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: center; margin-top: 8px; min-height: 44px; }
   .result button {
     font: inherit;
@@ -121,6 +145,9 @@
   /* ---------- The stack ---------- */
   .stack { list-style: none; align-self: end; }
   .stack li { width: var(--w, 100%); margin-left: var(--x, 0); }
+  /* Played last: put back on top of the pile, not quite straight */
+  .stack li.played { rotate: -.9deg; }
+  .stack li.played:nth-child(2) { rotate: .7deg; }
 
   .box {
     --lid: #fff;
@@ -185,7 +212,7 @@
   .ticket { --lid: #b4482a; --base: #f2e3c0; --print: #fff3d9; --h: 108px; }
   .ticket .name { font-family: "Alfa Slab One", Georgia, serif; font-size: 1.95rem; line-height: 1.02; }
   .catan { --lid: #4a5a22; --base: #efc850; --print: #fbf6e4; --h: 112px; }
-  .catan .name { font-family: MedievalSharp, Georgia, serif; font-size: 3rem; line-height: .95; }
+  .catan .name { font-family: Almendra, Georgia, serif; font-weight: 700; font-size: 3rem; line-height: .95; }
   .coup { --lid: #c9ccd3; --base: #7a1730; --print: #2a0d16; --h: 102px; }
   .coup .name { font-family: Cinzel, Georgia, serif; font-weight: 700; font-size: 2.3rem; }
   .saboteur { --lid: #442a1b; --base: #e2a72e; --print: #fbe9c6; --h: 104px; }
@@ -224,22 +251,32 @@
   }
 
   @media (max-width: 1140px) {
-    .room { display: block; padding: 32px 14px 0; min-height: 0; }
+    .room { display: block; padding: 24px 14px 0; min-height: 0; }
     .ask { position: static; padding: 0 6px; }
     h1 { font-size: clamp(2.5rem, 12vw, 3.4rem); }
     .how { margin-top: 14px; max-width: 46ch; }
-    .picker { margin-top: 26px; }
+    .picker { margin-top: 18px; }
+    .code { margin-top: 18px; }
     .pawns { margin: 10px -4px 0; }
-    .result { margin-bottom: 18px; }
+    .result { margin: 2px 0 8px; }
     .stack { max-width: 640px; margin: 0 auto; }
   }
   @media (max-width: 600px) {
     .pawns label { padding-inline: 1px; }
+    .how { display: none; }   /* the boxes and the code box say it */
+    h1 { font-size: clamp(2.2rem, 10.6vw, 2.75rem); }
+    .code label, .picker legend { font-size: 1.125rem; }
+    .code div { margin-top: 5px; }
+    .code, .picker { margin-top: 14px; }
+    .pawns { margin-top: 4px; }
+    .timers { margin-top: 2px; }
     .box, .box.flip {
-      grid-template: "name art" auto "what art" auto "seats art" auto / minmax(0, 1fr) 92px;
+      grid-template: "name art" auto "what art" auto "seats art" auto / minmax(0, 1fr) 84px;
       column-gap: 10px;
-      padding: 12px 10px 12px 16px;
+      min-height: 72px;
+      padding: 7px 12px 8px 16px;
     }
+    .timers { gap: 0 22px; }
     .stack li { width: calc(100% - (100% - var(--w, 100%)) / 2); margin-left: calc(var(--x, 0px) / 3); }
     .name { font-size: 1.8rem; }
     .imposter .name, .charades .name, .trivia .name { font-size: 1.6rem; }
@@ -255,13 +292,17 @@
     .telephone .name { font-size: 1.65rem; }
     .monopoly .name { font-size: 2.2rem; }
     .what { font-size: 1rem; }
-    .seats { margin-top: 5px; text-align: left; font-size: 1rem; }
+    /* The whole pile: names, players and time only. Each game's own page says what it is about */
+    .stack:not(.few) .what { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .seats { margin-top: 2px; text-align: left; font-size: 1rem; }
     .seats span { display: inline; }
     .seats span::before { content: ", "; margin-left: -.25em; }
-    .art { height: 74px; }
+    .art { height: 54px; }
+    .few .art { height: 74px; }
   }
 
   @media (max-width: 350px) {
+    .timers { gap: 0 12px; }
     .name { font-size: 1.55rem; }
     .battleship .name { font-size: 1.4rem; }
   }
@@ -279,20 +320,33 @@
 <main class="room">
   <section class="ask">
     <h1>What are we playing tonight?</h1>
-    <p class="how">Pick a box. For most games one person makes a room, and everyone else joins with the code on their own phone.</p>
+    <p class="how">Pick a box and make a room. Everyone else joins with your code on their own phone.</p>
+
+    <form class="code" hidden>
+      <label for="code" id="code-label">Got a room code?</label>
+      <div>
+        <input id="code" name="code" type="text" maxlength="12" placeholder="CTN-…" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" aria-describedby="code-note">
+        <button type="submit">Join</button>
+      </div>
+      <p id="code-note" role="status"></p>
+    </form>
 
     <fieldset class="picker" hidden>
       <legend>How many of you are there?</legend>
       <div class="pawns"></div>
-      <div class="result">
-        <p id="count" aria-live="polite"></p>
-        <button type="button" id="all" hidden>Show all games</button>
-      </div>
     </fieldset>
+    <fieldset class="picker" hidden>
+      <legend>How long a game?</legend>
+      <div class="timers"></div>
+    </fieldset>
+    <div class="result">
+      <p id="count" aria-live="polite"></p>
+      <button type="button" id="all" hidden>Show all games</button>
+    </div>
   </section>
 
   <ul class="stack">
-    <li data-min="2" style="--w:88%;--x:5%">
+    <li data-time="short" data-min="2" style="--w:88%;--x:5%">
       <a class="box wavelength" href="wavelength.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <path d="M6 72a54 54 0 0 1 108 0z" fill="#fdf3dc"/>
@@ -304,10 +358,10 @@
         </svg>
         <h2 class="name">Wavelength</h2>
         <p class="what">Read your friend’s mind and turn the dial to match their clue.</p>
-        <p class="seats">2 or more <span>one phone is enough</span></p>
+        <p class="seats">2 or more <span>20&nbsp;min</span> <span>one phone will do</span></p>
       </a>
     </li>
-    <li data-min="1" data-max="8" style="--w:94%;--x:1%">
+    <li data-time="medium" data-min="1" data-max="8" style="--w:94%;--x:1%">
       <a class="box bang flip" href="bang.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <g fill="#7a3a1a">
@@ -320,10 +374,10 @@
         </svg>
         <h2 class="name">Bang</h2>
         <p class="what">Wild West shootout. Only the Sheriff’s role is known.</p>
-        <p class="seats">1 to 8 <span>bots fill empty seats</span></p>
+        <p class="seats">1 to 8 <span>30&nbsp;min</span> <span>with bots</span></p>
       </a>
     </li>
-    <li data-min="4" style="--w:85%;--x:9%">
+    <li data-time="medium" data-min="4" style="--w:85%;--x:9%">
       <a class="box mafia" href="mafia.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <circle cx="86" cy="26" r="20" fill="#f3d9a4"/>
@@ -333,10 +387,10 @@
         </svg>
         <h2 class="name">Mafia</h2>
         <p class="what">The mafia strikes at night. By day, vote out who you suspect.</p>
-        <p class="seats">4 or more <span>own phones</span></p>
+        <p class="seats">4 or more <span>30&nbsp;min</span></p>
       </a>
     </li>
-    <li data-min="3" data-max="10" style="--w:95%;--x:3%">
+    <li data-time="medium" data-min="3" data-max="10" style="--w:95%;--x:3%">
       <a class="box apples flip" href="apples-to-apples.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <path d="M40 24c-5-4-27-5-27 19 0 17 11 32 20 32 4 0 5-2 8-2s4 2 8 2c9 0 19-15 19-32 0-24-22-23-28-19z" fill="#c5281c"/>
@@ -348,10 +402,10 @@
         </svg>
         <h2 class="name">Apples to Apples</h2>
         <p class="what">Play the card that fits best, or is the funniest. The judge decides.</p>
-        <p class="seats">3 to 10 <span>own phones</span></p>
+        <p class="seats">3 to 10 <span>30&nbsp;min</span></p>
       </a>
     </li>
-    <li data-min="2" data-max="10" style="--w:95%;--x:1%">
+    <li data-time="short" data-min="2" data-max="10" style="--w:95%;--x:1%">
       <a class="box kittens" href="exploding-kittens.html">
         <svg class="art" viewBox="16 1 100 78.500" aria-hidden="true">
           <g fill="#fffafa" stroke="#2e1018" stroke-width="1.600" stroke-linejoin="round"><path d="M30 74h54v4.500H30zM28 69.500h54V74H28zM31 65h54v4.500H31z"/></g>
@@ -367,10 +421,10 @@
         </svg>
         <h2 class="name">Exploding Kittens</h2>
         <p class="what">The pile is a sleeping cat. Draw a card, and hope it keeps purring.</p>
-        <p class="seats">2 to 10 <span>own phones</span></p>
+        <p class="seats">2 to 10 <span>15&nbsp;min</span></p>
       </a>
     </li>
-    <li data-min="3" data-max="16" style="--w:94%;--x:3%">
+    <li data-time="short" data-min="3" data-max="16" style="--w:94%;--x:3%">
       <a class="box quiplash flip" href="quiplash.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <g fill="none" stroke="#fff" stroke-width="1.800"><path d="M4 62h112M4 68h112M4 74h112"/></g>
@@ -384,10 +438,10 @@
         </svg>
         <h2 class="name">Quiplash</h2>
         <p class="what">Two jokes step into the ring. Everybody votes, and only one of them is funnier.</p>
-        <p class="seats">3 to 16 <span>own phones</span></p>
+        <p class="seats">3 to 16 <span>15&nbsp;min</span></p>
       </a>
     </li>
-    <li data-min="2" data-max="6" style="--w:91%;--x:4%">
+    <li data-time="short" data-min="2" data-max="6" style="--w:91%;--x:4%">
       <a class="box coup" href="coup.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <g fill="none" stroke="#2a0d16" stroke-width="1.600"><path d="M20 14 34 4l14 10M70 14 84 4l16 13"/></g>
@@ -413,10 +467,10 @@
         </svg>
         <h2 class="name">Coup</h2>
         <p class="what">Say you’re any character you like, and hope nobody checks.</p>
-        <p class="seats">2 to 6 <span>own phones</span></p>
+        <p class="seats">2 to 6 <span>15&nbsp;min</span></p>
       </a>
     </li>
-    <li data-min="3" data-max="10" style="--w:95%;--x:3%">
+    <li data-time="medium" data-min="3" data-max="10" style="--w:95%;--x:3%">
       <a class="box saboteur flip" href="saboteur.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <path d="M4 5 40 2l42 2 34-1 3 36-3 37-42 3-38-2-34 1L1 40z" fill="#1d110a"/>
@@ -440,10 +494,10 @@
         </svg>
         <h2 class="name">Saboteur</h2>
         <p class="what">Dig to the gold together. Somebody would rather you didn’t.</p>
-        <p class="seats">3 to 10 <span>own phones</span></p>
+        <p class="seats">3 to 10 <span>30&nbsp;min</span></p>
       </a>
     </li>
-    <li data-min="2" style="--w:90%;--x:3%">
+    <li data-time="short" data-min="2" style="--w:90%;--x:3%">
       <a class="box headbands" href="headbands.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <path d="M34 54V46a27 27 0 0 1 54 0v8a27 25 0 0 1-54 0z" fill="#8a4b2a"/>
@@ -456,10 +510,10 @@
         </svg>
         <h2 class="name">Headbands</h2>
         <p class="what">Everyone can see who you are except you. Ask yes or no questions.</p>
-        <p class="seats">2 or more <span>own phones</span></p>
+        <p class="seats">2 or more <span>15&nbsp;min</span></p>
       </a>
     </li>
-    <li data-min="4" style="--w:96%;--x:2%">
+    <li data-time="short" data-min="4" style="--w:96%;--x:2%">
       <a class="box codenames flip" href="codenames.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <g fill="#ecdcba"><rect x="4" y="5" width="34" height="20" rx="2"/><rect x="82" y="5" width="34" height="20" rx="2"/><rect x="43" y="30" width="34" height="20" rx="2"/><rect x="4" y="55" width="34" height="20" rx="2"/></g>
@@ -470,10 +524,10 @@
         </svg>
         <h2 class="name">Codenames</h2>
         <p class="what">One word to point your team at the right cards. Avoid the assassin.</p>
-        <p class="seats">4 or more <span>own phones</span></p>
+        <p class="seats">4 or more <span>20&nbsp;min</span></p>
       </a>
     </li>
-    <li data-min="4" data-max="12" style="--w:87%;--x:10%">
+    <li data-time="medium" data-min="4" data-max="12" style="--w:87%;--x:10%">
       <a class="box pictionary" href="Pictionary.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
           <path d="M20 72c0-12-1-22 1-32 14-1 28 0 42-1 1 11 0 22 1 33-15 1-29-1-44 0z" stroke="#1b2a52" stroke-width="3.500"/>
@@ -484,10 +538,10 @@
         </svg>
         <h2 class="name">Pictionary</h2>
         <p class="what">Draw it, guess it, move along the board. First team home wins.</p>
-        <p class="seats">4 to 12 <span>own phones</span></p>
+        <p class="seats">4 to 12 <span>30&nbsp;min</span></p>
       </a>
     </li>
-    <li data-min="2" data-max="10" style="--w:87%;--x:4%">
+    <li data-time="short" data-min="2" data-max="10" style="--w:87%;--x:4%">
       <a class="box uno flip" href="uno.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <g stroke="#18171c" stroke-width="2.500">
@@ -500,10 +554,10 @@
         </svg>
         <h2 class="name">UNO</h2>
         <p class="what">Match the color or the number. Don’t forget to call it on your last card.</p>
-        <p class="seats">2 to 10 <span>own phones</span></p>
+        <p class="seats">2 to 10 <span>20&nbsp;min</span></p>
       </a>
     </li>
-    <li data-min="3" data-max="6" style="--w:92%;--x:5%">
+    <li data-time="medium long" data-min="3" data-max="6" style="--w:92%;--x:5%">
       <a class="box clue" href="clue.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <path d="M8 80V44l9-8V22h7v8l8-7 21 19V26l19-19 19 19v16l14-9 13 11v36z" fill="#17212e"/>
@@ -517,10 +571,10 @@
         </svg>
         <h2 class="name">Clue</h2>
         <p class="what">Lord Mumble is dead. Walk the house, ask around, and work out who, with what and where.</p>
-        <p class="seats">3 to 6 <span>own phones</span></p>
+        <p class="seats">3 to 6 <span>45&nbsp;min</span></p>
       </a>
     </li>
-    <li data-min="2" data-max="4" style="--w:96%;--x:1%">
+    <li data-time="medium" data-min="2" data-max="4" style="--w:96%;--x:1%">
       <a class="box island flip" href="forbidden-island.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <g stroke="#12343b" stroke-width="2.200" stroke-linejoin="round" fill="#fbf0d6">
@@ -534,10 +588,10 @@
         </svg>
         <h2 class="name">Forbidden Island</h2>
         <p class="what">The island is sinking. Find four treasures together and fly off before the sea gets you.</p>
-        <p class="seats">2 to 4 <span>own phones</span></p>
+        <p class="seats">2 to 4 <span>30&nbsp;min</span></p>
       </a>
     </li>
-    <li data-min="3" style="--w:92%;--x:4%">
+    <li data-time="short" data-min="3" style="--w:92%;--x:4%">
       <a class="box imposter" href="imposter.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <defs><path id="who" d="M0 76c0-15 5-22 8-27a13 13 0 1 1 13 0c3 5 8 12 8 27z"/></defs>
@@ -548,10 +602,10 @@
         </svg>
         <h2 class="name">Impo<i>s</i>ter</h2>
         <p class="what">Everyone knows the secret except one. Work out who is bluffing.</p>
-        <p class="seats">3 or more <span>own phones</span></p>
+        <p class="seats">3 or more <span>15&nbsp;min</span></p>
       </a>
     </li>
-    <li data-min="2" data-max="6" style="--w:97%;--x:0%">
+    <li data-time="short" data-min="2" data-max="6" style="--w:97%;--x:0%">
       <a class="box battleship flip" href="battleship.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <path d="M6 46h108l-12 20H20z" fill="#a9bccd"/>
@@ -562,10 +616,10 @@
         </svg>
         <h2 class="name">Battleships</h2>
         <p class="what">Hide your fleet, then sink everyone else’s. Teams are optional.</p>
-        <p class="seats">2 to 6 <span>own phones</span></p>
+        <p class="seats">2 to 6 <span>20&nbsp;min</span></p>
       </a>
     </li>
-    <li data-min="4" style="--w:89%;--x:8%">
+    <li data-time="short" data-min="4" style="--w:89%;--x:8%">
       <a class="box charades" href="charades.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <ellipse cx="60" cy="73" rx="46" ry="6" fill="#8f1647"/>
@@ -577,10 +631,10 @@
         </svg>
         <h2 class="name">Charades</h2>
         <p class="what">Act it out, no talking. Teams race the timer.</p>
-        <p class="seats">4 or more <span>one shared phone</span></p>
+        <p class="seats">4 or more <span>20&nbsp;min</span> <span>one phone</span></p>
       </a>
     </li>
-    <li data-min="3" data-max="10" style="--w:93%;--x:2%">
+    <li data-time="short" data-min="3" data-max="10" style="--w:93%;--x:2%">
       <a class="box telephone flip" href="draw-telephone.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <path d="M30 34c20 34 26-22 38 4s6 26 24 8" fill="none" stroke="#143c30" stroke-width="3" stroke-linecap="round"/>
@@ -589,10 +643,10 @@
         </svg>
         <h2 class="name">Draw Telephone</h2>
         <p class="what">Write, draw, describe, repeat. See how wrong it went.</p>
-        <p class="seats">3 to 10 <span>own phones</span></p>
+        <p class="seats">3 to 10 <span>20&nbsp;min</span></p>
       </a>
     </li>
-    <li data-min="3" data-max="4" style="--w:99%;--x:0%">
+    <li data-time="long" data-min="3" data-max="4" style="--w:99%;--x:0%">
       <a class="box catan" href="catan.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <g stroke="#fbf0c8" stroke-width="2.400" stroke-linejoin="round"><polygon points="42.7,2.0 60.0,12.0 60.0,32.0 42.7,42.0 25.4,32.0 25.4,12.0" fill="#2f6b3c"/><polygon points="77.3,2.0 94.6,12.0 94.6,32.0 77.3,42.0 60.0,32.0 60.0,12.0" fill="#e9ae34"/><polygon points="25.4,32.0 42.7,42.0 42.7,62.0 25.4,72.0 8.0,62.0 8.0,42.0" fill="#c65a33"/><polygon points="60.0,32.0 77.3,42.0 77.3,62.0 60.0,72.0 42.7,62.0 42.7,42.0" fill="#a8cf4c"/><polygon points="94.6,32.0 112.0,42.0 112.0,62.0 94.6,72.0 77.3,62.0 77.3,42.0" fill="#8b90a5"/></g>
@@ -606,10 +660,10 @@
         </svg>
         <h2 class="name">Catan</h2>
         <p class="what">Settle the island. Trade your sheep for brick, build roads and towns, and mind the robber.</p>
-        <p class="seats">3 to 4 <span>own phones</span></p>
+        <p class="seats">3 to 4 <span>1½&nbsp;hours</span></p>
       </a>
     </li>
-    <li data-min="2" data-max="5" style="--w:93%;--x:4%">
+    <li data-time="long" data-min="2" data-max="5" style="--w:93%;--x:4%">
       <a class="box ticket flip" href="ticket-to-ride.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <path d="M8 20c26-16 44 10 66-4 14-8 26-6 38-4" fill="none" stroke="#f2e3c0" stroke-width="9" stroke-dasharray="17 4"/>
@@ -625,10 +679,10 @@
         </svg>
         <h2 class="name">Ticket to Ride</h2>
         <p class="what">Collect wagons, claim the tracks between two cities, and keep your tickets to yourself.</p>
-        <p class="seats">2 to 5 <span>own phones</span></p>
+        <p class="seats">2 to 5 <span>1&nbsp;hour</span></p>
       </a>
     </li>
-    <li data-min="3" data-max="8" style="--w:86%;--x:7%">
+    <li data-time="short" data-min="3" data-max="8" style="--w:86%;--x:7%">
       <a class="box fibbage" href="Fibbage.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <circle cx="36" cy="42" r="32" fill="#c5e04c"/>
@@ -638,10 +692,10 @@
         </svg>
         <h2 class="name">Fibbage</h2>
         <p class="what">Make up a fake answer and hope your friends believe it.</p>
-        <p class="seats">3 to 8 <span>own phones</span></p>
+        <p class="seats">3 to 8 <span>20&nbsp;min</span></p>
       </a>
     </li>
-    <li data-min="1" data-max="1" style="--w:91%;--x:1%">
+    <li data-time="short" data-min="1" data-max="1" style="--w:91%;--x:1%">
       <a class="box trivia flip" href="trivia.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <path d="M18 60h84v14H18z" fill="#0b2740"/>
@@ -652,10 +706,10 @@
         </svg>
         <h2 class="name">Trivia</h2>
         <p class="what">Ten questions, 15 seconds each. Beat your best score.</p>
-        <p class="seats">1 player <span>one phone</span></p>
+        <p class="seats">1 player <span>3&nbsp;min</span> <span>one phone</span></p>
       </a>
     </li>
-    <li data-min="2" data-max="6" style="--w:100%;--x:0%">
+    <li data-time="medium long" data-min="2" data-max="6" style="--w:100%;--x:0%">
       <a class="box monopoly" href="Monopoly.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
           <path d="M8 74V34h22v40zM34 74V14h24v60zM62 74V26l13-11 13 11v48zM92 74V42h20v32z" fill="#f3ead2"/>
@@ -665,7 +719,7 @@
         </svg>
         <h2 class="name">Monopoly</h2>
         <p class="what">Buy up Brightharbor, build, trade and bankrupt your friends. Quick mode takes about 30&nbsp;minutes.</p>
-        <p class="seats">2 to 6 <span>own phones</span></p>
+        <p class="seats">2 to 6 <span>30&nbsp;min or more</span></p>
       </a>
     </li>
   </ul>
@@ -676,15 +730,30 @@
 </footer>
 
 <script>
-  // Player picker: tap a pawn, and only the games that fit that many people stay in the stack
+  // Players and time: only the games that fit both stay in the stack
   (function () {
     const TOP = 10;   // the last pawn means "10 or more"
-    const picker = document.querySelector('.picker');
-    const pawns = document.querySelector('.pawns');
-    const count = document.getElementById('count');
-    const all = document.getElementById('all');
-    const games = [...document.querySelectorAll('.stack li')];
+    const FEW = 6;    // with this many left, phones have room for what each game is about
+    const TIMES = [
+      { key: 'short', label: 'Short', word: 'short', sand: 'M9 29.500h6l1.500 2.500h-9z' },
+      { key: 'medium', label: 'Medium', word: 'medium', sand: 'M7 26h10l1.500 6h-13z' },
+      { key: 'long', label: 'Long', word: 'long', sand: 'M12 20c4 3 6.500 6 6.500 12h-13c0-6 2.500-9 6.500-12z' }
+    ];
+    const pawns = document.querySelector('.pawns'), timers = document.querySelector('.timers');
+    const count = document.getElementById('count'), all = document.getElementById('all');
+    const stack = document.querySelector('.stack');
     const calm = matchMedia('(prefers-reduced-motion: reduce)');
+    let players = 0, time = '';
+
+    // The three games played last lie on top (js/shared/ui.js writes them down)
+    let played = {};
+    try { played = JSON.parse(localStorage.getItem('game_night_played') || '{}') || {}; } catch (e) {}
+    const pageOf = li => li.querySelector('a').getAttribute('href');
+    const last = [...stack.children].filter(li => played[pageOf(li)] > 0).sort((a, b) => played[pageOf(b)] - played[pageOf(a)]).slice(0, 3);
+    last.forEach(li => li.classList.add('played'));
+    stack.prepend(...last);
+    const games = [...stack.children];
+    games.forEach((li, i) => { li.style.viewTransitionName = 'box' + i; });
 
     for (let n = 1; n <= TOP; n++) {
       const label = document.createElement('label');
@@ -693,40 +762,92 @@
         `<span aria-hidden="true">${n === TOP ? n + '+' : n}</span>`;
       pawns.append(label);
     }
-    games.forEach((li, i) => { li.style.viewTransitionName = 'box' + i; });
+    TIMES.forEach(t => {
+      const label = document.createElement('label');
+      label.innerHTML = `<input type="radio" name="time" value="${t.key}">` +
+        `<svg viewBox="0 0 24 34" aria-hidden="true"><path class="sand" d="${t.sand}"/><path d="M5 2.500c0 8 1.500 10.500 5.500 14.500C6.500 21 5 24 5 31.500M19 2.500c0 8-1.500 10.500-5.500 14.500 4 4 5.500 7 5.500 14.500" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2 2h20M2 32h20" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>` +
+        `<span>${t.label}</span>`;
+      timers.append(label);
+    });
     const labels = [...pawns.children];
 
-    function draw(n) {
+    function draw() {
       labels.forEach((l, i) => {
-        l.classList.toggle('in', i < n);
-        l.classList.toggle('on', i + 1 === n);
-        l.firstElementChild.checked = i + 1 === n;
+        l.classList.toggle('in', i < players);
+        l.classList.toggle('on', i + 1 === players);
+        l.firstElementChild.checked = i + 1 === players;
+      });
+      [...timers.children].forEach((l, i) => {
+        const on = TIMES[i].key === time;
+        l.classList.toggle('on', on);
+        l.firstElementChild.checked = on;
       });
       let fit = 0;
       games.forEach(li => {
-        const ok = !n || (n >= +li.dataset.min && n <= (+li.dataset.max || Infinity));
+        const ok = (!players || (players >= +li.dataset.min && players <= (+li.dataset.max || Infinity))) &&
+          (!time || li.dataset.time.split(' ').includes(time));
         li.hidden = !ok;
         if (ok) fit++;
       });
-      const who = n === 1 ? 'just you' : n === TOP ? '10 or more' : n + ' players';
-      count.textContent = n ? `${fit} games for ${who}.` : `${fit} games in the cupboard.`;
-      all.hidden = !n;
+      stack.classList.toggle('few', fit <= FEW);
+      const kind = time ? TIMES.find(t => t.key === time).word + ' ' : '';
+      const who = !players ? '' : ' for ' + (players === 1 ? 'just you' : players === TOP ? '10 or more' : players + ' players');
+      count.textContent = players || time ? `${fit || 'No'} ${kind}${fit === 1 ? 'game' : 'games'}${who}.`
+        : `${fit} games in the cupboard.` + (last.length > 1 ? ' The ones you played last are on top.' : last.length ? ' The one you played last is on top.' : '');
+      all.hidden = !players && !time;
     }
 
-    function pick(n) {
+    function pick(n, t) {
+      players = n; time = t;
       const url = new URL(location.href);
       if (n) url.searchParams.set('players', n); else url.searchParams.delete('players');
+      if (t) url.searchParams.set('time', t); else url.searchParams.delete('time');
       try { history.replaceState(null, '', url); } catch (e) {}
-      if (document.startViewTransition && !calm.matches) document.startViewTransition(() => draw(n));
-      else draw(n);
+      if (document.startViewTransition && !calm.matches) { const t = document.startViewTransition(draw); [t.ready, t.finished].forEach(p => p.catch(() => {})); }   // two quick taps: the first one's slide is cut short
+      else draw();
     }
 
-    pawns.addEventListener('change', e => pick(+e.target.value));
-    all.addEventListener('click', () => { pick(0); labels[0].firstElementChild.focus({ preventScroll: true }); });
+    pawns.addEventListener('change', e => pick(+e.target.value, time));
+    timers.addEventListener('change', e => pick(players, e.target.value));
+    all.addEventListener('click', () => { pick(0, ''); labels[0].firstElementChild.focus({ preventScroll: true }); });
 
-    const asked = parseInt(new URLSearchParams(location.search).get('players'), 10);
-    draw(asked >= 1 ? Math.min(asked, TOP) : 0);
-    picker.hidden = false;
+    const asked = new URLSearchParams(location.search), n = parseInt(asked.get('players'), 10);
+    players = n >= 1 ? Math.min(n, TOP) : 0;
+    time = TIMES.some(t => t.key === asked.get('time')) ? asked.get('time') : '';
+    draw();
+    document.querySelectorAll('.picker').forEach(p => { p.hidden = false; });
+  })();
+
+  // A room code starts with its game's letters, so it opens the right game
+  (function () {
+    const PAGES = {
+      APL: 'apples-to-apples', BANG: 'bang', CLU: 'clue', COU: 'coup', CTN: 'catan', EXK: 'exploding-kittens', FIB: 'Fibbage', HDB: 'headbands',
+      IMP: 'imposter', ISL: 'forbidden-island', MAF: 'mafia', MON: 'Monopoly', PIC: 'Pictionary', QUI: 'quiplash', SAB: 'saboteur', SEA: 'battleship',
+      SPY: 'codenames', TEL: 'draw-telephone', TTR: 'ticket-to-ride', UNO: 'uno', WAVE: 'wavelength'
+    };
+    const form = document.querySelector('.code'), input = document.getElementById('code');
+    const label = document.getElementById('code-label'), note = document.getElementById('code-note');
+    // "ctn 7kq2m", "CTN7KQ2M" and "CTN-7KQ2M" are the same code
+    function read() {
+      const text = input.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const start = Object.keys(PAGES).find(p => text.startsWith(p));
+      return start ? { start, rest: text.slice(start.length), page: PAGES[start] + '.html' } : { text };
+    }
+    const nameOf = page => document.querySelector(`.stack a[href="${page}"] .name`).textContent;
+    function show() { const c = read(); label.textContent = c.page ? `Got a room code? It’s ${nameOf(c.page)}` : 'Got a room code?'; }
+
+    input.addEventListener('input', () => { note.textContent = ''; input.removeAttribute('aria-invalid'); show(); });
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      const c = read();
+      if (c.page && c.rest.length >= 3) { location.href = `${c.page}?room=${encodeURIComponent(c.start + '-' + c.rest)}`; return; }
+      note.textContent = c.page ? `There’s more to the code: ${c.start}- and what comes after it.`
+        : c.text ? 'No game starts with those letters. Check the code on your friend’s phone.' : 'Type the code from your friend’s phone.';
+      input.setAttribute('aria-invalid', 'true');
+      input.focus();
+    });
+    form.hidden = false;
+    show();
   })();
 </script>
 </body>

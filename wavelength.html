@@ -141,6 +141,7 @@
   #entry-box .radio-wrap { margin-top: 16px; }
   .turn-to { transform-origin: 200px 200px; transition: transform .4s cubic-bezier(.3, 1.35, .5, 1); }
   .avatar-btn { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; padding: 0; font-size: 1.6rem; line-height: 1; background: none; border: 2px solid transparent; border-radius: 50%; }
+  .avatar-btn .face-pic { width: 30px; height: 30px; }
   .avatar-btn.selected { background: var(--base); border-color: var(--ink); }
   @media (hover: hover) { .avatar-btn:hover:not(.selected) { border-color: var(--ink); } }
   .avatar-btn:focus-visible { outline-color: var(--ink); }
@@ -152,7 +153,7 @@
 
   /* ---------- Room ---------- */
   .room-code-val { font-size: clamp(1.8rem, 9.6vw, 3.6rem); white-space: nowrap; }
-  .station { font-size: 31px; text-anchor: middle; }
+  .face-pic { display: block; width: 1.5em; height: 1.5em; margin: auto; overflow: visible; }
   .player-list { list-style: none; }
   .player-list li { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 5px 0; line-height: 1.2; }
   .player-list li + li { border-top: 2px solid var(--cover); }
@@ -257,6 +258,10 @@
     /* No room for both the name and the room code */
     body:not(:has(.opening.active)) .nav-brand { display: none; }
   }
+  /* phones: room code on the first screen */
+  @media (max-width: 480px) {
+    .opening .dial-svg-container { width: 88%; margin-inline: auto; }
+  }   /* end */
 </style>
 </head>
 <body>
@@ -284,7 +289,7 @@
 
     <div id="entry-box">
       <h1 class="wordmark title">Wavelength</h1>
-      <p class="subtitle">One of you knows where the target is and gives a clue. The rest turn the dial to where they think it belongs.</p>
+      <p class="subtitle">One of you gives a clue, and the rest turn the dial to where it belongs.</p>
 
       <div class="radio-wrap">
         <div class="radio">
@@ -302,7 +307,7 @@
             <div class="join">
               <div>
                 <label class="input-label" for="room-code-input">Room code</label>
-                <input type="text" class="text-input code-input" id="room-code-input" name="room-code" maxlength="8" placeholder="WAVE-123" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+                <input type="text" class="text-input code-input" id="room-code-input" name="room-code" maxlength="8" placeholder="WAVE-…" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
               </div>
               <button type="button" class="btn-secondary" id="join-btn" onclick="joinOnlineRoom()">Join</button>
             </div>
@@ -635,6 +640,20 @@
   try {
     playerName = localStorage.getItem("party_games_player_name") || localStorage.getItem("wavelength_player_name") || "";
   } catch(e) {}
+  // The drawing for each of them, 32 x 32: the emoji above is only the name that travels between the phones
+  const FACES = [
+    '<path d="M15.500 6.500C13 3.500 9 4.500 8.300 7.500 5 8 3.800 11.500 5.300 14 2.800 16 3.500 20 6.300 21c0 3.500 3.500 5.500 6 4.200 1 1.800 2.500 1.800 3.200 1.300z" fill="#f2937c"/><path d="M16.500 6.500C19 3.500 23 4.500 23.700 7.500 27 8 28.200 11.500 26.700 14c2.500 2 1.800 6-1 7 0 3.500-3.500 5.500-6 4.200-1 1.800-2.500 1.800-3.200 1.300z" fill="#f2937c"/><path d="M8.500 11.500q3 0 3 3M7 18q3-1 4.500 1.500M23.500 11.500q-3 0-3 3M25 18q-3-1-4.500 1.500M16 6.500V26" fill="none"/>',
+    '<path d="M8 29l2.500-5.500h11L24 29z" fill="#c8371f"/><circle cx="16" cy="13.500" r="10.500" fill="#8fd0cc"/><path d="M10 12.500q.8-4 4.500-5" fill="none" stroke="#fff" stroke-width="2.400"/><path d="M18.500 12l1 2.500 2.500 1-2.500 1-1 2.500-1-2.500-2.500-1 2.500-1z" fill="#fff" stroke="none"/>',
+    '<path d="M9 10 22 3" fill="none"/><rect x="3" y="10" width="26" height="17" rx="2" fill="#c8371f"/><circle cx="10.500" cy="18.500" r="4.500" fill="#fdf3dc"/><path d="M19 15h6.500M19 19h6.500" fill="none" stroke="#fdf3dc" stroke-width="2.200"/><circle cx="24" cy="23.300" r="1.300" fill="#f7cb7c" stroke="none"/>',
+    '<path d="M18.500 2.500 6.500 18h7.500l-2.500 11.500L25.500 13H17.500z" fill="#f7b733"/>',
+    '<circle cx="16" cy="16" r="13" fill="#c8371f"/><circle cx="16" cy="16" r="8.500" fill="#fdf3dc"/><circle cx="16" cy="16" r="4" fill="#c8371f"/>',
+    '<path d="M16 3C8 3 4.500 8.500 5.500 14.500 6.500 21 12 29 16 29s9.500-8 10.500-14.500C27.500 8.500 24 3 16 3z" fill="#8cc152"/><path d="M8.500 13.500q5.500 0 6 6-5.500 0-6-6zM23.500 13.500q-5.500 0-6 6 5.500 0 6-6z" fill="#0a3b43"/><path d="M14 24.500q2 1 4 0" fill="none"/>',
+    '<path d="M4 4l8 5h8l8-5c.8 6 .3 10-2 14L16 29 6 18C3.700 14 3.200 10 4 4z" fill="#ee7b2c"/><path d="M5.500 17.500Q12 17 16 23q4-6 10.500-5.500L16 29z" fill="#fdf3dc" stroke="none"/><path d="M4 4l8 5h8l8-5c.8 6 .3 10-2 14L16 29 6 18C3.700 14 3.200 10 4 4z" fill="none"/><g fill="#0a3b43" stroke="none"><circle cx="11" cy="15" r="1.700"/><circle cx="21" cy="15" r="1.700"/><circle cx="16" cy="27" r="2.200"/></g>',
+    '<rect x="5" y="5" width="22" height="22" rx="4" fill="#fff" transform="rotate(-9 16 16)"/><g fill="#c8371f" stroke="none" transform="rotate(-9 16 16)"><circle cx="11" cy="11" r="2.300"/><circle cx="21" cy="11" r="2.300"/><circle cx="16" cy="16" r="2.300"/><circle cx="11" cy="21" r="2.300"/><circle cx="21" cy="21" r="2.300"/></g>',
+    '<g transform="rotate(40 16 16)"><path d="M13 25q3 7 6 0z" fill="#f7b733"/><path d="M10.500 16 6 21v5l5-2.500M21.500 16l4.500 5v5l-5-2.500" fill="#c8371f"/><path d="M16 1.500c-5 4-6.500 9-6.500 13.500 0 4 1 7 2 9.500h9c1-2.500 2-5.500 2-9.500 0-4.500-1.500-9.500-6.500-13.500z" fill="#fff"/><circle cx="16" cy="13" r="3.200" fill="#8fd0cc"/></g>',
+    '<path d="M13.500 9.500c5 1.500 10 1.500 15 0 .8 9-1.500 16-7.500 18.500-6-2.500-8.300-9.500-7.500-18.500z" fill="#8fd0cc"/><path d="M17.500 23.500q3.500-3 7 0" fill="none"/><path d="M3 3.500c5 1.500 10 1.500 15 0 .8 9-1.500 16-7.500 18.500C4.500 19.500 2.200 12.500 3 3.500z" fill="#f7b733"/><path d="M7 14.500q3.500 4 7 0zM6.300 9.500h2.400M12.300 9.500h2.400" fill="#0a3b43"/>'
+  ];
+  const faceSVG = (av, at) => `<svg ${at || 'class="face-pic"'} viewBox="0 0 32 32" stroke="#0a3b43" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${FACES[Math.max(0, AVATARS.indexOf(av))]}</svg>`;
   let selectedAvatar = AVATARS[0];
 
   let client = null;
@@ -1189,7 +1208,7 @@
         const rad = avatarAngle(i) * Math.PI / 180;
         btn.type = "button";
         btn.className = "avatar-btn";
-        btn.innerText = av;
+        btn.innerHTML = faceSVG(av);
         btn.setAttribute("aria-label", names[i]);
         btn.style.left = (200 - 171 * Math.cos(rad)) / 4 + "%";
         btn.style.top = (200 - 171 * Math.sin(rad)) / 2.3 + "%";
@@ -1417,7 +1436,7 @@
     if (stations) {
       stations.innerHTML = players.map((p, i) => {
         const rad = stationAngle(i) * Math.PI / 180;
-        return `<text class="station" x="${200 - 165 * Math.cos(rad)}" y="${211 - 165 * Math.sin(rad)}">${escapeHTML(p.avatar || AVATARS[0])}</text>`;
+        return `${faceSVG(p.avatar, `x="${200 - 165 * Math.cos(rad) - 17}" y="${200 - 165 * Math.sin(rad) - 17}" width="34" height="34"`)}`;
       }).join("");
       turnTo("lobby-needle", stationAngle(Math.max(0, players.findIndex(p => p.id === clientId))));
     }
@@ -1430,7 +1449,7 @@
         if (p.id === clientId) notes.push("you");
         if (p.id === gameState.hostId) notes.push("host");
       }
-      return `<li><span class="face">${escapeHTML(p.avatar || AVATARS[0])}</span><b>${escapeHTML(p.name)}</b><span class="note">${notes.join(", ")}</span></li>`;
+      return `<li><span class="face">${faceSVG(p.avatar)}</span><b>${escapeHTML(p.name)}</b><span class="note">${notes.join(", ")}</span></li>`;
     }).join("");
 
     const startBtn = document.getElementById("start-game-btn");
@@ -1827,7 +1846,7 @@
     if (showStandings) {
       document.getElementById("standings-list").innerHTML = Object.values(roomPlayers)
         .sort((a, b) => scoreOf(b.id) - scoreOf(a.id))
-        .map(p => `<li><span class="face">${escapeHTML(p.avatar || AVATARS[0])}</span><b>${escapeHTML(p.name)}</b>${p.id === clientId && !solo ? `<span class="note">you</span>` : ""}<span class="num">${scoreOf(p.id)}</span></li>`).join("");
+        .map(p => `<li><span class="face">${faceSVG(p.avatar)}</span><b>${escapeHTML(p.name)}</b>${p.id === clientId && !solo ? `<span class="note">you</span>` : ""}<span class="num">${scoreOf(p.id)}</span></li>`).join("");
     }
 
     // 2. What's going on: who does what, then the clue, then how it went
@@ -2264,7 +2283,7 @@
       const g = (gameState.guesses && gameState.guesses[gid]) || { angle: 90, locked: false, points: 0 };
       const me = gid === clientId && !isSoloPassAndPlay;
       return `<li id="guesser-dial-card-${gid}">
-        ${showAngles ? `<span class="needle-key ${me ? "me" : ""}">${escapeHTML(tags[gid])}</span>` : `<span class="face">${escapeHTML(p.avatar || AVATARS[0])}</span>`}
+        ${showAngles ? `<span class="needle-key ${me ? "me" : ""}">${escapeHTML(tags[gid])}</span>` : `<span class="face">${faceSVG(p.avatar)}</span>`}
         <span class="named"><b>${escapeHTML(p.name || "Guesser")}</b>${reveal ? "" : `<span class="note" id="guesser-status-${gid}">${g.locked ? "locked in" : "turning…"}</span>`}</span>
         ${showAngles ? `<span class="${reveal ? "note" : "num"}" id="dial-angle-display-${gid}">${pct(g.angle)}%</span>` : ""}
         ${reveal ? `<span class="num">${g.points ? "+" + g.points : 0}</span>` : ""}
@@ -2713,7 +2732,7 @@
     const psychic = roomPlayers[gameState.psychicId] || { name: "the psychic", avatar: AVATARS[1] };
 
     if (gameState.phase === "clue") {
-      text("pass-modal-avatar", psychic.avatar);
+      document.getElementById("pass-modal-avatar").innerHTML = faceSVG(psychic.avatar);
       text("pass-modal-title", `Pass the phone to ${psychic.name}`);
       text("pass-modal-desc", `Only ${psychic.name} may see the target. Everyone else, look away.`);
       text("pass-modal-btn", "Show me the target");

@@ -250,6 +250,11 @@
     .timer { min-width: 72px; font-size: 1.5rem; }
     .panel .slip { padding-inline: 10px; }
   }
+  /* the code names its game (three letters and four): beside it the invite button needs room */
+  .room-code-val { white-space: nowrap; font-size: clamp(1.7rem, 9.4vw, 3.4rem); }
+  .room-code-display button { overflow-wrap: normal; }
+  @media (max-width: 480px) { .nav-brand { font-size: 1.1rem; } .nav-controls { gap: 10px; } }
+  @media (max-width: 359px) { .nav-brand { font-size: .95rem; } .nav-controls { gap: 6px; } .nav-room { gap: 5px; font-size: .9375rem; } .nav-btn { font-size: .9375rem; } }
 </style>
 </head>
 <body>
@@ -291,7 +296,7 @@
       <div class="join">
         <div>
           <label class="input-label" for="room-code-input">Room code</label>
-          <input type="text" id="room-code-input" name="room-code" class="text-input code-input" placeholder="4 letters…" maxlength="6" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+          <input type="text" id="room-code-input" name="room-code" class="text-input code-input" placeholder="HDB-…" maxlength="12" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
         </div>
         <button type="button" class="btn-secondary" id="join-btn" onclick="joinRoomByInput()">Join</button>
       </div>
@@ -1388,7 +1393,7 @@
       localStorage.setItem("headbands_player_name", playerName);
     } catch (e) {}
 
-    const code = Math.random().toString(36).substring(2, 6).toUpperCase();
+    const code = "HDB-" + Math.random().toString(36).substring(2, 6).toUpperCase();
 
     const existingHost = roomRoster[clientId] || {};
     roomRoster[clientId] = {

@@ -333,6 +333,11 @@
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition: none !important; }
   }
+  /* the code names its game (three letters and four): beside it the invite button needs room */
+  .room-code-val { white-space: nowrap; font-size: clamp(1.4rem, 7.2vw, 3rem); }
+  .room-code-display button { overflow-wrap: normal; }
+  @media (max-width: 480px) { .nav-brand { font-size: 1.1rem; } .nav-controls { gap: 10px; } }
+  @media (max-width: 359px) { .nav-brand { font-size: .9rem; } .nav-controls { gap: 6px; } .nav-room { gap: 5px; font-size: .9375rem; } .nav-btn { font-size: .9375rem; } }
 </style>
 </head>
 <body>
@@ -373,7 +378,7 @@
         <div class="join">
           <div>
             <label class="input-label" for="room-code-input">Room code</label>
-            <input type="text" class="text-input" id="room-code-input" name="room-code" maxlength="6" placeholder="4 letters…" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+            <input type="text" class="text-input" id="room-code-input" name="room-code" maxlength="12" placeholder="IMP-…" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
           </div>
           <button type="button" class="btn-secondary" id="join-btn" onclick="joinRoomByInput()">Join</button>
         </div>
@@ -1199,7 +1204,7 @@
       localStorage.setItem("imposter_player_name", playerName);
     } catch (e) {}
 
-    const code = Math.random().toString(36).substring(2, 6).toUpperCase();
+    const code = "IMP-" + Math.random().toString(36).substring(2, 6).toUpperCase();
 
     // I am the host
     const existingHost = roomRoster[clientId] || {};

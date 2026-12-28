@@ -24,7 +24,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..800&family=MedievalSharp&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..800&family=Almendra:wght@700&display=swap">
 <link rel="stylesheet" href="css/box.css">
 <link rel="stylesheet" href="css/room.css">
 <script src="js/shared/ui.js"></script>
@@ -45,7 +45,7 @@
     --base: #dcae4a;           /* wheat: the lower half of the box, and what the island stands on */
     --accent: #f0c850;         /* chosen, picked */
     --on-accent: #232b10;
-    --lettering: "MedievalSharp";
+    --lettering: "Almendra";
     --sea: #bfe0dc;
     --wave: #8fc4c0;
     --nav: 46px;
@@ -152,7 +152,8 @@
   .trading .players { display: none; }
   @media (max-width: 899px) { .trading .sea { display: none; } }
   .sheet-head { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
-  .sheet-head h2 { font: 400 1.5rem/1 var(--lettering), Gabarito, sans-serif; letter-spacing: 0; }
+  .wordmark, .room-code-val { font-weight: 700; }
+  .sheet-head h2 { font: 700 1.6rem/1 var(--lettering), Gabarito, sans-serif; letter-spacing: 0; }
   .mine .btn-text { flex: none; }
   .mine { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 700; }
   .answers { list-style: none; margin-bottom: 8px; }
@@ -300,7 +301,7 @@
 
   /* results */
   #results-screen { text-align: center; }
-  #r-banner h1 { font: 400 clamp(2.4rem, 11vw, 4rem)/1.05 var(--lettering), Gabarito, sans-serif; }
+  #r-banner h1 { font: 700 clamp(2.4rem, 11vw, 4rem)/1.05 var(--lettering), Gabarito, sans-serif; }
   #r-banner p { max-width: 34ch; margin: 8px auto 18px; font-size: 1.1875rem; font-weight: 700; line-height: 1.3; text-wrap: balance; }
   .score { list-style: none; text-align: left; }
   .score > li { padding: 8px 0; border-top: 2px solid color-mix(in srgb, currentColor 25%, transparent); }

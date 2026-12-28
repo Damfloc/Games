@@ -183,14 +183,14 @@
   .line h1 { font-size: 1.1875rem; font-weight: 700; line-height: 1.15; letter-spacing: 0; min-width: 0; text-wrap: pretty; }
   .line [data-clock] { flex: none; font-size: 1.1875rem; }
   .hand { display: flex; gap: 5px; justify-content: center; margin-top: 9px; }
-  .hold-card { position: relative; flex: 0 1 60px; min-width: 0; padding: 0; border: 0; border-radius: 5px; background: none; }
-  .hold-card svg { display: block; width: 100%; height: auto; border-radius: 5px; }
+  .hold-card { position: relative; flex: 0 1 72px; min-width: 0; padding: 0; border: 0; border-radius: 5px; background: none; }
+  .hold-card svg { display: block; width: 100%; height: auto; border: 3px solid #fff3d3; border-radius: 6px; }
   button.hold-card { transition: transform .12s; }
   .hold-card[aria-pressed="true"] { transform: translateY(-5px); outline: 3px solid var(--accent); outline-offset: 0; }
   .hold-card[aria-pressed="true"]:focus-visible { outline: 4px solid #fff; }
   .hand.busy .hold-card:not([aria-pressed="true"]) svg { opacity: .62; }
   /* plans on paper */
-  .paper { --ground: #bb925b; --lit: #bb925b; --rim: #2a170d; --floor: #fff3d3; --rock: #6f6257; }
+  .paper { --ground: #dca65a; --lit: #dca65a; --rim: #2a170d; --floor: #fff3d3; --rock: #6f6257; }
   .paper .rim { stroke-width: 5.500; }
   .paper .sheetc { fill: #fff3d3; }
   .paper .edge { fill: none; stroke: #2a170d; stroke-width: 2; }
@@ -293,6 +293,12 @@
     .veil { width: 330px; }
     .words { font-size: 1.0625rem; }
   }
+  /* phones: room code on the first screen */
+  @media (max-width: 480px) {
+    .opening .vein { margin-top: 10px; }
+    .vein svg { height: 138px; }
+    .opening .vein + .panel { margin-top: 12px; }
+  }   /* end */
 </style>
 </head>
 <body>
