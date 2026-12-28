@@ -35,8 +35,10 @@
 
 <!-- Shared Modular Libraries & Spectrum Data -->
 <link rel="stylesheet" href="css/invite.css">
+<link rel="stylesheet" href="css/night.css">
 <script src="js/shared/ui.js"></script>
 <script src="js/shared/invite.js"></script>
+<script src="js/shared/night.js"></script>
 <script src="js/shared/audio.js"></script>
 <script src="js/shared/network.js"></script>
 <script src="js/wavelength-data.js"></script>
@@ -493,6 +495,7 @@
       <button type="button" class="btn-primary" id="restart-btn" onclick="restartMatch()">Play again</button>
       <p class="hint" id="restart-hint" style="display: none;"></p>
       <button type="button" class="btn-secondary" onclick="returnToLobby()">Back to the lobby</button>
+      <button type="button" class="btn-secondary night-go" data-k="night">Play another game</button>
     </div>
 
     <div class="below">
@@ -957,7 +960,16 @@
     }
   }
 
+  // For "Wins tonight" (js/shared/night.js)
+  Night.winners = () => {
+    if (gameState.status !== "over") return null;
+    if (gameState.mode !== "competitive") return [];
+    const ps = Object.values(roomPlayers), of = p => gameState.scores[p.id] || 0, top = Math.max(0, ...ps.map(of));
+    return ps.filter(p => top && of(p) === top).map(p => p.id);
+  };
+
   function onMessageArrived(message) {
+    if (Night.heard(message)) return;
     checkSlept();
     try {
       const data = JSON.parse(message.payloadString);
@@ -1324,7 +1336,7 @@
   function createOnlineRoom() {
     isSoloPassAndPlay = false;
     ensureNameFilled();
-    const code = "WAVE-" + Math.floor(100 + Math.random() * 900);
+    const code = Night.code() || "WAVE-" + Math.floor(100 + Math.random() * 900);
     currentRoom = code;
     gameState.room = code;
     awaitingHostSync = false;

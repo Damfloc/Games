@@ -39,8 +39,10 @@
 
 <!-- Shared Modular Libraries -->
 <link rel="stylesheet" href="css/invite.css">
+<link rel="stylesheet" href="css/night.css">
 <script src="js/shared/ui.js"></script>
 <script src="js/shared/invite.js"></script>
+<script src="js/shared/night.js"></script>
 <script src="js/shared/audio.js"></script>
 <script src="js/shared/network.js"></script>
 <script src="js/shared/canvas.js"></script>
@@ -908,7 +910,11 @@
     } catch (e) { queueOut(payload); }
   }
 
+  // For "Wins tonight" (js/shared/night.js)
+  Night.winners = () => null;   // nobody wins this one
+
   function onMessageArrived(message) {
+    if (Night.heard(message)) return;
     checkSlept();
     try {
       handleNetworkMessage(JSON.parse(message.payloadString));
@@ -1986,7 +1992,7 @@
     let a = "";
     if (isHost()) {
       a += `<button type="button" class="btn-primary" onclick="sendAction({kind:'NEW_GAME'})">Play again</button>`;
-      a += `<button type="button" class="btn-secondary" style="margin-top:12px" onclick="sendAction({kind:'RETURN_TO_LOBBY'})">Change players or settings</button>`;
+      a += `<button type="button" class="btn-secondary" style="margin-top:12px" onclick="sendAction({kind:'RETURN_TO_LOBBY'})">Change players or settings</button><button type="button" class="btn-secondary night-go" style="margin-top:12px" data-k="night">Play another game</button>`;
     } else {
       a += `<p class="center"><b>Waiting for the host to start again…</b></p>`;
     }

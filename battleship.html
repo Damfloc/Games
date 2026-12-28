@@ -39,8 +39,10 @@
 
 <!-- Shared Modular Libraries -->
 <link rel="stylesheet" href="css/invite.css">
+<link rel="stylesheet" href="css/night.css">
 <script src="js/shared/ui.js"></script>
 <script src="js/shared/invite.js"></script>
+<script src="js/shared/night.js"></script>
 <script src="js/shared/audio.js"></script>
 <script src="js/shared/network.js"></script>
 <style>
@@ -1042,7 +1044,14 @@
     } catch (e) {}
   }
 
+  // For "Wins tonight" (js/shared/night.js)
+  Night.winners = () => {
+    const st = gameState, w = st.winner || {};
+    return st.status !== "over" ? null : w.kind === "player" ? [w.id] : w.kind === "team" ? Object.values(st.players).filter(p => p.team === w.team).map(p => p.id) : [];
+  };
+
   function onMessageArrived(message) {
+    if (Night.heard(message)) return;
     checkSlept();
     try {
       handleNetworkMessage(JSON.parse(message.payloadString));
@@ -2335,7 +2344,7 @@
     const lost = !!me && !(w.kind === "team" ? w.team === me.team : w.id === clientId);
     setHTML(document.getElementById("result-art"), over ? `<svg class="${lost ? "down" : ""}" viewBox="4 3 112 57"><use href="#box-ship"/></svg>` : "");
     setHTML(document.getElementById("result-actions"), over && isHost()
-      ? `<button type="button" class="btn-primary" data-k="again" onclick="sendAction({kind:'NEW_GAME'})">Play again</button><button type="button" class="btn-secondary" data-k="lobby" onclick="sendAction({kind:'RETURN_TO_LOBBY'})">Back to the lobby</button>` : "");
+      ? `<button type="button" class="btn-primary" data-k="again" onclick="sendAction({kind:'NEW_GAME'})">Play again</button><button type="button" class="btn-secondary" data-k="lobby" onclick="sendAction({kind:'RETURN_TO_LOBBY'})">Back to the lobby</button><button type="button" class="btn-secondary night-go" data-k="night">Play another game</button>` : "");
     setHTML(document.getElementById("result-list"), over ? resultsHTML() : "");
 
     // Tabs: the others, enemies first. With only one other player there is nothing to pick.

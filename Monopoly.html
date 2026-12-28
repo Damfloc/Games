@@ -40,8 +40,10 @@
 
 <!-- Shared Modular Libraries -->
 <link rel="stylesheet" href="css/invite.css">
+<link rel="stylesheet" href="css/night.css">
 <script src="js/shared/ui.js"></script>
 <script src="js/shared/invite.js"></script>
+<script src="js/shared/night.js"></script>
 <script src="js/shared/audio.js"></script>
 <script src="js/shared/network.js"></script>
 <script src="js/monopoly-data.js"></script>
@@ -1192,7 +1194,11 @@
       client.send(message);
     } catch (e) {}
   }
+  // For "Wins tonight" (js/shared/night.js)
+  Night.winners = () => gameState.status === "over" ? [gameState.winner] : null;
+
   function onMessageArrived(message) {
+    if (Night.heard(message)) return;
     checkSlept();
     try { handleNetworkMessage(JSON.parse(message.payloadString)); } catch (e) {}
   }
@@ -2986,7 +2992,7 @@
       h += `<div class="res-row"><span class="tk">${t.g}</span><span class="rn">${i + 1}. ${escapeHTML(p ? p.name : "")}</span><span class="rs">${s.out ? "Bankrupt" : `${money(s.cash)} in cash`}</span><span class="rv">${s.out ? "" : `<span class="bill">${money(s.nw)}</span>`}</span></div>`;
     });
     h += (isHost() ? "" : `<p class="hint">Waiting for the host to start another game…</p>`) + `<div class="mbtns">` +
-      (isHost() ? `<button type="button" class="btn-sec go" onclick="sendAction({kind:'REMATCH'})">Play again</button>` : "") +
+      (isHost() ? `<button type="button" class="btn-sec go" onclick="sendAction({kind:'REMATCH'})">Play again</button><button type="button" class="btn-sec night-go" data-k="night">Play another game</button>` : "") +
       `<button type="button" class="btn-sec" onclick="document.getElementById('result-modal').classList.remove('open')">Look at the board</button>` +
       `<button type="button" class="btn-sec" onclick="leaveRoom()">Leave room</button></div>`;
     setHTML(document.getElementById("result-box"), h);

@@ -41,8 +41,10 @@
 
 <!-- Shared Modular Libraries -->
 <link rel="stylesheet" href="css/invite.css">
+<link rel="stylesheet" href="css/night.css">
 <script src="js/shared/ui.js"></script>
 <script src="js/shared/invite.js"></script>
+<script src="js/shared/night.js"></script>
 <script src="js/shared/audio.js"></script>
 <script src="js/shared/network.js"></script>
 
@@ -411,6 +413,7 @@
   <div class="host-actions" id="host-actions" style="display: none;">
     <button type="button" class="btn-secondary" id="new-cards-btn" onclick="promptNewGame()">New cards</button>
     <button type="button" class="btn-secondary" onclick="returnToLobby()">Back to the lobby</button>
+    <button type="button" class="btn-secondary night-go" data-k="night">Play another game</button>
   </div>
 </div>
 
@@ -907,7 +910,11 @@
     } catch(e) {}
   }
 
+  // For "Wins tonight" (js/shared/night.js)
+  Night.winners = () => gameState.winner ? Object.values(roomRoster).filter(p => p.team === gameState.winner).map(p => p.id) : null;
+
   function onMessageArrived(message) {
+    if (Night.heard(message)) return;
     checkSlept();
     try {
       const data = JSON.parse(message.payloadString);
@@ -1791,7 +1798,7 @@
     playerName = nameVal;
     try { localStorage.setItem("codenames_player_name", playerName); } catch (e) {}
 
-    const randomCode = "SPY-" + Math.floor(100 + Math.random() * 900);
+    const randomCode = Night.code() || "SPY-" + Math.floor(100 + Math.random() * 900);
     currentRoom = randomCode;
     madeRoom = randomCode;
     gameState.room = currentRoom;

@@ -39,8 +39,10 @@
 
 <!-- Shared Modular Libraries -->
 <link rel="stylesheet" href="css/invite.css">
+<link rel="stylesheet" href="css/night.css">
 <script src="js/shared/ui.js"></script>
 <script src="js/shared/invite.js"></script>
+<script src="js/shared/night.js"></script>
 <script src="js/shared/audio.js"></script>
 <script src="js/shared/network.js"></script>
 <script src="js/fibbage-data.js"></script>
@@ -812,7 +814,11 @@
     } catch (e) {}
   }
 
+  // For "Wins tonight" (js/shared/night.js)
+  Night.winners = () => gameState.status === "over" ? gameState.winners : null;
+
   function onMessageArrived(message) {
+    if (Night.heard(message)) return;
     checkSlept();
     try {
       handleNetworkMessage(JSON.parse(message.payloadString));
@@ -1693,7 +1699,7 @@
     let a;
     if (isHost()) {
       a = `<button type="button" class="btn-primary" onclick="sendAction({kind:'NEW_GAME'})">Play again</button>` +
-        `<button type="button" class="btn-secondary" onclick="sendAction({kind:'RETURN_TO_LOBBY'})">Back to the lobby</button>`;
+        `<button type="button" class="btn-secondary" onclick="sendAction({kind:'RETURN_TO_LOBBY'})">Back to the lobby</button><button type="button" class="btn-secondary night-go" data-k="night">Play another game</button>`;
     } else {
       a = `<p class="hint center">Waiting for the host to start another game…</p>`;
     }

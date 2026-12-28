@@ -1,0 +1,57 @@
+/* "Play another game" (js/shared/night.js): a small pile of boxes to pick from, and the lid of the next one */
+body:not(.night-host) .night-go { display: none !important; }
+
+/* Under the room code */
+.night { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 18px; }
+.room-code-display:has(+ .night), .room-code:has(+ .night) { margin-bottom: 0; }
+.night p { margin: 6px 0; line-height: 1.35; overflow-wrap: anywhere; }
+.night { margin-bottom: 14px; }
+#game-over-screen > .night-go, #rematch-host-box .night-go { margin-top: 10px; }   /* Bang and Mafia: no gap of their own there */
+.night .night-go { min-height: 44px; padding: 6px 0; border: 0; background: none; font-weight: 700; color: inherit; text-align: left; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+
+#night-pick, #night-move {
+  width: min(420px, 100vw - 24px);
+  max-width: none;
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 6px 6px 3px 3px;
+  overflow: hidden;
+}
+#night-pick::backdrop, #night-move::backdrop { background: rgba(0, 0, 0, .65); }
+#night-pick p, #night-move p { margin: 0; line-height: 1.35; font-size: 1.0625rem; color: inherit; }
+
+#night-pick { --page: var(--card, var(--cream, #fff)); --on-page: var(--ink, #1d1a3b); color: var(--on-page); background: var(--page); border-bottom: 8px solid var(--base, var(--night, #0e0c22)); }
+#night-pick form { display: flex; flex-direction: column; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); padding: 8px 16px 10px; }
+.night-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; }
+.night-top h2 { margin: 0; font-size: 1.375rem; font-weight: 700; line-height: 1.1; color: inherit; }
+.night-close { min-height: 44px; padding: 0 2px; border: 0; background: none; font-weight: 700; color: inherit; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.night-list { position: relative; flex: 1 1 auto; min-height: 120px; overflow-y: auto; overscroll-behavior: contain; margin: 10px -16px 0; padding: 4px 16px 6px; }
+.night-list h3 { margin: 18px 0 8px; font-size: 1.0625rem; font-weight: 700; }
+.night-box { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; margin-bottom: 9px; padding: 6px 14px; line-height: 1.15; color: var(--print); background: var(--lid); border-radius: 4px 4px 2px 2px; box-shadow: 0 5px 0 -1px var(--base), inset 0 0 0 1px rgba(0, 0, 0, .15); cursor: pointer; }
+.night-box input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.night-box b { font-size: 1.1875rem; font-weight: 800; }
+.night-box span { flex: none; font-size: .9375rem; text-align: right; }
+.night-box:has(:checked) { outline: 4px solid var(--on-page); outline-offset: 2px; }
+.night-box:has(:focus-visible) { outline: 4px solid var(--on-page); outline-offset: 2px; }
+.night-box:has(:checked) b::before { content: ""; display: inline-block; width: .4em; height: .75em; margin: 0 .5em .05em .1em; border: solid currentColor; border-width: 0 .18em .18em 0; transform: rotate(45deg); }
+.night-box:has(:disabled) { min-height: 40px; color: inherit; background: none; box-shadow: inset 0 0 0 2px color-mix(in srgb, currentColor 35%, transparent); cursor: default; }
+.night-box:has(:disabled) b { font-size: 1.0625rem; font-weight: 600; }
+.night-foot { padding-top: 10px; text-align: center; }
+.night-foot .btn-primary { width: 100%; margin: 0; }
+.night-foot [role=status]:not(:empty) { margin-bottom: 8px; font-weight: 700; }
+.night-alone { display: inline-flex; align-items: center; min-height: 44px; color: inherit; font-weight: 600; text-underline-offset: 4px; }
+#night-pick :focus-visible { outline: 3px solid var(--on-page); outline-offset: 2px; }
+
+#night-move { color: #1d1a3b; background: #fff; border-bottom: 8px solid var(--base); text-align: center; padding-bottom: 18px; }
+.night-lid { padding: 26px 20px 28px; color: var(--print); background: var(--lid); }
+#night-move h2 { margin: 4px 0 0; font-size: clamp(2rem, 11vw, 2.75rem); font-weight: 800; line-height: 1; color: inherit; outline: none; }
+#night-move .night-along { padding: 16px 20px 0; }
+#night-move h3 { margin: 16px 0 4px; font-size: 1.0625rem; color: inherit; }
+#night-move ol { list-style: none; margin: 0 auto; padding: 0 20px; max-width: 300px; }
+#night-move li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: 1.0625rem; }
+#night-move li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.host-actions { flex-wrap: wrap; }   /* Codenames: two next to each other, this one below */
+.host-actions .night-go { flex: 1 0 100%; }

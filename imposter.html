@@ -40,8 +40,10 @@
 
 <!-- Shared Modular Libraries -->
 <link rel="stylesheet" href="css/invite.css">
+<link rel="stylesheet" href="css/night.css">
 <script src="js/shared/ui.js"></script>
 <script src="js/shared/invite.js"></script>
+<script src="js/shared/night.js"></script>
 <script src="js/shared/audio.js"></script>
 <script src="js/shared/network.js"></script>
 <script src="js/imposter-data.js"></script>
@@ -535,6 +537,7 @@
       <p>Next round in <strong id="next-round-countdown-num">5</strong></p>
       <button type="button" class="btn-primary" id="next-round-btn" onclick="requestNextRound()">Play next round now</button>
       <button type="button" class="btn-secondary" id="return-lobby-btn" onclick="returnToLobby()">Back to the lobby</button>
+      <button type="button" class="btn-secondary night-go" data-k="night">Play another game</button>
     </div>
   </div>
 
@@ -937,7 +940,14 @@
     try { client.send(message); } catch (e) {}   // mid-reconnect: everything is synced again once connected
   }
 
+  // For "Wins tonight" (js/shared/night.js)
+  Night.leaders = () => {
+    const ps = Object.values(roomRoster), top = Math.max(0, ...ps.map(p => p.score || 0));
+    return top ? ps.filter(p => p.score === top).map(p => p.id) : [];
+  };
+
   function onMessageArrived(message) {
+    if (Night.heard(message)) return;
     checkSlept();
     try {
       const data = JSON.parse(message.payloadString);
@@ -1209,7 +1219,7 @@
       localStorage.setItem("imposter_player_name", playerName);
     } catch (e) {}
 
-    const code = "IMP-" + Math.random().toString(36).substring(2, 6).toUpperCase();
+    const code = Night.code() || "IMP-" + Math.random().toString(36).substring(2, 6).toUpperCase();
 
     // I am the host
     const existingHost = roomRoster[clientId] || {};

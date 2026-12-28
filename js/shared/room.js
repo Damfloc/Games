@@ -576,6 +576,7 @@ let V = null;                 // my view of the game: public part + me. null in 
   }
 
   function onMessageArrived(message) {
+    if (typeof Night !== "undefined" && Night.heard(message)) return;
     checkSlept();
     try {
       handleNetworkMessage(JSON.parse(message.payloadString));
@@ -1195,7 +1196,7 @@ let V = null;                 // my view of the game: public part + me. null in 
     setHTML($("results-actions"), isHost()
       ? `<button type="button" class="btn-primary" data-k="again" onclick="requestStart()" ${missing > 0 ? "disabled" : ""}>Play again</button>` +
         (missing > 0 ? `<p class="hint">You need ${missing} more ${missing > 1 ? "players" : "player"} to play again.</p>` : "") +
-        `<button type="button" class="btn-secondary" data-k="back" onclick="returnToLobby()">Back to the lobby</button>`
+        `<button type="button" class="btn-secondary" data-k="back" onclick="returnToLobby()">Back to the lobby</button><button type="button" class="btn-secondary night-go" data-k="night">Play another game</button>`
       : `<p class="hint">Waiting for the host to start another game…</p>`);
   }
 

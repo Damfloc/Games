@@ -40,8 +40,10 @@
 
 <!-- Shared Modular Libraries -->
 <link rel="stylesheet" href="css/invite.css">
+<link rel="stylesheet" href="css/night.css">
 <script src="js/shared/ui.js"></script>
 <script src="js/shared/invite.js"></script>
+<script src="js/shared/night.js"></script>
 <script src="js/shared/audio.js"></script>
 <script src="js/shared/network.js"></script>
 <script src="js/uno-data.js"></script>
@@ -900,7 +902,11 @@
     } catch (e) {}
   }
 
+  // For "Wins tonight" (js/shared/night.js)
+  Night.winners = () => gameState.status === "done" && gameState.final ? [gameState.winner] : null;
+
   function onMessageArrived(message) {
+    if (Night.heard(message)) return;
     checkSlept();
     try {
       handleNetworkMessage(JSON.parse(message.payloadString));
@@ -2082,7 +2088,7 @@
     setHTML(document.getElementById("r-actions"), isHost()
       ? (st.short && !st.final ? `<p class="hint center">Waiting for another player</p>`
           : `<button type="button" class="btn-primary" data-k="next" onclick="sendAction({kind:'${st.final ? "NEW_GAME" : "NEXT"}'})">${st.final ? "Play again" : `Next round <span id="r-count"></span>`}</button>`) +
-        `<button type="button" class="btn-secondary" data-k="back" onclick="sendAction({kind:'RETURN_TO_LOBBY'})">Back to the lobby</button>`
+        `<button type="button" class="btn-secondary" data-k="back" onclick="sendAction({kind:'RETURN_TO_LOBBY'})">Back to the lobby</button><button type="button" class="btn-secondary night-go" data-k="night">Play another game</button>`
       : `<p class="hint center">${st.final ? "Waiting for the host to start another game…" : st.short ? "Waiting for another player" : `Next round in <span id="r-count"></span>`}</p>`);
     updateNext();
     const k = st.key + st.final;

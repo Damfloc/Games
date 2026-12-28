@@ -40,8 +40,10 @@
 
 <!-- Shared Modular Libraries & Bang Subsystems -->
 <link rel="stylesheet" href="css/invite.css">
+<link rel="stylesheet" href="css/night.css">
 <script src="js/shared/ui.js"></script>
 <script src="js/shared/invite.js"></script>
+<script src="js/shared/night.js"></script>
 <script src="js/shared/audio.js"></script>
 <script src="js/shared/network.js"></script>
 <script src="js/bang-data.js"></script>
@@ -574,6 +576,7 @@
   </div>
   <ul id="final-players-list"></ul>
   <button type="button" class="btn-primary" onclick="rematchGame()">Play again</button>
+  <button type="button" class="btn-secondary night-go" data-k="night">Play another game</button>
 </div>
 
 </main>
@@ -1197,7 +1200,11 @@
     } catch(e) {}
   }
 
+  // For "Wins tonight" (js/shared/night.js)
+  Night.winners = () => gameState.status === "over" ? Object.values(roomPlayers).filter(p => winningRoles().includes(p.role)).map(p => p.id) : null;
+
   function onMessageArrived(message) {
+    if (Night.heard(message)) return;
     checkSlept();
     try {
       // Ignore messages still queued by the broker from a room we were in earlier
@@ -1612,7 +1619,7 @@
     isSoloMode = false;
     const nameInput = document.getElementById("player-name-input");
     playerName = nameInput && nameInput.value.trim() ? nameInput.value.trim() : "Doc " + Math.floor(10 + Math.random() * 90);
-    const code = "BANG-" + Math.floor(100 + Math.random() * 900);
+    const code = Night.code() || "BANG-" + Math.floor(100 + Math.random() * 900);
 
     try {
       localStorage.setItem("party_games_player_name", playerName);
@@ -6847,6 +6854,11 @@
   /* ==========================================================================
      14. GAME OVER & REMATCH
      ========================================================================== */
+  function winningRoles() {
+    const win = gameState.winner || "outlaws";
+    return win === "draw" ? [] : win === "sheriff" || (win === "deputy" && Object.keys(roomPlayers).length !== 3) ? ["sheriff", "deputy"] : [win === "outlaws" ? "outlaw" : win];
+  }
+
   function showGameOverScreen() {
     switchScreen("game-over-screen");
     playVictoryFanfare();
@@ -6864,7 +6876,7 @@
 
     const all = Object.values(roomPlayers), three = all.length === 3;
     const show = gameState.activeWildWestShowCard && gameState.activeWildWestShowCard.effect === "battle_royale";
-    const winners = win === "draw" ? [] : (win === "sheriff" || (win === "deputy" && !three) ? ["sheriff", "deputy"] : [win === "outlaws" ? "outlaw" : win]);
+    const winners = winningRoles();
     title.innerText = win === "draw" ? "Nobody wins" : { sheriff: "The law wins", deputy: three ? "The deputy wins" : "The law wins", renegade: "The renegade wins" }[win] || (three ? "The outlaw wins" : "The outlaws win");
     if (win === "draw") desc.innerText = "Nobody is left standing.";
     else if (three) desc.innerText = "They got their target, or were the last one standing.";

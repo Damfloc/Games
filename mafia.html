@@ -41,8 +41,10 @@
 
 <!-- Shared Modular Libraries -->
 <link rel="stylesheet" href="css/invite.css">
+<link rel="stylesheet" href="css/night.css">
 <script src="js/shared/ui.js"></script>
 <script src="js/shared/invite.js"></script>
+<script src="js/shared/night.js"></script>
 <script src="js/shared/audio.js"></script>
 <script src="js/shared/network.js"></script>
 
@@ -413,6 +415,7 @@
   <div class="curb">
     <div id="rematch-host-box" style="display: none;">
       <button type="button" class="btn-primary" onclick="requestRematch()">Play again with new roles</button>
+      <button type="button" class="btn-secondary night-go" data-k="night">Play another game</button>
     </div>
     <p id="rematch-guest-msg">Waiting for the host to start again…</p>
   </div>
@@ -1060,7 +1063,11 @@
     } catch (e) {}
   }
 
+  // For "Wins tonight" (js/shared/night.js)
+  Night.winners = () => gameState.status === "over" ? Object.values(roomRoster).filter(p => gameState.winner === "jester" ? p.role === "JESTER" : ROLES[p.role] && ROLES[p.role].team === gameState.winner).map(p => p.id) : null;
+
   function onMessageArrived(message) {
+    if (Night.heard(message)) return;
     checkSlept();
     try {
       const data = JSON.parse(message.payloadString);
@@ -1229,7 +1236,7 @@
     }
     playerName = nameVal;
 
-    const code = "MAF-" + Math.floor(100 + Math.random() * 900);
+    const code = Night.code() || "MAF-" + Math.floor(100 + Math.random() * 900);
 
     try {
       localStorage.setItem("party_games_player_name", playerName);
