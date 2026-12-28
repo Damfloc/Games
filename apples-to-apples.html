@@ -86,14 +86,8 @@
   #lobby-settings h2 { margin-bottom: 14px; }
   #lobby-settings .hint { margin: -10px 0 18px; }
   #lobby-settings .hint:last-child { margin-bottom: 0; min-height: 2.8em; }
-  #lobby-deck-note { margin: 0 0 22px; padding: 10px 14px; border-radius: 6px; font-weight: 700; line-height: 1.25; color: #fff; background: var(--red); text-wrap: balance; }
-  #lobby-deck-note:empty { display: none; }
   .pill-option .tick { margin-right: 5px; }
   .pill-option.selected + .pill-option.selected { border-left-color: var(--page); }
-  #adult-ask { width: calc(100% - 32px); max-width: 420px; margin: auto; border: 0; }
-  #adult-ask::backdrop { background: rgba(0, 0, 0, .72); }
-  #adult-ask p { margin: 10px 0 20px; text-wrap: pretty; }
-  #adult-ask button + button { margin-top: 12px; }
   #lobby-actions .hint { margin-top: 10px; min-height: 2.8em; text-align: center; }
 
   /* ---------- Playing ---------- */
@@ -262,7 +256,6 @@
     </div>
     <button type="button" class="btn-secondary" onclick="shareLink(event)">Copy invite link</button>
   </div>
-  <p id="lobby-deck-note" role="status"></p>
   <div class="row">
     <h2>Who’s in</h2>
     <span id="lobby-count-title"></span>
@@ -304,14 +297,6 @@
 
 </main>
 
-<!-- Asked before the grown-ups deck is chosen -->
-<dialog id="adult-ask" class="panel modal-card" aria-labelledby="adult-ask-title" aria-describedby="adult-ask-text" onclose="backToDeckChoice()">
-  <h2 id="adult-ask-title">Grown-ups only?</h2>
-  <p id="adult-ask-text">This deck has swearing, sex and dark jokes. Is everyone who is playing an adult?</p>
-  <button type="button" class="btn-primary" onclick="confirmAdult()">Yes, we’re all adults</button>
-  <button type="button" class="btn-secondary" onclick="closeAdultAsk()" autofocus>No, go back</button>
-</dialog>
-
 <script>
   /* ==========================================================================
      1. CONSTANTS & HELPERS
@@ -327,7 +312,7 @@
   const HAND_SIZE = 7;
   const DECK_CHOICES = ["funny", "adult", "classic"];
   const DECK_NAMES = { funny: "Funny", adult: "Grown-ups", classic: "Classic" };
-  const DECK_HINTS = { funny: "Silly questions, famous people.", adult: "Swearing, sex and dark jokes. Adults only.", classic: "One word, like Gloomy or Heroic." };
+  const DECK_HINTS = { funny: "Silly questions, famous people.", adult: "Swearing, sex and dark jokes.", classic: "One word, like Gloomy or Heroic." };
   // The chosen decks travel as one text, in the order above: "funny", "funny+classic"... Null when it isn't one
   function deckNames(v) {
     const names = typeof v === "string" ? DECK_CHOICES.filter(d => v.split("+").includes(d)) : [];
@@ -1542,8 +1527,6 @@
   const BITE = `<svg viewBox="0 0 96 116" aria-hidden="true"><path d="M20-6c-10 14-2 27 10 28-6 14 4 27 18 24-3 14 8 24 21 20 1 13 14 20 33 14V-6z" fill="#fdf0c4"/><path d="M32-6c-9 12-2 21 9 22-5 12 4 22 16 19-2 12 8 20 19 16 2 11 12 15 26 10V-6z" fill="#7dbb3c"/></svg>`;
 
   function renderAll() {
-    const ask = document.getElementById("adult-ask");
-    if (ask.open && (!joined || gameState.status !== "lobby" || !isHost())) ask.close();
     if (!joined) { switchScreen("landing-screen"); return; }
     const st = gameState.status;
     if (st === "lobby") { renderLobby(); switchScreen("lobby-screen"); }
@@ -1583,10 +1566,6 @@
       pillRow("Time to play or judge", TIME_CHOICES, st.secs, "setSecs", v => v ? v + "&nbsp;sec" : "No limit", host) +
       `<p class="hint">${st.secs ? "Too slow? A random card from your hand is played. If the judge is too slow, everyone votes." : "The host can move things along when someone takes forever."}</p>`);
 
-    const note = document.getElementById("lobby-deck-note");
-    const noteText = decks.includes("adult") ? "Grown-ups cards: swearing, sex and dark jokes." : "";
-    if (note.textContent !== noteText) note.textContent = noteText;
-
     document.getElementById("lobby-count-title").textContent = list.length > MAX_PLAYERS ? `${MAX_PLAYERS} play, ${list.length - MAX_PLAYERS} watching` : `${list.length} of ${MAX_PLAYERS} players`;
     setHTML(document.getElementById("lobby-roster"), list.map((p, i) => {
       const away = isQuiet(p.id);
@@ -1601,31 +1580,15 @@
       : `<p class="hint">Waiting for the host to start…</p>`);
   }
 
-  // Turns one deck on or off. The grown-ups deck only comes on after the host has said that everyone is an adult
+  // Turns one deck on or off
   function setDeck(v) {
     if (!isHost()) return;
     const on = chosenDecks();
-    if (!on.includes(v)) {
-      if (v === "adult") document.getElementById("adult-ask").showModal();
-      else sendDecks(on.concat(v));
-    } else if (on.length > 1) sendDecks(on.filter(d => d !== v));
+    if (!on.includes(v)) sendDecks(on.concat(v));
+    else if (on.length > 1) sendDecks(on.filter(d => d !== v));
     else showToast("Add another kind before you turn this one off.");
   }
   function sendDecks(list) { sendAction({ kind: "SETTINGS", deck: DECK_CHOICES.filter(d => list.includes(d)).join("+") }); }
-  function closeAdultAsk() {
-    document.getElementById("adult-ask").close();
-    backToDeckChoice();
-  }
-  // However the question was closed (also with Escape), the keyboard goes back to the choice it came from
-  function backToDeckChoice() {
-    const pill = document.querySelector('[data-k="setDeckadult"]');
-    if (pill) pill.focus({ preventScroll: true });
-  }
-  function confirmAdult() {
-    document.getElementById("adult-ask").close();
-    sendDecks(chosenDecks().concat("adult"));
-    backToDeckChoice();   // after the redraw: it is a new button
-  }
   function setGoal(v) { sendAction({ kind: "SETTINGS", goal: v }); }
   function setSecs(v) { sendAction({ kind: "SETTINGS", secs: v }); }
   function requestStart() {
