@@ -230,6 +230,7 @@
   .guide th span { display: block; font-weight: 400; }
   .guide td:last-child { font-weight: 700; }
   #table-dialog p { font-size: .9375rem; line-height: 1.3; }
+  @media (max-height: 600px) { .guide td, .guide tbody th { padding-block: 2px; } }
 
   /* ---------- Results ---------- */
   #results-screen { padding-top: 0; }
@@ -441,6 +442,7 @@
     <summary>How to play</summary>
     <ul>
       <li>You get two secret characters and 2 coins. Lose both characters and you’re out. The last one in wins.</li>
+      <li>There are three of each character, 15 cards in all. Lost characters stay face up, so you can count.</li>
       <li>On your turn, do one thing: take coins, or make somebody lose a character.</li>
       <li>The strong moves belong to a character. You may claim any of them, even one you don’t have.</li>
       <li>Anyone may challenge a claim. If you lied, you lose a character. If you told the truth, they lose one, and you swap the one you showed for a new one.</li>
@@ -490,6 +492,7 @@
 <div class="modal-overlay" id="table-dialog" role="dialog" aria-modal="true" aria-labelledby="table-title">
   <div class="panel modal-card">
     <h2 id="table-title">Who does what <button type="button" class="btn-text" id="table-close" data-k="table-close" onclick="tapTable()">Close</button></h2>
+    <p>Three of each character, 15 in all.</p>
     <div id="table-body"></div>
   </div>
 </div>
