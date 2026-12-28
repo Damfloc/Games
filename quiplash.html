@@ -1,0 +1,1108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quiplash - Online Game for 3-16 Players</title>
+<meta name="description" content="Two jokes step into the ring and everybody picks the funnier one. A free party game for 3 to 16 players on their own phones.">
+<link rel="manifest" href="site.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Quiplash - Join Room">
+<meta property="og:description" content="You’re invited to Quiplash. Write the funnier joke and win the round.">
+<meta property="og:image" content="favicon.svg">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Quiplash - Join Room">
+<meta name="twitter:description" content="Play Quiplash with 3 to 16 friends on any phone or desktop.">
+<meta name="twitter:image" content="favicon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Quiplash">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<meta name="theme-color" content="#ff8f1f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Gabarito:wght@400..800&display=swap">
+<link rel="stylesheet" href="css/box.css">
+<link rel="stylesheet" href="css/room.css">
+<script src="js/shared/ui.js"></script>
+<script src="js/shared/audio.js"></script>
+<script src="js/shared/network.js"></script>
+<script src="js/quiplash-data.js"></script>
+<script src="js/quiplash-rules.js"></script>
+<script src="js/shared/room.js"></script>
+<style>
+  /* Quiplash: a boxing match between two jokes. The ring is seen from above; the white bubble comes from the left
+     corner, the navy one from the right (on a phone: top and bottom), and the votes push them across the mat.
+     The two bubbles are the one bold place. Everything around them is plain text on orange. */
+  :root {
+    --lid: #ff8f1f;            /* bright orange: the box */
+    --print: #151c47;          /* navy */
+    --print-soft: #3a2a3e;
+    --card: #ffffff;
+    --ink: #151c47;
+    --ink-soft: #4a4f74;
+    --base: #151c47;
+    --accent: #ffd640;         /* gloves, my votes, the stamp */
+    --on-accent: #151c47;
+    --lettering: "Bangers";
+    --mat: #f57a0a;            /* the floor of the ring */
+    --rope: #ffffff;
+  }
+  .leave { display: block; }
+
+  /* ---------- Frame of the game screen ---------- */
+  body:has(#game-screen.active) { --width: 1240px; }
+  #game-screen { padding-top: 0; }
+  #q-play { display: flex; flex-direction: column; min-height: calc(100vh - var(--nav)); min-height: calc(100svh - var(--nav)); --nav: 56px; }
+  .bleed { margin-inline: calc(50% - 50vw); }
+  .status { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; color: var(--soft); line-height: 1.2; }
+  .status [data-clock] { font-size: 1.25rem; line-height: 1.2; color: var(--ink); }
+  .status [data-clock].urgent { color: var(--card); }
+  .prompt { margin: 2px 0 10px; font-size: 1.5rem; font-weight: 800; line-height: 1.12; }
+  .prompt.long { font-size: 1.375rem; }
+  .stage .prompt { text-align: center; }
+  .writing .prompt, .writing .prompt.long { font-size: 1.75rem; margin-block: 4px 12px; }
+  .nb { white-space: nowrap; }
+  .nav-brand { padding-block: 14px; }
+  .blank { display: inline-block; width: 2.6em; height: .16em; border-radius: .08em; background: currentColor; vertical-align: -.08em; }
+
+  /* ---------- The ring ----------
+     #q-ring gets class "ring" plus one of: vote, reveal, final. On a reveal, style="--push: -1 … 1":
+     1 = all votes for the first (left, top) bubble, -1 = all for the second, 0 = a tie or no votes. */
+  .ring {
+    --push: 0;
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 24px 22px;
+    overflow: hidden;
+    background: var(--mat);
+    box-shadow: inset 0 0 0 5px var(--mat), inset 0 0 0 7.500px var(--rope), inset 0 0 0 11.500px var(--mat), inset 0 0 0 14px var(--rope);
+  }
+  /* The room in front of and behind the bubbles: this is what the votes change */
+  .ring:not(.final)::before { content: ""; flex: calc(1 + var(--push)) 1 0px; }
+  .ring:not(.final)::after { content: ""; flex: calc(1 - var(--push)) 1 0px; }
+  /* Corner pads: white for the first bubble, navy for the second, two neutral ones */
+  .pad { position: absolute; width: 24px; height: 24px; border: 2.500px solid var(--ink); border-radius: 5px; background: var(--lid); }
+  .pad:nth-child(1) { left: 0; top: 0; background: var(--card); }
+  .pad:nth-child(2) { right: 0; top: 0; }
+  .pad:nth-child(3) { left: 0; bottom: 0; }
+  .pad:nth-child(4) { right: 0; bottom: 0; background: var(--ink); }
+
+  /* ---------- Bubbles ----------
+     .side.a (white, tail on the left) and .side.b (navy, tail on the right) hold one .bubble and the .who line under it.
+     The bubble is a <button> while I may vote, else a <div>. Letter size by length: t1 (up to 10) … t4 (over 48). */
+  .side { position: relative; display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+  .side.b { align-items: flex-end; }
+  .bubble {
+    --in: var(--card); --out: var(--ink);
+    position: relative;
+    display: block;
+    width: fit-content;
+    max-width: 91%;
+    min-width: 96px;
+    min-height: 52px;
+    padding: 9px 16px 10px;
+    border: 3px solid var(--ink);
+    border-radius: 26px;
+    color: var(--out);
+    background: var(--in);
+    font-weight: 700;
+    line-height: 1.16;
+    text-align: left;
+    overflow-wrap: anywhere;
+    text-wrap: pretty;
+  }
+  .b > .bubble { --in: var(--ink); --out: var(--card); }
+  .t1 { font-size: 2.5rem; font-weight: 800; line-height: 1; padding-block: 11px 13px; }
+  .t2 { font-size: 1.75rem; }
+  .t3 { font-size: 1.375rem; }
+  .t4 { font-size: 1.1875rem; }
+  .tail { position: absolute; left: 22px; top: calc(100% - 1px); width: 30px; height: 23px; fill: var(--in); overflow: visible; }
+  .tail .edge { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; }
+  .b > .bubble .tail { left: auto; right: 22px; transform: scaleX(-1); }
+  .bubble.none { border-style: dashed; font-weight: 500; }
+  .b > .bubble.none { --in: var(--mat); --out: var(--ink); }
+  .a > .bubble.none { --in: var(--mat); }
+  .bubble.none .tail .edge { stroke-dasharray: 7 5; }
+  button.bubble { cursor: pointer; transition: transform .16s; }
+  button.bubble:focus-visible { outline: 4px solid var(--card); outline-offset: 3px; }
+  .a > button.bubble:focus-visible { outline-color: var(--ink); }
+  @media (hover: hover) { .ring button.bubble:hover:not([aria-disabled="true"]) { --in: var(--accent); --out: var(--ink); } }
+  button.bubble:active { transform: scale(.98); }
+
+  /* Under the bubble, beside its tail: first "Your vote", at the reveal the name and the points */
+  .who { display: flex; align-items: center; gap: 10px; min-height: 32px; max-width: 100%; padding-left: 60px; line-height: 1.1; }
+  .b > .who { flex-direction: row-reverse; padding: 0 60px 0 0; }
+  .who b { min-width: 0; font-size: 1.0625rem; font-weight: 700; overflow-wrap: anywhere; }
+  .n { display: none; flex: none; font-weight: 700; }
+  .pts { flex: none; font-family: var(--lettering), Gabarito, sans-serif; font-size: 1.625rem; line-height: 1; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+  .my-vote { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 10px 2px 7px; border: 2.500px solid var(--ink); border-radius: 6px; color: var(--ink); background: var(--accent); font-weight: 700; line-height: 1.1; white-space: nowrap; }
+  .glove { flex: none; width: 24px; height: 22px; fill: var(--accent); stroke: var(--ink); stroke-width: 2.400; stroke-linejoin: round; stroke-linecap: round; }
+  .my-vote .glove { fill: var(--card); }
+  /* Who voted for it: inside the bubble */
+  .voters { display: block; margin-top: 7px; padding-top: 6px; border-top: 2px solid color-mix(in srgb, currentColor 35%, transparent); font-size: .9375rem; font-weight: 500; line-height: 1.24; }
+  .voters b { font-weight: 800; }
+  .voters span { display: inline-block; white-space: nowrap; }
+
+  /* The stamp: "Quiplash!" on the winner's corner, "Great minds!" between two equal answers */
+  .stamp { position: absolute; z-index: 2; right: -9px; top: -44px; width: 146px; height: 60px; transform: rotate(-6deg); pointer-events: none; }
+  .stamp svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--accent); stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; overflow: visible; }
+  .stamp b { position: absolute; inset: 0; display: grid; place-items: center; padding-top: 2px; font: 400 1.625rem/1 var(--lettering), Gabarito, sans-serif; letter-spacing: .03em; color: var(--ink); white-space: nowrap; }
+  .side.quip { margin-top: 32px; }
+  .side.quip > .bubble { min-width: 170px; padding-top: 19px; }
+  .stamp.mid { position: relative; right: auto; top: auto; align-self: center; flex: none; width: 200px; height: 72px; margin: 2px 0; }
+  .stamp.mid b { font-size: 1.5625rem; }
+
+  /* ---------- Final: up to 8 bubbles in the ring ---------- */
+  .ring.final { display: grid; gap: 12px; align-content: center; padding-block: 28px 24px; }
+  .final .who { min-height: 26px; }
+  .final .bubble { padding: 9px 15px 10px; }
+  .final .t1 { font-size: 1.875rem; }
+  .final .t2 { font-size: 1.5rem; }
+
+  /* ---------- Bottom line: what to do, and the main button. Always in sight ---------- */
+  .foot { position: sticky; bottom: 0; z-index: 20; padding: 0 calc(50vw - 50%) max(8px, env(safe-area-inset-bottom)); background: var(--lid); }
+  .foot .bar { margin-bottom: 7px; }
+  .foot .line { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; }
+  .foot p { flex: 1; min-width: 0; font-size: 1.0625rem; font-weight: 700; line-height: 1.2; text-wrap: balance; }
+  .foot p span { display: block; font-weight: 400; color: var(--soft); }
+  .foot button { width: auto; min-height: 48px; flex: none; padding-inline: 22px; }
+  .bar { height: 5px; margin-inline: calc(50% - 50vw); background: color-mix(in srgb, var(--ink) 25%, transparent); }
+  .bar [data-clock-bar] { height: 5px; border-radius: 0; color: var(--ink); }
+  .tokens { display: flex; gap: 4px; }
+  .tokens .glove { width: 34px; height: 31px; }
+  .tokens .glove.off { fill: none; stroke-dasharray: 4 4; }
+
+  /* ---------- Writing: my own bubble is the field ---------- */
+  .writing { width: 100%; max-width: 760px; margin-inline: auto; }
+  #q-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: stretch; }
+  .field { position: relative; }
+  .field textarea { display: block; width: 100%; height: 96px; padding: 10px 14px; border: 3px solid var(--ink); border-radius: 22px; background: var(--card); color: var(--ink); font-size: 1.1875rem; font-weight: 700; line-height: 1.2; resize: none; scrollbar-width: none; }
+  .field textarea::placeholder { color: var(--ink-soft); font-weight: 500; opacity: 1; }
+  .field textarea:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .field .tail { --in: var(--card); }
+  #q-form .btn-primary { width: auto; min-width: 72px; padding-inline: 14px; }
+  .count { min-height: 28px; padding: 4px 0 0 62px; line-height: 1.2; color: var(--soft); }
+  .sent { list-style: none; }
+  .sent li { padding: 8px 0 6px; border-top: 2px solid color-mix(in srgb, var(--ink) 28%, transparent); }
+  .sent p { color: var(--soft); line-height: 1.25; }
+  .sent p .blank { width: 2em; }
+  .sent div { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+  .sent b { min-width: 0; font-size: 1.125rem; line-height: 1.2; overflow-wrap: anywhere; }
+  .sent button { flex: none; }
+  .say { margin: 14px 0 10px; font-size: 1.75rem; font-weight: 800; }
+  .say + p { margin: -4px 0 14px; text-wrap: pretty; }
+  .list-title { margin: 20px 0 6px; }
+  .writers { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; margin-bottom: 18px; }
+  .writers li { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 40px; line-height: 1.12; }
+  .writers svg { flex: none; width: 34px; height: 31px; stroke: var(--ink); stroke-width: 2.400; stroke-linejoin: round; stroke-linecap: round; fill: none; }
+  .writers .in svg .body { fill: var(--card); }
+  .writers svg .dots { fill: var(--ink); stroke: none; }
+  .writers div { min-width: 0; }
+  .writers b { display: block; font-weight: 700; font-size: 1rem; overflow-wrap: anywhere; }
+  .writers small { font-size: .9375rem; color: var(--soft); }
+
+  /* ---------- Motion: one entrance, one push ----------
+     #q-ring.enter: the bubbles come in from their corners and bump. #q-ring.push: from the middle to where the votes
+     put them, then the stamp lands. Both only for the first drawing of a step. */
+  @keyframes from-left { 0% { transform: translateX(-110%); } 70% { transform: translateX(10px); } 100% { transform: none; } }
+  @keyframes from-right { 0% { transform: translateX(110%); } 70% { transform: translateX(-10px); } 100% { transform: none; } }
+  @keyframes shove { from { flex-grow: 1; } }
+  @keyframes land { 0% { transform: rotate(-16deg) scale(2.200); opacity: 0; } 100% { transform: rotate(-6deg) scale(1); opacity: 1; } }
+  .ring.enter .side.a { animation: from-left .5s cubic-bezier(.3, .7, .4, 1) both; }
+  .ring.enter .side.b { animation: from-right .5s cubic-bezier(.3, .7, .4, 1) both; }
+  .ring.push:not(.final)::before, .ring.push:not(.final)::after { animation: shove .7s cubic-bezier(.3, 1.350, .5, 1) .35s backwards; }
+  .ring.push .stamp { animation: land .22s ease-in .95s backwards; }
+  .ring .side.lost > .bubble { rotate: 1.500deg; }
+  .ring .side.b.lost > .bubble { rotate: -1.500deg; }
+  @media (prefers-reduced-motion: reduce) { .ring, .ring *, .ring::before, .ring::after { animation: none !important; } }
+
+  /* ---------- Phones: big letters while I choose, tighter once the names are in ---------- */
+  @media (max-width: 759px) {
+    .ring.reveal:not(.final) { gap: 2px; padding-block: 18px; }
+    .reveal .bubble { max-width: 96%; }
+    .reveal .t4 { font-size: 1.0625rem; }
+    .reveal .t3 { font-size: 1.1875rem; }
+    .reveal .voters { margin-top: 5px; padding-top: 4px; font-size: .875rem; line-height: 1.2; }
+    .reveal .who { min-height: 29px; }
+    .side.quip { margin-top: 30px; }
+  }
+  @media (max-width: 759px) and (min-height: 600px) {
+    .vote .t1 { font-size: 3.250rem; }
+    .vote .t2 { font-size: 2.125rem; }
+    .vote .t3 { font-size: 1.75rem; }
+    .vote .t4 { font-size: 1.4375rem; }
+  }
+
+  /* ---------- Low screens: a small phone, or an open keyboard ---------- */
+  @media (max-height: 420px) {
+    #game-screen .prompt { font-size: 1.3125rem; margin-block: 0 8px; }
+    .field textarea { height: 74px; padding-block: 6px; font-size: 1.125rem; }
+  }
+  @media (max-width: 359px) {
+    #game-screen { padding-inline: 14px; }
+    .prompt { font-size: 1.375rem; }
+    .writing .prompt, .writing .prompt.long { font-size: 1.4375rem; }
+    #game-screen .status { min-height: 25px; }
+    .foot .line, .foot button { min-height: 46px; }
+  }
+  @media (max-width: 359px) and (max-height: 600px) {
+    body:has(.stage) .top-navbar { min-height: 46px; }
+    body:has(.stage) #q-play { --nav: 46px; }
+    #game-screen .stage .status { min-height: 22px; }
+    .stage .prompt { margin-top: 0; }
+  }
+  @media (max-width: 359px) {
+    .stage .ring.reveal:not(.final) { padding: 16px 16px 15px; }
+    .reveal .bubble { max-width: 98%; padding-block: 7px 8px; }
+    .prompt.long { font-size: 1.25rem; }
+    .t1 { font-size: 2.25rem; }
+    .t2 { font-size: 1.5rem; }
+    .t3 { font-size: 1.25rem; }
+    .t4 { font-size: 1.125rem; }
+    .ring { padding: 20px 18px; }
+    .bubble { padding-inline: 14px; }
+    .stage .reveal .voters { font-size: .8125rem; line-height: 1.18; }
+    .stage .reveal .t4 { font-size: 1rem; }
+    .stage .prompt.long { font-size: 1.125rem; margin-bottom: 7px; }
+    .who { padding-left: 54px; }
+    .b > .who { padding-right: 54px; }
+    .writers { column-gap: 10px; }
+    .writers b { font-size: .9375rem; }
+  }
+
+  /* ---------- Laptop or TV: left against right, readable from a sofa ---------- */
+  @media (min-width: 760px) {
+    .status { font-size: 1.375rem; min-height: 38px; }
+    .status [data-clock] { font-size: 2rem; }
+    .prompt { font-size: clamp(1.75rem, 3.300vw, 2.625rem); margin-bottom: 14px; }
+    .prompt.long { font-size: clamp(1.625rem, 2.550vw, 2.125rem); }
+    .writing .prompt, .writing .prompt.long { font-size: 2.25rem; margin: 10px 0 18px; }
+    .stage .ring { flex-direction: row; align-items: center; gap: 0; padding: 38px 44px 36px; margin-inline: 0; min-height: 300px;
+      box-shadow: inset 0 0 0 8px var(--mat), inset 0 0 0 12px var(--rope), inset 0 0 0 19px var(--mat), inset 0 0 0 23px var(--rope), inset 0 0 0 30px var(--mat), inset 0 0 0 34px var(--rope); }
+    .pad { width: 48px; height: 48px; border-width: 4px; border-radius: 9px; }
+    /* each bubble touches the middle, its name starts at its own tail */
+    .ring:not(.final) .side { flex: 0 0 40%; display: grid; justify-content: end; }
+    .ring:not(.final) .side.b { justify-content: start; }
+    .ring:not(.final) .side.a > .bubble, .ring:not(.final) .side.b > .who { justify-self: end; }
+    .bubble { max-width: 100%; padding: 18px 26px 20px; border-width: 4px; border-radius: 40px; }
+    .t1 { font-size: 5rem; }
+    .t2 { font-size: 3.250rem; }
+    .t3 { font-size: 2.375rem; }
+    .t4 { font-size: 2.125rem; }
+    .tail { width: 44px; height: 34px; left: 34px; top: calc(100% - 2px); }
+    .b > .bubble .tail { right: 34px; }
+    .who { min-height: 52px; padding-left: 92px; gap: 16px; }
+    .b > .who { padding-right: 92px; }
+    .who b { font-size: 1.5rem; }
+    .pts { font-size: 2.750rem; }
+    .my-vote { font-size: 1.375rem; min-height: 42px; padding-inline: 12px 16px; border-width: 3px; }
+    .my-vote .glove { width: 34px; height: 31px; }
+    .voters { margin-top: 12px; padding-top: 10px; font-size: 1.1875rem; line-height: 1.28; }
+    .stamp { width: 250px; height: 98px; right: -34px; top: -70px; }
+    .stamp b { font-size: 2.750rem; }
+    .stamp.mid { width: 216px; height: 98px; margin: 0; }
+    .stamp.mid b { font-size: 1.8125rem; }
+    .side.quip { margin-top: 34px; }
+    .side.quip > .bubble { min-width: 300px; padding-top: 32px; }
+    .foot .line { min-height: 60px; }
+    .foot p { font-size: 1.5rem; }
+    .foot p span { display: inline; }
+    .foot button { min-height: 56px; min-width: 150px; font-size: 1.375rem; }
+    .tokens .glove { width: 50px; height: 46px; }
+
+    .stage .ring.final { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 6px 22px; align-items: center; padding: 42px 46px 36px; }
+    .final.n3, .final.n4 { --cols: 2; } .final { --cols: 3; } .final.n7, .final.n8 { --cols: 4; }
+    .final .bubble { padding: 14px 20px 16px; border-radius: 30px; }
+    .final .t1 { font-size: 3rem; }
+    .final .t2 { font-size: 2.125rem; }
+    .final .t3 { font-size: 1.750rem; }
+    .final .t4 { font-size: 1.5rem; }
+    .final .who { min-height: 38px; padding-left: 84px; }
+    .final .b > .who { padding: 0 84px 0 0; }
+    /* reveal: three columns, the best answer first and wider so the last row is full */
+    .stage .ring.final.reveal { --cols: 3; gap: 4px 20px; padding: 42px 46px 36px; }
+    .final.reveal .bubble { padding: 9px 18px 11px; }
+    .final.reveal .t4 { font-size: 1.3125rem; }
+    .final.reveal .t3 { font-size: 1.5rem; }
+    .final.reveal .who { min-height: 36px; gap: 10px; padding-left: 62px; }
+    .final.reveal .b > .who { padding: 0 62px 0 0; }
+    .final.reveal .tail { width: 34px; height: 27px; left: 26px; }
+    .final.reveal .b > .bubble .tail { left: auto; right: 26px; }
+    .final.reveal .who b { font-size: 1.125rem; }
+    .final.reveal .pts { font-size: 1.75rem; }
+    .final.reveal .voters { margin-top: 6px; padding-top: 5px; font-size: 1rem; line-height: 1.2; }
+    .final.reveal .best2 { grid-column: span 2; }
+    .final.reveal .best3 { grid-column: span 3; }
+    .final.reveal .quip { margin-top: 0; }
+    .final.reveal .quip > .bubble { padding: 9px 190px 11px 18px; }
+    .final.reveal .stamp { width: 196px; height: 78px; right: -14px; top: -6px; }
+    .final.reveal .stamp b { font-size: 2.125rem; }
+    /* more than 5 answers: only the best answer lists its voters, the others say how many. Phones, which scroll, show all */
+    .final.reveal.many .side:not([class*="best"]) .voters { display: none; }
+    .final.reveal.many .side:not([class*="best"]) .n { display: block; }
+
+    #q-form { gap: 14px; }
+    .field textarea { height: 112px; padding: 16px 24px; font-size: 1.625rem; border-width: 4px; border-radius: 32px; }
+    #q-form .btn-primary { min-width: 130px; font-size: 1.375rem; }
+    .count { min-height: 44px; padding: 8px 0 0 92px; }
+    .sent b { font-size: 1.375rem; }
+    .say { font-size: 2.500rem; margin-top: 24px; }
+    .say + p { font-size: 1.25rem; }
+    .writers { grid-template-columns: repeat(4, 1fr); gap: 16px 20px; margin-top: 12px; }
+  }
+
+  /* ---------- Around the play screen ---------- */
+  .foot p { overflow-wrap: anywhere; }
+  @media (min-width: 760px) { .stage .ring.reveal:not(.final):has(.quip) { padding-top: 54px; } }   /* room for the stamp over a very tall bubble */
+  .ring.tight .voters { font-size: .75rem !important; line-height: 1.15; margin-top: 4px; padding-top: 3px; }
+  @media (min-width: 760px) { .ring.tight .voters { font-size: 1.0625rem !important; } }
+  @media (max-width: 420px) { .foot .line:has(.noted) .tokens { display: none; } }   /* the note needs the room */
+  .voters i { font-style: normal; white-space: nowrap; }
+  @media (max-width: 759px) { .stage .ring.tighter.reveal:not(.final) { padding-block: 13px; } .ring.tighter .side > .bubble { font-size: .875rem; padding-block: 5px 6px; } }
+
+  /* Opening: the big title over a small ring */
+  .opening .title { font-size: clamp(4rem, 24vw, 7.5rem); line-height: .95; }
+  .poster.ring { display: flex; flex-direction: column; flex: none; gap: 2px; margin-top: 16px; padding: 24px 26px 18px; }
+  .poster.ring .side { display: flex; flex: none; }
+  .opening .entry-form { margin-top: 22px; }
+  .poster .pad { width: 24px; height: 24px; border-width: 2.500px; border-radius: 5px; }
+  .poster .t1, .poster .t2 { font-size: 1.5rem; }
+  .poster.ring .bubble { padding: 9px 16px 10px; border-width: 3px; border-radius: 26px; }
+  .poster.ring .tail { width: 30px; height: 23px; }
+  .poster.ring .who { min-height: 24px; padding: 0; }
+  @media (min-width: 640px) { .poster.ring { margin-inline: 0; } }
+  @media (max-height: 600px) { .poster.ring { display: none; } }
+
+  /* Lobby */
+  .people li > svg { fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
+  .people li > svg.glove { fill: var(--accent); }
+  #q-cast { margin: -18px 0 26px; font-weight: 700; color: var(--ink); }
+
+  /* A set of pills where one word is longer than the others */
+  [data-k^="opt-set-"] { flex: 1 1 auto; white-space: nowrap; }
+
+  /* The ladder: scores between rounds and at the end. The white line on each rung reaches as far as the score */
+  .scores #q-below { flex: 1; padding-bottom: 6px; }
+  .scores .prompt { margin-bottom: 6px; }
+  .ladder { list-style: none; width: 100%; max-width: 620px; margin-inline: auto; --rung: clamp(23px, calc((100vh - 196px) / var(--rows)), 46px); --rung: clamp(23px, calc((100svh - 196px) / var(--rows)), 46px); }
+  .ladder li { display: flex; align-items: center; gap: 8px; height: var(--rung); padding: 0 8px; border-bottom: 1px solid color-mix(in srgb, var(--ink) 30%, transparent); background: linear-gradient(var(--card), var(--card)) left bottom / var(--w) 3px no-repeat; line-height: 1.1; white-space: nowrap; }
+  .ladder li.me { background-color: var(--accent); background-image: linear-gradient(var(--ink), var(--ink)); }
+  .ladder .rank { flex: none; width: 1.4em; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
+  .ladder b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
+  .ladder .score { flex: none; font-family: var(--lettering), Gabarito, sans-serif; font-size: 1.3125rem; letter-spacing: .03em; }
+  .ladder small { flex: none; font-size: .875rem; }
+  .ladder .gone b { text-decoration: line-through; font-weight: 400; }
+
+  /* Results */
+  body:has(#results-screen.active) { --width: 1240px; }
+  #r-banner, #r-board, #results-actions { max-width: 620px; margin-inline: auto; }
+  .winner { display: flex; flex-direction: column; align-items: center; padding: 6px 0 18px; text-align: center; }
+  .winner h1 { max-width: 100%; margin-top: 8px; font: 400 clamp(2.6rem, 14vw, 4.5rem)/1.02 var(--lettering), Gabarito, sans-serif; letter-spacing: .02em; }
+  .winner h1.long { font-size: clamp(1.9rem, 9.500vw, 3.6rem); }
+  .winner p { margin-top: 6px; font-weight: 700; overflow-wrap: anywhere; text-wrap: balance; }
+  #r-board .ladder { --rung: 34px; }
+  #r-last h2 { margin: 30px 0 4px; text-align: center; }
+  #r-last > p { max-width: 620px; margin: 0 auto 10px; font-weight: 700; text-align: center; text-wrap: balance; }
+
+  @media (min-width: 760px) {
+    #q-cast { font-size: 1.25rem; }
+    .scores #q-below { display: flex; flex-direction: column; justify-content: center; }
+    .ladder li { background-size: var(--w) 7px; }
+    .ladder { font-size: 1.75rem; --rung: clamp(36px, calc((100svh - 250px) / var(--rows)), 68px); }
+    .ladder.two { display: grid; grid-auto-flow: column; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(var(--half), auto); column-gap: 40px; max-width: 1100px; --rung: clamp(36px, calc((100svh - 250px) / var(--half)), 64px); }
+    .ladder .score { font-size: 2.25rem; }
+    .ladder small { font-size: 1.125rem; }
+    #r-board { max-width: 1100px; }
+    #r-board .ladder { font-size: 1.25rem; --rung: 42px; }
+    #r-board .ladder .score { font-size: 1.625rem; }
+    #r-last > p { max-width: 900px; font-size: 1.5rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- DRAWINGS -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="glove" viewBox="0 0 40 36">
+    <path d="M12 26 3 24V12l8-2C13 4 19 2 25 2c8 0 13 5 13 12 0 9-6 15-14 15-5 0-9-1-12-3z"/>
+    <path d="M11 10v16M17 14c3-4 10-3 13-1 2 2 1 5-2 5l-7 1"/>
+  </symbol>
+  <symbol id="burst" viewBox="0 0 200 84" preserveAspectRatio="none">
+    <path d="M105 3 118 12 140 6 142 17 166 15 161 25 188 26 172 35 196 41 173 46 188 55 164 57 167 65 147 66 143 74 123 71 112 79 96 72 77 80 70 70 47 73 47 63 22 64 32 54 7 51 26 43 5 36 30 32 18 23 44 22 44 14 65 15 73 7 90 12z"/>
+  </symbol>
+  <symbol id="writing" viewBox="0 0 40 36"><path class="body" d="M8 3h24a6 6 0 0 1 6 6v12a6 6 0 0 1-6 6H19L9 34l1-7H8a6 6 0 0 1-6-6V9a6 6 0 0 1 6-6z"/><g fill="#151c47" stroke="none"><circle cx="12" cy="15" r="2.600"/><circle cx="20" cy="15" r="2.600"/><circle cx="28" cy="15" r="2.600"/></g></symbol>
+  <symbol id="written" viewBox="0 0 40 36"><path fill="#fff" d="M8 3h24a6 6 0 0 1 6 6v12a6 6 0 0 1-6 6H19L9 34l1-7H8a6 6 0 0 1-6-6V9a6 6 0 0 1 6-6z"/><path stroke-width="3.200" d="m13 15 5 5 9-10"/></symbol>
+</svg>
+
+<canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+<nav class="top-navbar">
+  <a href="index.html" class="wordmark nav-brand" aria-label="Quiplash, back to all games">Quiplash</a>
+  <div class="nav-controls">
+    <button type="button" class="nav-room nav-btn" onclick="shareLink(event)" aria-label="Copy invite link">
+      <span class="network-status-dot disconnected" id="hud-status-dot"></span>
+      <span id="hud-room-code-text" translate="no">No room yet</span>
+    </button>
+    <button type="button" class="nav-btn sound-btn" onclick="toggleMute()" id="sound-btn" aria-label="Sound" aria-pressed="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 19V5L7.500 9.500z"/><path class="on" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="off" d="m16 9.500 5 5m0-5-5 5"/></svg>
+    </button>
+    <a href="index.html" class="nav-btn">All games</a>
+  </div>
+</nav>
+
+<main>
+
+<!-- SCREEN 1: OPENING -->
+<div id="landing-screen" class="screen opening active">
+  <h1 class="wordmark title">Quiplash</h1>
+  <p class="subtitle">Two jokes step into the ring, and everybody else picks the funnier one. For 3 to 16 players, each with their own phone.</p>
+  <div class="ring poster bleed" id="poster" aria-hidden="true"></div>
+  <div class="panel entry-form" id="entry-form">
+    <div>
+      <label class="input-label" for="player-name-input">Your name</label>
+      <input type="text" class="text-input" id="player-name-input" name="player-name" maxlength="16" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false">
+    </div>
+    <button type="button" class="btn-primary create" id="create-btn" onclick="createRoom()">Make a room</button>
+    <div class="or" id="or-text">or join your friends</div>
+    <div class="join">
+      <div>
+        <label class="input-label" for="room-code-input">Room code</label>
+        <input type="text" class="text-input code-input" id="room-code-input" name="room-code" maxlength="12" placeholder="QUI-…" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+      </div>
+      <button type="button" class="btn-secondary" id="join-btn" onclick="joinEnteredRoom()">Join</button>
+    </div>
+  </div>
+</div>
+
+<!-- SCREEN 2: ROOM (room.js fills the list, the settings and the start button) -->
+<div id="lobby-screen" class="screen">
+  <div class="room-code-display">
+    <div>
+      <p>Room code</p>
+      <div class="room-code-val" id="lobby-room-code-display" translate="no">----</div>
+    </div>
+    <button type="button" class="btn-secondary" onclick="shareLink(event)">Copy invite link</button>
+  </div>
+  <div class="row">
+    <h2>Who’s in</h2>
+    <span id="lobby-count-title"></span>
+  </div>
+  <ul class="people" id="lobby-roster"></ul>
+  <p id="q-cast" role="status" hidden></p>
+  <div class="panel" id="lobby-settings"></div>
+  <div id="lobby-actions"></div>
+  <details class="how">
+    <summary>How to play</summary>
+    <ul>
+      <li>Three rounds. Write your jokes on your phone. Up to 8 people write; with more than that, the others vote.</li>
+      <li>Rounds 1 and 2: you get two prompts, and somebody else gets each of them too. The two answers go up without names, and everybody who didn’t write one votes.</li>
+      <li>You get your share of the votes: up to 1,000 points in round 1, 2,000 in round 2.</li>
+      <li>Every single vote, from at least two voters, is a Quiplash: a quarter extra.</li>
+      <li>Same answer from both of you? Great minds: no vote, half the points each.</li>
+      <li>No answer in time? The other joke gets all the points without a vote. If neither answers, the prompt is skipped.</li>
+      <li>Last round: one prompt for everybody. Voters too get 1 vote with up to 4 answers, 2 with 5 or 6, 3 with 7 or 8, never for their own. These votes are worth far more, and the answer with the most votes, if it stands alone, gets a quarter extra.</li>
+      <li>Most points wins. A tie is shared.</li>
+    </ul>
+  </details>
+  <button type="button" class="btn-text leave" onclick="leaveRoom()">Leave room</button>
+</div>
+
+<!-- SCREEN 3: GAME -->
+<div id="game-screen" class="screen">
+  <p id="room-note" class="note" role="status" hidden></p>
+  <p id="q-says" class="sr" role="status"></p>   <!-- what just happened, for screen readers -->
+
+  <div id="q-play">   <!-- class "stage" while voting and at a reveal, "writing" while people write -->
+    <div class="status"><span id="q-where"></span><span data-clock role="timer"></span></div>
+    <h1 class="prompt" id="q-prompt"></h1>
+
+    <!-- The field stays in the page the whole time (hidden when not needed), so a redraw never eats what is typed -->
+    <form id="q-form" onsubmit="event.preventDefault(); tapSend()" hidden>
+      <div class="field">
+        <textarea id="q-text" maxlength="80" rows="3" aria-labelledby="q-prompt" aria-describedby="q-count" placeholder="Your answer" enterkeyhint="send" autocomplete="off"></textarea>
+        <svg class="tail" viewBox="0 0 30 23" aria-hidden="true"><path d="M3 0C6 9 5 15 0 21 12 20 23 13 27 0z"/><path class="edge" d="M3 1C6 9 5 15 0 21 12 20 23 13 27 1"/></svg>
+      </div>
+      <button type="submit" class="btn-primary" id="q-send">Send</button>
+    </form>
+    <p id="q-count" class="count" hidden></p>
+
+    <div id="q-ring" class="ring bleed" hidden></div>
+    <div id="q-below"></div>
+    <div id="q-foot" class="foot bleed" hidden></div>
+  </div>
+  <button type="button" class="btn-text leave" onclick="confirmLeave()">Leave room</button>
+</div>
+
+<!-- SCREEN 4: RESULTS (room.js fills the buttons) -->
+<div id="results-screen" class="screen">
+  <div id="r-banner" aria-live="polite"></div>
+  <div id="r-board"></div>
+  <div id="results-actions"></div>
+  <div id="r-last"></div>
+  <button type="button" class="btn-text leave" onclick="leaveRoom()">Leave room</button>
+</div>
+</main>
+
+<script>
+  /* ==========================================================================
+     DRAWING. paint(V, U) draws the write, vote, reveal, scores, finalVote and finalReveal phases from a view V
+     (js/quiplash-rules.js) and U (what this phone has open). Reads only V, U, pname(id), isAway(id), gameState.paused,
+     escapeHTML, setHTML, sending().
+
+     U = { edit: null, or the number (0, 1) of a sent answer I am changing
+           picks: [answer numbers I have marked in the final vote]
+           note: ""  one line for the bottom of the final vote ("That one is yours. Pick another.") }
+     Empty U whenever V.step changes.
+
+     BUTTONS (onclick, data-k)
+       tapSend()       the form: send {t:"answer", i: writingNow(V, U), text}; clear the field and U.edit when it is in
+       tapChange(i)    change-0 change-1: U.edit = i, put me.sent[i] in the field, focus it
+       tapVote(i)      vote-0 vote-1: send {t:"vote", for: i}
+       tapPick(i)      pick-0 .. pick-7: only U.picks. If i === V.me.mine: U.note, nothing else (the page never shows
+                       in advance which one is mine, because a neighbor could read who wrote it)
+       tapGive()       give: send {t:"vote", for: U.picks}
+       tapNext()       next: send {t:"next"}
+     ========================================================================== */
+  const votesWord = n => n + (n === 1 ? " vote" : " votes");
+  const fmt = n => String(n).replace(/\B(?=(\d{3})+$)/g, ",");
+  const glove = (off, cls = "") => `<svg class="glove${off ? " off" : ""}${cls}" viewBox="0 0 40 36" aria-hidden="true"><use href="#glove"/></svg>`;
+  const TAIL = `<svg class="tail" viewBox="0 0 30 23" aria-hidden="true"><path d="M3 0C6 9 5 15 0 21 12 20 23 13 27 0z"/><path class="edge" d="M3 1C6 9 5 15 0 21 12 20 23 13 27 1"/></svg>`;
+  const PADS = `<i class="pad"></i><i class="pad"></i><i class="pad"></i><i class="pad"></i>`;
+  const stamp = (text, mid) => `<span class="stamp${mid ? " mid" : ""}"><svg viewBox="0 0 200 84" preserveAspectRatio="none" aria-hidden="true"><use href="#burst"/></svg><b>${text}</b></span>`;
+
+  // "____" becomes a drawn line that stays with the quote mark or period next to it
+  const promptHTML = t => escapeHTML(t).replace(/(\S*?)_{3,}(\S*)/g, (m, a, b) => `<span class="nb">${a}<span class="blank"></span><span class="sr">blank</span>${b}</span>`);
+
+  // Letter size: by length, and one step smaller when a single word is long
+  function tier(text) {
+    const n = Array.from(text).length, word = Math.max(0, ...text.split(/\s+/).map(w => Array.from(w).length));
+    const t = n <= 10 ? 1 : n <= 24 ? 2 : n <= 48 ? 3 : 4;
+    return Math.max(t, word > 16 ? 4 : word > 12 ? 3 : word > 8 ? 2 : 1);
+  }
+
+  // Which of my prompts the field is for; -1 = all sent, or nothing to write
+  function writingNow(V, U) {
+    if (V.phase !== "write" || !V.me) return -1;
+    return U.edit !== null ? U.edit : V.me.sent.findIndex(t => !t);
+  }
+
+  const votersHTML = ids => `<span class="voters"><b>${votesWord(ids.length)}</b>${ids.map((id, i) => ` <span>${escapeHTML(pname(id))}${i < ids.length - 1 ? "," : ""}</span>`).join("")}</span>`;
+
+  // One bubble with the line under it. o = { i, side: "a"|"b", cls, tag: "button"|"div", attrs, extra, under, counted }
+  function bubble(a, o) {
+    const none = !a.text, text = none ? "(nothing came to mind)" : a.text;
+    return `<div class="side ${o.side} ${o.cls || ""}">` +
+      `<${o.tag} class="bubble t${none ? 4 : tier(text)}${none ? " none" : ""}" ${o.attrs || ""}>${o.extra || ""}<span>${escapeHTML(text)}</span>${o.counted && a.votes.length ? votersHTML(a.votes) : ""}${TAIL}</${o.tag}>` +
+      `<div class="who">${o.under || ""}</div></div>`;
+  }
+  const whoHTML = a => `<b>${escapeHTML(pname(a.by))}</b><span class="pts" data-pts="${a.points}">+${fmt(a.points)}</span>`;
+
+  // How far the votes push: 1 = all the way toward the second bubble, -1 = toward the first
+  function push(V) {
+    const [a, b] = V.answers;
+    if (V.same) return 0;
+    if (!a.text || !b.text) return a.text ? 1 : -1;
+    const n = a.votes.length + b.votes.length;
+    return n ? (a.votes.length - b.votes.length) / n : 0;
+  }
+
+  function duelHTML(V, U) {
+    const shown = V.phase === "reveal", me = V.me, voted = me ? me.voted : null;
+    const may = !shown && me && me.mine === null && voted === null;
+    const p = shown ? push(V) : 0, counted = shown && !V.same && V.answers.every(a => a.text);
+    const sides = V.answers.map((a, i) => bubble(a, {
+      side: i ? "b" : "a", counted,
+      cls: (a.quip ? "quip " : "") + (shown && (i ? p > .5 : p < -.5) ? "lost" : ""),
+      tag: may ? "button" : "div",
+      attrs: may ? `type="button" data-k="vote-${i}" onclick="tapVote(${i})" ${sending() ? "disabled" : ""}` : "",
+      extra: a.quip ? stamp("Quiplash!") : "",
+      under: shown ? whoHTML(a) : voted === i ? `<span class="my-vote">${glove()}Your vote</span>` : ""
+    }));
+    return PADS + sides[0] + (shown && V.same ? stamp("Great minds!", true) : "") + sides[1];
+  }
+
+  function finalHTML(V, U) {
+    const shown = V.phase === "finalReveal" || V.over, me = V.me, voted = me ? me.voted : null, n = V.answers.length;
+    const marked = voted || U.picks, may = !shown && me && !voted;
+    const order = V.answers.map((a, i) => i);
+    if (shown) order.sort((x, y) => V.answers[y].points - V.answers[x].points || x - y);
+    return PADS + order.map((i, at) => {
+      const a = V.answers[i], on = !shown && marked.includes(i);
+      return bubble(a, {
+        side: at % 2 ? "b" : "a", counted: shown,
+        cls: (a.quip ? "quip " : "") + (shown && !at ? "best" + [1, 3, 2][n % 3] : ""),
+        tag: may ? "button" : "div",
+        attrs: may ? `type="button" data-k="pick-${i}" aria-pressed="${on}" onclick="tapPick(${i})" ${sending() ? "disabled" : ""}` : "",
+        extra: (a.quip ? stamp("Quiplash!") : ""),
+        under: shown ? whoHTML(a) + (a.votes.length ? `<span class="n">${votesWord(a.votes.length)}</span>` : "") : on ? `<span class="my-vote">${glove()}Your vote</span>` : ""
+      });
+    }).join("");
+  }
+
+  // How many votes I give in the last round
+  const need = V => V.me ? Math.min(V.picks, V.answers.length - (V.me.mine === null ? 0 : 1)) : 0;
+
+  // The bottom line: [what happened or what to do, quieter second part]
+  function lineFor(V, U) {
+    const me = V.me, A = V.answers, cast = V.players.filter(p => p.done).length, inNow = cast === 1 ? "1 vote is in" : cast + " votes are in";
+    if (V.phase === "vote") {
+      if (!me) return ["Which one is funnier?", inNow];
+      if (me.mine !== null) return ["One of these is yours", inNow];
+      return me.voted === null ? ["Tap the funnier one", inNow] : ["Your vote is in", inNow];
+    }
+    if (V.phase === "reveal") {
+      if (V.same) return ["The same answer!", "Half the points each"];
+      if (A.some(a => !a.text)) return ["Only one answer", "It gets all the points"];
+      const n = A[0].votes.length + A[1].votes.length;
+      if (!n) return ["Nobody voted", "No points for anyone"];
+      if (A.some(a => a.quip)) return ["Every single vote!", "A quarter extra"];
+      return A[0].votes.length === A[1].votes.length ? ["It’s a tie", "Same points for both"] : [`${escapeHTML(pname(A[A[0].votes.length > A[1].votes.length ? 0 : 1].by))} wins this one`, ""];
+    }
+    if (V.phase === "scores") {
+      return V.round === 1 ? ["Round 2 is next", "Points count double"] : ["The last round is next", "One prompt for everyone"];
+    }
+    if (V.phase === "finalReveal") {
+      if (!A.length) return ["Nobody answered", "No points for anyone"];
+      const top = Math.max(...A.map(a => a.points)), best = A.filter(a => a.points === top);
+      return !top ? ["Nobody voted", "No points for anyone"] : best.length > 1 ? ["It’s a tie at the top", ""] : [`${escapeHTML(pname(best[0].by))} has the best one`, ""];
+    }
+    return ["", ""];
+  }
+
+  function footHTML(V, U) {
+    const bar = `<div class="bar" aria-hidden="true"><i data-clock-bar></i></div>`, me = V.me, off = sending() ? "disabled" : "";
+    let left, button = "";
+    if (gameState.paused) left = `<p role="status">Hold on <span>Waiting for players to come back</span></p>`;
+    else if (V.phase === "finalVote" && me && !me.voted && need(V) > 0) {
+      const all = need(V), rest = all - U.picks.length;
+      left = `<span class="tokens" role="img" aria-label="${rest} of ${all} votes left">${Array.from({ length: all }, (x, i) => glove(i >= rest)).join("")}</span>` +
+        `<p role="status"${U.note ? ' class="noted"' : ""}>${U.note ? escapeHTML(U.note) : rest === all ? (all > 1 ? `Tap the ${all} funniest` : "Tap the funniest one") : rest ? `${votesWord(rest)} left` : "All given"}</p>`;
+      button = `<button type="button" class="btn-primary" data-k="give" onclick="tapGive()" ${rest ? "disabled" : off}>Send</button>`;
+    } else {
+      const cast = V.players.filter(p => p.done).length;
+      const [a, b] = V.phase === "finalVote" ? [!me ? "Which ones are funniest?" : me.voted ? "Your votes are in" : "Nothing to vote on. Wait for the others", `${cast} of ${V.players.filter(p => !p.gone).length} have voted`] : lineFor(V, U);
+      left = `<p role="status">${a}${b ? ` <span>${b}</span>` : ""}</p>`;
+      if (V.phase !== "vote" && V.phase !== "finalVote" && me) button = `<button type="button" class="btn-primary" data-k="next" onclick="tapNext()" ${off}>Next</button>`;
+    }
+    return `${bar}<div class="line">${left}${button}</div>`;
+  }
+
+  // Under the field: what I have sent. When I have nothing left to write: that, and who is still at it
+  function belowHTML(V, U) {
+    const me = V.me, now = writingNow(V, U);
+    const sent = (me ? me.sent : []).map((t, i) => !t || i === now ? "" :
+      `<li><p>${promptHTML(me.prompts[i].text)}</p><div><b>${escapeHTML(t)}</b><button type="button" class="btn-text" data-k="change-${i}" onclick="tapChange(${i})">Change</button></div></li>`).join("");
+    const list = sent ? `<ul class="sent">${sent}</ul>` : "";
+    if (now >= 0) return list;
+    const writers = V.players.filter(p => p.writer && !p.gone), busy = writers.filter(p => !p.done).length;
+    const head = me && me.prompts.length
+      ? `<h1 class="say">${me.prompts.length > 1 ? "Both answers are in" : "Your answer is in"}</h1><p>You can still change ${me.prompts.length > 1 ? "them" : "it"} until everyone is done.</p>${list}`
+      : `<h1 class="say">${me ? "You’re voting this game" : "They’re writing"}</h1><p>${writers.length} people write the jokes${me ? ", and you pick the best ones. Next game, you write first." : ". Watch them go head to head."}</p>`;
+    return head + `<h2 class="list-title">${busy === 1 ? "1 person is" : busy + " people are"} still writing</h2><ul class="writers">` + writers.map(p =>
+      `<li class="${p.done ? "in" : ""}"><svg viewBox="0 0 40 36" aria-hidden="true"><use href="#${p.done ? "written" : "writing"}"/></svg><div><b>${escapeHTML(pname(p.id))}</b><small>${p.done ? "done" : isAway(p.id) ? "away" : "writing"}</small></div></li>`).join("") + `</ul>`;
+  }
+
+  // Scores: a ladder, best first. Writers are ranked (ties share a place); those who only vote and those who left come last
+  function ladderHTML(V) {
+    const list = V.players.slice().sort((a, b) => a.gone - b.gone || b.writer - a.writer || b.score - a.score);
+    const best = Math.max(1, ...V.players.map(p => p.score));
+    return `<ol class="ladder${list.length > 8 ? " two" : ""}" style="--rows:${list.length};--half:${Math.ceil(list.length / 2)}">` + list.map(p => {
+      const mine = !!V.me && V.me.id === p.id, ranked = p.writer && !p.gone;
+      const rank = ranked ? 1 + V.players.filter(q => q.writer && !q.gone && q.score > p.score).length : "";
+      return `<li class="${mine ? "me" : ""}${p.gone ? " gone" : ""}" style="--w:${Math.round(100 * p.score / best)}%"><span class="rank">${rank}</span><b>${escapeHTML(pname(p.id))}</b>${mine ? '<span class="sr">(you)</span>' : ""}` +
+        (p.gone ? "<small>left</small>" : "") + (p.writer || p.score ? `<span class="score">${fmt(p.score)}</span>` : p.gone ? "" : "<small>voter</small>") + `</li>`;
+    }).join("") + `</ol>`;
+  }
+
+  let paintedStep = null, motionOff = 0;
+  function paint(V, U) {
+    const $ = id => document.getElementById(id), writing = V.phase === "write", now = writingNow(V, U);
+    if (V.phase === "scores") {
+      $("q-play").className = "stage scores";
+      $("q-where").textContent = `Round ${V.round} is over`;
+      setHTML($("q-prompt"), "Scores");
+      $("q-prompt").classList.remove("long");
+      $("q-prompt").hidden = $("q-foot").hidden = false;
+      $("q-form").hidden = $("q-count").hidden = $("q-ring").hidden = true;
+      setHTML($("q-below"), ladderHTML(V));
+      setHTML($("q-foot"), footHTML(V, U));
+      paintedStep = V.step;
+      return;
+    }
+    const final = V.phase === "finalVote" || V.phase === "finalReveal", shown = V.phase === "reveal" || V.phase === "finalReveal";
+    $("q-play").className = writing ? "writing" : "stage";
+    const last = V.round === 3 ? "Last round" : "Round " + V.round;
+    $("q-where").textContent = writing
+      ? (now < 0 ? last : V.round === 3 ? `${last}: ${U.edit === null ? "write" : "change"} your joke` : `${last}: ${U.edit === null ? "write" : "change"} joke ${now + 1} of ${V.me.prompts.length}`)
+      : V.round === 3 ? last : `${last}, prompt ${V.at + 1} of ${V.nPrompts}`;
+    const text = writing ? (now < 0 ? "" : V.me.prompts[now].text) : V.prompt;
+    setHTML($("q-prompt"), text ? promptHTML(text) : "");
+    $("q-prompt").classList.toggle("long", (text || "").length > 50);
+    $("q-prompt").hidden = !text;
+    $("q-form").hidden = $("q-count").hidden = now < 0;
+    $("q-send").disabled = sending();
+    countLeft();
+    setHTML($("q-below"), writing ? belowHTML(V, U) : "");
+    const ring = $("q-ring");
+    ring.hidden = $("q-foot").hidden = writing;
+    if (!writing) {
+      // the entrance and the push play once per step, not at every redraw
+      if (paintedStep !== V.step) {
+        // a reveal without a vote before it (one side empty, or the same answer) has its entrance and its push together
+        const cold = V.phase === "reveal" && (V.same || V.answers.some(a => !a.text));
+        ring.className = `ring bleed ${final ? "final n" + V.answers.length + (V.answers.length > 5 ? " many " : " ") : ""}${shown ? "reveal push" : "vote enter"}${cold ? " enter" : ""}`;
+        clearTimeout(motionOff);
+        motionOff = setTimeout(() => ring.classList.remove("enter", "push"), 1500);
+      }
+      ring.style.setProperty("--push", V.phase === "reveal" ? push(V).toFixed(3) : 0);
+      setHTML(ring, final ? finalHTML(V, U) : duelHTML(V, U));
+      setHTML($("q-foot"), footHTML(V, U));
+    }
+    paintedStep = V.step;
+  }
+
+  // The field grows with the text, so all of it stays readable; letters left only show when it gets close.
+  // Call it whenever the page itself changes the text (paint does)
+  function countLeft() {
+    const n = 80 - Array.from(document.getElementById("q-text").value).length;
+    const t = document.getElementById("q-text");
+    t.style.height = "";
+    if (t.scrollHeight > t.clientHeight) t.style.height = t.scrollHeight + t.offsetHeight - t.clientHeight + "px";
+    document.getElementById("q-count").textContent = n <= 20 ? (n === 1 ? "1 letter left" : n + " letters left") : "";
+  }
+  document.getElementById("q-text").addEventListener("input", countLeft);
+  // Enter sends: an answer is one line
+  document.getElementById("q-text").addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); tapSend(); } });
+</script>
+
+<script>
+  /* ==========================================================================
+     THE PAGE: taps, the answer being typed, scores, results, sounds. js/shared/room.js does the rest.
+     ========================================================================== */
+  let U = { edit: null, picks: [], note: "" };
+  let seen = "";          // the game and step that U and the drafts belong to
+  let drafts = {};        // { prompt number: typed and not yet confirmed }
+  let flight = null;      // an answer on its way: { i, text, before }
+  let fieldFor = "";      // the step and prompt whose text is in the field
+  let tried = {};         // answers already sent by the clock
+  let armedAt = 0, ticked = "";
+  const DRAFT = "quiplash_draft";
+  const byId = id => document.getElementById(id);
+  const field = byId("q-text");
+  const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  window.CONFETTI_COLORS = ["#151c47", "#ffffff", "#ffd640"];
+
+  // What the rules will keep of a typed answer
+  const norm = t => Array.from(String(t || "").replace(/\s+/g, " ").trim()).slice(0, 80).join("").trim();
+
+  function keepDraft() {
+    try { sessionStorage.setItem(DRAFT, JSON.stringify({ k: seen, edit: U.edit, d: drafts })); } catch (e) {}
+  }
+  // After a reload in the middle of writing: what was typed, and which answer was being changed
+  function recall() {
+    let was = null;
+    try { was = JSON.parse(sessionStorage.getItem(DRAFT) || "null"); } catch (e) {}
+    drafts = {};
+    if (!was || was.k !== seen || !V.me) return;
+    drafts = was.d || {};
+    if (was.edit === 0 || was.edit === 1) U.edit = was.edit;
+  }
+
+  /* ---------- Writing ---------- */
+  // stay: sent by the clock, so the field stays on the prompt they are typing at
+  function submit(i, text, stay) {
+    flight = { i, text, before: V.me.sent[i], stay };
+    send({ t: "answer", i, text });
+  }
+  // Has the answer on its way arrived? Then the field is done with it (true)
+  function landed() {
+    if (!flight || V.phase !== "write" || !V.me) return false;
+    const { i, text, before, stay } = flight, got = V.me.sent[i];
+    if (!got || (got !== norm(text) && got === before)) return false;
+    flight = null;
+    let done = false;
+    if (drafts[i] === undefined || drafts[i] === text) {
+      delete drafts[i];
+      if (stay >= 0) U.edit = stay;
+      else {
+        if (U.edit === i) U.edit = null;
+        done = true;
+      }
+    } else U.edit = stay >= 0 ? stay : i;   // typed on after sending: keep it in front of them
+    keepDraft();
+    return done;
+  }
+  // Put the right text in the field. True when it moved on to another prompt
+  function fill() {
+    const i = writingNow(V, U), to = i < 0 ? "" : seen + ":" + i;
+    if (to === fieldFor) return false;
+    const moved = fieldFor.startsWith(seen + ":") && i >= 0;
+    fieldFor = to;
+    field.value = i < 0 ? "" : drafts[i] !== undefined ? drafts[i] : V.me.sent[i] || "";
+    return moved;
+  }
+  field.addEventListener("input", () => {
+    if (/[\r\n]/.test(field.value)) {
+      const at = field.selectionStart;
+      field.value = field.value.replace(/[\r\n]+/g, " ");
+      field.setSelectionRange(at, at);
+      countLeft();
+    }
+    const i = V ? writingNow(V, U) : -1;
+    if (i >= 0) { drafts[i] = field.value; keepDraft(); }
+  });
+  // Send keeps the keyboard up: the field does not lose the focus to the button
+  byId("q-send").addEventListener("mousedown", e => e.preventDefault());
+
+  // Time is nearly up: whatever is typed goes by itself, one after the other
+  function flush() {
+    if (!V || V.phase !== "write" || !V.me || gameState.status !== "play" || sending()) return;
+    for (const k of Object.keys(drafts)) {
+      const i = +k, text = drafts[k], once = seen + ":" + i + ":" + text;
+      if (i >= V.me.sent.length || !norm(text) || norm(text) === V.me.sent[i] || tried[once]) continue;
+      tried[once] = true;
+      submit(i, text, writingNow(V, U));
+      return;
+    }
+  }
+
+  /* ---------- Taps ---------- */
+  const can = () => !!V && !!V.me && gameState.status === "play" && !sending() && !tooSoon();
+
+  function tapSend() {
+    if (!can() || V.phase !== "write") return;
+    const i = writingNow(V, U);
+    if (i < 0) return;
+    if (!norm(field.value)) { showToast("Write something first."); field.focus({ preventScroll: true }); return; }
+    submit(i, field.value);
+  }
+  function tapChange(i) {
+    if (!can() || V.phase !== "write") return;
+    U.edit = i;
+    keepDraft();
+    freshTap();
+    draw();
+    window.scrollTo({ top: 0 });
+    field.focus({ preventScroll: true });
+  }
+  function tapVote(i) {
+    if (can() && V.phase === "vote" && V.me.mine === null && V.me.voted === null) send({ t: "vote", for: i });
+  }
+  function tapPick(i) {
+    if (!can() || V.phase !== "finalVote" || V.me.voted) return;
+    U.note = "";
+    if (i === V.me.mine) U.note = "That one is yours. Pick another.";
+    else if (U.picks.includes(i)) U.picks = U.picks.filter(x => x !== i);
+    else if (U.picks.length < need(V)) U.picks = U.picks.concat(i);
+    else U.note = "All given. Tap one to take it back.";
+    draw();
+  }
+  function tapGive() {
+    if (can() && V.phase === "finalVote" && !V.me.voted && need(V) > 0 && U.picks.length === need(V)) send({ t: "vote", for: U.picks.slice() });
+  }
+  function tapNext() {
+    if (can() && ["reveal", "scores", "finalReveal"].includes(V.phase)) send({ t: "next" });
+  }
+
+  /* ---------- Fitting a reveal on a small screen: nothing may end up behind the bottom bar ---------- */
+  function fit() {
+    const play = byId("q-play"), ring = byId("q-ring");
+    ring.classList.remove("tight", "tighter");
+    ring.querySelectorAll(".voters").forEach(v => {
+      v.querySelectorAll("span").forEach(n => { n.hidden = false; });
+      const more = v.querySelector("i");
+      if (more) more.remove();
+    });
+    if (!V || V.phase !== "reveal") return;
+    const tooTall = () => {
+      play.style.minHeight = "0";
+      const end = play.getBoundingClientRect().bottom + window.scrollY;
+      play.style.minHeight = "";
+      return end > window.innerHeight + 1;
+    };
+    if (!tooTall()) return;
+    ring.classList.add("tight");
+    // first smaller names, then fewer of them: the number of votes always stays
+    for (const most of [9, 6, 3, 0]) {
+      if (!tooTall()) return;
+      ring.querySelectorAll(".voters").forEach(v => {
+        const names = [...v.querySelectorAll("span")], old = v.querySelector("i");
+        if (old) old.remove();
+        names.forEach((n, i) => { n.hidden = i >= most; });
+        if (most && names.length > most) v.insertAdjacentHTML("beforeend", ` <i>and ${names.length - most} more</i>`);
+      });
+    }
+    // two of the longest answers there can be: smaller letters too
+    if (tooTall()) ring.classList.add("tighter");
+  }
+  addEventListener("resize", () => { if (V && gameState.status === "play") fit(); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (V && gameState.status === "play") fit(); });
+
+  /* ---------- Points count up at a reveal ---------- */
+  let countFrom = 0;
+  function countUp() {
+    if (!countFrom) return;
+    const t = Math.min(1, Math.max(0, (performance.now() - countFrom) / 1100)), done = 1 - Math.pow(1 - t, 3);
+    byId("q-ring").querySelectorAll("[data-pts]").forEach(el => {
+      el.textContent = "+" + fmt(t === 1 ? +el.dataset.pts : Math.round(el.dataset.pts * done / 10) * 10);
+    });
+    if (t === 1) countFrom = 0;
+    else requestAnimationFrame(countUp);
+  }
+
+  /* ---------- Lobby ---------- */
+  const firstGame = () => !(gameState.lastSeats || []).length;
+  function lobby() {
+    const open = gameState.status === "lobby", n = Math.min(16, Object.keys(roomRoster).length);
+    const line = (id, text) => {
+      const el = byId(id);
+      el.hidden = !text;
+      if (el.textContent !== text) el.textContent = text;
+    };
+    line("q-cast", !open || n <= 8 ? "" : firstGame()
+      ? `With ${n} players, the first 8 on the list write and ${n - 8} ${n === 9 ? "votes" : "vote"}.`
+      : `8 will write and ${n - 8} will vote. Who does which is decided at the start: those who only voted last game write first.`);
+  }
+  // In the lobby list, once some will only vote: a speech bubble for a writer, a glove for a voter (first game only)
+  function icon(id, i) {
+    if (Object.keys(roomRoster).length <= 8 || !firstGame()) return "";
+    const votes = i >= 8;
+    return `<svg ${votes ? 'class="glove" ' : ""}viewBox="0 0 40 36" aria-hidden="true"><use href="#${votes ? "glove" : "written"}"/></svg>`;
+  }
+
+  /* ---------- Results ---------- */
+  function winnerHTML(V) {
+    const won = V.players.filter(p => V.winners.includes(p.id));
+    const mine = !!V.me && V.winners.includes(V.me.id);
+    const early = V.players.filter(p => !p.gone).length < 3 ? "<p>Fewer than 3 players were left.</p>" : "";
+    if (!won.length) return `<div class="winner"><h1>Nobody scored</h1>${early}</div>`;
+    const best = won[0].score, one = won.length === 1;
+    const names = won.map(p => V.me && V.me.id === p.id ? "you" : escapeHTML(pname(p.id)));
+    const list = names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0];
+    const title = !one ? "It’s a tie" : mine ? "You win" : escapeHTML(pname(won[0].id)) + " wins";
+    const sub = one ? `with ${fmt(best)} points` : `${list.charAt(0).toUpperCase() + list.slice(1)} share it with ${fmt(best)} points each.`;
+    return `<div class="winner">${stamp(one ? "Winner!" : "Winners!", true)}<h1 class="${one && !mine && pname(won[0].id).length > 8 ? "long" : ""}">${title}</h1>${sub ? `<p>${sub}</p>` : ""}${early}</div>`;
+  }
+  // The last round, every answer with its author and votes
+  function lastHTML(V) {
+    if (V.round !== 3 || !V.answers.length) return "";
+    return `<h2>The last round</h2><p>${promptHTML(V.prompt)}</p><div class="stage"><div class="ring bleed final reveal n${V.answers.length}${V.answers.length > 5 ? " many" : ""}">${finalHTML(V, U)}</div></div>`;
+  }
+
+  /* ---------- Drawing ---------- */
+  // What happened, in plain words, for screen readers. Only public facts
+  function says(V) {
+    const A = V.answers, prompt = String(V.prompt || "").replace(/_{3,}/g, "blank");
+    const one = a => `${pname(a.by)}: ${a.text || "nothing"}, ${fmt(a.points)} points.`;
+    if (V.phase === "write") return V.round === 3 ? "The last round. Time to write." : `Round ${V.round}. Time to write.`;
+    if (V.phase === "vote") return `Vote: ${prompt} ${A.map(a => a.text).join(". Or: ")}.`;
+    if (V.phase === "reveal") return (V.same ? "The same answer. " : "") + A.map(one).join(" ");
+    if (V.phase === "finalVote") return `Last vote: ${prompt}`;
+    if (V.phase === "finalReveal") return !A.length ? "Nobody answered." : A.slice().sort((x, y) => y.points - x.points).map(one).join(" ");
+    if (V.phase === "scores") {
+      const best = Math.max(...V.players.map(p => p.score));
+      return `Scores after round ${V.round}. ${V.players.filter(p => p.score === best).map(p => pname(p.id)).join(" and ")} with ${fmt(best)} points.`;
+    }
+    return "";
+  }
+
+  function draw() {
+    lobby();
+    if (!V) return;
+    if (V.over) {
+      if (gameState.status !== "done") return;
+      setHTML(byId("r-banner"), winnerHTML(V));
+      setHTML(byId("r-board"), `<h2 class="sr">Scores</h2>` + ladderHTML(V));
+      setHTML(byId("r-last"), lastHTML(V));
+      return;
+    }
+    const at = gameState.gameId + ":" + V.step, fresh = at !== seen;
+    if (fresh) {
+      const first = !seen;
+      seen = at;
+      U = { edit: null, picks: [], note: "" };
+      flight = null; tried = {}; fieldFor = ""; paintedStep = null; countFrom = 0; armedAt = 0;
+      recall();
+      byId("q-says").textContent = says(V);
+      if (!first) window.scrollTo({ top: 0 });
+      nudge();
+    }
+    const sent = landed();
+    const moved = fill();
+    paint(V, U);
+    fit();
+    if (moved) { freshTap(); field.focus({ preventScroll: true }); }
+    if (sent) {
+      const next = writingNow(V, U), title = document.querySelector("#q-below h1");
+      byId("q-says").textContent = next >= 0 ? "Sent. Next: " + V.me.prompts[next].text.replace(/_{3,}/g, "blank") : "Your answers are in.";
+      if (next < 0 && title) { title.tabIndex = -1; title.focus({ preventScroll: true }); }
+    }
+    if (fresh && (V.phase === "reveal" || V.phase === "finalReveal") && !still()) {
+      const then = countFrom = performance.now() + 300;
+      countUp();
+      // a tab in the background gets no frames: the real numbers are there anyway
+      setTimeout(() => { if (countFrom === then) { countFrom = 1; countUp(); } }, 1800);
+    } else if (countFrom) countUp();
+  }
+
+  /* ---------- Sounds and the clock ---------- */
+  // Is something expected of me right now?
+  function awaited() {
+    if (!V || !V.me || V.over || gameState.status !== "play" || gameState.paused) return false;
+    if (V.phase === "write") return V.me.sent.includes("");
+    if (V.phase === "vote") return V.me.mine === null && V.me.voted === null;
+    return V.phase === "finalVote" && !V.me.voted && need(V) > 0;
+  }
+  // Every phone at the table chimes for a vote, the authors' too: a silent one would give them away
+  const voteOpens = () => !!V && V.phase === "vote" && !!V.me && gameState.status === "play" && !gameState.paused;
+  function nudge() {
+    const then = seen;
+    setTimeout(() => { if (seen === then && (awaited() || voteOpens())) playChime(); }, 450);   // after the sound of what just happened
+  }
+  setInterval(() => {
+    const s = secondsLeft();
+    // a tick each second of my own last five (not in a vote: the silent phones would be the authors')
+    const now = awaited() && V.phase !== "vote" && s > 0 && s <= 5 ? seen + ":" + s : "";
+    if (now && now !== ticked) playTimerTick();
+    ticked = now;
+    // about a second before the time is up, what is typed goes by itself
+    if (s === null || s > 2 || !V || V.phase !== "write") { armedAt = 0; return; }
+    if (!armedAt) armedAt = Date.now();
+    if (s <= 1 || Date.now() - armedAt >= 500) flush();
+  }, 250);
+
+  function changed(events) {
+    const got = k => events.some(e => e.k === k);
+    const more = events.filter(e => e.k === "left").map(e => pname(e.a) + " left the game.");
+    if (got("win") && V.winners.length) more.push(V.winners.map(id => pname(id)).join(" and ") + (V.winners.length > 1 ? " win." : " wins."));
+    if (more.length) byId("q-says").textContent += " " + more.join(" ");
+    if (got("win")) {
+      playVictoryFanfare();
+      if (V.me && V.winners.includes(V.me.id)) launchConfetti();
+    } else if (got("quip")) playSuccess();
+    else if (got("same")) playChime();
+    else if (got("reveal")) playSaloonChime();
+    else if (got("prompt") || got("allin")) playCardDraw();
+  }
+
+  byId("poster").innerHTML = PADS +
+    bubble({ text: "A very small horse", votes: [] }, { side: "a", tag: "div" }) +
+    bubble({ text: "Soup. Just soup.", votes: [] }, { side: "b", tag: "div" });
+
+  startRoom({
+    key: "quiplash", title: "Quiplash", prefix: "QUI-", min: 3, max: 16,
+    rules: QuiplashRules,
+    opts: [
+      { name: "set", label: "Jokes", value: "family", choices: [["family", "Family"], ["adult", "Grown-ups"], ["both", "Both"]] },
+      { name: "relaxed", label: "Time to write and vote", note: "More time: 150 seconds to write and 35 to vote, instead of 90 and 20.", value: false, choices: [[false, "Normal"], [true, "More time"]] }
+    ],
+    draw, changed, icon
+  });
+</script>
+</body>
+</html>
