@@ -64,6 +64,9 @@
     --lettering: "Comfortaa";
     --water: #43379a;
   }
+  /* The moon coming up out of the tide, in a strip of its own under the table so it never runs behind words */
+  body { position: relative; padding-bottom: 156px; }
+  body::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 150px; z-index: -1; pointer-events: none; background: url("img/the-mind/sea.svg") 50% 100% / auto 100% no-repeat; }
   .wordmark { font-weight: 700; letter-spacing: -.03em; }
   @media (max-width: 420px) { .nav-brand.nav-brand { font-size: .9375rem; } }
   @media (max-width: 379px) { .nav-brand.nav-brand { display: none; } }
