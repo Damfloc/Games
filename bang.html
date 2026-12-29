@@ -107,7 +107,7 @@
   .poster > * { max-width: 100%; }
   .face { display: block; width: 64px; height: 64px; }
   .poster .name { font-weight: 700; line-height: 1.12; overflow-wrap: anywhere; }
-  .roster-grid .long, #final-players-list .long, .opponents-grid:not([data-n='1'], [data-n='2'], [data-n='4']) .long { margin: 0 -3px; max-width: none; font-size: .875rem; }
+  .roster-grid .long, #final-players-list .long, .opponents-grid:not([data-n='1']) .long { margin: 0 -3px; max-width: none; font-size: .875rem; }
   .poster .small { font-size: .875rem; line-height: 1.2; color: var(--soft); overflow-wrap: anywhere; }
   .lives { display: flex; justify-content: center; gap: 2px; width: 100%; height: 22px; }
   .lives svg { flex: 0 1 12px; min-width: 0; height: 22px; }
@@ -145,12 +145,12 @@
 
   /* ---------- The table: the wall ---------- */
   #gameplay-screen { padding: 4px 12px 0; }
-  .turn-status-strip { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 92px; }
+  .turn-status-strip { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 62px; }
   .turn-who { min-width: 0; }
   #active-turn-player-name { display: block; font-size: 1.4375rem; font-weight: 800; line-height: 1.12; letter-spacing: -.01em; overflow-wrap: anywhere; }
   #active-turn-player-name.mine { font: 400 1.75rem/1.1 var(--lettering), Georgia, serif; letter-spacing: 0; }
   #current-phase-badge { margin-top: 3px; color: var(--soft); }
-  .deck-pile-group { flex: none; display: flex; gap: 10px; }
+  .deck-pile-group { place-self: center; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
   .pile { width: 66px; text-align: center; font-size: .875rem; line-height: 1.2; font-weight: 600; }
   .card-pile { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 68px; margin-bottom: 4px; overflow: hidden; border-radius: 6px; }
   .draw-pile { background: var(--base); border: 3px solid #fff0d0; box-shadow: 0 3px 0 var(--ink); }
@@ -163,8 +163,12 @@
   .event-banner-card { display: flex; align-items: center; gap: 12px; padding: 9px 14px; color: var(--ink); background: var(--accent); border-radius: 4px; line-height: 1.3; }
   .event-banner-card svg { flex: none; width: 38px; height: 38px; }
 
-  .opponents-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 11px 9px; margin-top: 4px; }
-  .opponents-grid[data-n="1"], .opponents-grid[data-n="2"], .opponents-grid[data-n="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Everybody in a ring with you at the bottom: up the left, over the top, down the right. Six columns, a poster takes two */
+  .around { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 11px 9px; margin-top: 4px; }
+  .opponents-grid { display: contents; }
+  .opponent-card { grid-area: var(--spot, auto / span 2); align-self: var(--at, stretch); }
+  .deck-pile-group { grid-area: var(--piles, auto / span 2); }
+  @media (max-width: 699px) { .around[data-n="3"] .card-pile { height: 50px; } .around[data-n="3"] .discard-pile .art { height: 20px; } }
   .opponent-card { justify-content: flex-start; }
   .opponent-card .face { width: 56px; height: 56px; margin-bottom: -1px; }
   .opponent-card.is-active-turn { outline: 4px solid var(--ink); outline-offset: -1px; }
@@ -336,12 +340,11 @@
     .hero .poster { width: 168px; }
     .modal-card .cards-horizontal-scroll { gap: 8px; }
     .modal-card .cards-horizontal-scroll .bang-card { flex-basis: 118px; }
-    .opponents-grid { gap: 10px 7px; }
+    .around { gap: 10px 7px; }
     .opponents-grid .long { letter-spacing: -.035em; }
     #active-turn-player-name { font-size: 1.1875rem; }
     #active-turn-player-name.mine { font-size: 1.5rem; }
     .pile { width: 60px; }
-    .deck-pile-group { gap: 7px; }
     .poster { padding-left: 4px; padding-right: 4px; }
     .char-choice-container { gap: 8px; }
     .char-choice-card { padding: 18px 7px 8px; }
@@ -350,7 +353,9 @@
     .in-play-slot { max-width: 100%; }
   }
   @media (min-width: 700px) {
-    .opponents-grid[data-n] { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); max-width: calc(var(--n) * 210px); }
+    .around { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); max-width: calc(var(--cols) * 105px); margin-inline: auto; }
+    .opponent-card { grid-area: var(--wide, auto / span 2); align-self: var(--wide-at, stretch); }
+    .deck-pile-group { grid-area: var(--wide-piles, auto / span 2); }
   }
   @media (min-width: 900px) {
     .player-cockpit { grid-template-columns: 360px minmax(0, 1fr); gap: 18px 28px; grid-template-rows: auto 1fr auto; align-items: start; }
@@ -359,7 +364,6 @@
     .my-gear, .me { grid-column: 1; }
     #saloon-shop-box { grid-column: 1 / -1; }
     #my-hand-cards { flex-wrap: wrap; }
-    .turn-status-strip { min-height: 104px; }
   }
   /* phones: room code on the first screen */
   @media (max-width: 480px) {
@@ -495,19 +499,6 @@
       <strong id="active-turn-player-name">Getting ready…</strong>
       <div id="current-phase-badge"></div>
     </div>
-    <div class="deck-pile-group">
-      <div class="pile">
-        <div class="card-pile draw-pile"><svg fill="#dba862" aria-hidden="true"><use href="#i-star"/></svg></div>
-        <div>Deck <span id="deck-count-num">80</span></div>
-      </div>
-      <div class="pile">
-        <div class="card-pile discard-pile" id="discard-pile-card">
-          <span id="discard-art" aria-hidden="true"></span>
-          <span id="discard-top-name">Empty</span>
-        </div>
-        <div>Discard <span id="discard-count-num">0</span></div>
-      </div>
-    </div>
   </div>
 
   <!-- Rules that hold for everyone right now (High Noon and Wild West Show) -->
@@ -522,7 +513,23 @@
     </div>
   </div>
 
-  <div class="opponents-grid" id="opponents-grid"></div>
+  <!-- Around you: the others from your left on, the deck in the middle -->
+  <div class="around" id="around">
+    <div class="opponents-grid" id="opponents-grid"></div>
+    <div class="deck-pile-group">
+      <div class="pile">
+        <div class="card-pile draw-pile"><svg fill="#dba862" aria-hidden="true"><use href="#i-star"/></svg></div>
+        <div>Deck <span id="deck-count-num">80</span></div>
+      </div>
+      <div class="pile">
+        <div class="card-pile discard-pile" id="discard-pile-card">
+          <span id="discard-art" aria-hidden="true"></span>
+          <span id="discard-top-name">Empty</span>
+        </div>
+        <div>Discard <span id="discard-count-num">0</span></div>
+      </div>
+    </div>
+  </div>
 
   <div class="activity-log-feed" id="activity-log-feed" role="log" aria-label="What happened" tabindex="0"></div>
 
@@ -5164,6 +5171,17 @@
     syncActivityLogFeed();
   }
 
+  // Where the others hang around you, the first on your left, as "row / column / until row / span" (six columns)
+  const AROUND = {
+    1: { spots: ["1 / 1 / 2 / span 4"], piles: "1 / 5 / 2 / span 2" },
+    2: { spots: ["1 / 1 / 2 / span 2", "1 / 5 / 2 / span 2"], piles: "1 / 3 / 2 / span 2" },
+    3: { spots: ["1 / 1 / 3 / span 2", "1 / 3 / 2 / span 2", "1 / 5 / 3 / span 2"], piles: "2 / 3 / 3 / span 2" },
+    4: { spots: ["2 / 1 / 3 / span 2", "1 / 1 / 2 / span 2", "1 / 5 / 2 / span 2", "2 / 5 / 3 / span 2"], piles: "1 / 3 / 3 / span 2" },
+    5: { spots: ["2 / 1 / 3 / span 2", "1 / 1 / 2 / span 2", "1 / 3 / 2 / span 2", "1 / 5 / 2 / span 2", "2 / 5 / 3 / span 2"], piles: "2 / 3 / 3 / span 2" },
+    6: { spots: ["3 / 1 / 4 / span 2", "2 / 1 / 3 / span 2", "1 / 1 / 2 / span 3", "1 / 4 / 2 / span 3", "2 / 5 / 3 / span 2", "3 / 5 / 4 / span 2"], piles: "2 / 3 / 4 / span 2" },
+    7: { spots: ["3 / 1 / 4 / span 2", "2 / 1 / 3 / span 2", "1 / 1 / 2 / span 2", "1 / 3 / 2 / span 2", "1 / 5 / 2 / span 2", "2 / 5 / 3 / span 2", "3 / 5 / 4 / span 2"], piles: "2 / 3 / 4 / span 2" }
+  };
+
   function renderOpponentsGrid() {
     const grid = document.getElementById("opponents-grid");
     if (!grid) return;
@@ -5188,15 +5206,25 @@
       });
     }
 
-    grid.dataset.n = otherPlayers.length;
-    grid.style.setProperty("--n", otherPlayers.length);
-    otherPlayers.forEach(p => {
+    const n = otherPlayers.length, around = document.getElementById("around");
+    grid.dataset.n = around.dataset.n = n;
+    const ring = AROUND[n] || {}, put = (el, k, v) => v ? el.style.setProperty(k, v) : el.style.removeProperty(k);
+    put(around, "--cols", String(Math.max(n < 3 ? 6 : 0, 2 * n)));
+    put(around, "--piles", ring.piles);
+    // Wide screens: one arc, the ends lower than the middle, the deck under it
+    put(around, "--wide-piles", n < 3 ? ring.piles : n > 7 ? "" : `2 / ${n - 1} / 3 / span 4`);
+    otherPlayers.forEach((p, i) => {
       const dist = p.isAlive ? calculateEffectiveDistance(clientId, p.id) : 0;
       const inRange = p.isAlive ? canPlayerShootTarget(clientId, p.id) : false;
       const isTurn = p.id === gameState.activePlayerId;
       const card = document.createElement("div");
       card.className = `poster opponent-card ${isTurn ? 'is-active-turn' : ''} ${!p.isAlive ? 'is-dead' : ''}`;
       const started = p.maxLp > 0;   // still picking characters otherwise
+      const off = Math.abs(i - (n - 1) / 2), spot = ring.spots && ring.spots[i];
+      put(card, "--spot", spot);
+      put(card, "--at", n === 3 && i !== 1 ? "center" : "");
+      put(card, "--wide", n < 3 ? spot : n > 7 ? "" : off <= .5 ? `1 / ${2 * i + 1} / 2 / span 2` : `1 / ${2 * i + 1} / 3 / span 2`);
+      put(card, "--wide-at", n < 3 || off <= .5 ? "" : off === (n - 1) / 2 ? "end" : "center");
 
       // Only reveal role if Sheriff, dead, or 3-player variant
       let roleHtml = "";

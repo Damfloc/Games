@@ -28,10 +28,12 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chango&family=Gabarito:wght@400..800&display=swap">
 <link rel="stylesheet" href="css/box.css">
 <link rel="stylesheet" href="css/room.css">
+<link rel="stylesheet" href="css/seats.css">
 <link rel="stylesheet" href="css/guide.css">
 <link rel="stylesheet" href="css/invite.css">
 <link rel="stylesheet" href="css/night.css">
 <script src="js/shared/ui.js"></script>
+<script src="js/shared/seats.js"></script>
 <script src="js/shared/invite.js"></script>
 <script src="js/shared/night.js"></script>
 <script src="js/shared/audio.js"></script>
@@ -74,21 +76,40 @@
   .leave { margin: 0 auto; }
   .bleed { margin-inline: calc(50% - 50vw); padding-inline: max(12px, calc(50vw - 50%)); }
 
-  .seats { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 6px; margin-inline: -4px; }
-  .seats.few { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .seat { display: flex; align-items: center; gap: 4px; width: 100%; min-width: 0; min-height: 24px; padding: 0 5px; border: 2px solid transparent; border-radius: 4px; color: inherit; background: none; font-size: .875rem; font-weight: 600; letter-spacing: -.01em; line-height: 20px; text-align: left; }
-  .seat b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: inherit; }
+  /* Everybody around the cat, from my left on. While I look for a card or hide a kitten there is no table */
+  .table { flex: 1 1 auto; --sh: 28px; --me: 24px; margin-inline: -4px; }
+  .table:not(.round) :is(.around, .rim, .my-seat) { display: none; }
+  .table.round { max-height: 520px; margin-block: auto; --deep: 4; }
+  .table.round { min-height: calc(var(--sh) * var(--deep) * 1.12 + var(--me) + var(--foot) + 6px); }
+  .choosing .table.round { --sh: 45px; --me: 0px; min-height: calc(var(--sh) * min(var(--deep), 4.65) + 4px); }
+  .choosing .my-seat, .choosing .cat .sound { display: none; }
+  .stopping .table { --foot: 62px; }
+  .seat { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; height: 100%; min-width: 0; padding: 0 5px; border: 2px solid transparent; border-radius: 4px; color: inherit; background: var(--lid); font-size: .875rem; font-weight: 600; letter-spacing: -.01em; line-height: 20px; }
+  .my-seat { display: flex; align-items: center; gap: 6px; padding: 0 7px; border-radius: 4px; background: var(--lid); font-size: .9375rem; font-weight: 700; }
+  .my-seat i { min-width: 17px; padding: 0 2px; border: 1.5px solid currentColor; border-radius: 2.5px; font-style: normal; font-size: .8125rem; line-height: 16px; text-align: center; }
+  .my-seat:empty { display: none; } .my-seat.now { color: var(--card); background: var(--ink); }
+  .seat b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: inherit; }
   .seat i { flex: none; min-width: 17px; padding: 0 2px; border: 1.5px solid currentColor; border-radius: 2.5px; font-style: normal; font-size: .8125rem; font-weight: 700; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; }
   .seat svg { flex: none; width: 17px; height: 15px; fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
   .seat.now { color: var(--card); background: var(--ink); }
   .seat.out { font-weight: 400; }
   .seat.out b { text-decoration: line-through; text-decoration-thickness: 2px; }
   .seat.out i { border: 0; }
-  button.seat { min-height: 44px; border: 2px solid var(--ink); background: var(--card); }
+  button.seat { border: 2px solid var(--ink); background: var(--card); }
   button.seat[aria-pressed="true"] { color: var(--card); background: var(--ink); }
-  button.seat:disabled { border-style: dashed; background: none; cursor: default; }
+  button.seat:disabled { border-style: dashed; background: var(--lid); cursor: default; }
 
   .full .odds .last, .choosing .odds .last, .choosing .odds .count { display: none; }
+  /* In the middle of the table: the odds, then the cat on the pile. Its tail and its words may reach between the seats */
+  .round .stage { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 0; padding: calc(var(--sh) + 5px) calc(var(--sw) + 2px) calc(var(--me) + var(--foot) + 4px); }
+  .round .odds { order: -1; flex: none; padding: 0; text-align: center; }
+  .round .odds strong { font-size: 1.375rem; }
+  .round .odds > span { font-size: .875rem; }
+  .round .odds strong + span { margin-top: 1px; }
+  .round .catbox { flex: 1 1 0; width: 100%; min-height: 56px; max-height: 210px; }
+  .few.round .catbox { width: calc(100% + 36px); }
+  .round .last { position: absolute; right: 4px; bottom: 4px; flex-direction: column; gap: 3px !important; margin: 0 !important; font-size: 0 !important; }
+  .round .last .card { width: 34px !important; }
   .stage { flex: 1 1 0; position: relative; display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 0 8px; min-height: 72px; }
 
   /* ---------- The pile cat ----------
@@ -158,6 +179,12 @@
   .n5 .played .card + .card { margin-left: -48px; }
   .played .nope-card { transform: rotate(6deg) translateY(5px); }
   .played .nope-card:nth-child(odd) { transform: rotate(-4deg) translateY(2px); }
+  .round .stage:has(.window) { position: static; padding-inline: 0; }
+  .round .window { display: flex; flex-direction: column; justify-content: center; gap: 4px; flex: 1; width: 100%; padding: 0; }
+  .round .played, .round .chain { max-width: calc(100% - 2 * var(--sw) - 10px); }
+  .round .played .card { width: 48px; } .round .n5 .played .card + .card { margin-left: -36px; }
+  .round .chain { text-align: center; font-size: .9375rem; line-height: 1.15; }
+  .round .verdict { position: absolute; left: 4px; right: 4px; bottom: 4px; max-width: 560px; margin: 0 auto; }
   .chain { list-style: none; min-width: 0; font-size: 1rem; line-height: 1.22; }
   .chain li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .chain b { font-weight: 800; }
@@ -200,13 +227,15 @@
   @keyframes thump { from { transform: scale(.3) rotate(-6deg); } }
   @keyframes blink { 0%, 8% { transform: scaleY(.1); } 9%, 100% { transform: none; } }
 
-  @media (max-width: 759px) { .hiding .seats { display: none; } }
   .stopping .say, .hiding .say { min-height: 26px; }
 
   /* ---------- Taller phones, then wide screens ---------- */
   @media (min-height: 620px) {
-    .seats { gap: 6px 8px; padding-top: 4px; }
-    .seat { min-height: 28px; }
+    .table { --me: 26px; } .few { --sh: 50px; }
+    .few .seat { flex-direction: column; gap: 3px; font-size: 1rem; } .few .seat b { max-width: 100%; }
+    .round .last { font-size: .8125rem !important; } .round .last .card { width: 42px !important; }
+    .round .played .card { width: 62px; } .round .n5 .played .card + .card { margin-left: -50px; }
+    .round .odds strong { font-size: 1.75rem; } .round .odds > span { font-size: .9375rem; }
     .odds strong { font-size: 1.75rem; }
     .odds .last .card { width: 44px; }
     .tray { padding-block: 10px 14px; }
@@ -215,7 +244,9 @@
     .played .card { width: 70px; }
   }
   @media (min-width: 760px) {
-    .seats, .seats.few { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px 14px; margin: 0; }
+    .stopping .table { --foot: 68px; }
+    .round .last { right: -70px; }
+    .table.round { --sw: 170px; align-self: center; width: min(100%, 760px); }
     .seat { font-size: 1rem; }
     .stage { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 0 34px; }
     .odds strong { font-size: 3.6rem; }
@@ -242,10 +273,8 @@
   #lobby-screen .leave, #results-screen .leave { margin-top: 26px; }
   #room-note:not([hidden]) ~ #g-play { min-height: calc(100vh - 112px); min-height: calc(100svh - 112px); }
   .picking .stage, .hiding .stage, .stopping .stage, .looking .stage { flex-basis: auto; }
-  @media (max-width: 759px) { .picking .seats { display: none; } }
   .seat.away b { font-weight: 400; font-style: italic; }
   #room-note:not([hidden]) ~ #g-play .stage { flex-basis: auto; }
-  @media (max-width: 759px) { .full.stopping .seats { display: none; } }
 
   /* What I drew, or which card changed hands: a white slip under the line */
   .say .got { display: flex; align-items: center; justify-self: start; gap: 7px; max-width: 100%; margin-top: 5px; padding: 2px 9px 2px 5px; border-radius: 4px; color: var(--ink); background: var(--card); font-weight: 700; }
@@ -340,6 +369,9 @@
     .cover .catbox { height: 90px; }
     .cover .fan { padding-block: 5px 16px; }
   }   /* end */
+  @media (max-height: 700px) { .round :is(.n3, .n4) .played .card { width: 38px; } .round :is(.n3, .n4) .played .card + .card { margin-left: -28px; } .round :is(.n3, .n4) .chain { font-size: .875rem; line-height: 1.08; } .looking .table .catbox { min-height: 42px; } }
+  /* A full table on a low screen: no room in the corner */
+  @media (max-height: 819px) { .round:has(.around li:nth-child(8)) .last { display: none; } }
 </style>
 </head>
 <body>
@@ -502,8 +534,12 @@
   <p id="room-note" class="note" role="status" hidden></p>
   <p id="g-says" class="sr" role="status"></p>   <!-- what just happened, for screen readers -->
   <div id="g-play">
-  <ul id="g-seats" class="seats" aria-label="The others, in turn order"></ul>
-  <div id="g-stage" class="stage"></div>
+  <div id="g-table" class="table">
+    <div class="rim" aria-hidden="true"><i></i><i></i></div>
+    <ul id="g-seats" class="around" aria-label="The others around the table, in turn order"></ul>
+    <div id="g-stage" class="stage"></div>
+    <div id="g-me" class="my-seat"></div>
+  </div>
   <div id="g-tray" class="tray bleed">
     <div class="say"><h1 id="g-turn" aria-live="polite"></h1><span id="g-clock" data-clock role="timer"></span><p id="g-line"></p><p id="g-note" class="got" role="status" hidden></p></div>
     <div id="g-hand"></div>
@@ -606,14 +642,14 @@ const dis = () => (off() ? "disabled" : "");
 /* The others, in turn order after me. choose: seats are buttons (Favor, two or three of a kind) */
 function seatsHTML(V, U, choose) {
   const at = V.me ? V.players.findIndex(p => p.id === V.me.id) : -1, rest = at < 0 ? V.players : V.players.slice(at + 1).concat(V.players.slice(0, at));
-  return rest.map(p => {
-    const away = !p.out && isAway(p.id), cards = p.n + (p.n === 1 ? " card" : " cards");
+  return rest.map((p, i) => {
+    const spot = ` style="${seatStyle(rest.length, i)}"`, away = !p.out && isAway(p.id), cards = p.n + (p.n === 1 ? " card" : " cards");
     const count = p.out ? "<i>out</i>" : away ? `<i aria-label="away, ${cards}">zz</i>` : `<i aria-label="${cards}">${p.n}</i>`;
     const inner = `<b>${esc(pname(p.id))}</b>${V.said.includes(p.id) ? TICK : count}`;
     const cls = `seat ${p.out ? "out" : ""} ${away ? "away" : ""}`;
-    if (choose) return `<li><button type="button" class="${cls}" data-target="${esc(p.id)}" data-k="t-${esc(p.id)}" aria-pressed="${U.target === p.id}" ${p.out || !p.n ? "disabled" : ""}>${inner}</button></li>`;
+    if (choose) return `<li${spot}><button type="button" class="${cls}" data-target="${esc(p.id)}" data-k="t-${esc(p.id)}" aria-pressed="${U.target === p.id}" ${p.out || !p.n ? "disabled" : ""}>${inner}</button></li>`;
     const now = !p.out && p.id === V.turn;
-    return `<li class="${cls} ${now ? "now" : ""}" ${now ? 'aria-current="true"' : ""}>${inner}</li>`;
+    return `<li${spot}${now ? ' aria-current="true"' : ""}><div class="${cls} ${now ? "now" : ""}">${inner}</div></li>`;
   }).join("");
 }
 
@@ -818,7 +854,11 @@ function render(V, U, note) {
   const mode = boom || !me ? (V.phase === "nope" && !boom ? "stopping" : "") :
     me.defusing ? "hiding" : me.choices || U.naming ? "picking" : me.future ? "looking" : V.phase === "nope" ? "stopping" : choose ? "choosing" : "";
   setClass(byId("g-play"), mode + (me && me.hand.length > 18 ? " full" : ""));
-  setClass(byId("g-seats"), "seats" + (V.players.length < 6 ? " few" : ""));
+  const others = V.players.length - (p ? 1 : 0), round = !boom && mode !== "hiding" && mode !== "picking";
+  setClass(byId("g-table"), "table" + (round ? " round" : "") + (others < 6 ? " few" : ""));
+  byId("g-table").style.setProperty("--deep", others < 6 ? 3 : others > 7 ? 5 : 4);
+  setClass(byId("g-me"), "my-seat" + (mine && !out ? " now" : ""));
+  setHTML(byId("g-me"), !p ? "" : `<b>You</b><i${out ? "" : ` aria-label="${p.n} ${p.n === 1 ? "card" : "cards"}"`}>${out ? "out" : p.n}</i>`);
   setHTML(byId("g-seats"), seatsHTML(V, U, choose));
   setHTML(byId("g-stage"), boom ? boomHTML("A cloud of smoke with two eyes") :
     V.phase === "nope" ? windowHTML(V) :

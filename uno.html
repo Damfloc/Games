@@ -36,12 +36,14 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..800&family=Shrikhand&display=swap">
 <link rel="stylesheet" href="css/box.css">
+<link rel="stylesheet" href="css/seats.css">
 <link rel="stylesheet" href="css/guide.css">
 
 <!-- Shared Modular Libraries -->
 <link rel="stylesheet" href="css/invite.css">
 <link rel="stylesheet" href="css/night.css">
 <script src="js/shared/ui.js"></script>
+<script src="js/shared/seats.js"></script>
 <script src="js/shared/invite.js"></script>
 <script src="js/shared/night.js"></script>
 <script src="js/shared/audio.js"></script>
@@ -132,16 +134,18 @@
   .board { display: flex; flex-direction: column; min-height: calc(100vh - 48px); min-height: calc(100dvh - 48px); }
   .felt { position: relative; overflow: hidden; flex: 1 0 auto; display: flex; flex-direction: column; justify-content: space-evenly; gap: 6px; padding: 2px max(12px, calc((100vw - var(--width)) / 2 + 12px)) 8px; color: var(--felt-ink); background: var(--felt); transition: background .25s; --page: var(--felt); --on-page: var(--felt-ink); }
 
-  /* The others, in the order they sit after you. The little arrows run the way play goes */
-  .others { list-style: none; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 3px 0; }
-  .others li { display: flex; align-items: center; min-width: 0; }
-  .others .way { flex: none; width: 13px; height: 18px; fill: none; stroke: currentColor; stroke-width: 3.500; stroke-linecap: round; stroke-linejoin: round; }
-  .back .way { transform: scaleX(-1); }
-  .seat { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 5px; min-height: 32px; padding: 2px 5px; border-radius: 5px; font-weight: 600; font-size: .9375rem; line-height: 1.1; }
+  /* The table: everybody around it from my left on, the piles in the middle. The arrowheads run the way play goes */
+  .felt .table { flex: 1 1 auto; width: 100%; max-height: 470px; min-height: calc(var(--sh) * var(--deep) * 1.12 + var(--me) + 8px); --deep: 4; }
+  .table.few { --sh: 54px; }
+  .seat { height: 100%; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 2px 5px; border-radius: 5px; font-weight: 600; font-size: .9375rem; line-height: 1.1; background: var(--felt); transition: background .25s; }
   .seat b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
-  .few .seat { flex-direction: column; align-items: flex-start; justify-content: center; min-height: 54px; padding: 4px 8px; font-size: 1.0625rem; }
-  .few .seat b { max-width: 100%; }
-  .others .on { color: #ffffff; background: #18171c; }
+  .few .seat { flex-direction: column; justify-content: center; gap: 4px; font-size: 1.0625rem; }
+  .few .seat b, .few .who-seat { max-width: 100%; }
+  .few .who-seat { align-items: center; }
+  .my-seat { display: flex; align-items: center; gap: 7px; padding: 0 9px; border-radius: 5px; font-weight: 700; background: var(--felt); transition: background .25s; }
+  .my-seat:empty { display: none; }
+  .my-seat.on { color: #ffcf33; background: #18171c; }
+  .around .on { color: #ffffff; background: #18171c; }
   .held { flex: none; display: flex; align-items: center; }
   .held i { width: 15px; height: 21px; margin-right: -9px; border: 2px solid #ffffff; border-radius: 3px; background: #18171c; }
   .held em { position: relative; min-width: 21px; height: 25px; padding: 0 3px; border: 2px solid #18171c; border-radius: 4px; font-style: normal; font-weight: 800; font-size: 1rem; line-height: 21px; text-align: center; color: #18171c; background: #ffffff; font-variant-numeric: tabular-nums; }
@@ -152,16 +156,17 @@
   .who-seat small { font-size: .75rem; font-weight: 600; line-height: 1; }
   .gone .held { opacity: .6; }
 
-  .middle { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 14px; --big: clamp(70px, 14.5vh, 124px); }
-  .pile { justify-self: end; position: relative; width: calc(var(--big) * .72); min-width: 56px; padding: 0; border: 0; background: none; color: #ffffff; }
+  .center { gap: 9px; --big: min(14.5vh, 18.5vw, 116px); }
+  .middle { display: flex; align-items: center; justify-content: center; gap: 10px; }
+  .pile { flex: none; position: relative; width: calc(var(--big) * .72); min-height: 44px; padding: 0; border: 0; background: none; color: #ffffff; }
   .pile .card { filter: none; }
   .pile .card .bg { stroke: #ffffff; }
   .pile .card + .card { position: absolute; left: 5px; top: -5px; }
   .pile:disabled { cursor: default; }
-  .pile strong { position: absolute; left: 5px; right: -5px; top: 50%; transform: translateY(-75%); font-size: 1.0625rem; line-height: 1.1; text-align: center; }
+  .pile strong { position: absolute; left: 5px; right: -5px; top: 50%; transform: translateY(-75%); font-size: clamp(.8125rem, calc(var(--big) * .2), 1.0625rem); line-height: 1.1; text-align: center; }
   #g-top { width: var(--big); }
-  .need { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; font-weight: 800; font-size: 1.125rem; line-height: 1.1; }
-  .need svg { width: calc(var(--big) * .46); height: calc(var(--big) * .46); fill: currentColor; }
+  .need { display: flex; align-items: center; justify-content: center; gap: 7px; max-width: 100%; font-weight: 800; font-size: 1.125rem; line-height: 1.1; text-align: center; }
+  .need svg { flex: none; width: 24px; height: 24px; fill: currentColor; }
 
   .talk { min-height: 5.200em; max-width: 34em; width: 100%; margin: 0 auto; line-height: 1.3; text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
   .talk p:last-child { font-weight: 700; font-size: 1.125rem; }
@@ -236,14 +241,14 @@
   /* Short screens (small phones, browser bars): everything around the hand gets out of its way */
   @media (max-height: 680px) {
     .felt { gap: 3px; padding-bottom: 5px; }
-    .middle { --big: clamp(58px, 12.5vh, 80px); }
-    .pile strong { font-size: .9375rem; }
+    .center { gap: 5px; --big: min(12vh, 18.5vw); }
+    .table { --me: 24px; --sh: 30px; }
+    .table.few { --sh: 44px; }
+    .few .seat { gap: 1px; font-size: 1rem; }
+    .few .held i { height: 18px; } .few .held em { height: 21px; line-height: 17px; }
     .talk { min-height: 2.6em; font-size: 1rem; }
     .talk p:first-child:not(:last-child) { display: none; }
     .talk p:last-child { font-size: 1rem; }
-    .few.three .seat { min-height: 44px; padding: 2px 6px; font-size: 1rem; }
-    .few:not(.three) .seat { flex-direction: row; align-items: center; justify-content: space-between; min-height: 34px; padding: 2px 6px; font-size: 1rem; }
-    .few:not(.three) .held i { display: none; }
     .mine { padding-top: 3px; }
     .mine-head { min-height: 46px; }
     #g-tip { font-size: .9375rem; }
@@ -252,9 +257,13 @@
     .bar button { min-height: 50px; }
   }
   @media (max-height: 600px) {
-    .middle { --big: clamp(56px, 10.4vh, 62px); }
-    .felt:has(.others li:nth-child(7)) .middle { --big: 48px; }
-    .others:has(li:nth-child(7)) .seat { min-height: 28px !important; padding-block: 1px !important; }
+    .center { gap: 3px; --big: min(9.4vh, 18.5vw); padding-top: calc(var(--sh) + 3px); padding-bottom: calc(var(--me) + 2px); }
+    .table, .table.few { --me: 22px; --sh: 28px; }
+    .few .seat { flex-direction: row; gap: 5px; font-size: .9375rem; }
+    .few .held i { display: none; }
+    .need { font-size: 1rem; } .need svg { width: 19px; height: 19px; }
+    .felt { padding-bottom: 2px; }
+    #g-pack { display: none; }
   }
   @media (max-width: 420px) { body:not(:has(.opening.active)) .nav-controls { gap: 9px; } .nav-brand { font-size: 1.1rem; } .top-navbar { gap: 8px; } }
   @media (max-width: 359px) {
@@ -262,7 +271,7 @@
     .room-code-display { gap: 10px; }
     .room-code-display button { padding-inline: 10px; }
     .seats { gap: 8px 10px; }
-    .middle { gap: 10px; }
+    .middle { gap: 9px; }
     .fan .card { width: 104px; margin-left: -52px; }
     .fan { height: 180px; }
     .shout { padding-inline: 10px; font-size: 1.125rem; }
@@ -407,11 +416,17 @@
   <div class="board">
     <section class="felt" aria-label="Table" id="g-felt">
       <p class="tag" id="g-pack" hidden><b></b></p>
-      <ol class="others" id="g-others"></ol>
-      <div class="middle">
-        <button type="button" class="pile" id="g-pile" onclick="tapDraw()"></button>
-        <div id="g-top"></div>
-        <div class="need" id="g-need"></div>
+      <div class="table" id="g-table">
+        <div class="rim" id="g-rim" aria-hidden="true"><i></i><i></i></div>
+        <ol class="around" id="g-others"></ol>
+        <div class="center">
+          <div class="middle">
+            <button type="button" class="pile" id="g-pile" onclick="tapDraw()"></button>
+            <div id="g-top"></div>
+          </div>
+          <div class="need" id="g-need"></div>
+        </div>
+        <div class="my-seat" id="g-me"></div>
       </div>
       <div class="talk" id="g-talk" aria-live="polite"></div>
       <div class="fields" id="g-fields" role="group" aria-label="Pick a color" hidden></div>
@@ -1697,18 +1712,23 @@
     tag.hidden = p === Uno.PACKS.classic;
     setHTML(tag, `<b>${p.name}</b>`);
     const list = document.getElementById("g-others");
-    const few = others.length <= 3;
-    list.className = "others" + (few ? " few" : "") + (others.length === 3 ? " three" : "") + (st.dir < 0 ? " back" : "");
-    list.style.setProperty("--cols", few ? Math.max(1, others.length) : others.length === 4 ? 2 : 3);
-    list.setAttribute("aria-label", `Other players. Play goes ${st.dir > 0 ? "down" : "up"} this list.`);
-    const way = `<svg class="way" viewBox="0 0 13 18" aria-hidden="true"><path d="m4 4 5 5-5 5"/></svg>`;
-    setHTML(list, others.map(id => {
+    const few = others.length <= 5;
+    const table = document.getElementById("g-table");
+    table.className = "table" + (few ? " few" : "");
+    table.style.setProperty("--deep", few ? 3 : others.length > 7 ? 5 : 4);
+    document.getElementById("g-rim").className = "rim" + (st.dir < 0 ? " ccw" : "");
+    list.setAttribute("aria-label", `Other players around the table, from your left. Play goes ${st.dir > 0 ? "down" : "up"} this list.`);
+    const spot = i => `style="${seatStyle(others.length, i)}"`;
+    setHTML(list, others.map((id, i) => {
       const n = st.counts[id], on = st.turn === id;
-      if (st.out.includes(id)) return `<li>${way}<div class="seat gone"><span class="who-seat"><b>${escapeHTML(pname(id))}</b></span><span class="held" role="img" aria-label="knocked out"><em class="knocked">out</em></span></div></li>`;
+      if (st.out.includes(id)) return `<li ${spot(i)}><div class="seat gone"><span class="who-seat"><b>${escapeHTML(pname(id))}</b></span><span class="held" role="img" aria-label="knocked out"><em class="knocked">out</em></span></div></li>`;
       const near = !!p.mercy && n >= NEAR_OUT;
-      return `<li>${way}<div class="seat${on ? " on" : ""}${isAway(id) ? " gone" : ""}"${on ? ' aria-current="true"' : ""}><span class="who-seat"><b>${escapeHTML(pname(id))}</b>${isAway(id) ? "<small>away</small>" : ""}</span>` +
-        `<span class="held" role="img" aria-label="${n === 1 ? "1 card" : n + " cards"}${near ? ", nearly out" : ""}">${few ? "<i></i>".repeat(Math.min(others.length === 3 ? 4 : 6, n - 1)) : ""}<em class="${n === 1 ? "one" : near ? "near" : ""}">${n}</em></span></div></li>`;
+      return `<li ${spot(i)}><div class="seat${on ? " on" : ""}${isAway(id) ? " gone" : ""}"${on ? ' aria-current="true"' : ""}><span class="who-seat"><b>${escapeHTML(pname(id))}</b>${isAway(id) ? "<small>away</small>" : ""}</span>` +
+        `<span class="held" role="img" aria-label="${n === 1 ? "1 card" : n + " cards"}${near ? ", nearly out" : ""}">${few ? "<i></i>".repeat(Math.min(4, n - 1)) : ""}<em class="${n === 1 ? "one" : near ? "near" : ""}">${n}</em></span></div></li>`;
     }).join(""));
+    const mySeat = document.getElementById("g-me"), n0 = st.counts[clientId];
+    mySeat.className = "my-seat" + (st.turn === clientId ? " on" : "");
+    setHTML(mySeat, ring.includes(clientId) ? `<b>You</b><span class="held" role="img" aria-label="${st.out.includes(clientId) ? "knocked out" : n0 === 1 ? "1 card" : n0 + " cards"}"><em class="${st.out.includes(clientId) ? "knocked" : n0 === 1 ? "one" : ""}">${st.out.includes(clientId) ? "out" : n0}</em></span>` : "");
 
     // Piles, and what has to be matched
     const top = Uno.top(st), tv = Uno.card(top);

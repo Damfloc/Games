@@ -133,6 +133,13 @@
   .wall.n4 { --cols: 2; }
   .wall.n7 { --cols: 4; --pw: min(9.500vw, 43px); }
   .wall li { min-width: 0; }
+  /* Around me: from my left on, up, over and down again, with the notice in the middle */
+  .wall .on-left { grid-column: 1; } .wall .on-right { grid-column: -2; }
+  .wall.n3 { --cols: 3; } .wall.n3 .middle { grid-area: 1 / 2; }
+  .wall.n4 { --cols: 3; } .wall.n4 :is(.on-left, .on-right) { grid-row: 1 / 3; align-self: center; } .wall.n4 .middle { grid-area: 2 / 2; }
+  .wall.n5 .middle { grid-area: 1 / 2 / 3 / 3; align-self: center; }
+  .wall.n6 .middle { grid-area: 2 / 2; }
+  .wall.n7 .middle { grid-area: 2 / 2 / 3 / 4; }
   .seat, .notice { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; position: relative; width: 100%; height: 100%; min-width: 0; padding: 0; border: 0; color: inherit; background: none; font-weight: 600; }
   .pair { position: relative; display: flex; justify-content: center; gap: 4px; }
   .pair .pic { width: var(--pw); }
@@ -280,10 +287,9 @@
     .choices button { min-height: 54px; }
     .choices button:has(.sym) { font-size: 1.0625rem; }
   }
-  /* ---------- Wide: the wall in one row, my characters beside what I can do ---------- */
+  /* ---------- Wide: the wall, then my characters beside what I can do ---------- */
   @media (min-width: 760px) {
-    .wall { display: flex; justify-content: center; gap: 28px; padding-block: 18px 22px; --pw: clamp(48px, 5.4vw, 72px) !important; }
-    .wall li { flex: 0 1 164px; }
+    .wall { justify-content: center; grid-template-columns: repeat(var(--cols), 200px); gap: 10px 34px; padding-block: 14px 18px; --pw: min(clamp(48px, 5.4vw, 72px), 8vh) !important; }
     .plate { font-size: 1.0625rem; min-height: 26px; line-height: 26px; margin-top: 10px; }
     .notice .paper, .n7 .notice .paper { font-size: 1.125rem; }
     #g-low { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 0 40px; padding-top: 26px; }
@@ -557,10 +563,10 @@
     const at = V.me ? V.players.findIndex(p => p.id === V.me.id) : -1;
     const list = at < 0 ? V.players : V.players.slice(at + 1).concat(V.players.slice(0, at));
     const inWindow = windows.includes(V.phase);
-    const seat = p => {
+    const seat = (p, i) => {
       const acts = V.turn === p.id && !V.over, aimed = !!V.act && V.act.target === p.id, done = inWindow && V.answered.includes(p.id);
       const canAim = !!U.act && !p.out, away = !p.out && isAway(p.id);
-      const mark = acts ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2l9 6-9 6z" fill="currentColor"/></svg>'
+      const mark = acts ? `<svg viewBox="0 0 16 16" style="transform:rotate(${onward(list.length, i)}deg)" aria-hidden="true"><path d="M4 2l9 6-9 6z" fill="currentColor"/></svg>`
         : done ? TICK : aimed ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v4M8 11v4M1 8h4M11 8h4"/></svg>' : "";
       const says = [p.out ? "out" : coins(p.coins), p.out ? "" : p.n + (p.n === 1 ? " character left" : " characters left"),
         p.up.length ? "lost the " + p.up.map(c => NAME[c]).join(" and the ") : "", acts ? "it’s their turn" : "", aimed ? "is the target" : "",
@@ -570,12 +576,18 @@
         (away ? '<span class="out-tag" style="bottom:auto;top:10%">Away</span>' : "") + "</span>" +
         `<span class="plate">${mark}<b>${escapeHTML(pname(p.id))}</b></span><span class="sr">, ${says}</span>`;
       const cls = `seat ${acts ? "acts" : ""} ${aimed ? "aimed" : ""} ${p.out ? "gone" : ""}`;
-      return "<li>" + (canAim ? `<button type="button" class="${cls}" data-p="${escapeHTML(p.id)}" data-k="wall-${escapeHTML(p.id)}" onclick="tapTarget(${arg(p.id)})" ${off() ? "disabled" : ""}>${body}</button>`
+      return `<li${hang(list.length, i)}>` + (canAim ? `<button type="button" class="${cls}" data-p="${escapeHTML(p.id)}" data-k="wall-${escapeHTML(p.id)}" onclick="tapTarget(${arg(p.id)})" ${off() ? "disabled" : ""}>${body}</button>`
         : `<div class="${cls}" data-p="${escapeHTML(p.id)}">${body}</div>`) + "</li>";
     };
-    return `<ul class="wall wallpaper bleed n${list.length + 1}">${list.map(seat).join("")}<li><button type="button" class="notice" data-k="table" onclick="tapTable()">` +
+    return `<ul class="wall wallpaper bleed n${list.length + 1}">${list.map(seat).join("")}<li class="middle"><button type="button" class="notice" data-k="table" onclick="tapTable()">` +
       `<span class="paper">Who does what</span><span class="plate">${V.deck} in deck</span></button></li></ul>`;
   }
+
+  // Where the i-th of n others hangs: the first on my left, the last on my right
+  const HANGS = { 2: ["on-left", "on-right"], 3: ["on-left", "1/2", "on-right"], 4: ["2/1", "1/1", "1/3", "2/3"], 5: ["2/1", "1/1", "1/2", "1/3", "2/3"], 6: ["2/1", "1/1", "1/2", "1/3", "1/4", "2/4"] };
+  // The way to the next player from there: up on my left, right along the top, down on my right (degrees)
+  const onward = (n, i) => i === n - 1 || (n > 3 && i === n - 2) ? 90 : n > 2 && !i ? -90 : 0;
+  const hang = (n, i) => { const h = (HANGS[n] || [])[i]; return !h ? "" : h[0] === "o" ? ` class="${h}"` : ` style="grid-area:${h}"`; };
 
   // My two pictures. While I lose or swap, they are in the panel instead (big enough to pick).
   function myCards(V, U) {

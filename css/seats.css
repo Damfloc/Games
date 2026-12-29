@@ -1,0 +1,18 @@
+/* A round table (with js/shared/seats.js).
+   .table > .rim (the edge; .ccw when play goes the other way) + list.around (li with --x --y) + .center + .my-seat
+   --sw, --sh: size of a seat; --me: height of mine; --foot: room kept free under the table. Seats need a background, so the rim runs behind them. */
+.table { --sw: min(31%, 150px); --sh: 34px; --me: 26px; --foot: 0px; position: relative; display: flex; flex-direction: column; }
+.table .around { list-style: none; position: absolute; inset: 0 0 calc(var(--me) + var(--foot) + 4px); margin: 0; padding: 0; }
+/* The seats lie above the middle, so they can be tapped; the space between them lets taps through to the middle */
+.table .around { z-index: 1; pointer-events: none; }
+.table .around li { pointer-events: auto; }
+.table .around li { position: absolute; left: calc(var(--x) * (100% - var(--sw))); top: calc(var(--y) * (100% - var(--sh))); width: var(--sw); height: var(--sh); min-width: 0; }
+.table .rim { position: absolute; inset: calc(var(--sh) / 2) calc(var(--sw) / 2) calc(var(--me) / 2 + var(--foot)); border: 2.5px solid color-mix(in srgb, currentColor 55%, transparent); border-radius: 50% / 46%; }
+.table .my-seat { position: absolute; left: 50%; bottom: var(--foot); transform: translateX(-50%); height: var(--me); }
+/* Two arrowheads on the rim beside me: play leaves to my left and comes back from my right */
+.table .rim i { position: absolute; bottom: 11.4%; width: 15px; height: 15px; margin: 0 -7px -7px; background: currentColor; clip-path: polygon(10% 0, 100% 50%, 10% 100%); }
+.table .rim i:first-child { left: 17%; transform: rotate(215deg); }
+.table .rim i:last-child { right: 17%; transform: rotate(145deg); }
+.table .rim.ccw i:first-child { transform: rotate(35deg); }
+.table .rim.ccw i:last-child { transform: rotate(325deg); }
+.table .center { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: calc(var(--sh) + 6px) calc(var(--sw) + 3px) calc(var(--me) + var(--foot) + 6px); }
