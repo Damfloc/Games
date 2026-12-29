@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Just One - Online Game for 3-12 Players</title>
+<meta name="description" content="Give a one-word clue nobody else thinks of. Matching clues are wiped out. Free, for 3 to 12 players on their own phones.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="manifest" href="site.webmanifest">
+<meta name="theme-color" content="#2350c4">
+
+<!-- Open Graph / Social Previews -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Just One - Join Room">
+<meta property="og:description" content="You’re invited to Just One. Give a one-word clue nobody else thinks of. Matching clues are wiped out.">
+<meta property="og:image" content="https://damfloc.github.io/Games/img/just-one.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+
+<!-- Twitter Card -->
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Just One - Join Room">
+<meta name="twitter:description" content="Play Just One with 3 to 12 friends on any phone or desktop.">
+<meta name="twitter:image" content="https://damfloc.github.io/Games/img/just-one.png">
+
+<!-- iOS Mobile Web App -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Just One">
+
+<!-- Paho MQTT for Serverless Real-Time WebSockets on GitHub Pages -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..800&family=Titan+One&family=Patrick+Hand&display=swap">
+<link rel="stylesheet" href="css/box.css">
+<link rel="stylesheet" href="css/invite.css">
+<link rel="stylesheet" href="css/night.css">
+<link rel="stylesheet" href="css/room.css">
+
+<!-- Shared Modular Libraries -->
+<script src="js/shared/ui.js"></script>
+<script src="js/shared/invite.js"></script>
+<script src="js/shared/night.js"></script>
+<script src="js/shared/audio.js"></script>
+<script src="js/shared/network.js"></script>
+<script src="js/justone-data.js"></script>
+<script src="js/justone-rules.js"></script>
+<script src="js/shared/room.js"></script>
+<style>
+  /* Just One: everybody writes on a little white board that stands on the table. The boards are the whole game: their
+     backs while people write, the front when they turn round, and a swipe of the sleeve over the ones that match. */
+  :root {
+    --lid: #2350c4;
+    --print: #ffffff;
+    --print-soft: #dbe4ff;
+    --card: #ffffff;
+    --ink: #14235c;
+    --ink-soft: #475489;
+    --base: #ffcc2e;
+    --accent: #ffcc2e;
+    --on-accent: #14235c;
+    --lettering: "Titan One";
+    --marker: "Patrick Hand", "Comic Sans MS", cursive;
+  }
+  .title { font-size: clamp(3rem, 16vw, 5.6rem); }
+  .status { display: flex; justify-content: space-between; gap: 12px; min-height: 28px; color: var(--soft); font-weight: 600; }
+  #g-turn { margin: 4px 0 14px; font-size: 1.6rem; line-height: 1.15; text-wrap: balance; overflow-wrap: anywhere; }
+
+  /* The word: the yellow card from the pack */
+  .word { margin-bottom: 18px; padding: 16px 12px 18px; color: var(--on-accent); background: var(--accent); border-radius: 6px; text-align: center; font: 400 clamp(1.9rem, 10vw, 3rem)/1.1 var(--lettering), Gabarito, sans-serif; overflow-wrap: anywhere; }
+
+  /* A board on its stand */
+  .boards { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 8px; margin-bottom: 20px; }
+  .board { position: relative; display: flex; flex-direction: column; width: 100%; min-width: 0; padding: 0; border: 0; background: none; color: var(--ink); text-align: center; }
+  .face { position: relative; display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 66px; margin: 0 4px; padding: 6px 8px; background: #fff; border-radius: 6px 6px 0 0; font: 400 1.65rem/1.05 var(--marker); overflow-wrap: anywhere; }
+  .face.m { font-size: 1.35rem; }
+  .face.s { font-size: 1.1rem; }
+  .foot { min-width: 0; padding: 3px 8px 4px; background: var(--base); border-radius: 3px; box-shadow: 0 4px 0 #b98a08; font-size: .9375rem; font-weight: 700; line-height: 1.25; }
+  .foot b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .foot span { display: block; font-weight: 500; }
+  .back .face { background: #17357f; color: #fff; font: 600 1.0625rem/1.2 Gabarito, sans-serif; }
+  .off .face { color: #6b7396; background: #e3e7f4; text-decoration: line-through; text-decoration-thickness: 3px; }
+  .off .face svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #fff; stroke-width: 15; stroke-linecap: round; stroke-linejoin: round; opacity: .55; }
+  button.board:focus-visible { outline-offset: 7px; }
+  @media (hover: hover) { button.board:hover:not(:disabled) .face { background: #fff3c4; } }
+  @media (min-width: 560px) { .boards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+  #q-form { display: flex; gap: 10px; margin-bottom: 8px; }
+  #q-form .text-input { flex: 1; min-width: 0; border-color: #fff; font: 400 1.5rem/1.2 var(--marker); }
+  #q-form .btn-primary { width: auto; flex: none; }
+  #q-label { display: block; margin-bottom: 6px; font-weight: 700; }
+  #g-actions { display: grid; gap: 12px; }
+  #g-actions .hint, #g-mine .hint, #g-table .hint { text-align: center; }
+  #g-table .hint { margin: -4px 0 14px; }
+  #g-mine .hint { margin-bottom: 14px; }
+  .said { margin-bottom: 18px; text-align: center; font-size: 1.125rem; text-wrap: balance; overflow-wrap: anywhere; }
+  .said q { font: 400 1.5rem/1.2 var(--marker); }
+
+  #r-banner { text-align: center; }
+  #r-banner .word { margin-bottom: 14px; }
+  #r-banner h1 { font-size: 1.6rem; line-height: 1.2; }
+  #r-banner p:not(.word) { margin-top: 6px; color: var(--soft); text-wrap: balance; }
+  #r-board { margin-top: 22px; }
+  .standings b { white-space: normal; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+
+<canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+<nav class="top-navbar">
+  <a href="index.html" class="wordmark nav-brand" aria-label="Just One, back to all games">Just One</a>
+  <div class="nav-controls">
+    <button type="button" class="nav-room nav-btn" onclick="shareLink(event)" aria-label="Invite friends">
+      <span class="network-status-dot disconnected" id="hud-status-dot"></span>
+      <span id="hud-room-code-text" translate="no">No room yet</span>
+    </button>
+    <button type="button" class="nav-btn sound-btn" onclick="toggleMute()" id="sound-btn" aria-label="Sound" aria-pressed="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 19V5L7.500 9.500z"/><path class="on" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="off" d="m16 9.500 5 5m0-5-5 5"/></svg>
+    </button>
+    <a href="index.html" class="nav-btn">All games</a>
+  </div>
+</nav>
+
+<main>
+
+<!-- SCREEN 1: OPENING -->
+<div id="landing-screen" class="screen opening active">
+  <h1 class="wordmark title">Just One</h1>
+  <p class="subtitle">Give a one-word clue nobody else thinks of. Matching clues are wiped out. For 3 to 12 players, each with their own phone.</p>
+  <div class="panel entry-form" id="entry-form">
+    <div>
+      <label class="input-label" for="player-name-input">Your name</label>
+      <input type="text" class="text-input" id="player-name-input" name="player-name" maxlength="16" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false">
+    </div>
+    <button type="button" class="btn-primary create" id="create-btn" onclick="createRoom()">Make a room</button>
+    <div class="or" id="or-text">or join your friends</div>
+    <div class="join">
+      <div>
+        <label class="input-label" for="room-code-input">Room code</label>
+        <input type="text" class="text-input code-input" id="room-code-input" name="room-code" maxlength="12" placeholder="ONE-…" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+      </div>
+      <button type="button" class="btn-secondary" id="join-btn" onclick="joinEnteredRoom()">Join</button>
+    </div>
+  </div>
+</div>
+
+<!-- SCREEN 2: ROOM (room.js fills the list, the settings and the start button) -->
+<div id="lobby-screen" class="screen">
+  <div class="room-code-display">
+    <div>
+      <p>Room code</p>
+      <div class="room-code-val" id="lobby-room-code-display" translate="no">----</div>
+    </div>
+    <button type="button" class="btn-secondary invite-btn" onclick="shareLink(event)">Invite friends</button>
+  </div>
+  <div class="row">
+    <h2>Who’s in</h2>
+    <span id="lobby-count-title"></span>
+  </div>
+  <ul class="people" id="lobby-roster"></ul>
+  <div class="panel" id="lobby-settings"></div>
+  <div id="lobby-actions"></div>
+  <details class="how">
+    <summary>How to play</summary>
+    <ul>
+      <li>You all play together. One of you guesses a secret word, the others see it.</li>
+      <li>Everyone else writes a clue: one word, without telling anybody.</li>
+      <li>Two clues the same? Both are wiped out before the guesser looks. So don’t write the first thing that comes to mind.</li>
+      <li>The writers may also cross out clues that are nearly the same, like “snow” and “snowy”, or that are part of the word.</li>
+      <li>The guesser gets one guess. Right: a point. Pass: the card is gone. Wrong: this card and the next one are gone.</li>
+      <li>With three players, both writers write two clues each.</li>
+      <li>Guessers, keep your eyes off the other phones.</li>
+    </ul>
+  </details>
+  <button type="button" class="btn-text leave" onclick="leaveRoom()">Leave room</button>
+</div>
+
+<!-- SCREEN 3: GAME -->
+<div id="game-screen" class="screen">
+  <p id="room-note" class="note" role="status" hidden></p>
+  <p id="q-says" class="sr" role="status"></p>
+  <div class="status"><span id="q-where"></span><span data-clock role="timer"></span></div>
+  <h1 id="g-turn" aria-live="polite"></h1>
+  <div id="g-table"></div>
+  <!-- The field stays in the page the whole time, so a redraw never eats what is typed -->
+  <div id="q-write" hidden>
+    <label id="q-label" for="q-text"></label>
+    <form id="q-form" onsubmit="event.preventDefault(); tapSend()">
+      <input type="text" class="text-input" id="q-text" name="clue" maxlength="20" autocomplete="off" autocapitalize="off" enterkeyhint="send">
+      <button type="submit" class="btn-primary" id="q-send">Send</button>
+    </form>
+  </div>
+  <div id="g-mine"></div>
+  <div id="g-actions"></div>
+  <button type="button" class="btn-text leave" onclick="confirmLeave()">Leave room</button>
+</div>
+
+<!-- SCREEN 4: RESULTS (room.js fills the buttons) -->
+<div id="results-screen" class="screen">
+  <div id="r-banner" aria-live="polite"></div>
+  <div id="r-board"></div>
+  <div id="results-actions"></div>
+  <button type="button" class="btn-text leave" onclick="leaveRoom()">Leave room</button>
+</div>
+
+</main>
+
+<script>
+  const byId = id => document.getElementById(id);
+  const name = id => id === clientId ? "you" : `<b>${escapeHTML(pname(id))}</b>`;
+  const Name = id => id === clientId ? "You" : name(id);
+  const and = l => l.length > 1 ? l.slice(0, -1).join(", ") + " and " + l[l.length - 1] : l[0] || "";
+  const field = byId("q-text");
+  window.CONFETTI_COLORS = ["#ffcc2e", "#ffffff", "#ff7a59"];
+
+  /* ---------- Boards ---------- */
+  const SWIPE = `<svg viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true"><path d="M8 40 34 16 40 44 66 14 70 46 92 20"/></svg>`;
+  const size = t => { const n = Array.from(t).length; return n > 13 ? " s" : n > 9 ? " m" : ""; };
+  const board = (c, o = {}) => {
+    const inner = `<span class="face${size(c.text)}">${escapeHTML(c.text)}${o.off ? SWIPE : ""}</span><span class="foot"><b>${o.quiet ? "" : escapeHTML(c.by === clientId ? "You" : pname(c.by))}</b>${o.note ? `<span>${o.note}</span>` : ""}</span>`;
+    return o.tap === undefined ? `<li class="board${o.off ? " off" : ""}">${inner}</li>`
+      : `<li><button type="button" class="board${o.off ? " off" : ""}" data-k="cross-${o.tap}" onclick="tapCross(${o.tap})" aria-pressed="${!!o.off}" ${o.dead ? "disabled" : ""}>${inner}</button></li>`;
+  };
+  const backs = V => `<ul class="boards">${V.players.filter(p => !p.left && p.id !== V.guesser).map(p =>
+    `<li class="board back"><span class="face">${V.sent.includes(p.id) ? "Written" : isAway(p.id) ? "Away" : "Writing…"}</span><span class="foot"><b>${escapeHTML(pname(p.id))}</b></span></li>`).join("")}</ul>`;
+  const word = w => `<p class="word">${escapeHTML(w)}</p>`;
+  const waitFor = V => V.wait.who.length ? `<p class="hint">Waiting for ${and(V.wait.who.slice(0, 3).map(name))}${V.wait.who.length > 3 ? ` and ${V.wait.who.length - 3} more` : ""}.</p>` : "";
+  const button = (k, text, more = "") => `<button type="button" class="btn-primary" data-k="${k}" onclick="${more || `tap('${k}')`}" ${sending() ? "disabled" : ""}>${text}</button>`;
+
+  /* ---------- Drawing ---------- */
+  let step = "", sentBefore = 0;
+  function draw() {
+    if (!V) return;
+    if (gameState.status === "done") return results();
+    const me = V.me, guesser = !!me && me.guessing, G = V.guesser, mine = !!me && V.wait.who.includes(me.id) && !gameState.paused;
+    byId("q-where").textContent = `Card ${V.total - V.left + 1} of ${V.total}, ${V.score} right so far`;
+    let turn = "", table = "", below = "", actions = "", label = "";
+
+    if (V.phase === "clue") {
+      if (guesser) { turn = "You’re guessing. No peeking!"; table = backs(V); }
+      else {
+        turn = `${me ? "Help" : "Clues for"} ${name(G)}${me ? " guess this word" : ""}`;
+        table = me ? word(me.word) : backs(V);
+        if (mine) label = V.each > 1 ? `Your ${me.sent.length ? "second" : "first"} clue, one word` : "Your clue, one word";
+        if (me && me.sent.length) below = `<ul class="boards">${me.sent.map(t => board({ by: me.id, text: t })).join("")}</ul>`;
+        if (!mine) below += waitFor(V);
+      }
+    } else if (V.phase === "check") {
+      if (me && !guesser) {
+        const ready = V.ready.includes(me.id);
+        turn = "Any too close to each other?";
+        table = word(me.word);
+        below = `<p class="hint">Tap a clue to cross it out, tap again to put it back.</p><ul class="boards">${me.clues.map((c, i) => board(c, { off: c.same || c.out, note: c.same ? "Same clue" : c.out ? "Crossed out" : "", tap: i, dead: c.same })).join("")}</ul>`;
+        actions = ready ? waitFor(V) : button("ready", `<span>Show ${name(G)}</span>`);
+      } else {
+        turn = guesser ? "They’re comparing the clues" : `The clues for ${name(G)} are being compared`;
+        table = backs(V);
+        actions = waitFor(V);
+      }
+    } else if (V.phase === "guess") {
+      const out = V.wiped ? `<p class="hint">${V.wiped === 1 ? "1 clue was" : V.wiped + " clues were"} wiped out.</p>` : "";
+      turn = guesser ? "What’s the word?" : `${Name(G)} is guessing`;
+      if (me && !guesser) table = word(me.word);
+      table += `<ul class="boards">${V.open.map(c => board(c)).join("")}</ul>`;
+      below = out;
+      if (guesser) { label = "Your one guess"; actions = `<button type="button" class="btn-secondary" data-k="pass" onclick="tap('pass')" ${sending() ? "disabled" : ""}>Pass, lose only this card</button>`; }
+    } else {
+      const right = V.how === "right" || V.how === "counted";
+      turn = right ? `${guesser ? "You got it!" : Name(G) + " got it!"}` : V.how === "none" ? "No clue was left" : V.how === "pass" ? `${Name(G)} passed` : "Not quite";
+      const said = V.guess === null ? "" : `<p class="said">${Name(G)} said <q>${escapeHTML(V.guess)}</q></p>`;
+      const cost = V.how === "wrong" ? `<p class="hint">${V.left > 1 ? "This card and the next one are gone." : "That was the last card, so you lose a point."}</p>` : "";
+      table = word(V.word) + said + (V.all.length ? `<ul class="boards">${V.all.map(c => board(c, { off: c.off })).join("")}</ul>` : "") + cost;
+      const more = V.left - (V.how === "wrong" ? 2 : 1) > 0;
+      if (me) actions = button("next", more ? "Next card" : "See how you did") +
+        (V.how === "wrong" && !guesser ? `<button type="button" class="btn-secondary" data-k="counts" onclick="tap('counts')" ${sending() ? "disabled" : ""}>Close enough, let it count</button>` : "");
+    }
+
+    setHTML(byId("g-turn"), turn);
+    setHTML(byId("g-table"), table);
+    setHTML(byId("g-mine"), below);
+    setHTML(byId("g-actions"), actions);
+    // the field: emptied when the step moves on or a clue has arrived
+    const at = gameState.gameId + ":" + V.step, sent = me ? me.sent.length : 0;
+    if (at !== step || sent > sentBefore) {
+      field.value = "";
+      if (at !== step) window.scrollTo({ top: 0 });
+    }
+    step = at; sentBefore = sent;
+    byId("q-write").hidden = !label;
+    if (byId("q-label").textContent !== label) byId("q-label").textContent = label;
+    field.maxLength = V.phase === "guess" ? 30 : 20;
+    byId("q-send").disabled = sending();
+    byId("q-send").textContent = V.phase === "guess" ? "Guess" : "Send";
+  }
+
+  function results() {
+    const won = V.winners.length > 0, early = V.players.filter(p => !p.left).length < 3;
+    const line = early ? "Fewer than 3 players were left." : V.score === V.total ? "Every single one. That hardly ever happens!"
+      : won ? "Everybody wins." : V.score + 2 >= V.goal ? `So close: ${V.goal} would have been a win.` : `${V.goal} right is a win. One more try?`;
+    setHTML(byId("r-banner"), `<p class="word">${V.score} of ${V.total}</p><h1>${won ? "You did it together!" : "Game over"}</h1><p>${line}</p>`);
+    setHTML(byId("r-board"), V.past.length ? `<h2>Your words</h2><ul class="standings">${V.past.map(x => `<li><b>${escapeHTML(x.word)}</b><span>${x.ok ? "Right" : "Missed"}</span></li>`).join("")}</ul>` : "");
+  }
+
+  /* ---------- Taps ---------- */
+  const can = () => !!V && !!V.me && gameState.status === "play" && !gameState.paused && !sending() && !tooSoon();
+  function tap(t) { if (can()) send({ t }); }
+  function tapCross(i) {
+    if (!can() || V.phase !== "check") return;
+    const c = V.me.clues[i];
+    if (c && !c.same) send({ t: "cross", i, out: !c.out });
+  }
+  function tapSend() {
+    if (!can() || byId("q-write").hidden) return;
+    const text = field.value.trim();
+    if (!text) { showToast(V.phase === "guess" ? "Type your guess first." : "Write a clue first."); field.focus(); return; }
+    if (V.phase === "clue" && /\s/.test(text)) { showToast("One word only."); field.focus(); return; }
+    send({ t: V.phase === "guess" ? "guess" : "clue", text });
+  }
+  byId("q-send").addEventListener("mousedown", e => e.preventDefault());   // the keyboard stays up
+  // Time is nearly up: a clue that is typed goes by itself (a guess doesn't, it could cost two cards)
+  let flushed = "";
+  setInterval(() => {
+    if (!V || V.phase !== "clue" || byId("q-write").hidden || !can()) return;
+    const s = secondsLeft(), text = field.value.trim(), k = step + sentBefore;
+    if (s !== null && s <= 2 && text && !/\s/.test(text) && flushed !== k) { flushed = k; send({ t: "clue", text }); }
+  }, 300);
+
+  /* ---------- Sounds, and the news for screen readers ---------- */
+  function tell(e) {
+    const a = e.a ? (e.a === clientId ? "You" : pname(e.a)) : "";
+    return { card: `New card. ${a} ${e.a === clientId ? "are" : "is"} guessing.`, right: "Right!", wrong: "Wrong.", pass: `${a} passed.`, none: "All clues were wiped out.", counted: "The guess counts.", left: `${a} left the game.`, time: "Time is up." }[e.k] || "";
+  }
+  function changed(events) {
+    const ks = events.map(e => e.k);
+    byId("q-says").textContent = events.map(tell).filter(Boolean).join(" ");
+    if (ks.includes("left")) showToast(tell(events.find(e => e.k === "left")));
+    if (ks.includes("win")) playVictoryFanfare();
+    else if (ks.includes("right") || ks.includes("counted")) playSuccess();
+    else if (ks.includes("wrong")) playBuzzer();
+    else if (ks.includes("card")) playCardDraw();
+  }
+
+  startRoom({
+    key: "justone", title: "Just One", prefix: "ONE-", min: 3, max: 12,
+    rules: JustOneRules,
+    opts: [
+      { name: "cards", label: "Cards", value: 10, choices: [[7, "7, short"], [10, "10"], [13, "13, long"]] },
+      { name: "relaxed", label: "More time", note: "Two minutes to write a clue, instead of one.", value: false, toggle: true }
+    ],
+    draw, changed
+  });
+</script>
+</body>
+</html>

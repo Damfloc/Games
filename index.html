@@ -31,7 +31,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..800&display=swap">
 <!-- Box lettering: text= downloads only the letters used in the game names -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Bangers&family=Black+Ops+One&family=Bowlby+One&family=Bagel+Fat+One&family=Cabin+Sketch:wght@700&family=Caesar+Dressing&family=Chango&family=Cinzel:wght@700&family=Corben:wght@700&family=DM+Serif+Display&family=Elsie+Swash+Caps:wght@900&family=Fontdiner+Swanky&family=Lilita+One&family=Limelight&family=Luckiest+Guy&family=Almendra:wght@700&family=Permanent+Marker&family=Piedra&family=Righteous&family=Rye&family=Saira+Stencil+One&family=Shrikhand&display=swap&text=WavelengthBangMafiaApplestoHeadbandsCodenamesPictionaryUNOImposterBattleshipsCharadesDrawTelephoneFibbageFamilyFeudMonopolyCoupSaboteurQuiplashExplodingKittensTicketRide%20">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Bangers&family=Black+Ops+One&family=Bowlby+One&family=Bagel+Fat+One&family=Cabin+Sketch:wght@700&family=Caesar+Dressing&family=Chango&family=Cinzel:wght@700&family=Corben:wght@700&family=DM+Serif+Display&family=Elsie+Swash+Caps:wght@900&family=Fontdiner+Swanky&family=Lilita+One&family=Limelight&family=Luckiest+Guy&family=Almendra:wght@700&family=Permanent+Marker&family=Piedra&family=Righteous&family=Rye&family=Saira+Stencil+One&family=Shrikhand&family=Titan+One&family=Comfortaa:wght@700&family=Uncial+Antiqua&display=swap&text=JustOneTheMindAvalonWavelengthBangMafiaApplestoHeadbandsCodenamesPictionaryUNOImposterBattleshipsCharadesDrawTelephoneFibbageFamilyFeudMonopolyCoupSaboteurQuiplashExplodingKittensTicketRide%20">
 
 <style>
   :root {
@@ -230,6 +230,12 @@
   .catan .name { font-family: Almendra, Georgia, serif; font-weight: 700; font-size: 3rem; line-height: .95; }
   .coup { --lid: #c9ccd3; --base: #7a1730; --print: #2a0d16; --h: 102px; }
   .coup .name { font-family: Cinzel, Georgia, serif; font-weight: 700; font-size: 2.3rem; }
+  .avalon { --lid: #5b3767; --base: #c9954f; --print: #fbf3e4; --h: 104px; }
+  .avalon .name { font-family: "Uncial Antiqua", Georgia, serif; font-size: 2.5rem; }
+  .justone { --lid: #2350c4; --base: #ffcc2e; --print: #ffffff; --h: 98px; }
+  .justone .name { font-family: "Titan One", Impact, sans-serif; font-size: 2.35rem; }
+  .mind { --lid: #b4a8ea; --base: #43379a; --print: #221850; --h: 96px; }
+  .mind .name { font-family: Comfortaa, Gabarito, sans-serif; font-weight: 700; font-size: 2.2rem; letter-spacing: -.03em; }
   .saboteur { --lid: #442a1b; --base: #e2a72e; --print: #fbe9c6; --h: 104px; }
   .saboteur .name { font-family: Piedra, Impact, sans-serif; font-size: 2.5rem; line-height: .95; }
   .headbands { --lid: #f8c62e; --base: #e0552b; --print: #3a2204; --h: 96px; }
@@ -325,6 +331,9 @@
     .saboteur .name { font-size: 2.1rem; }
     .telephone .name { font-size: 1.65rem; }
     .monopoly .name { font-size: 2.2rem; }
+    .avalon .name { font-size: 2.1rem; }
+    .justone .name { font-size: 1.95rem; }
+    .mind .name { font-size: 1.85rem; }
     .what { font-size: 1rem; }
     /* The whole pile: names, players and time only. Each game's own page says what it is about */
     .stack:not(.few) .what { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -483,6 +492,19 @@
         <p class="seats">3 to 16 <span>15&nbsp;min</span></p>
       </a>
     </li>
+    <li data-kind="words teams" data-find="cooperative co-op clue guess" data-time="short" data-min="3" data-max="12" style="--w:90%;--x:6%">
+      <a class="box justone" href="just-one.html">
+        <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
+          <g transform="rotate(-6 32 40)"><path d="M6 14h50v40H6z" fill="#fff"/><path d="M2 54h58v9H2z" fill="#ffcc2e"/></g>
+          <path d="M14 42c5-9 9-11 11-5s6 2 9-4 7 0 9 5 5 1 8-3" fill="none" stroke="#14235c" stroke-width="3.500" stroke-linecap="round" transform="rotate(-6 32 40)"/>
+          <g transform="rotate(5 88 44)"><path d="M64 20h50v40H64z" fill="#e3e7f4"/><path d="M60 60h58v9H60z" fill="#ffcc2e"/>
+          <path d="M72 44c5-9 9-11 11-5s6 2 9-4 7 0 9 5" fill="none" stroke="#6b7396" stroke-width="3.500" stroke-linecap="round"/><path d="m68 50 14-24 5 26 14-26 6 22" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity=".75"/></g>
+        </svg>
+        <h2 class="name">Just One</h2>
+        <p class="what">Give a one-word clue nobody else thinks of.</p>
+        <p class="seats">3 to 12 <span>20&nbsp;min</span></p>
+      </a>
+    </li>
     <li data-kind="cards bluffing" data-find="lie lying" data-time="short" data-min="2" data-max="6" style="--w:91%;--x:4%">
       <a class="box coup" href="coup.html">
         <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
@@ -510,6 +532,23 @@
         <h2 class="name">Coup</h2>
         <p class="what">Say you’re any character you like, and hope nobody checks.</p>
         <p class="seats">2 to 6 <span>15&nbsp;min</span></p>
+      </a>
+    </li>
+    <li data-kind="bluffing" data-find="resistance merlin arthur secret roles vote" data-time="medium" data-min="5" data-max="10" style="--w:93%;--x:2%">
+      <a class="box avalon flip" href="avalon.html">
+        <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
+          <rect x="18" y="26" width="84" height="38" rx="19" fill="#c9954f" stroke="#8a5c26" stroke-width="3"/>
+          <g stroke="#2c1735" stroke-width="2"><circle cx="38" cy="45" r="8" fill="#1f5f8f"/><circle cx="60" cy="45" r="8" fill="#a3202c"/><circle cx="82" cy="45" r="8" fill="#fff"/></g>
+          <path d="m34.500 45 2.500 3 4.500-5.500M57 42l6 6m0-6-6 6" fill="none" stroke="#fff" stroke-width="2.200" stroke-linecap="round"/>
+          <g stroke="#2c1735" stroke-width="1.800" stroke-linejoin="round">
+            <path d="M26 2h18v11c0 6-4 10-9 12-5-2-9-6-9-12z" fill="#ffd36b"/><path d="M51 2h18v11c0 6-4 10-9 12-5-2-9-6-9-12z" fill="#fff"/><path d="M76 2h18v11c0 6-4 10-9 12-5-2-9-6-9-12z" fill="#2f6b3a"/>
+            <path d="M38 55h18v11c0 6-4 10-9 12-5-2-9-6-9-12z" fill="#e3763c"/><path d="M64 55h18v11c0 6-4 10-9 12-5-2-9-6-9-12z" fill="#7ec4cf"/>
+          </g>
+          <circle cx="60" cy="11" r="4.500" fill="#b3261e"/><path d="M85 3v21M77 10h16" stroke="#fff" stroke-width="3"/><path d="m27 15 8-7 8 7" fill="none" stroke="#2c1735" stroke-width="3"/>
+        </svg>
+        <h2 class="name">Avalon</h2>
+        <p class="what">Send knights on quests, and find the traitors at the table.</p>
+        <p class="seats">5 to 10 <span>30&nbsp;min</span></p>
       </a>
     </li>
     <li data-kind="cards bluffing board" data-find="mine gold dwarf tunnel" data-time="medium" data-min="3" data-max="10" style="--w:95%;--x:3%">
@@ -553,6 +592,20 @@
         <h2 class="name">Headbands</h2>
         <p class="what">Everyone can see who you are except you. Ask yes or no questions.</p>
         <p class="seats">2 or more <span>15&nbsp;min</span></p>
+      </a>
+    </li>
+    <li data-kind="cards" data-find="cooperative co-op numbers quiet silent" data-time="short" data-min="2" data-max="8" style="--w:88%;--x:7%">
+      <a class="box mind flip" href="the-mind.html">
+        <svg class="art" viewBox="0 0 120 80" aria-hidden="true">
+          <path d="M4 4h112v72H4z" fill="#fff"/>
+          <path d="M4 44q7-8 14 0t14 0 14 0 14 0 14 0 14 0 14 0 14 0v32H4z" fill="#43379a"/>
+          <path d="M4 16h9M4 30h9" stroke="#a49bd6" stroke-width="2.500"/><path d="M102 20h14M94 32h22" stroke="#b9780a" stroke-width="4"/>
+          <rect x="41" y="18" width="38" height="46" rx="4" fill="#fff" stroke="#221850" stroke-width="2.500"/>
+          <path d="M50 32q6-4 6 2c0 5-7 7-7 13h8M63 31h8l-6 17" fill="none" stroke="#221850" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <h2 class="name">The Mind</h2>
+        <p class="what">Put your cards down in order, without a word.</p>
+        <p class="seats">2 to 8 <span>20&nbsp;min</span></p>
       </a>
     </li>
     <li data-kind="teams words" data-find="spy spymaster clue" data-time="short" data-min="4" style="--w:96%;--x:2%">
@@ -898,8 +951,8 @@
   // A room code starts with its game's letters, so it opens the right game
   (function () {
     const PAGES = {
-      APL: 'apples-to-apples', BANG: 'bang', CLU: 'clue', COU: 'coup', CTN: 'catan', EXK: 'exploding-kittens', FEU: 'family-feud', FIB: 'Fibbage', HDB: 'headbands',
-      IMP: 'imposter', ISL: 'forbidden-island', MAF: 'mafia', MON: 'Monopoly', PIC: 'Pictionary', QUI: 'quiplash', SAB: 'saboteur', SEA: 'battleship',
+      APL: 'apples-to-apples', AVA: 'avalon', BANG: 'bang', CLU: 'clue', COU: 'coup', CTN: 'catan', EXK: 'exploding-kittens', FEU: 'family-feud', FIB: 'Fibbage', HDB: 'headbands',
+      IMP: 'imposter', ISL: 'forbidden-island', MAF: 'mafia', MND: 'the-mind', MON: 'Monopoly', ONE: 'just-one', PIC: 'Pictionary', QUI: 'quiplash', SAB: 'saboteur', SEA: 'battleship',
       SPY: 'codenames', TEL: 'draw-telephone', TTR: 'ticket-to-ride', UNO: 'uno', WAVE: 'wavelength'
     };
     const form = document.querySelector('.code'), input = document.getElementById('code');

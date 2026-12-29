@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Avalon - Online Game for 5-10 Players</title>
+<meta name="description" content="Send loyal knights on quests, and find out who at the table is a traitor. Free, for 5 to 10 players on their own phones.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="manifest" href="site.webmanifest">
+<meta name="theme-color" content="#5b3767">
+
+<!-- Open Graph / Social Previews -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Avalon - Join Room">
+<meta property="og:description" content="You’re invited to Avalon. Send loyal knights on quests, and find out who at the table is a traitor.">
+<meta property="og:image" content="https://damfloc.github.io/Games/img/avalon.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+
+<!-- Twitter Card -->
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Avalon - Join Room">
+<meta name="twitter:description" content="Play Avalon with 5 to 10 friends on any phone or desktop.">
+<meta name="twitter:image" content="https://damfloc.github.io/Games/img/avalon.png">
+
+<!-- iOS Mobile Web App -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Avalon">
+
+<!-- Paho MQTT for Serverless Real-Time WebSockets on GitHub Pages -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..800&family=Uncial+Antiqua&display=swap">
+<link rel="stylesheet" href="css/box.css">
+<link rel="stylesheet" href="css/guide.css">
+<link rel="stylesheet" href="css/invite.css">
+<link rel="stylesheet" href="css/night.css">
+<link rel="stylesheet" href="css/room.css">
+
+<!-- Shared Modular Libraries -->
+<script src="js/shared/ui.js"></script>
+<script src="js/shared/invite.js"></script>
+<script src="js/shared/night.js"></script>
+<script src="js/shared/audio.js"></script>
+<script src="js/shared/network.js"></script>
+<script src="js/avalon-rules.js"></script>
+<script src="js/shared/room.js"></script>
+<script src="js/shared/guide.js"></script>
+<script src="js/avalon-guide.js"></script>
+<style>
+  /* Avalon: the Round Table seen from above. Everybody sits around it behind a shield of their own, and the five quests
+     lie on the wood in the middle. The table is the one bold place. What is secret is only ever words, held down to read. */
+  :root {
+    --lid: #5b3767;
+    --print: #fbf3e4;
+    --print-soft: #e3d2e8;
+    --card: #fbf8fc;
+    --ink: #2c1735;
+    --ink-soft: #654d70;
+    --base: #c9954f;
+    --accent: #ffd36b;
+    --on-accent: #2c1735;
+    --lettering: "Uncial Antiqua";
+    --wood: #c9954f;
+    --wood-edge: #8a5c26;
+  }
+  .status { display: flex; justify-content: space-between; min-height: 26px; color: var(--soft); font-weight: 600; }
+  #g-turn { margin: 2px 0 10px; font-size: 1.45rem; line-height: 1.15; text-wrap: balance; overflow-wrap: anywhere; }
+
+  .round { display: grid; grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr); gap: 0 6px; margin-bottom: 14px; }
+  .side { display: flex; flex-direction: column; justify-content: space-around; min-width: 0; }
+  .wood { display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; gap: 6px; min-height: 340px; padding: 26px 0; background: var(--wood); border: 5px solid var(--wood-edge); border-radius: 48px; color: var(--ink); }
+  .quest { position: relative; display: grid; place-items: center; align-content: center; width: 54px; height: 54px; border: 3px solid var(--ink); border-radius: 50%; background: #f3dcb4; font-size: .8125rem; font-weight: 600; line-height: 1; text-align: center; }
+  .quest b { display: block; font-size: 1.35rem; line-height: 1; }
+  .quest.now { outline: 4px solid var(--accent); background: #fff; }
+  .quest.good { color: #fff; background: #1f5f8f; }
+  .quest.bad { color: #fff; background: #a3202c; }
+  .quest svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+
+  .seat { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; min-height: 66px; min-width: 0; padding: 4px 2px; border: 2px solid transparent; border-radius: 8px; background: none; color: inherit; text-align: center; line-height: 1.12; }
+  .seat .arms { width: 32px; height: 37px; }
+  .seat b { display: -webkit-box; max-width: 100%; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 1; font-size: .9375rem; overflow-wrap: anywhere; }
+  .seat span { font-size: .875rem; color: var(--soft); }
+  .seat .crown { position: absolute; top: -5px; left: calc(50% - 13px); width: 26px; height: 14px; }
+  .seat.team { color: var(--on-accent); background: var(--accent); }
+  .seat.team span { color: #54380a; }
+  button.seat { border-style: dashed; border-color: var(--print-soft); }
+  button.seat.team { border-style: solid; border-color: #fff; }
+  .seat.gone { opacity: .55; }
+
+  /* Who I am: looks the same for everybody until it is held down, and takes the same room */
+  .secret { display: block; width: 100%; min-height: 164px; padding: 12px 14px; border: 2px solid var(--print); border-radius: 6px; background: none; color: var(--print); text-align: center; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; line-height: 1.3; }
+  .secret strong { display: block; font-size: 1.25rem; }
+  .secret span { display: block; overflow-wrap: anywhere; }
+  #g-mine { margin-top: 14px; }
+  #g-actions, .first { display: grid; gap: 12px; }
+  .first { margin-bottom: 18px; }
+  #g-actions p { text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .pair .btn-secondary { min-height: 64px; }
+
+  .more { margin-top: 14px; }
+  .more summary { min-height: 44px; padding: 8px 0; font-weight: 700; cursor: pointer; }
+  .more ul { list-style: none; }
+  .more li { padding: 7px 0; border-top: 2px solid color-mix(in srgb, currentColor 25%, transparent); overflow-wrap: anywhere; }
+  .more li span { color: var(--soft); }
+
+  #a-how p, #a-how li { color: var(--soft); margin-bottom: 8px; }
+  #a-how ol { padding-left: 20px; }
+  #r-banner { text-align: center; margin-bottom: 18px; }
+  #r-banner h1 { font: 400 clamp(2rem, 10vw, 3rem)/1.1 var(--lettering), Gabarito, sans-serif; }
+  #r-banner p { margin-top: 8px; color: var(--soft); text-wrap: balance; overflow-wrap: anywhere; }
+  .cast { list-style: none; }
+  .cast li { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 7px 0; border-top: 2px solid color-mix(in srgb, currentColor 25%, transparent); }
+  .cast .arms { flex: none; width: 30px; height: 35px; }
+  .cast div { min-width: 0; }
+  .cast b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cast span { color: var(--soft); }
+  #r-board h2 { margin: 18px 0 6px; }
+  @media (min-width: 560px) { .round { grid-template-columns: 1fr 150px 1fr; } .seat .arms { width: 40px; height: 46px; } .quest { width: 62px; height: 62px; } }
+</style>
+</head>
+<body>
+
+<canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+<nav class="top-navbar">
+  <a href="index.html" class="wordmark nav-brand" aria-label="Avalon, back to all games">Avalon</a>
+  <div class="nav-controls">
+    <button type="button" class="nav-room nav-btn" onclick="shareLink(event)" aria-label="Invite friends">
+      <span class="network-status-dot disconnected" id="hud-status-dot"></span>
+      <span id="hud-room-code-text" translate="no">No room yet</span>
+    </button>
+    <button type="button" class="nav-btn sound-btn" onclick="toggleMute()" id="sound-btn" aria-label="Sound" aria-pressed="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 19V5L7.500 9.500z"/><path class="on" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="off" d="m16 9.500 5 5m0-5-5 5"/></svg>
+    </button>
+    <a href="index.html" class="nav-btn">All games</a>
+  </div>
+</nav>
+
+<main>
+
+<!-- SCREEN 1: OPENING -->
+<div id="landing-screen" class="screen opening active">
+  <h1 class="wordmark title">Avalon</h1>
+  <p class="subtitle">Send loyal knights on quests, and find out who at the table is a traitor. For 5 to 10 players, each with their own phone.</p>
+  <div class="panel entry-form" id="entry-form">
+    <div>
+      <label class="input-label" for="player-name-input">Your name</label>
+      <input type="text" class="text-input" id="player-name-input" name="player-name" maxlength="16" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false">
+    </div>
+    <button type="button" class="btn-primary create" id="create-btn" onclick="createRoom()">Make a room</button>
+    <div class="or" id="or-text">or join your friends</div>
+    <div class="join">
+      <div>
+        <label class="input-label" for="room-code-input">Room code</label>
+        <input type="text" class="text-input code-input" id="room-code-input" name="room-code" maxlength="12" placeholder="AVA-…" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+      </div>
+      <button type="button" class="btn-secondary" id="join-btn" onclick="joinEnteredRoom()">Join</button>
+    </div>
+  </div>
+</div>
+
+<!-- SCREEN 2: ROOM (room.js fills the list, the settings and the start button) -->
+<div id="lobby-screen" class="screen">
+  <div class="room-code-display">
+    <div>
+      <p>Room code</p>
+      <div class="room-code-val" id="lobby-room-code-display" translate="no">----</div>
+    </div>
+    <button type="button" class="btn-secondary invite-btn" onclick="shareLink(event)">Invite friends</button>
+  </div>
+  <div class="row">
+    <h2>Who’s in</h2>
+    <span id="lobby-count-title"></span>
+  </div>
+  <ul class="people" id="lobby-roster"></ul>
+  <div class="panel" id="lobby-settings"></div>
+  <div id="lobby-actions"></div>
+  <details class="how">
+    <summary>How to play</summary>
+    <div id="a-how"></div>
+  </details>
+  <button type="button" class="btn-text leave" onclick="leaveRoom()">Leave room</button>
+</div>
+
+<!-- SCREEN 3: GAME -->
+<div id="game-screen" class="screen">
+  <p id="room-note" class="note" role="status" hidden></p>
+  <p id="q-says" class="sr" role="status"></p>
+  <div class="status"><span id="q-where"></span><span data-clock role="timer"></span></div>
+  <h1 id="g-turn" aria-live="polite"></h1>
+  <div id="g-table"></div>
+  <div id="g-actions"></div>
+  <div id="g-mine"></div>
+  <details class="more" id="g-past" hidden><summary>Quests so far</summary><ul id="g-quests"></ul></details>
+  <details class="more"><summary>Who is in this game</summary><ul id="g-cast"></ul></details>
+  <button type="button" class="btn-text leave" onclick="confirmLeave()">Leave room</button>
+</div>
+
+<!-- SCREEN 4: RESULTS (room.js fills the buttons) -->
+<div id="results-screen" class="screen">
+  <div id="r-banner" aria-live="polite"></div>
+  <div id="r-board"></div>
+  <div id="results-actions"></div>
+  <button type="button" class="btn-text leave" onclick="leaveRoom()">Leave room</button>
+</div>
+
+</main>
+
+<script>
+  const byId = id => document.getElementById(id);
+  const name = id => id === clientId ? "you" : `<b>${escapeHTML(pname(id))}</b>`;
+  const Name = id => id === clientId ? "You" : name(id);
+  const and = l => l.length > 1 ? l.slice(0, -1).join(", ") + " and " + l[l.length - 1] : l[0] || "";
+  const ROLE = AvalonGuide.NAMES, ABOUT = AvalonGuide.ABOUT;
+  window.CONFETTI_COLORS = ["#ffd36b", "#fbf3e4", "#c9954f"];
+  let open = false;      // my secret is held open
+
+  /* ---------- Ten shields, told apart by their pattern as well as their colors ---------- */
+  const SHAPE = "M3 2h26v16c0 9-6 14-13 18C9 32 3 27 3 18z";
+  const ARMS = [
+    ["#1f5f8f", "#fff", "M16 0h16v37H16z"], ["#b3261e", "#ffd36b", "M0 13h32v9H0z"], ["#2f6b3a", "#fff", "M12 0h8v37h-8zM0 12h32v8H0z"], ["#ffd36b", "#2c1735", "M0 24 16 11 32 24v9L16 20 0 33z"],
+    ["#fff", "#b3261e", "M16 8a9 9 0 1 0 .010 0z"], ["#2c1735", "#f0a23b", "M0 0 32 32v9L0 9z"], ["#e3763c", "#fff", "M0 0h32v10H0z"], ["#7ec4cf", "#1b3560", "M8 0h5v37H8zM19 0h5v37h-5z"],
+    ["#f3b7c6", "#7a1730", "M16 7 25 18 16 29 7 18z"], ["#8c9a3a", "#fff", "M0 18h16v19H0zM16 0h16v18H16z"]
+  ];
+  const arms = i => { const [a, b, d] = ARMS[i % 10]; return `<svg class="arms" viewBox="0 0 32 38" aria-hidden="true"><clipPath id="sh${i}"><path d="${SHAPE}"/></clipPath><path d="${SHAPE}" fill="${a}"/><path d="${d}" fill="${b}" clip-path="url(#sh${i})"/><path d="${SHAPE}" fill="none" stroke="#2c1735" stroke-width="2.500"/></svg>`; };
+  const CROWN = `<svg class="crown" viewBox="0 0 26 14" aria-hidden="true"><path d="M2 13V3l6 4 5-6 5 6 6-4v10z" fill="#ffd36b" stroke="#2c1735" stroke-width="1.800" stroke-linejoin="round"/></svg>`;
+  const OK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 5 5L19 7"/></svg>`, NO = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>`;
+
+  const quest = (q, i) => {
+    const now = i === V.at && q.ok === null;
+    return q.ok === null ? `<div class="quest${now ? " now" : ""}" role="img" aria-label="Quest ${i + 1}${now ? ", now" : ""}: ${q.size} players${q.need > 1 ? ", two fails needed" : ""}"><b>${q.size}</b>${q.need > 1 ? "2 fails" : ""}</div>`
+      : `<div class="quest ${q.ok ? "good" : "bad"}" role="img" aria-label="Quest ${i + 1} ${q.ok ? "succeeded" : "failed"}">${q.ok ? OK : NO}</div>`;
+  };
+  function seat(p, i) {
+    const leader = p.id === V.leader && !V.over, team = V.team.includes(p.id) && ["team", "vote", "voted", "quest", "quested"].includes(V.phase);
+    const note = p.left ? "Left" : isAway(p.id) ? "Away" : V.phase === "voted" ? (p.vote ? "Yes" : "No") : V.phase === "vote" ? (p.done ? "Voted" : "") : V.phase === "roles" ? (p.done ? "Ready" : "")
+      : V.phase === "quest" && team ? (p.done ? "Played" : "On the quest") : V.phase === "assassin" ? (p.evil ? "Evil" : "Good") : "";
+    const pick = V.me && !p.left && !gameState.paused && (V.phase === "team" && V.leader === clientId || V.phase === "assassin" && V.wait.who.includes(clientId) && !p.evil);
+    const on = V.phase === "assassin" ? U.aim === p.id : team;
+    const inner = `${arms(i)}${leader ? CROWN : ""}<b>${escapeHTML(p.id === clientId ? "You" : pname(p.id))}</b>${note ? `<span>${note}</span>` : ""}${leader ? '<i class="sr">, the leader</i>' : ""}${on ? `<i class="sr">, ${V.phase === "assassin" ? "aimed at" : "on the team"}</i>` : ""}`;
+    const cls = `seat${on ? " team" : ""}${p.left ? " gone" : ""}`;
+    return pick ? `<button type="button" class="${cls}" data-k="seat-${i}" onclick="tapSeat('${p.id}')" aria-pressed="${on}">${inner}</button>` : `<div class="${cls}">${inner}</div>`;
+  }
+  // clockwise: up the left side, down the right
+  function table() {
+    const s = V.players.map(seat), half = Math.ceil(s.length / 2);
+    return `<div class="round"><div class="side">${s.slice(0, half).reverse().join("")}</div><div class="wood">${V.quests.map(quest).join("")}</div><div class="side">${s.slice(half).join("")}</div></div>`;
+  }
+  function secret() {
+    if (!V.me || V.phase === "assassin") return "";
+    const text = open ? `<strong>${ROLE[V.me.role]}, ${V.me.evil ? "evil" : "good"}</strong><span>${AvalonGuide.know(V, id => escapeHTML(pname(id)))}</span>` : "<strong>Hold to see who you are</strong><span>Keep it to yourself.</span>";
+    return `<button type="button" class="secret" data-k="secret">${text}</button>`;
+  }
+  const button = (k, text, act, off) => `<button type="button" class="btn-primary" data-k="${k}" onclick="${act}" ${sending() || off ? "disabled" : ""}>${text}</button>`;
+  const second = (k, text, act) => `<button type="button" class="btn-secondary" data-k="${k}" onclick="${act}" ${sending() ? "disabled" : ""}>${text}</button>`;
+  const waitFor = () => V.wait.who.length ? `<p>Waiting for ${and(V.wait.who.slice(0, 3).map(name))}${V.wait.who.length > 3 ? ` and ${V.wait.who.length - 3} more` : ""}.</p>` : "";
+  // The two cards lie left and right by luck, so where the finger goes says nothing
+  function flip() { let h = 7; for (const c of clientId + gameState.gameId + V.step) h = (h * 31 + c.charCodeAt(0)) >>> 0; return (h >>> 5) % 2 === 1; }
+
+  let U = { aim: "", at: "" };
+  function draw() {
+    if (!V) return;
+    const at = gameState.gameId + ":" + V.step;
+    if (U.at !== at) { U = { aim: "", at }; if (open) setOpen(false, true); window.scrollTo({ top: 0 }); }
+    if (gameState.status === "done") return results();
+    const me = V.me, mine = !!me && V.wait.who.includes(me.id) && !gameState.paused, L = V.leader, n = V.team.length;
+    byId("q-where").textContent = `Quest ${V.at + 1} of 5${V.rejected ? `, ${V.rejected} of 5 teams rejected` : ""}`;
+    let turn = "", act = "";
+    if (V.phase === "roles") {
+      turn = "Look at who you are";
+      act = secret() + (mine ? button("ready", "I know who I am", "tap({t:'ready'})") : waitFor());
+    } else if (V.phase === "team") {
+      turn = L === clientId ? `Pick ${V.size} players for this quest` : `${name(L)} picks ${V.size} players`;
+      act = mine ? `<p>Talk it over, then tap the shields. ${n} of ${V.size} picked.</p>` + button("propose", "Vote on this team", "tap({t:'propose'})", n !== V.size)
+        : `<p>Talk it over. Who can be trusted?</p>`;
+    } else if (V.phase === "vote") {
+      turn = "Should this team go?";
+      act = mine ? `<div class="pair">${second("yes", "Yes", "tap({t:'vote',yes:true})")}${second("no", "No", "tap({t:'vote',yes:false})")}</div>` + (V.rejected === 4 ? "<p>If this team is rejected, evil wins.</p>" : "") : (me ? "<p>Your vote is in.</p>" : "") + waitFor();
+    } else if (V.phase === "voted") {
+      const yes = V.players.filter(p => p.vote).length, all = V.players.filter(p => p.vote !== null).length;
+      turn = V.passed ? "The team goes" : "The team is rejected";
+      act = `<p>${yes} yes, ${all - yes} no.${V.passed ? "" : V.rejected === 4 ? " That was the fifth one." : " The next leader picks a new team."}</p>` + (me ? button("next", "Go on", "tap({t:'next'})") : "");
+    } else if (V.phase === "quest") {
+      turn = mine ? "You’re on the quest" : "The quest is on";
+      const cards = [second("card-a", "Success", "tap({t:'card',ok:true})"), second("card-b", "Fail", "tap({t:'card',ok:false})")];
+      act = mine ? `<p>Play a card in secret. Good players can only play Success.</p><div class="pair">${(flip() ? cards.reverse() : cards).join("")}</div>` : waitFor();
+    } else if (V.phase === "quested") {
+      const q = V.quests[V.at], s = q.team.length - q.fails;
+      turn = q.ok ? "The quest succeeded" : "The quest failed";
+      act = `<p>${s} Success, ${q.fails} Fail.${q.ok && q.fails ? " This one takes two fails." : ""}</p>` + (me ? button("next", "Go on", "tap({t:'next'})") : "");
+    } else if (V.phase === "assassin") {
+      turn = mine ? "Who is Merlin?" : "Three quests succeeded, but…";
+      act = mine ? `<p>Talk with the other evil players, then tap the one you think is Merlin. Get it right and evil wins.</p>` + button("kill", U.aim ? `<span>It’s ${name(U.aim)}</span>` : "Pick somebody", "tapKill()", !U.aim)
+        : `<p>${Name(V.wait.who[0])} is the Assassin and may name Merlin. If that’s right, evil wins after all.</p>`;
+    }
+    setHTML(byId("g-turn"), turn);
+    const first = V.phase === "roles";   // who I am comes first, above the table
+    setHTML(byId("g-table"), first ? `<div class="first">${act}</div>` : table());
+    setHTML(byId("g-actions"), first ? table() : act);
+    setHTML(byId("g-mine"), V.phase === "roles" ? "" : secret());
+    const past = V.quests.map((q, i) => q.ok === null ? "" : `<li><b>Quest ${i + 1} ${q.ok ? "succeeded" : "failed"}${q.fails ? `, ${q.fails} Fail` : ""}</b><br><span>${and(q.team.map(Name))}</span></li>`).join("");
+    byId("g-past").hidden = !past;
+    setHTML(byId("g-quests"), past);
+    setHTML(byId("g-cast"), Object.keys(ROLE).filter(r => V.roles[r]).map(r => `<li><b>${ROLE[r]}${V.roles[r] > 1 ? ` (${V.roles[r]})` : ""}</b> <span>${ABOUT[r]}</span></li>`).join(""));
+  }
+
+  function results() {
+    const why = V.why === "rejected" ? "Five teams in a row were rejected." : V.why === "merlin" ? `The Assassin found Merlin: it was ${name(V.killed)}.`
+      : V.why === "missed" ? (V.killed ? `The Assassin named ${name(V.killed)}, but that wasn’t Merlin.` : "The Assassin didn’t find Merlin.")
+      : V.why === "left" ? "Too many players left." : V.side === "evil" ? "Three quests failed." : "Three quests succeeded.";
+    setHTML(byId("r-banner"), `<h1>${V.side === "good" ? "Good wins" : V.side === "evil" ? "Evil wins" : "Nobody wins"}</h1><p>${why}</p>`);
+    const list = evil => V.players.map((p, i) => p.evil !== evil ? "" : `<li>${arms(i)}<div><b>${escapeHTML(p.id === clientId ? "You" : pname(p.id))}</b><span>${ROLE[p.role]}</span></div></li>`).join("");
+    setHTML(byId("r-board"), `<h2>Good</h2><ul class="cast">${list(false)}</ul><h2>Evil</h2><ul class="cast">${list(true)}</ul>`);
+  }
+
+  /* ---------- Taps ---------- */
+  const can = () => !!V && !!V.me && gameState.status === "play" && !gameState.paused && !sending() && !tooSoon();
+  function tap(a) { if (can()) send(a); }
+  function tapSeat(id) {
+    if (!can()) return;
+    if (V.phase === "assassin") { U.aim = U.aim === id ? "" : id; draw(); return; }
+    if (V.phase !== "team") return;
+    const on = V.team.includes(id);
+    if (!on && V.team.length >= V.size) return showToast("The team is full. Take somebody off first.");
+    send({ t: "pick", id, on: !on });
+  }
+  function tapKill() { if (can() && V.phase === "assassin" && U.aim) send({ t: "kill", id: U.aim }); }
+
+  /* ---------- Hold to look. Let go, look away or lose the page, and it closes ---------- */
+  let shut = 0;
+  function setOpen(on, quiet) { open = on; clearTimeout(shut); if (on) shut = setTimeout(() => setOpen(false), 20000); if (!quiet) draw(); }
+  const onSecret = e => e.target.closest && e.target.closest(".secret");
+  addEventListener("pointerdown", e => { if (onSecret(e) && e.button === 0) setOpen(true); });
+  ["pointerup", "pointercancel", "blur", "pagehide"].forEach(k => addEventListener(k, () => { if (open) setOpen(false); }));
+  document.addEventListener("visibilitychange", () => { if (open) setOpen(false); });
+  addEventListener("keydown", e => { if (onSecret(e) && (e.key === " " || e.key === "Enter")) { e.preventDefault(); if (!open) setOpen(true); } });
+  addEventListener("keyup", () => { if (open) setOpen(false); });
+  addEventListener("focusout", e => { if (open && onSecret(e) && e.relatedTarget) setOpen(false); });
+  addEventListener("contextmenu", e => { if (onSecret(e)) e.preventDefault(); });
+
+  /* ---------- News: the same words and sounds on every phone ---------- */
+  function tell(e) {
+    const a = e.a ? (e.a === clientId ? "You" : pname(e.a)) : "";
+    return { leader: `${a} ${e.a === clientId ? "lead" : "leads"} now.`, yes: "The team goes.", no: "The team is rejected.", success: "The quest succeeded.", fail: "The quest failed.", left: `${a} left the game.`, time: "Time is up." }[e.k] || "";
+  }
+  function changed(events) {
+    const ks = events.map(e => e.k);
+    byId("q-says").textContent = events.map(tell).filter(Boolean).join(" ");
+    const news = events.find(e => e.k === "left" || e.k === "time");
+    if (news) showToast(tell(news));
+    if (ks.includes("win")) playVictoryFanfare();
+    else if (ks.includes("success")) playSuccess();
+    else if (ks.includes("fail")) playBuzzer();
+    else if (ks.includes("deal") || ks.includes("team")) playCardDraw();
+    else if (ks.includes("yes") || ks.includes("no") || ks.includes("hunt")) playChime();
+  }
+
+  Guide.setup({
+    name: "Avalon", goal: AvalonGuide.goal, turns: AvalonGuide.turns, moves: AvalonGuide.moves,
+    now() {
+      if (!V || V.over || gameState.status !== "play") return null;
+      if (gameState.paused) return { say: "Paused until they are back.", mine: false, best: null, also: [], not: [] };
+      return AvalonGuide.now(V, id => escapeHTML(pname(id)));
+    }
+  });
+  byId("a-how").innerHTML = Guide.html("goal") + Guide.html("turns") + "<p>Every character is explained under Help, at the top.</p>";
+
+  startRoom({
+    key: "avalon", title: "Avalon", prefix: "AVA-", min: 5, max: 10,
+    rules: AvalonRules,
+    opts: [
+      { name: "talk", label: "Time to talk", note: "How long a leader has to pick a team.", value: "long", choices: [["short", "2 min"], ["long", "4 min"], ["none", "No limit"]] },
+      { name: "percival", label: "Percival and Morgana", note: "Percival sees two Merlins. One of them is Morgana.", value: true, toggle: true },
+      { name: "mordred", label: "Mordred", note: "Evil, and Merlin can’t see them. From 7 players, or without Morgana.", value: false, toggle: true },
+      { name: "oberon", label: "Oberon", note: "Evil, but the other evil players don’t know. From 7 players, or without Morgana.", value: false, toggle: true }
+    ],
+    draw: () => { draw(); Guide.refresh(); }, changed
+  });
+</script>
+</body>
+</html>

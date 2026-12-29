@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Mind - Online Game for 2-8 Players</title>
+<meta name="description" content="Put your number cards down in order, all together, without a word. Free, for 2 to 8 players on their own phones.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="manifest" href="site.webmanifest">
+<meta name="theme-color" content="#b4a8ea">
+
+<!-- Open Graph / Social Previews -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="The Mind - Join Room">
+<meta property="og:description" content="You’re invited to The Mind. Put your number cards down in order, all together, without a word.">
+<meta property="og:image" content="https://damfloc.github.io/Games/img/the-mind.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+
+<!-- Twitter Card -->
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="The Mind - Join Room">
+<meta name="twitter:description" content="Play The Mind with 2 to 8 friends on any phone or desktop.">
+<meta name="twitter:image" content="https://damfloc.github.io/Games/img/the-mind.png">
+
+<!-- iOS Mobile Web App -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="The Mind">
+
+<!-- Paho MQTT for Serverless Real-Time WebSockets on GitHub Pages -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..800&family=Comfortaa:wght@700&display=swap">
+<link rel="stylesheet" href="css/box.css">
+<link rel="stylesheet" href="css/invite.css">
+<link rel="stylesheet" href="css/night.css">
+<link rel="stylesheet" href="css/room.css">
+
+<!-- Shared Modular Libraries -->
+<script src="js/shared/ui.js"></script>
+<script src="js/shared/invite.js"></script>
+<script src="js/shared/night.js"></script>
+<script src="js/shared/audio.js"></script>
+<script src="js/shared/network.js"></script>
+<script src="js/mind-rules.js"></script>
+<script src="js/shared/room.js"></script>
+<style>
+  /* The Mind: a tide that rises from 1 to 100. Every card put down lifts the water to its number, and your own cards are
+     marks on the wall that it hasn't reached yet. Too early, and the water covers somebody's mark. Everything else is still. */
+  :root {
+    --lid: #b4a8ea;
+    --print: #221850;
+    --print-soft: #3a2f6b;
+    --card: #ffffff;
+    --ink: #221850;
+    --ink-soft: #554a86;
+    --base: #43379a;
+    --accent: #ffd05c;
+    --on-accent: #221850;
+    --lettering: "Comfortaa";
+    --water: #43379a;
+  }
+  .wordmark { font-weight: 700; letter-spacing: -.03em; }
+  @media (max-width: 420px) { .nav-brand.nav-brand { font-size: .9375rem; } }
+  @media (max-width: 379px) { .nav-brand.nav-brand { display: none; } }
+  .title { font-size: clamp(2.8rem, 14vw, 5rem); }
+  .room-code-val { font-weight: 700; }
+  .status { display: flex; align-items: center; gap: 16px; min-height: 32px; font-weight: 700; }
+  .status span { display: inline-flex; align-items: center; gap: 6px; }
+  .status svg { width: 26px; height: 26px; }
+  .status [data-clock] { margin-left: auto; }
+  #g-turn { margin: 4px 0 12px; font-size: 1.5rem; line-height: 1.15; text-wrap: balance; overflow-wrap: anywhere; }
+
+  /* The wall with the water in front of it */
+  .tide { position: relative; height: clamp(170px, 32vh, 300px); overflow: hidden; background: #fff; border-radius: 6px; }
+  .tide .water { position: absolute; inset: auto 0 0; height: var(--h); background: var(--water); transition: height .6s cubic-bezier(.3, .8, .4, 1); }
+  .tide .water::before { content: ""; position: absolute; inset: -7px 0 auto; height: 8px; background: radial-gradient(circle at 12px -5px, transparent 12px, var(--water) 12.500px) 0 0 / 24px 8px; }
+  .mark { position: absolute; left: 0; right: 0; bottom: var(--at); height: 0; }
+  .mark i { position: absolute; left: 0; bottom: -1px; width: 12px; height: 2px; background: #a49bd6; }
+  .mark span { position: absolute; left: 18px; bottom: -.7em; font-size: .9375rem; line-height: 1.4; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+  .mark.wet span { color: #fff; }
+  .mark.me i { left: auto; right: 0; width: 26px; height: 4px; bottom: -2px; background: #b9780a; border-radius: 2px 0 0 2px; }
+  .mark.me.low i { width: 44px; }
+  .pile { position: absolute; left: 50%; bottom: clamp(8px, calc(var(--h) - 48px), calc(100% - 104px)); display: grid; place-items: center; width: 84px; height: 96px; margin-left: -42px; background: #fff; border: 3px solid var(--ink); border-radius: 8px; font: 700 2.6rem/1 var(--lettering), Gabarito, sans-serif; letter-spacing: -.05em; transition: bottom .6s cubic-bezier(.3, .8, .4, 1); }
+  .calm { position: absolute; inset: 0; display: grid; place-items: center; padding: 0 60px; text-align: center; font-weight: 600; color: var(--ink-soft); text-wrap: balance; }
+
+  .tide .high { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font: 700 clamp(2.4rem, 12vw, 3.6rem)/1 var(--lettering), Gabarito, sans-serif; letter-spacing: -.04em; }
+
+  .crew { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 18px; margin: 12px 0 14px; }
+  .crew li { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; line-height: 1.5; }
+  .crew b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .crew span { flex: none; color: var(--soft); }
+
+  .play { flex-direction: column; gap: 0; min-height: 88px; font-size: 1rem; }
+  .play strong { font: 700 2.5rem/1.05 var(--lettering), Gabarito, sans-serif; letter-spacing: -.04em; }
+  .later { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin-top: 12px; }
+  .later i { min-width: 40px; padding: 5px 6px; font-style: normal; font-weight: 700; text-align: center; background: #fff; border-radius: 5px; font-variant-numeric: tabular-nums; }
+  #g-actions { display: grid; gap: 12px; margin-top: 12px; }
+  #g-table .panel { margin-bottom: 22px; }
+  #g-actions .hint { text-align: center; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  /* Cards that went down by mistake, or with a star */
+  .went { list-style: none; margin-top: 10px; }
+  .went li { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 4px 0; }
+  .went i { flex: none; width: 48px; padding: 5px 0; font-style: normal; font-weight: 800; text-align: center; color: #fff; background: var(--water); border-radius: 5px; font-variant-numeric: tabular-nums; }
+  .went b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .went + p { margin-top: 10px; font-weight: 700; }
+  .panel > p { text-wrap: pretty; overflow-wrap: anywhere; }
+
+  #r-banner { text-align: center; }
+  #r-banner h1 { margin-top: 18px; font-size: 1.8rem; line-height: 1.15; text-wrap: balance; }
+  #r-banner p { margin-top: 6px; color: var(--soft); text-wrap: balance; }
+</style>
+</head>
+<body>
+
+<canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+<nav class="top-navbar">
+  <a href="index.html" class="wordmark nav-brand" aria-label="The Mind, back to all games">The Mind</a>
+  <div class="nav-controls">
+    <button type="button" class="nav-room nav-btn" onclick="shareLink(event)" aria-label="Invite friends">
+      <span class="network-status-dot disconnected" id="hud-status-dot"></span>
+      <span id="hud-room-code-text" translate="no">No room yet</span>
+    </button>
+    <button type="button" class="nav-btn sound-btn" onclick="toggleMute()" id="sound-btn" aria-label="Sound" aria-pressed="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 19V5L7.500 9.500z"/><path class="on" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="off" d="m16 9.500 5 5m0-5-5 5"/></svg>
+    </button>
+    <a href="index.html" class="nav-btn">All games</a>
+  </div>
+</nav>
+
+<main>
+
+<!-- SCREEN 1: OPENING -->
+<div id="landing-screen" class="screen opening active">
+  <h1 class="wordmark title">The Mind</h1>
+  <p class="subtitle">Put your number cards down in order, all together, without a word. For 2 to 8 players, each with their own phone.</p>
+  <div class="panel entry-form" id="entry-form">
+    <div>
+      <label class="input-label" for="player-name-input">Your name</label>
+      <input type="text" class="text-input" id="player-name-input" name="player-name" maxlength="16" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false">
+    </div>
+    <button type="button" class="btn-primary create" id="create-btn" onclick="createRoom()">Make a room</button>
+    <div class="or" id="or-text">or join your friends</div>
+    <div class="join">
+      <div>
+        <label class="input-label" for="room-code-input">Room code</label>
+        <input type="text" class="text-input code-input" id="room-code-input" name="room-code" maxlength="12" placeholder="MND-…" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+      </div>
+      <button type="button" class="btn-secondary" id="join-btn" onclick="joinEnteredRoom()">Join</button>
+    </div>
+  </div>
+</div>
+
+<!-- SCREEN 2: ROOM (room.js fills the list, the settings and the start button) -->
+<div id="lobby-screen" class="screen">
+  <div class="room-code-display">
+    <div>
+      <p>Room code</p>
+      <div class="room-code-val" id="lobby-room-code-display" translate="no">----</div>
+    </div>
+    <button type="button" class="btn-secondary invite-btn" onclick="shareLink(event)">Invite friends</button>
+  </div>
+  <div class="row">
+    <h2>Who’s in</h2>
+    <span id="lobby-count-title"></span>
+  </div>
+  <ul class="people" id="lobby-roster"></ul>
+  <div class="panel" id="lobby-settings"></div>
+  <div id="lobby-actions"></div>
+  <details class="how">
+    <summary>How to play</summary>
+    <ul>
+      <li>You all play together. The cards go from 1 to 100.</li>
+      <li>In level 1 everyone gets one card, in level 2 two cards, and so on.</li>
+      <li>Put all your cards down in rising order. There are no turns: play your lowest card whenever you feel it is next.</li>
+      <li>No talking, no signs, no showing numbers. Just look at each other and feel the time go by.</li>
+      <li>If somebody still held a lower card, it goes down too and you lose a life.</li>
+      <li>A star puts everyone’s lowest card down without a mistake. Everyone who still has cards has to agree.</li>
+      <li>Some levels give you a new life or star. Finish the last level to win: 12 levels for two players, 10 for three, 8 for four, 7 for five, 6 for six, 5 for more.</li>
+    </ul>
+  </details>
+  <button type="button" class="btn-text leave" onclick="leaveRoom()">Leave room</button>
+</div>
+
+<!-- SCREEN 3: GAME -->
+<div id="game-screen" class="screen">
+  <p id="room-note" class="note" role="status" hidden></p>
+  <p id="q-says" class="sr" role="status"></p>
+  <div class="status" id="g-status"></div>
+  <h1 id="g-turn" aria-live="polite"></h1>
+  <div id="g-table"></div>
+  <ul id="g-crew" class="crew"></ul>
+  <div id="g-mine"></div>
+  <div id="g-actions"></div>
+  <button type="button" class="btn-text leave" onclick="confirmLeave()">Leave room</button>
+</div>
+
+<!-- SCREEN 4: RESULTS (room.js fills the buttons) -->
+<div id="results-screen" class="screen">
+  <div id="r-banner" aria-live="polite"></div>
+  <div id="r-board"></div>
+  <div id="results-actions"></div>
+  <button type="button" class="btn-text leave" onclick="leaveRoom()">Leave room</button>
+</div>
+
+</main>
+
+<script>
+  const byId = id => document.getElementById(id);
+  const name = id => id === clientId ? "you" : `<b>${escapeHTML(pname(id))}</b>`;
+  const Name = id => id === clientId ? "You" : name(id);
+  const and = l => l.length > 1 ? l.slice(0, -1).join(", ") + " and " + l[l.length - 1] : l[0] || "";
+  const count = (n, one, more) => `${n} ${n === 1 ? one : more}`;
+  window.CONFETTI_COLORS = ["#ffd05c", "#ffffff", "#43379a"];
+
+  const BOAT = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 14h20l-4 6H6z" fill="#b3261e"/><path d="M11 3v9.500H4z" fill="#221850"/><path d="M13 5.500v7h6z" fill="#221850"/></svg>`;
+  const STAR = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500 14.700 9l7 .600-5.300 4.600 1.600 6.900-6-3.700-6 3.700 1.600-6.900L2.300 9.600l7-.600z" fill="#b9780a" stroke="#b9780a" stroke-width="2" stroke-linejoin="round"/></svg>`;
+
+  const tide = (top, hand) => {
+    const marks = [25, 50, 75].map(n => `<div class="mark${n <= top - 4 ? " wet" : ""}" style="--at:${n}%"><i></i><span>${n}</span></div>`).join("");
+    const mine = (hand || []).map((c, i) => `<div class="mark me${i ? "" : " low"}" style="--at:${c > 98 ? 98 : c}%"><i></i></div>`).join("");
+    return `<div class="tide" style="--h:${top}%" role="img" aria-label="${top ? "Last card: " + top : "No card is down yet"}"><div class="water"></div>${marks}${mine}${top ? `<div class="pile">${top}</div>` : `<div class="calm">No card is down yet</div>`}</div>`;
+  };
+  const full = text => `<div class="tide" style="--h:100%" role="img" aria-label="High tide"><div class="water"></div><div class="high">${text}</div></div>`;
+  const button = (k, text, act) => `<button type="button" class="btn-primary" data-k="${k}" onclick="${act || `tap({t:'${k}'})`}" ${sending() ? "disabled" : ""}>${text}</button>`;
+  const second = (k, text, act) => `<button type="button" class="btn-secondary" data-k="${k}" onclick="${act}" ${sending() ? "disabled" : ""}>${text}</button>`;
+  const went = list => `<ul class="went">${list.map(([id, c]) => `<li><i>${c}</i><b>${escapeHTML(id === clientId ? "You" : pname(id))}</b></li>`).join("")}</ul>`;
+
+  let lowest = "", keptH = 0;
+  function draw() {
+    if (!V) return;
+    if (gameState.status === "done") return results();
+    const me = V.me, hand = me ? me.hand : [], self = me && V.players.find(p => p.id === me.id);
+    const asking = V.phase === "play" && V.players.filter(p => p.star);
+    setHTML(byId("g-status"), `<span>${BOAT}${count(V.lives, "life", "lives")}</span><span>${STAR}${count(V.stars, "star", "stars")}</span><span data-clock role="timer"></span>`);
+    let turn = "", table = tide(V.top, hand), mine = "", actions = "", crew = "";
+
+    if (V.phase === "ready") {
+      const again = V.top > 0 || V.last;
+      turn = again ? "Find your calm again" : `Level ${V.level} of ${V.levels}: ${count(V.level, "card", "cards")} each`;
+      actions = !me ? "" : V.wait.who.includes(me.id) ? button("ready", "I’m ready")
+        : `<p class="hint">Waiting for ${and(V.wait.who.slice(0, 3).map(name))}${V.wait.who.length > 3 ? ` and ${V.wait.who.length - 3} more` : ""}.</p>`;
+    } else if (V.phase === "play") {
+      turn = !me ? `Level ${V.level} of ${V.levels}` : hand.length ? "Is yours next?" : "Yours are all down";
+      if (asking.length) {
+        const by = asking[0].id;
+        actions = `<p class="hint">${Name(by)} want${by === clientId ? "" : "s"} to use a star: everyone’s lowest card goes down.</p>` +
+          (!me || !hand.length ? "" : self.star ? second("nostar", "Never mind", "tap({t:'star',on:false})")
+            : `<div class="pair">${button("star", "Yes, use it", "tap({t:'star',on:true})")}${second("nostar", "No", "tap({t:'star',on:false})")}</div>`);
+      } else if (hand.length && V.stars) actions = second("star", "Ask to use a star", "tap({t:'star',on:true})");
+    } else if (V.phase === "oops") {
+      const L = V.last, star = L.k === "star";
+      turn = star ? "A star for everyone" : "Too early!";
+      table = `<div class="panel">${star ? "<p>Everyone’s lowest card went down.</p>" : `<p>${Name(L.a)} played ${L.v}. ${L.cards.length === 1 ? "This card was" : "These cards were"} lower:</p>`}${went(L.cards)}<p>${star ? count(V.stars, "star", "stars") + " left." : `You lose a life. ${count(V.lives, "life", "lives")} left.`}</p></div>`;
+      if (me) actions = button("next", "Go on");
+    } else {
+      turn = `Level ${V.level} done!`;
+      table = full("Level " + V.level);
+      actions = `<p class="hint">${V.gift === "life" ? "You get a new life." : V.gift === "star" ? "You get a new star." : "On to the next one."}</p>` + (me ? button("next", `Level ${V.level + 1}`) : "");
+    }
+    if (me && hand.length && (V.phase === "play" || V.phase === "ready")) {
+      const rest = hand.slice(1);
+      mine = (V.phase === "play" ? `<button type="button" class="btn-primary play" data-k="play" onclick="tapPlay()">Play<strong>${hand[0]}</strong></button>`
+        : `<div class="later">${me.id && rest.length ? "Your cards" : "Your card"} <i>${hand[0]}</i>${rest.map(c => `<i>${c}</i>`).join("")}</div>`) +
+        (V.phase === "play" && rest.length ? `<div class="later">Then ${rest.map(c => `<i>${c}</i>`).join("")}</div>` : "");
+    }
+    if (V.phase !== "oops") crew = V.players.filter(p => !p.left && p.id !== clientId).map(p =>
+      `<li><b>${escapeHTML(pname(p.id))}</b><span>${isAway(p.id) ? "Away" : V.phase === "ready" ? (p.ready ? "Ready" : "Not yet") : p.star && asking.length ? "Wants a star" : p.n ? count(p.n, "card", "cards") : "Done"}</span></li>`).join("");
+
+    setHTML(byId("g-turn"), turn);
+    // the water rises from where it was: same element, new height
+    const old = byId("g-table").querySelector(".tide"), from = old ? old.style.getPropertyValue("--h") : "";
+    setHTML(byId("g-table"), table);
+    const now = byId("g-table").querySelector(".tide");
+    if (now && old && now !== old && from !== now.style.getPropertyValue("--h")) {
+      const to = now.style.getPropertyValue("--h");
+      now.style.setProperty("--h", from); now.offsetHeight; now.style.setProperty("--h", to);
+    }
+    byId("g-crew").hidden = !crew;
+    setHTML(byId("g-crew"), crew);
+    setHTML(byId("g-mine"), mine);
+    setHTML(byId("g-actions"), actions);
+    // another card is under the finger now: a double tap must not play that one too
+    const low = gameState.gameId + ":" + (hand[0] || 0) + ":" + (asking ? asking.length > 0 : "");
+    if (low !== lowest) { lowest = low; freshTap(); }
+  }
+
+  function results() {
+    const won = V.winners.length > 0, L = V.last;
+    const why = won ? `All ${V.levels} levels, without a word.` : V.players.filter(p => !p.left).length < 2 ? "Not enough players were left."
+      : L && L.k === "oops" ? `${Name(L.a)} played ${L.v}, but there was still a ${L.cards[0][1]}. That was your last life.` : "";
+    setHTML(byId("r-banner"), `${won ? full(V.levels + " of " + V.levels) : tide(V.top, [])}<h1>${won ? "You are one mind!" : `You got to level ${V.level} of ${V.levels}`}</h1><p>${why}</p>`);
+    setHTML(byId("r-board"), "");
+  }
+
+  /* ---------- Taps ---------- */
+  const can = () => !!V && !!V.me && gameState.status === "play" && !gameState.paused && !sending() && !tooSoon();
+  function tap(a) { if (can()) send(a); }
+  function tapPlay() { if (can() && V.phase === "play" && V.me.hand.length) send({ t: "play", card: V.me.hand[0] }); }
+
+  function tell(e) {
+    const a = e.a ? (e.a === clientId ? "You" : pname(e.a)) : "";
+    return { play: `${a} played ${e.v}.`, slow: "It took too long, so the lowest card went down.", nostar: `${a} said no to the star.`, left: `${a} left the game.`, done: `Level ${e.v} done.` }[e.k] || "";
+  }
+  function changed(events) {
+    const ks = events.map(e => e.k);
+    byId("q-says").textContent = events.map(tell).filter(Boolean).join(" ");
+    const news = events.find(e => ["left", "slow", "nostar"].includes(e.k));
+    if (news) showToast(tell(news));
+    if (ks.includes("win")) playVictoryFanfare();
+    else if (ks.includes("oops")) playBuzzer();
+    else if (ks.includes("done")) playSuccess();
+    else if (ks.includes("star")) playChime();
+    else if (ks.includes("play") || ks.includes("level")) playCardDraw();
+  }
+
+  startRoom({
+    key: "mind", title: "The Mind", prefix: "MND-", min: 2, max: 8,
+    rules: MindRules,
+    opts: [{ name: "easy", label: "Easier start", note: "One more life and one more star.", value: false, toggle: true }],
+    draw, changed
+  });
+</script>
+</body>
+</html>
