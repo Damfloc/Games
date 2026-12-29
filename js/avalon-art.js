@@ -1,6 +1,5 @@
-/* Avalon's pictures, drawn in code: the eight characters, the back of a card, the scene on the first page and the two
-   endings. Flat shapes with one dark line, lit from the left by a candle. Every character stands before the same wall in
-   the same frame, so a glance across the table tells nothing about good or evil. */
+/* Avalon's pictures: the eight characters and the back of a card, drawn in code, and the paintings for the two endings.
+   Every character stands before the same wall in the same frame, so a glance across the table tells nothing. */
 const AvalonArt = (() => {
   const INK = "#22141f", SKIN = "#e8b48a", SHADE = "#c98e68", STEEL = "#aab4c2", STEEL_D = "#737f92", GOLD = "#f2b84b",
     PAPER = "#f3e6c4", BLUE = "#2e5c8a", RED = "#8e2b3c", GREEN = "#3f6b4a", PLUM = "#5b3767", NIGHT = "#2c2440", WHITE = "#f7f3ea";
@@ -46,20 +45,8 @@ const AvalonArt = (() => {
     dot(50, 65, 28, "#9a6232") + dot(50, 65, 21, "none", `stroke="${GOLD}"`) + [0, 1, 2, 3, 4].map(i => dot((50 + 21 * Math.sin(i * 1.2566)).toFixed(1), (65 - 21 * Math.cos(i * 1.2566)).toFixed(1), 5, PAPER)).join("") +
     p("M50 56q7 9 0 16-7-7 0-16z", GOLD), "portrait");
 
-  const candle = (x, y, h) => p(`M${x - 5} ${y}v-${h}h10v${h}z`, PAPER) + p(`M${x} ${y - h - 16}q9 10 0 15-9-5 0-15z`, GOLD) + p(`M${x} ${y - h - 9}q4 5 0 7-4-2 0-7z`, "#fff3c4", bare);
-  const banner = (x, fill, sign) => line(`M${x - 25} 12h50`, GOLD, 4) + p(`M${x - 20} 12h40v72l-20-13-20 13z`, fill) + sign;
-  // The hall: two banners, an arched window with the moon, the Round Table with its candle
-  const hall = () => svg("0 0 320 170", p("M118 100V46c0-24 19-38 42-38s42 14 42 38v54z", NIGHT) + dot(176, 38, 11, PAPER) + dot(182, 34, 9, NIGHT, bare) +
-    p("M118 100l18-30 12 14 16-26 18 24 20-12v30z", "#453759", bare) + line("M160 8v92M118 56h84") + line("M118 100V46c0-24 19-38 42-38s42 14 42 38v54z", "#8b7a80", 6) +
-    banner(52, BLUE, p("M52 26l5 11 12 1-9 8 3 12-11-7-11 7 3-12-9-8 12-1z", GOLD)) + banner(268, RED, p("M254 50V32l8 8 6-13 6 13 8-8v18z", GOLD)) +
-    p("M48 130q0 24 112 24t112-24v10q0 24-112 24T48 140z", "#6b4022") + `<ellipse cx="160" cy="130" rx="112" ry="24" fill="#a56b34"/>` +
-    `<ellipse cx="160" cy="130" rx="82" ry="16" fill="none" stroke="#7a4a24"/>` + line("M160 106v48M80 117l160 26M240 117 80 143", "#7a4a24", 1.6) + candle(160, 130, 28) + candle(112, 134, 16) + candle(208, 134, 16), "hall");
+  // The two endings are old paintings (img/avalon/PAINTINGS.md)
+  const ending = side => `<img class="ending" src="img/avalon/win-${side}.webp" width="720" height="446" alt="">`;
 
-  const sword = (x, turn) => `<g transform="rotate(${turn} ${x} 70)">` + p(`M${x - 5} 22l5-14 5 14v76h-10z`, STEEL) + p(`M${x - 18} 98h36v8h-36z`, GOLD) + p(`M${x - 4} 106h8v18h-8z`, "#8a5a2b") + dot(x, 128, 6, GOLD) + "</g>";
-  const good = () => svg("0 0 200 150", sword(100, -42) + sword(100, 42) + p("M62 104V52l20 20 18-34 18 34 20-20v52z", GOLD) + p("M62 104h76v14H62z", "#d99a2b") +
-    dot(100, 92, 6, BLUE) + dot(78, 95, 4, RED) + dot(122, 95, 4, RED) + dot(62, 52, 4, PAPER) + dot(100, 38, 5, PAPER) + dot(138, 52, 4, PAPER), "ending");
-  const evil = () => svg("0 0 200 150", `<g transform="rotate(-14 70 100)">` + p("M38 118V66l20 20 18-34 8 30-12 10 14 26z", "#8d8f9e") + "</g>" + `<g transform="rotate(16 130 100)">` + p("M162 118V66l-20 20-18-34 2 30 10 12-20 24z", "#8d8f9e") + "</g>" +
-    p("M94 40h12v60l-6 34-6-34z", STEEL) + p("M76 30h48v10H76z", GOLD) + p("M95 8h10v22H95z", "#8a5a2b") + dot(100, 8, 6, RED), "ending");
-
-  return { portrait, back, hall, good, evil };
+  return { portrait, back, ending };
 })();
