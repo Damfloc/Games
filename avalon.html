@@ -88,6 +88,7 @@
   .quest.now { outline: 4px solid var(--accent); background: #fff; }
   .quest.good { color: #fff; background: #1f5f8f; }
   .quest.bad { color: #fff; background: #8e2431; }
+  @media (max-width: 359px) { .quest { width: 38px; height: 38px; font-size: .625rem; } .quest b { font-size: 1.1rem; } }
   .quest svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
   .flame { position: absolute; z-index: 1; left: 50%; top: 52%; width: 22px; transform: translate(-50%, -60%); }
 
@@ -263,7 +264,7 @@
   const CHALICE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v5a6 6 0 0 1-12 0zM12 14v5M7 21h10"/></svg>`, BROKEN = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 9 5v6l3-2 3 2V5zM9 14l3-2 3 2v2H6M15 16h3M12 16v6"/></svg>`;
   const OK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 5 5L19 7"/></svg>`, NO = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>`;
 
-  const SPOTS = [[50, 15], [79, 39], [68, 79], [32, 79], [21, 39]];
+  const SPOTS = [[50, 15], [79, 39], [74, 80], [26, 80], [21, 39]];
   const quest = (q, i) => {
     const now = i === V.at && q.ok === null, at = `style="--qx:${SPOTS[i][0]}%;--qy:${SPOTS[i][1]}%"`;
     return q.ok === null ? `<div class="quest${now ? " now" : ""}" ${at} role="img" aria-label="Quest ${i + 1}${now ? ", now" : ""}: ${q.size} players${q.need > 1 ? ", two fails needed" : ""}"><b>${q.size}</b>${q.need > 1 ? "2 fails" : ""}</div>`
