@@ -187,7 +187,7 @@ button.seat:focus-visible, .wall .notice:focus-visible { outline: 3px solid var(
 .peek .lost { transform: rotate(-2.500deg) scale(.95); }
 .peek .hold { grid-column: 1 / 3; padding-top: 1px; font-size: .9375rem; line-height: 18px; }
 /* The name under a card of mine while I look at it */
-.cname { min-width: 0; padding-top: 1px; font-size: .75rem; font-weight: 600; line-height: 18px; text-align: center; letter-spacing: -.02em; }
+.cname { min-width: 0; padding-top: 1px; font-size: .71875rem; font-weight: 600; line-height: 18px; text-align: center; letter-spacing: -.045em; white-space: nowrap; }
 .open .pic { animation: turn .16s ease-out; }
 @keyframes turn { from { transform: scaleX(.05); } }
 .now { flex: 1; min-width: 0; }
