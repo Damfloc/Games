@@ -8,7 +8,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="apple-touch-icon" href="img/icon-180.png">
 <link rel="manifest" href="site.webmanifest">
-<meta name="theme-color" content="#f47a5b">
+<meta name="theme-color" content="#f7b98f">
 
 <!-- Open Graph / Social Previews -->
 <meta property="og:type" content="website">
@@ -34,9 +34,7 @@
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Gabarito:wght@400..800&display=swap">
-<!-- Only the odd "s" in the title -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&display=swap&text=s">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@500;600;700&family=League+Spartan:wght@700..800&display=swap">
 
 <!-- Shared Modular Libraries -->
 <link rel="stylesheet" href="css/invite.css">
@@ -56,7 +54,7 @@
 <canvas id="confetti-canvas" aria-hidden="true"></canvas>
 
 <nav class="top-navbar">
-  <a href="index.html" class="wordmark nav-brand" aria-label="Imposter, back to all games">Impo<i>s</i>ter</a>
+  <a href="index.html" class="wordmark nav-brand" aria-label="Imposter, back to all games">Imposter</a>
   <div class="nav-controls">
     <div class="nav-room">
       <span class="network-status-dot disconnected" id="network-dot"></span>
@@ -75,12 +73,14 @@
   <div id="lobby-screen" class="screen active">
 
     <div id="entry-box">
-      <h1 class="wordmark title">Impo<i>s</i>ter</h1>
-      <p class="subtitle">Everyone gets the same secret except one person, who only gets a hint. Talk it over, then vote out whoever is bluffing.</p>
-      <div class="hero" id="hero-lineup" aria-hidden="true"></div>
+      <div class="sky">
+        <h1 class="wordmark title">Imposter</h1>
+        <p class="subtitle">Everyone gets the same secret except one person, who only gets a hint. Talk it over, then vote out whoever is bluffing.</p>
+      </div>
+      <div class="ridge" aria-hidden="true"><span class="roof"></span></div>
+      <div class="house tall" aria-hidden="true"><div class="hotel hero" id="hero-lineup"></div></div>
 
-      <div class="hero-floor">
-      <div class="panel entry-form" id="entry-form">
+      <div class="entry-form" id="entry-form">
         <div>
           <label class="input-label" for="player-name-input">Your name</label>
           <input type="text" class="text-input" id="player-name-input" name="player-name" maxlength="15" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false">
@@ -95,36 +95,38 @@
           <button type="button" class="btn-secondary" id="join-btn" onclick="joinRoomByInput()">Join</button>
         </div>
       </div>
-      </div>
     </div>
 
     <!-- Shown once you are in a room -->
     <div id="room-dashboard" style="display: none;">
-      <div class="room-code">
-        <div>
-          <p>Room code</p>
-          <div class="room-code-val" id="display-room-code" translate="no">----</div>
+      <div class="sky">
+        <div class="room-code">
+          <div>
+            <p>Room code</p>
+            <div class="room-code-val" id="display-room-code" translate="no">----</div>
+          </div>
+          <button type="button" class="btn-secondary invite-btn" onclick="copyRoomLink()">Invite friends</button>
         </div>
-        <button type="button" class="btn-secondary invite-btn" onclick="copyRoomLink()">Invite friends</button>
-      </div>
 
-      <div class="row">
-        <h2>Who’s in</h2>
-        <span id="roster-count-badge">0 players</span>
+        <div class="row">
+          <h2>Who’s in</h2>
+          <span id="roster-count-badge">0 players</span>
+        </div>
       </div>
-      <ul class="party roster" id="roster-grid"></ul>
+      <div class="ridge" aria-hidden="true"><span class="roof"></span></div>
+      <div class="house tall"><div class="hotel"><ul class="floors roster" id="roster-grid"></ul></div></div>
 
       <div class="panel settings" id="host-settings-panel">
         <div class="row">
           <h2>Settings</h2>
           <span id="host-indicator"></span>
         </div>
-        <p class="input-label" id="difficulty-label"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="m17.500 17.500 7 7" stroke="#2c1230" stroke-width="6.500" stroke-linecap="round"/><path d="m18 18 6 6" stroke="#e08a4a" stroke-width="2.800" stroke-linecap="round"/><circle cx="11.500" cy="11.500" r="8.500" fill="#a9d6ee" stroke="#2c1230" stroke-width="2.400"/><path d="M6.500 11q1-4 5-4.500" fill="none" stroke="#fff" stroke-width="2.200" stroke-linecap="round"/></svg>The imposter gets</p>
+        <p class="input-label" id="difficulty-label"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="m16.500 18.500 2-2 8 8-2.500 2.500z" fill="#d79a44"/><path d="m18.500 16.500 8 8-1.200 1.200-8-8z" fill="#ffe9a8"/><circle cx="11.500" cy="11.500" r="10" fill="#f6ddb6"/><path d="M18.600 4.400a10 10 0 0 1-14.200 14.200A10 10 0 0 0 18.600 4.400z" fill="#c99a7c"/><circle cx="11.500" cy="11.500" r="7" fill="#4f8a86"/><path d="M8 5.500 5.500 8v7L13 4.700Q10 4 8 5.500z" fill="#7dbbb0"/></svg>The imposter gets</p>
         <div class="pill-group" id="difficulty-pill-group" role="group" aria-labelledby="difficulty-label">
           <button type="button" class="pill-option selected" onclick="setClueDifficulty('vague')">A vague hint</button>
           <button type="button" class="pill-option" onclick="setClueDifficulty('category')">Only the category</button>
         </div>
-        <p class="input-label" id="time-label"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M7.500 4h13q0 7-5 10 5 3 5 10h-13q0-7 5-10-5-3-5-10z" fill="#fff" stroke="#2c1230" stroke-width="2.200" stroke-linejoin="round"/><path d="M10 8h8q-1.500 3-4 4.500Q11.500 11 10 8zM9.500 22q1-4 4.500-4.500 3.500.5 4.500 4.500z" fill="#ee7355"/><path d="M5.500 4h17M5.500 24h17" stroke="#2c1230" stroke-width="3.400" stroke-linecap="round"/></svg>Time to talk</p>
+        <p class="input-label" id="time-label"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M6 4h16q0 7-6 10 6 3 6 10H6q0-7 6-10-6-3-6-10z" fill="#f6ddb6"/><path d="M14 4h8q0 7-6 10 6 3 6 10h-8z" fill="#c99a7c"/><path d="M9.500 9h9q-1.500 2.500-4.500 4-3-1.500-4.500-4zM8.500 23q1-4 5.500-4.500 4.500.5 5.500 4.500z" fill="#c23b3f"/><path d="M4 1.500h20V5H4zM4 23h20v3.500H4z" fill="#d79a44"/><path d="M4 1.500h20v1.200H4zM4 23h20v1.200H4z" fill="#ffe9a8"/></svg>Time to talk</p>
         <div class="pill-group" id="time-pill-group" role="group" aria-labelledby="time-label">
           <button type="button" class="pill-option" onclick="setDiscussionTime(60)">1&nbsp;min</button>
           <button type="button" class="pill-option selected" onclick="setDiscussionTime(120)">2&nbsp;min</button>
@@ -141,10 +143,14 @@
 
   <!-- SCREEN 2: YOUR SECRET CARD -->
   <div id="reveal-screen" class="screen">
-    <h1>Round <span id="hud-round-num">1</span></h1>
-    <p class="subtitle">Keep your screen to yourself for this part.</p>
+    <div class="sky">
+      <h1>Round <span id="hud-round-num">1</span></h1>
+      <p class="subtitle">Keep your screen to yourself for this part.</p>
+    </div>
+    <div class="ridge" aria-hidden="true"><span class="roof"></span></div>
 
     <!-- Shut: the same back for everybody. The words are only there while a finger is on it -->
+    <div class="house"><div class="hotel">
     <button type="button" class="secret-card" id="secret-card">
       <span class="holder" id="card-figure"></span>
       <span class="sheet">
@@ -160,8 +166,8 @@
           <span class="card-tip" id="card-instructions"></span>
         </span>
       </span>
-      <span class="hands" id="card-hands"></span>
     </button>
+    </div></div>
 
     <!-- Once everyone is ready -->
     <div id="reveal-countdown-box" style="display: none;">
@@ -182,18 +188,20 @@
 
   <!-- SCREEN 3: TALKING -->
   <div id="game-screen" class="screen">
-    <div class="scene room">
-      <div class="art" id="talk-scene" aria-hidden="true"></div>
+    <div class="ridge high">
       <div class="clock">
         <div class="timer-banner" id="game-timer-banner" role="timer"><span id="game-timer-text">02:00</span></div>
       </div>
+      <span class="roof"></span>
     </div>
-
-    <div class="panel turn">
-      <h1 id="current-speaker-name" aria-live="polite"></h1>
-      <p id="next-speaker-wait"></p>
-      <button type="button" class="btn-primary" id="next-speaker-btn" onclick="finishMyTurn()" style="display: none;">I’m done, next person</button>
-    </div>
+    <div class="house"><div class="hotel">
+      <div class="trio" id="talk-scene" aria-hidden="true"></div>
+      <div class="turn">
+        <h1 id="current-speaker-name" aria-live="polite"></h1>
+        <p id="next-speaker-wait"></p>
+        <button type="button" class="btn-primary" id="next-speaker-btn" onclick="finishMyTurn()" style="display: none;">I’m done, next person</button>
+      </div>
+    </div></div>
 
     <ul class="folk" id="speaker-lineup"></ul>
 
@@ -215,9 +223,12 @@
 
   <!-- SCREEN 4: VOTING -->
   <div id="voting-screen" class="screen">
-    <h1>Who’s the imposter?</h1>
-    <p class="subtitle">Tap the person you think is bluffing. The answer comes once everyone has voted.</p>
-    <ul class="board" id="voting-grid"></ul>
+    <div class="sky">
+      <h1>Who’s the imposter?</h1>
+      <p class="subtitle">Tap the person you think is bluffing. The answer comes once everyone has voted.</p>
+    </div>
+    <div class="ridge" aria-hidden="true"><span class="roof"></span></div>
+    <div class="house"><div class="hotel"><ul class="floors" id="voting-grid"></ul></div></div>
     <p id="voting-tally-status" aria-live="polite"></p>
     <button type="button" class="btn-primary" id="submit-vote-btn" onclick="submitMyVote()" disabled>Pick someone</button>
     <button type="button" class="btn-secondary" id="force-reveal-verdict-btn" onclick="forceRevealVerdict()" style="display: none;">Don’t wait for the rest</button>
@@ -225,7 +236,7 @@
 
   <!-- SCREEN 5: VERDICT -->
   <div id="elimination-screen" class="screen">
-    <div class="scene room" id="verdict-scene" aria-hidden="true"></div>
+    <div class="scene lights-out" aria-hidden="true"><span class="set" id="verdict-scene"></span></div>
     <div id="elimination-hero-box" aria-live="polite">
       <h1 id="verdict-headline"></h1>
       <p class="subtitle" id="verdict-subtext"></p>
@@ -887,7 +898,7 @@
     dot.className = `network-status-dot ${status}`;
   }
 
-  /* Sixteen guests (js/imposter-art.js), handed out in the order people came in, so no two are the same and nobody changes
+  /* Sixteen hotel guests (js/imposter-art.js), handed out in the order people came in, so no two are the same and nobody changes
      halfway. Never by role. That order is the order of the names in the host's own list, which every phone is sent anyway. */
   let seats = [], seatsRoom = null;
   function seatRoom() {
@@ -916,12 +927,11 @@
     for (const c of room) first = (first * 31 + c.charCodeAt(0)) >>> 0;   // another room, another cast
     return (first + seat * 5) % 16 + (seat & 16);
   }
-  const headOf = id => { const i = charOf(id); return i === null ? ImpArt.CHAIR : ImpArt.head(i); };
-  const tintOf = id => ImpArt.tint(charOf(id) || 0);
+  const coinOf = id => ImpArt.coin(charOf(id));
 
-  // One person in a list: head, name, and what they are up to. state: "is-away", "is-sus" (dark, yellow eyes), "is-up" (their turn, or ready) or nothing
+  // One person in a list: portrait, name, and what they are up to. state: "is-away", "is-sus" (a lit window), "is-up" (their turn, or ready) or nothing
   function lineupItem(p, note, state = "") {
-    return `<li class="${state}"><span class="coin" style="background:${tintOf(p.id)}">${headOf(p.id)}</span><span class="who"><b class="who-name">${escapeHTML(p.name)}</b>${note ? `<span class="who-note">${note === "Ready" ? ImpArt.CHECK : ""}${escapeHTML(note)}</span>` : ""}</span></li>`;
+    return `<li class="${state}">${coinOf(p.id)}<span class="who"><b class="who-name">${escapeHTML(p.name)}</b>${note ? `<span class="who-note">${note === "Ready" ? ImpArt.CHECK : ""}${escapeHTML(note)}</span>` : ""}</span></li>`;
   }
 
   // Still sent along with each player, but the page draws figures instead
@@ -1061,10 +1071,10 @@
       const away = !isPlayerActive(p.id);
       const note = [isMe ? "You" : "", isHost ? "Host" : "", away ? "Away" : ""].filter(Boolean).join(", ");
       const i = charOf(p.id);
-      grid.insertAdjacentHTML("beforeend", `<li class="${away ? "is-away" : ""}">${i === null ? ImpArt.CHAIR : ImpArt.guest(i)}<span class="place"><b class="who-name">${escapeHTML(p.name)}</b><span class="who-note">${escapeHTML(note)}</span></span></li>`);
+      grid.insertAdjacentHTML("beforeend", `<li class="${away ? "is-away" : ""}">${i === null ? ImpArt.EMPTY : ImpArt.win(i)}<span class="place"><b class="who-name">${escapeHTML(p.name)}</b><span class="who-note">${escapeHTML(note)}</span></span></li>`);
     });
-    // Fill the table up with empty chairs
-    for (let k = players.length; k % 3; k++) grid.insertAdjacentHTML("beforeend", `<li class="free" aria-hidden="true">${ImpArt.CHAIR}<span class="place"></span></li>`);
+    // The rooms nobody has taken yet: curtains shut
+    for (let k = players.length; k % 3; k++) grid.insertAdjacentHTML("beforeend", `<li aria-hidden="true">${ImpArt.EMPTY}<span class="place"></span></li>`);
   }
 
 
@@ -1213,10 +1223,9 @@
     switchScreen("reveal-screen");
     document.getElementById("hud-round-num").innerText = gameState.roundNumber;
 
-    // Back to shut, in the hands of your own guest: the same picture whatever is on the card
+    // Back to shut, under the window of your own guest: the same picture whatever is on the card
     showCard(document.getElementById("secret-card"), false);
-    document.getElementById("card-figure").innerHTML = ImpArt.guest(charOf(clientId));
-    document.getElementById("card-hands").innerHTML = ImpArt.HAND(charOf(clientId)).repeat(2);
+    document.getElementById("card-figure").innerHTML = ImpArt.win(charOf(clientId));
 
     // Setup card info
     const mine = myCard();
@@ -1233,8 +1242,8 @@
     if (readyPanel) readyPanel.style.display = "block";
 
     renderReadyStatusUI();
-    // The later pictures come in while everyone reads, so the last scene never waits for its moon
-    ["cork", "night", "roofs"].forEach(name => { new Image().src = `img/imposter/${name}.svg`; });
+    // The later pictures come in while everyone reads, so the last scene never waits for its train
+    ["night", "carriage", "window-dark", "window-lit", "rays", "roof-dark", "wall-dark", "skyline-dark"].forEach(name => { new Image().src = `img/imposter/${name}.svg`; });
     playDramaticSuspense();
   }
 
@@ -1437,17 +1446,17 @@
         return lineupItem(p, [p.id === clientId ? "You" : "", away ? "Away" : ""].filter(Boolean).join(", "), p.id === speakerId ? "is-up" : away ? "is-away" : "");
       }).join("");
     }
-    paintScene("talk-scene", "table", p => ({ up: p.id === speakerId, away: !isPlayerActive(p.id) && p.id !== speakerId }));
+    paintScene("talk-scene", "talk", p => ({ up: p.id === speakerId, away: !isPlayerActive(p.id) && p.id !== speakerId }));
   }
 
-  // Everybody round the table (or at the window). Only drawn again when something in it changed
-  function paintScene(where, what, more, opts) {
+  // The people at their windows. Only drawn again when something in it changed
+  function paintScene(where, what, more) {
     const box = document.getElementById(where);
     const people = (gameState.speakerOrder || []).map(id => roomRoster[id]).filter(Boolean).map(p => Object.assign({ i: charOf(p.id) }, more ? more(p) : {}));
-    const key = JSON.stringify([gameState.roundNumber, what, people, opts]);
+    const key = JSON.stringify([gameState.roundNumber, what, people]);
     if (box.dataset.key === key || !people.length) return;
     box.dataset.key = key;
-    box.innerHTML = ImpArt[what](people, opts);
+    box.innerHTML = ImpArt[what](people);
   }
 
   function finishMyTurn() {
@@ -1526,7 +1535,7 @@
     } else {
       const mine = myCard(), box = document.getElementById("modal-role-content");
       box.innerHTML = `<button type="button" class="secret-card">
-        <span class="holder">${ImpArt.guest(charOf(clientId))}</span>
+        <span class="holder">${ImpArt.win(charOf(clientId))}</span>
         <span class="sheet">
           <span class="side back"><span class="keyhole">${ImpArt.KEYHOLE}</span><span class="plate"><span class="card-tap">Hold to see your card</span> <span>Let go to hide it.</span></span></span>
           <span class="side front">
@@ -1537,7 +1546,6 @@
             <span class="card-tip">${escapeHTML(mine.tip)}</span>
           </span>
         </span>
-        <span class="hands">${ImpArt.HAND(charOf(clientId)).repeat(2)}</span>
       </button>`;
       holdToSee(box.firstElementChild);
       modal.style.display = "flex";
@@ -1601,12 +1609,13 @@
         const li = document.createElement("li");
         const isSelf = p.id === clientId;
         li.innerHTML = `
-          <button type="button" class="vote-card ${selectedVoteTargetId === p.id ? 'voted-for is-sus' : ''}" id="vote-card-${escapeHTML(p.id)}" ${isSelf ? 'disabled' : ''}>
-            <span class="photo" style="background:${tintOf(p.id)}">${ImpArt.guest(charOf(p.id))}</span><span class="who-name">${isSelf ? 'You' : escapeHTML(p.name)}</span><span class="who-note vote-status-badge"></span>
+          <button type="button" class="vote-card ${selectedVoteTargetId === p.id ? 'voted-for' : ''}" id="vote-card-${escapeHTML(p.id)}" ${isSelf ? 'disabled' : ''}>
+            ${ImpArt.win(charOf(p.id))}<span class="place"><span class="who-name">${isSelf ? 'You' : escapeHTML(p.name)}</span><span class="who-note vote-status-badge"></span></span>
           </button>`;
         if (!isSelf) li.querySelector("button").onclick = () => selectVoteTarget(p.id);
         grid.appendChild(li);
       });
+      for (let k = players.length; k % 3; k++) grid.insertAdjacentHTML("beforeend", `<li aria-hidden="true">${ImpArt.EMPTY}<span class="place"></span></li>`);
     }
 
     updateVotingTallyUI();
@@ -1618,9 +1627,9 @@
     }
     if (targetId === clientId) return; // No self-votes
     selectedVoteTargetId = targetId;
-    document.querySelectorAll(".vote-card").forEach(c => c.classList.remove("voted-for", "is-sus"));
+    document.querySelectorAll(".vote-card").forEach(c => c.classList.remove("voted-for"));
     const selected = document.getElementById(`vote-card-${targetId}`);
-    if (selected) selected.classList.add("voted-for", "is-sus");
+    if (selected) selected.classList.add("voted-for");
     const submitBtn = document.getElementById("submit-vote-btn");
     if (submitBtn) {
       submitBtn.disabled = false;
@@ -1796,9 +1805,9 @@
     headline.innerText = "Counting the votes…";
     subtext.innerText = "One of you has been bluffing.";
     renderVerdictLineup(false);
-    const scene = document.getElementById("verdict-scene");
-    scene.className = "scene room";
-    paintScene("verdict-scene", "table", null, { dark: true });   // the light is out, and in the dark all eyes look the same
+    const scene = document.getElementById("verdict-scene").parentNode;
+    scene.className = "scene lights-out";
+    paintScene("verdict-scene", "count");   // the lights are out, and in the dark everybody is the same color
     detailsBox.style.display = "none";
     if (nextControls) nextControls.style.display = "none";
 
@@ -1825,7 +1834,7 @@
         playImposterAlarm();
       }
       renderVerdictLineup(true);
-      scene.className = isImposterCaught ? "scene room" : "scene outside";
+      scene.className = isImposterCaught ? "scene" : "scene outside";
       paintScene("verdict-scene", isImposterCaught ? "caught" : "away", p => ({ imp: p.id === imposterId }));
 
       // Populate details box
@@ -1851,7 +1860,7 @@
     }, 1500);
   }
 
-  // Everyone who played, with the votes they got; the imposter shows up dark once revealed
+  // Everyone who played, with the votes they got; the imposter’s window lights up once revealed
   function renderVerdictLineup(revealed) {
     const got = {};
     Object.entries(gameState.votes || {}).forEach(([from, to]) => { if (to !== from) got[to] = (got[to] || 0) + 1; });
@@ -1865,7 +1874,7 @@
   function setNight(on) {
     document.body.classList.toggle("escaped", on);
     const bar = document.querySelector('meta[name="theme-color"]');
-    if (bar) bar.setAttribute("content", on ? "#2c1738" : "#f47a5b");
+    if (bar) bar.setAttribute("content", on ? "#1d1238" : "#f7b98f");
   }
 
   function renderScoreboardUI() {
@@ -1877,7 +1886,7 @@
     sorted.forEach(p => {
       const row = document.createElement("li");
       row.className = "score-row";
-      row.innerHTML = `<span class="coin" style="background:${tintOf(p.id)}">${headOf(p.id)}</span><b>${escapeHTML(p.name)}</b><span>${Number(p.score) || 0} points</span>`;
+      row.innerHTML = `${coinOf(p.id)}<b>${escapeHTML(p.name)}</b><span>${Number(p.score) || 0} points</span>`;
       board.appendChild(row);
     });
   }
@@ -1988,7 +1997,7 @@
     canvas.height = window.innerHeight;
 
     const particles = [];
-    const colors = ["#fff0e2", "#ffd84d", "#2c1738", "#c62a68", "#0c6470"];
+    const colors = ["#fbe9cc", "#ffd27a", "#d99a45", "#c23b3f", "#4f8a86", "#7d6a9c"];
 
     for (let i = 0; i < 110; i++) {
       particles.push({
