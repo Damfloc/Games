@@ -8,7 +8,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="apple-touch-icon" href="img/icon-180.png">
 <link rel="manifest" href="site.webmanifest">
-<meta name="theme-color" content="#2350c4">
+<meta name="theme-color" content="#27437f">
 
 <!-- Open Graph / Social Previews -->
 <meta property="og:type" content="website">
@@ -34,14 +34,14 @@
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..800&family=Titan+One&family=Patrick+Hand&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400..700&family=League+Spartan:wght@600..800&display=swap">
 <link rel="stylesheet" href="css/box.css">
 <link rel="stylesheet" href="css/invite.css">
 <link rel="stylesheet" href="css/night.css">
 <link rel="stylesheet" href="css/room.css">
 <link rel="stylesheet" href="css/just-one.css">
-<link rel="prefetch" as="image" href="img/just-one/counter.svg">
-<link rel="prefetch" as="image" href="img/just-one/closed.svg">
+<link rel="prefetch" as="image" href="img/just-one/feast.svg">
+<link rel="prefetch" as="image" href="img/just-one/dark.svg">
 
 <!-- Shared Modular Libraries -->
 <script src="js/shared/ui.js"></script>
@@ -76,10 +76,10 @@
 
 <!-- SCREEN 1: OPENING -->
 <div id="landing-screen" class="screen opening active">
-  <h1 class="wordmark title">Just One</h1>
+  <h1 class="wordmark title">Just <span>One</span></h1>
   <p class="subtitle">Give a one-word clue nobody else thinks of. Matching clues are wiped out. For 3 to 12 players, each with their own phone.</p>
   <div class="hero" id="hero" aria-hidden="true"></div>
-  <div class="bench" id="bench">
+  <div class="square">
   <div class="panel entry-form" id="entry-form">
     <div>
       <label class="input-label" for="player-name-input">Your name</label>
@@ -165,39 +165,41 @@
   const Name = id => id === clientId ? "You" : name(id);
   const and = l => l.length > 1 ? l.slice(0, -1).join(", ") + " and " + l[l.length - 1] : l[0] || "";
   const field = byId("q-text");
-  window.CONFETTI_COLORS = ["#ffcc2e", "#ffffff", "#ff7a59"];
+  window.CONFETTI_COLORS = ["#ffd05e", "#fbe9c4", "#c9563f"];
 
-  /* ---------- The cafe and the boards (css/just-one.css says how it works, js/justone-art.js draws the small things) ---------- */
-  const { ink, magnet, seat, raccoon, PAWS, lights, bulb, svg, marker, CUP, SPILL, TICK, SWIPE } = JustOneArt;
+  /* ---------- The terrace (css/just-one.css says how it works, js/justone-art.js draws the small things) ----------
+     Everybody has a table: a thing standing on it, a slate for the clue, and the name on the cloth. */
+  const Art = JustOneArt, { thing, linen, lights, bulb } = Art;
   const seatOf = id => Math.max(0, V.players.findIndex(p => p.id === id));
-  const PEN = svg(18, 44, `<g transform="translate(9 32)">${marker("#e2563c")}</g>`, "pen");
-  const size = t => { const n = Array.from(t).length; return n > 13 ? " s" : n > 9 ? " m" : ""; };
+  const size = t => { const n = Array.from(t).length; return n > 13 ? " s" : n > 8 ? " m" : ""; };
+  const place = (i, on, who, note) => `${linen(i)}<span class="on">${thing(i)}${on}</span><span class="cloth"><b>${escapeHTML(who)}</b>${note ? `<span>${note}</span>` : ""}</span>`;
   const board = (c, o = {}) => {
-    const n = seatOf(c.by), cls = `board${o.off ? " off" : ""}${o.turned ? " turned" : ""}`;
-    const inner = `${magnet(n)}<span class="face${size(c.text)}" style="--pen-ink:${ink(n)}"><b>${escapeHTML(c.text)}</b>${o.off ? SWIPE : ""}</span><span class="foot"><b>${escapeHTML(c.by === clientId ? "You" : pname(c.by))}</b>${o.note ? `<span>${o.note}</span>` : ""}</span>`;
+    const cls = `place${o.off ? " off" : ""}${o.turned ? " turned" : ""}`;
+    const inner = place(seatOf(c.by), `<span class="slate${size(c.text)}"><b>${escapeHTML(c.text)}</b>${o.off ? Art.SWIPE : ""}</span>`, c.by === clientId ? "You" : pname(c.by), o.note);
     return o.tap === undefined ? `<li><div class="${cls}">${inner}</div></li>`
       : `<li><button type="button" class="${cls}" data-k="cross-${o.tap}" onclick="tapCross(${o.tap})" aria-pressed="${!!o.off}" ${o.dead ? "disabled" : ""}>${inner}</button></li>`;
   };
-  // A shelf of boards. Where a row has a place left, a cup or the pens stand there
-  const shelf = (key, items) => {
-    const two = items.length % 2, three = (3 - items.length % 3) % 3, props = [CUP, JustOneArt.JAR];
-    return `<ul class="boards" data-v="${key}">${items.join("")}${props.slice(0, Math.max(two, three)).map((p, i) => `<li class="prop${i < two ? " two" : ""}${i < three ? " three" : ""}" aria-hidden="true">${p}</li>`).join("")}</ul>`;
+  // Tables in rows. Where a row has a place left, a little tree in a pot stands there
+  const tables = (key, items) => {
+    const two = items.length % 2, three = (3 - items.length % 3) % 3;
+    return `<ul class="tables" data-v="${key}">${items.join("")}${Array.from({ length: Math.max(two, three) }, (_, i) => `<li class="pot${i < two ? " two" : ""}${i < three ? " three" : ""}" aria-hidden="true">${Art.TREE}</li>`).join("")}</ul>`;
   };
-  const backs = V => shelf("back" + V.left, V.players.filter(p => !p.left && p.id !== V.guesser).map(p => {
+  const backs = V => `<ul class="tables backs" data-v="back${V.left}">${V.players.filter(p => !p.left && p.id !== V.guesser).map(p => {
     const done = V.sent.includes(p.id), away = isAway(p.id), text = done ? "Written" : away ? "Away" : V.phase === "clue" ? "Writing…" : "";
-    return `<li><div class="board back">${magnet(seatOf(p.id))}<span class="face">${text ? `<span>${text}</span>` : JustOneArt.HINGE}${done ? TICK : text === "Writing…" ? PEN : ""}</span><span class="foot"><b>${escapeHTML(pname(p.id))}</b></span></div></li>`;
-  }));
-  const crew = done => `<ul class="crew" aria-hidden="true">${V.players.map((p, i) => p.left || done && p.id === V.guesser ? "" : `<li class="${!done ? "" : done.includes(p.id) ? "in" : "busy"}">${seat(i)}${!done ? "" : done.includes(p.id) ? TICK : PEN}</li>`).join("")}</ul>`;
+    return `<li><div class="place back">${place(seatOf(p.id), done || !text ? Art.EASEL : text === "Writing…" ? Art.CHALK : "", pname(p.id), text)}</div></li>`;
+  }).join("")}</ul>`;
+  const crew = done => `<ul class="crew" aria-hidden="true">${V.players.map((p, i) => p.left || done && p.id === V.guesser ? "" : `<li class="${!done ? "" : done.includes(p.id) ? "in" : "busy"}">${thing(i)}${!done ? "" : done.includes(p.id) ? Art.TICK : Art.CHALK}</li>`).join("")}</ul>`;
   const long = w => Math.max(4, ...w.split(" ").map(x => Array.from(x).length));
   const word = (w, turned) => `<p class="word${turned ? " turned" : ""}" data-v="${escapeHTML(w)}"><span style="--l:${long(w)}">${escapeHTML(w)}</span></p>`;
-  const faceDown = () => `<div class="face-down" data-v="${V.left}" aria-hidden="true"><span>?</span></div>`;
-  const PARTY = `<svg class="party" viewBox="0 0 280 170" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${[[16, 58, "#ffcc2e"], [38, 44, "#fff"], [92, 52, "#ff8f73"], [118, 74, "#ffcc2e"], [134, 48, "#fff"], [176, 44, "#ff8f73"], [212, 50, "#ffcc2e"], [256, 46, "#fff"], [268, 76, "#ff8f73"], [8, 96, "#ff8f73"], [272, 112, "#ffcc2e"], [54, 72, "#fff"], [72, 60, "#ffcc2e"], [152, 70, "#ffcc2e"], [196, 78, "#fff"], [236, 74, "#ff8f73"], [104, 90, "#fff"], [246, 96, "#ffcc2e"]].map(([x, y, c], i) => i % 3 ? `<path d="M${x} ${y}l7 2-2 6-7-2z" fill="${c}"/>` : `<path d="M${x} ${y}q4-4 6 0t6 0" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round"/>`).join("")}</svg>`;
+  // The word stands under a silver cover for whoever may not see it
+  const covered = () => `<div class="covered" data-v="${V.left}" aria-hidden="true">${Art.CLOCHE}<span>?</span></div>`;
   const lamps = () => {
     const got = V.past.filter(x => x.ok).length, gone = V.total - V.left, up = V.phase === "reveal", right = V.how === "right" || V.how === "counted";
     if (V.over) return lights(V.total, V.score, gone - V.score, false);
     return lights(V.total, got + (up && right ? 1 : 0), gone - got + (!up || right ? 0 : V.how === "wrong" ? Math.min(2, V.left) : 1), !up);
   };
-  const cafe = (pose, stand, more) => `<div class="cafe">${more === PARTY ? PARTY : ""}${raccoon(pose)}<div class="bar"></div>${more && more !== PARTY ? more : ""}<div class="stand">${stand}</div>${lamps()}</div>`;
+  // The square at night. sky: "" | rain | feast (the neighbours wake up) | dark (closing time); prop: what lies next to the word
+  const square = (stand, sky = "", prop = "") => `<div class="scene ${sky}"><div class="sky"></div>${Art.TABLE}${prop}<div class="stand">${stand}</div>${lamps()}</div>`;
   const waitFor = V => V.wait.who.length ? `<p class="hint">Waiting for ${and(V.wait.who.slice(0, 3).map(name))}${V.wait.who.length > 3 ? ` and ${V.wait.who.length - 3} more` : ""}.</p>` : "";
   const button = (k, text, more = "") => `<button type="button" class="btn-primary" data-k="${k}" onclick="${more || `tap('${k}')`}" ${sending() ? "disabled" : ""}>${text}</button>`;
 
@@ -230,29 +232,29 @@
     let turn = "", table = "", below = "", actions = "", label = "";
 
     if (V.phase === "clue") {
-      if (guesser) { turn = "You’re guessing. No peeking!"; table = cafe("hide", faceDown()) + backs(V); }
+      if (guesser) { turn = "You’re guessing. No peeking!"; table = square(covered()) + backs(V); }
       else {
         turn = `${me ? "Help" : "Clues for"} ${name(G)}${me ? " guess this word" : ""}`;
-        table = me ? cafe("look", word(me.word)) + crew(V.sent) : cafe("look", faceDown()) + backs(V);
+        table = me ? square(word(me.word), "", Art.CHALK) + crew(V.sent) : square(covered()) + backs(V);
         if (mine) label = V.each > 1 ? `Your ${me.sent.length ? "second" : "first"} clue, one word` : "Your clue, one word";
-        if (me && me.sent.length) table += shelf("mine" + V.left, me.sent.map(t => board({ by: me.id, text: t })));
+        if (me && me.sent.length) table += tables("mine" + V.left, me.sent.map(t => board({ by: me.id, text: t })));
         if (!mine) below = waitFor(V);
       }
     } else if (V.phase === "check") {
       if (me && !guesser) {
         const ready = V.ready.includes(me.id);
         turn = "Any too close to each other?";
-        table = cafe("wipe", word(me.word)) + `<p class="hint">Tap a clue to cross it out, tap again to put it back.</p>` + shelf("check" + V.left, me.clues.map((c, i) => board(c, { off: c.same || c.out, note: c.same ? "Same clue" : c.out ? "Crossed out" : "", tap: i, dead: c.same, turned: true })));
+        table = square(word(me.word), "", Art.RAG) + `<p class="hint">Tap a clue to cross it out, tap again to put it back.</p>` + tables("check" + V.left, me.clues.map((c, i) => board(c, { off: c.same || c.out, note: c.same ? "Same clue" : c.out ? "Crossed out" : "", tap: i, dead: c.same, turned: true })));
         actions = ready ? waitFor(V) : button("ready", `<span>Show ${name(G)}</span>`);
       } else {
         turn = guesser ? "They’re comparing the clues" : `The clues for ${name(G)} are being compared`;
-        table = cafe(guesser ? "hide" : "wipe", faceDown()) + backs(V);
+        table = square(covered(), "", guesser ? "" : Art.RAG) + backs(V);
         actions = waitFor(V);
       }
     } else if (V.phase === "guess") {
       const out = V.wiped ? `<p class="hint">${V.wiped === 1 ? "1 clue was" : V.wiped + " clues were"} wiped out.</p>` : "";
       turn = guesser ? "What’s the word?" : `${Name(G)} is guessing`;
-      table = cafe("think", me && !guesser ? word(me.word) : faceDown()) + shelf("guess" + V.left, V.open.map(c => board(c, { turned: !me || guesser })));
+      table = square(me && !guesser ? word(me.word) : covered()) + tables("guess" + V.left, V.open.map(c => board(c, { turned: !me || guesser })));
       below = out;
       if (guesser) { label = "Your one guess"; actions = `<button type="button" class="btn-secondary" data-k="pass" onclick="tap('pass')" ${sending() ? "disabled" : ""}>Pass, lose only this card</button>`; }
     } else {
@@ -260,15 +262,15 @@
       turn = right ? `${guesser ? "You got it!" : Name(G) + " got it!"}` : V.how === "none" ? "No clue was left" : V.how === "pass" ? `${Name(G)} passed` : "Not quite";
       const said = V.guess === null ? "" : `<p class="said">${Name(G)} said <q>${escapeHTML(V.guess)}</q></p>`;
       const cost = V.how === "wrong" ? `<p class="hint">${V.left > 1 ? "This card and the next one are gone." : "That was the last card, so you lose a point."}</p>` : "";
-      table = cafe(right ? "cheer" : V.how === "wrong" ? "sad" : V.how === "none" ? "wipe" : "shrug", word(V.word, !me || guesser), right ? PARTY : V.how === "wrong" ? SPILL : "") + said +
-        (V.all.length ? shelf("all" + V.left, V.all.map(c => board(c, { off: c.off }))) : "") + cost;
+      table = square(word(V.word, !me || guesser), right ? "feast" : V.how === "wrong" ? "rain" : "", right ? Art.COUPES : V.how === "wrong" ? Art.SPILL : V.how === "none" ? Art.RAG : Art.BILL) + said +
+        (V.all.length ? tables("all" + V.left, V.all.map(c => board(c, { off: c.off }))) : "") + cost;
       const more = V.left - (V.how === "wrong" ? 2 : 1) > 0;
       if (me) actions = button("next", more ? "Next card" : "See how you did") +
         (V.how === "wrong" && !guesser ? `<button type="button" class="btn-secondary" data-k="counts" onclick="tap('counts')" ${sending() ? "disabled" : ""}>Close enough, let it count</button>` : "");
     }
 
     setHTML(byId("g-turn"), turn);
-    paint(byId("g-table"), `<div class="frame">${table}</div>`);
+    paint(byId("g-table"), `<div>${table}</div>`);
     setHTML(byId("g-mine"), below);
     setHTML(byId("g-actions"), actions);
     // the field: emptied when the step moves on or a clue has arrived
@@ -278,7 +280,6 @@
       if (at !== step) window.scrollTo({ top: 0 });
     }
     step = at; sentBefore = sent;
-    field.style.setProperty("--pen-ink", me ? ink(seatOf(me.id)) : "");
     byId("q-write").hidden = !label;
     if (byId("q-label").textContent !== label) byId("q-label").textContent = label;
     field.maxLength = V.phase === "guess" ? 30 : 20;
@@ -290,14 +291,12 @@
     const won = V.winners.length > 0, early = V.players.filter(p => !p.left).length < 3;
     const line = early ? "Fewer than 3 players were left." : V.score === V.total ? "Every single one. That hardly ever happens!"
       : won ? "Everybody wins." : V.score + 2 >= V.goal ? `So close: ${V.goal} would have been a win.` : `${V.goal} right is a win. One more try?`;
-    setHTML(byId("r-banner"), `<div class="frame ${won ? "won" : "closed"}">${cafe(won ? "cheer" : "sweep", word(`${V.score} of ${V.total}`), won ? PARTY : "")}${crew()}</div><h1>${won ? "You did it together!" : "Game over"}</h1><p>${line}</p>`);
+    setHTML(byId("r-banner"), `${square(word(`${V.score} of ${V.total}`), won ? "feast won" : "dark", won ? Art.COUPES : Art.RAG)}${crew()}<h1>${won ? "You did it together!" : "Game over"}</h1><p>${line}</p>`);
     setHTML(byId("r-board"), V.past.length ? `<div class="panel"><h2>Your words</h2><ul class="standings">${V.past.map(x => `<li>${bulb(x.ok ? "lit" : "out")}<b>${escapeHTML(x.word)}</b><span>${x.ok ? "Right" : "Missed"}</span></li>`).join("")}</ul></div>` : "");
   }
 
-  // The opening: two boards with the same picture are wiped, the third one counts
-  byId("hero").innerHTML = lights(10, 10, 0) + `<div class="bar"></div><div class="row3">${seat(1, true)}${seat(1, true)}${seat(0)}${CUP}${JustOneArt.SHINE}</div>`;
-  byId("bench").insertAdjacentHTML("afterbegin", raccoon("lean"));
-  byId("entry-form").insertAdjacentHTML("beforeend", PAWS);
+  // The opening: two slates with the same picture are wiped, the third one counts
+  byId("hero").innerHTML = `<div class="sky"></div>${Art.TABLE}<div class="row3">${[0, 0, 1].map(i => `<span class="slate${i ? "" : " off"}">${Art.CHALKED[i]}${i ? "" : Art.SWIPE}</span>`).join("")}</div>${lights(10, 10, 0)}`;
 
   /* ---------- Taps ---------- */
   const can = () => !!V && !!V.me && gameState.status === "play" && !gameState.paused && !sending() && !tooSoon();
@@ -345,7 +344,7 @@
       { name: "cards", label: "Cards", value: 10, choices: [[7, "7, short"], [10, "10"], [13, "13, long"]] },
       { name: "relaxed", label: "More time", note: "Two minutes to write a clue, instead of one.", value: false, toggle: true }
     ],
-    icon: (id, i) => seat(i),
+    icon: (id, i) => Art.seat(i),
     draw, changed
   });
 </script>
