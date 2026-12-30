@@ -169,8 +169,8 @@ const house = (() => {
     r2: { plate: [66, 40, 46], spot: [6, 60, 120, 36], all: [6, 48, 120, 66] },
     r3: { plate: [66, 16, 72], spot: [22, 34, 48, 62], all: [6, 30, 142, 84], hatch: [130, 6] },
     r4: { plate: [98, 31, 70], spot: [86, 44, 64, 46], all: [18, 43, 130, 52] },
-    r5: { plate: [82, 15, 104], spot: [6, 103, 142, 32], all: [6, 28, 164, 106] },
-    r6: { plate: [66, 14, 104], spot: [18, 68, 110, 28], all: [6, 26, 120, 69] },
+    r5: { plate: [82, 15, 104], spot: [6, 101, 142, 28], all: [6, 28, 164, 106] },
+    r6: { plate: [66, 14, 104], spot: [18, 68, 110, 22], all: [6, 26, 120, 69] },
     r7: { plate: [66, 86, 112], spot: [74, 34, 54, 40], all: [10, 6, 116, 69], hatch: [11, 54] },
     r8: { plate: [88, 126, 78], spot: [58, 40, 100, 56], all: [6, 6, 164, 108] },
     r9: { plate: [54, 125, 70], spot: [6, 80, 92, 34], all: [6, 14, 120, 98], hatch: [108, 116] }
@@ -194,18 +194,19 @@ const house = (() => {
   };
   const starts = B.starts.map(([x, y], i) => `<g class="pc-s${i + 1}" transform="translate(${x * QX} ${y * QY})"><path class="start" d="M2.500 2.500h17v15h-17Z"/><use href="#m-s${i + 1}" transform="translate(5 4) scale(.500)"/></g>`).join("");
 
+  // clear: the arrow over my piece must stay below this line (the name plate)
   // One piece, s units wide, around (x, y). Pawns are a third higher than wide. The white line around keeps them clear
-  const TALL = 4 / 3;
-  const token = (c, x, y, s, mine) => {
-    const w = c[0] === "w", k = w ? s / 60 : s / 24, at = `translate(${(x - (w ? 30 : 12) * k).toFixed(1)} ${(y - (w ? 30 : 16) * k).toFixed(1)}) scale(${k.toFixed(3)})`;
+  const TALL = PIECE.h / PIECE.w;
+  const token = (c, x, y, s, mine, clear = -99) => {
+    const w = c[0] === "w", k = w ? s / 60 : s / PIECE.w, at = `translate(${(x - s / 2).toFixed(1)} ${(y - (w ? s : s * TALL) / 2).toFixed(1)}) scale(${k.toFixed(3)})`;
     const id = w ? `#w-${c}` : `#p-${c}`;
-    return `<g class="${w ? "tok-w" : "pc-" + c}">${mine ? `<circle class="mine-ring" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(s * .74).toFixed(1)}"/>` : `<use class="under" href="${id}" transform="${at}"/>`}<use href="${id}" transform="${at}"/></g>`;
+    return `<g class="${w ? "tok-w" : "pc-" + c}">${mine ? `<ellipse class="mine-ring" cx="${x.toFixed(1)}" cy="${(y + s * TALL / 2 - s * .2).toFixed(1)}" rx="${(s * .66).toFixed(1)}" ry="${(s * .34).toFixed(1)}"/>` : ""}<use href="${id}" transform="${at}"/>${mine && y - s * TALL / 2 - 11 > clear ? `<path class="mine-arrow" d="M${(x - 9).toFixed(1)} ${(y - s * TALL / 2 - 11).toFixed(1)}h18l-9 11Z"/>` : ""}</g>`;
   };
   // Rows for the pieces in a room: as large as they fit, never on top of each other
   function arrange(list, x, y, w, h, least) {
     const pawns = list.filter(c => c[0] === "s"), weapons = list.filter(c => c[0] === "w");
     const cut = (l, n) => { const out = []; for (let i = 0; i < l.length; i += n) out.push(l.slice(i, i + n)); return out; };
-    for (let s = 27; s >= least; s -= .5) {
+    for (let s = pawns.length ? 32 : 36; s >= least; s -= .5) {
       const n = Math.floor(w / s);
       if (!n) continue;
       for (const rows of [cut(list, n), [...cut(pawns, n), ...cut(weapons, n)]]) {
@@ -230,15 +231,15 @@ const house = (() => {
     const near = r => !!reach && reach[r] > 0 && reach[r] <= total;
     const mineFirst = list => list.slice().sort((a, b) => ((b.c || b.s) === my) - ((a.c || a.s) === my));
     // pawns in the corridor are a little larger than a square: next to each other they move apart
-    const S = 23, H = S * TALL, out = Object.keys(V.pawns).filter(s => Array.isArray(V.pawns[s])).map(s => ({ s, x: (V.pawns[s][0] + .5) * QX, y: (V.pawns[s][1] + .5) * QY - 2 }));
+    const S = 30, H = S * TALL, FOOT = 0.78, out = Object.keys(V.pawns).filter(s => Array.isArray(V.pawns[s])).map(s => ({ s, x: (V.pawns[s][0] + .5) * QX, y: (V.pawns[s][1] + 1) * QY + 2 - H / 2 }));
     for (let i = 0; i < 16; i++) for (const a of out) {
       for (const b of out) {
         if (a === b) continue;
-        const dx = a.x - b.x, dy = (a.y - b.y) / TALL, d = Math.hypot(dx, dy), gap = (S + 2 - d) / 2;
+        const dx = a.x - b.x, dy = (a.y - b.y) / TALL / FOOT, d = Math.hypot(dx, dy), gap = (S + 2 - d) / 2;
         if (gap <= 0 || !d) continue;
-        a.x += dx / d * gap; a.y += dy / d * gap * TALL; b.x -= dx / d * gap; b.y -= dy / d * gap * TALL;
+        a.x += dx / d * gap; a.y += dy / d * gap * TALL * FOOT; b.x -= dx / d * gap; b.y -= dy / d * gap * TALL * FOOT;
       }
-      a.x = Math.max(S / 2, Math.min(W - S / 2, a.x)); a.y = Math.max(H / 2 - 2, Math.min(N - H / 2 + 2, a.y));
+      a.x = Math.max(S / 2 - 4, Math.min(W - S / 2 + 4, a.x)); a.y = Math.max(H / 2 - 2, Math.min(N - H / 2 + 2, a.y));
     }
 
     const room = r => {
@@ -248,7 +249,7 @@ const house = (() => {
       if (here.length) {
         const [sx, sy, sw, sh] = plan.spot, [ax, ay, aw, ah] = plan.all, cutTop = tagged && isLow ? 8 : 0, cutLow = tagged && !isLow ? 8 : 0;
         const found = arrange(here, b.x + sx, b.y + sy, sw, sh, 24) || arrange(here, b.x + ax, b.y + ay + cutTop, aw, ah - cutTop - cutLow, 20) || arrange(here, b.x + ax, b.y + ay, aw, ah, 12);
-        pieces = mineFirst(found).map(t => token(t.c, t.x, t.y, t.s, t.c === my)).join("");
+        pieces = mineFirst(found).map(t => token(t.c, t.x, t.y, t.s, t.c === my, Math.abs(t.x - b.x - plan.plate[0]) < plan.plate[2] / 2 + 9 && t.y > b.y + plan.plate[1] ? b.y + plan.plate[1] + 9 : -99)).join("");
       }
       const say = [NAMES[r], !steps ? "" : near(r) ? `${steps} steps, in reach` : `${steps - total} steps short`,
         here.length ? "here: " + here.map(c => NAMES[c]).join(", ") : "nobody here"].filter(Boolean).join(", ");
@@ -276,7 +277,7 @@ const house = (() => {
       const p = all[i - 1] || q, n = all[i + 1] || q, turn = Math.atan2(n[1] - p[1], n[0] - p[0]) * 180 / Math.PI;
       return `<g class="step" transform="translate(${(q[0] + .5) * QX} ${(q[1] + .5) * QY}) rotate(${turn.toFixed(0)})"><path d="M-7-3.800a2 2 0 0 1 4-1.400v2.900a2 2 0 0 1-4-1.500ZM-2-5.600h3a2.300 2.300 0 0 1 0 4.300h-3Z"/><path d="M0 3.800a2 2 0 0 1 4-1.400v2.900a2 2 0 0 1-4-1.500ZM5 2h3a2.300 2.300 0 0 1 0 4.300H5Z"/></g>`;
     }).join("");
-    const outside = mineFirst(out).map(p => token(p.s, p.x, p.y, S, p.s === my)).join("");
+    const outside = out.sort((a, b) => a.y - b.y).map(p => token(p.s, p.x, p.y, S, p.s === my)).join("");
 
     return `<svg class="house" viewBox="-6 -6 ${W + 12} ${N + 12}" role="group" aria-label="The house from above">
       ${starts}

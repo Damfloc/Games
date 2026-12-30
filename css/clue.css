@@ -135,7 +135,9 @@ body:has(#game-screen.active) .top-navbar { min-height: var(--nav); }
 .room:focus-visible .wall { stroke-width: 19; }
 .room:focus-visible .core { stroke: #fff; stroke-width: 9; stroke-dasharray: 12 8; }
 .step path { fill: #14212c; stroke: #f3ead3; stroke-width: 1.2; paint-order: stroke; }
-.mine-ring { fill: #fff6dc; stroke: #14212c; stroke-width: 2.6; }
+/* my piece: a lit spot under its foot and an arrow over its head */
+.mine-ring { fill: #ffe08c; stroke: #14212c; stroke-width: 2.4; }
+.house path.mine-arrow { fill: #ffe08c; stroke: #14212c; stroke-width: 2.4; }
 @media (max-width: 350px) {
   .plate, .tag { transform: scale(1.09); transform-box: fill-box; transform-origin: center; }
 }
@@ -143,12 +145,7 @@ body:has(#game-screen.active) .top-navbar { min-height: var(--nav); }
 /* Pieces. The pale line around one on the board is the same drawing, all pale and thicker */
 .edge { stroke: var(--line, var(--ink)); stroke-width: var(--lw, 1.500); stroke-linejoin: round; }
 .seal { fill: #fffaec; stroke: var(--ink); stroke-width: 2.6; stroke-linejoin: round; }
-#w-w1, #w-w2, #w-w3, #w-w4, #w-w5, #w-w6 { --lw: 3; }
-.under { --c: #fffaec; --d: #fffaec; --l: #fffaec; --m: #fffaec; --n: #fffaec; --h: #fffaec; --g: #fffaec; --line: #fffaec; }
-.under { stroke-width: 6; }
-.tok-w > :not(.under) { --n: #33475a; --m: #9fb0ba; --h: #fffdf4; --g: #b8703c; }
-svg.tok-w { --n: #33475a; --m: #9fb0ba; --h: #fffdf4; --g: #b8703c; }
-.piece { flex: none; width: 21px; height: 28px; }
+.piece { flex: none; width: 19px; height: 34px; }
 /* a face in a frame of its color, with the mark that is on the pawn */
 .coin { flex: none; position: relative; display: block; width: 31px; height: 37px; padding: 2.5px; background: var(--c); box-shadow: 0 0 0 1.5px #14212c; }
 .coin > span { position: relative; display: block; width: 100%; height: 100%; overflow: hidden; background: #46637a; }
