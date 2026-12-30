@@ -1,0 +1,524 @@
+/* ==========================================================================
+   CLUE, as an old travel poster: a country house at dusk, and somebody in it did it. Load after box.css, room.css and guide.css.
+   Every screen goes from the pale evening sky (titles) to the house (pictures) to the dark ground (buttons and lists).
+   The page is flat paper and ink; the pictures in it (img/clue) are painted: lamp from the upper left, fire from the right, dark behind. Board pieces are flat (js/clue-art.js).
+   Secrets: the phone lies on a table. My own cards and notes stay small and in one ink; the sheet for being asked and the one for being
+   shown a card look the same whatever is on them, and the card I tap there is marked in small ink only.
+   ========================================================================== */
+:root {
+  --sky: #a9b8c2;            /* the box */
+  --lid: #1c2b38;            /* the ground: what the page is made of */
+  --print: #f3ead3;
+  --print-soft: #bccad1;
+  --card: #f3ead3;           /* paper */
+  --ink: #14212c;
+  --ink-soft: #4a5660;
+  --base: #b98a3e;
+  --accent: #f2c668;         /* a lit window: this one */
+  --accent-dark: #c98f3c;
+  --on-accent: #14212c;
+  --lettering: "League Spartan";
+  --slate: #33495a; --slate-edge: #5f7a8c;
+  --velvet: #8c3142; --velvet-dark: #5e2230;
+  --rule: #c9bd9e;           /* lines printed on the pad */
+  --stone: #d8d5c2; --stone-dark: #8e9a92;
+  --wide: calc(50% - 50vw);
+  --ar: 1.0976;              /* the house is wider than high, see house(V) */
+  /* the six suspects: color, shade, light */
+  --s1: #d9604a; --s2: #4a8a5c; --s3: #dc9a34; --s4: #8595a0; --s5: #4f59ae; --s6: #f1e6c8;
+  --nav: 48px;
+}
+.pc-s1 { --c: var(--s1); --d: #9a3530; --l: #f7a78c; } .pc-s2 { --c: var(--s2); --d: #275a3c; --l: #96c498; }
+.pc-s3 { --c: var(--s3); --d: #9a5f1a; --l: #fbd488; } .pc-s4 { --c: var(--s4); --d: #4e5f6c; --l: #cbd5d8; }
+.pc-s5 { --c: var(--s5); --d: #2a3072; --l: #a0a8e0; } .pc-s6 { --c: var(--s6); --d: #b9ab88; --l: #fffdf4; }
+
+body { font-family: Jost, "Century Gothic", "Trebuchet MS", sans-serif; font-weight: 500; line-height: 1.32; }
+h1, h2, h3, .btn-primary, .btn-secondary, .btn-text, .input-label, .room-code-val, .guide-tabs button { font-family: var(--lettering), "Trebuchet MS", sans-serif; }
+h1, h2, h3 { letter-spacing: -.015em; }
+b, strong { font-weight: 700; }
+.nav-brand { font-size: 1.4375rem; padding: 15px 0 10px; }
+.wordmark { font: 800 1.4375rem/1 var(--lettering), "Trebuchet MS", sans-serif; letter-spacing: -.03em; }
+:focus-visible { outline-color: var(--ring, var(--accent)); }
+
+/* ---------- Top bar: the highest strip of sky ---------- */
+.top-navbar { --on-page: var(--ink); --ring: var(--ink); max-width: none; padding-inline: max(16px, 50% - 280px); color: var(--ink); background: var(--sky); }
+.nav-btn, .nav-room { font-weight: 500; }
+a.nav-btn { text-decoration-thickness: 1.5px; text-underline-offset: 5px; }
+.sound-btn svg { stroke-width: 2; }
+.sound-btn svg path:first-child { fill: currentColor; stroke: none; }
+body:has(#results-screen.active) .top-navbar { --on-page: var(--print); --ring: var(--accent); color: var(--print); background: #14212c; }
+
+/* ---------- Sky, and the house on its hill ---------- */
+.screen { padding-top: 0; }
+.sky { --on-page: var(--ink); --soft: #22323f; --ring: var(--ink); position: relative; padding: 6px 0 4px; color: var(--ink); }
+.sky::before { content: ""; position: absolute; z-index: -1; inset: 0 var(--wide) -1px; background: var(--sky); }
+.view { position: relative; height: 178px; margin: 0 var(--wide) 20px; background: var(--lid) url("../img/clue/manor.webp") 50% 100% / auto 100% no-repeat; }
+.view::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--sky); }
+@media (min-width: 480px) { .view { height: 270px; background: var(--lid) url("../img/clue/manor-wide.webp") 50% 100% / max(100%, 1890px) auto no-repeat; } }
+@media (min-width: 1180px) { .view { height: 320px; background-size: max(100%, 2240px) auto; } }
+/* a strip of its own at the foot of the page, never behind words */
+body:not(:has(#game-screen.active)) { position: relative; padding-bottom: 150px; }
+body:not(:has(#game-screen.active))::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 130px; pointer-events: none; background: url("../img/clue/foot.svg") 50% 100% / 975px 130px repeat-x; }
+
+/* ---------- Buttons, panels, fields ---------- */
+.btn-primary, .btn-secondary { padding: 10px 18px 12px; border: 0; border-radius: 0; font-weight: 700; line-height: 1.1; }
+.btn-primary { color: var(--ink); background: var(--accent); box-shadow: inset 0 -5px 0 var(--accent-dark); }
+.btn-secondary { color: #f3ead3; background: var(--slate); box-shadow: inset 0 -5px 0 var(--slate-edge); }
+@media (hover: hover) {
+  .btn-primary:hover:not(:disabled) { color: var(--ink); background: #f9d88c; }
+  .btn-secondary:hover:not(:disabled) { color: #fff; background: #3e566a; }
+}
+.btn-primary:active:not(:disabled), .btn-secondary:active:not(:disabled) { transform: none; padding-top: 12px; padding-bottom: 10px; box-shadow: inset 0 -2px 0 var(--accent-dark); }
+.btn-secondary:active:not(:disabled) { box-shadow: inset 0 -2px 0 var(--slate-edge); }
+.btn-primary:disabled, .btn-secondary:disabled { color: #c3cfd5; background: #2b3d4b; box-shadow: inset 0 0 0 2px var(--slate-edge); }
+.btn-text { font-weight: 700; text-decoration-thickness: 1.5px; }
+/* paper things on the ground: a file with a velvet edge */
+.panel { --ring: var(--velvet); border-radius: 0; background: var(--card); box-shadow: inset 0 5px 0 var(--velvet), inset 0 7px 0 #d9a24a, 0 6px 0 var(--base); }
+.panel .btn-primary:disabled, .panel .btn-secondary:disabled, .guide-card .btn-secondary:disabled { color: #4a5660; background: #ded4ba; box-shadow: inset 0 0 0 2px #8d8a7a; }
+.text-input { border: 2px solid var(--ink); border-radius: 0; background: #fffaec; font-weight: 500; box-shadow: inset 0 4px 0 #ded0ac; }
+.input-label { font-size: 1.0625rem; font-weight: 700; }
+.or::before, .or::after { border-top-width: 1.5px; }
+.pill-group { border-radius: 0; background: #fffaec; }
+.pill-option.selected, .pill-option[aria-pressed="true"] { color: #f3ead3; background: var(--ink); font-weight: 600; }
+.panel .row { padding-bottom: 10px; border-bottom: 1.5px solid var(--rule); margin-bottom: 14px; }
+#lobby-settings { padding-top: 24px; }
+#lobby-settings h2 { margin-bottom: 0; }
+
+/* ---------- The house from above (its walls, doors and pieces are written by house(V)) ----------
+   On a phone the notebook slides up over the house (.play.notes-open): nine rows of 44 px need the height, and the
+   band with the button rides along, so the button never leaves the screen. From 900 px on both lie side by side. */
+body:has(#game-screen.active) { --width: 1240px; background: var(--lid); }
+body:has(#game-screen.active) .top-navbar { min-height: var(--nav); }
+#game-screen { padding: 0; }
+.play { --w: min(100vw, 52vh * var(--ar)); --w: min(100vw, 52svh * var(--ar)); --house: calc(var(--w) / var(--ar)); --band: 90px; position: relative; height: calc(100vh - var(--nav)); height: calc(100svh - var(--nav)); overflow: hidden; }
+.house-box { position: relative; height: var(--house); display: flex; justify-content: center; background: #0e1820; }
+#house { height: 100%; width: 100%; display: flex; justify-content: center; }
+.house { display: block; width: 100%; height: 100%; background: url("../img/clue/plan.svg") 50% 50% / contain no-repeat; }
+.lower { position: absolute; z-index: 2; inset: var(--house) 0 0; display: flex; flex-direction: column; background: var(--lid); transition: top .25s ease-out; }
+.notes-open .lower { top: 0; z-index: 6; }
+
+.house text { font: 600 17.500px Jost, "Trebuchet MS", sans-serif; text-anchor: middle; }
+.house path, .house rect { stroke-linejoin: round; }
+.wall { fill: none; stroke: #14212c; stroke-width: 9; }
+.core { fill: none; stroke: #8799a4; stroke-width: 3.4; }
+.window { fill: none; stroke: #f6dc98; stroke-width: 3.4; }
+.sill { fill: #e6d3a2; }
+.jamb { fill: none; stroke: #14212c; stroke-width: 3.4; stroke-linecap: square; }
+.start { fill: #f3ead3; stroke: #8a6428; stroke-width: 1.2; }
+.mk { fill: var(--c); stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+.hatch path { stroke: #14212c; stroke-width: 1.4; }
+.lid { fill: #b8803e; } .hole { fill: #14212c; } .hatch .rungs { fill: none; stroke: #f2c668; stroke-width: 1.9; }
+.plate rect { fill: #f3ead3; stroke: #14212c; stroke-width: 1.6; }
+.plate text { fill: #14212c; }
+/* somebody is in there: the name plate turns dark */
+.here .plate rect { fill: #14212c; stroke: #f2c668; }
+.here .plate text { fill: #fffdf4; }
+/* where the dice take me: a lit line in the wall and a paper key tag. Too far: the room is dimmed, a dark tag */
+.room.near, .room.far { cursor: pointer; }
+.room[role="button"] { cursor: pointer; }
+.veil { fill: #0e1820; opacity: .52; }
+.near .wall { stroke-width: 13; }
+.near .core { stroke: #ffe08c; stroke-width: 6; }
+.tag path { fill: #14212c; stroke: #d8d5c2; stroke-width: 1.4; }
+.tag circle { fill: #d8d5c2; }
+.tag text { font-size: 16.500px; fill: #fffdf4; }
+.near .tag path { fill: #ffe08c; stroke: #14212c; stroke-width: 2.2; }
+.near .tag circle { fill: #14212c; }
+.near .tag text { fill: #14212c; font-weight: 700; }
+/* the room I picked: a double line, and its tag turns round */
+.picked .wall { stroke-width: 19; }
+.picked .core { stroke: #ffe08c; stroke-width: 11; }
+.picked .tag path { fill: #14212c; stroke: #ffe08c; stroke-width: 2.6; }
+.picked .tag circle { fill: #ffe08c; }
+.picked .tag text { fill: #ffe08c; }
+.room:focus { outline: none; }
+.room:focus-visible .wall { stroke-width: 19; }
+.room:focus-visible .core { stroke: #fff; stroke-width: 9; stroke-dasharray: 12 8; }
+.step path { fill: #14212c; stroke: #f3ead3; stroke-width: 1.2; paint-order: stroke; }
+.mine-ring { fill: #fff6dc; stroke: #14212c; stroke-width: 2.6; }
+@media (max-width: 350px) {
+  .plate, .tag { transform: scale(1.09); transform-box: fill-box; transform-origin: center; }
+}
+
+/* Pieces. The pale line around one on the board is the same drawing, all pale and thicker */
+.edge { stroke: var(--line, var(--ink)); stroke-width: var(--lw, 1.500); stroke-linejoin: round; }
+.seal { fill: #fffaec; stroke: var(--ink); stroke-width: 2.6; stroke-linejoin: round; }
+#w-w1, #w-w2, #w-w3, #w-w4, #w-w5, #w-w6 { --lw: 3; }
+.under { --c: #fffaec; --d: #fffaec; --l: #fffaec; --m: #fffaec; --n: #fffaec; --h: #fffaec; --g: #fffaec; --line: #fffaec; }
+.under { stroke-width: 6; }
+.tok-w > :not(.under) { --n: #33475a; --m: #9fb0ba; --h: #fffdf4; --g: #b8703c; }
+svg.tok-w { --n: #33475a; --m: #9fb0ba; --h: #fffdf4; --g: #b8703c; }
+.piece { flex: none; width: 21px; height: 28px; }
+/* a face in a frame of its color, with the mark that is on the pawn */
+.coin { flex: none; position: relative; display: block; width: 31px; height: 37px; padding: 2.5px; background: var(--c); box-shadow: 0 0 0 1.5px #14212c; }
+.coin > span { position: relative; display: block; width: 100%; height: 100%; overflow: hidden; background: #46637a; }
+.coin.you { box-shadow: 0 0 0 1.5px #14212c, 0 0 0 4px #fffaec, 0 0 0 5.5px #14212c; }
+.coin .badge { position: absolute; right: -6px; bottom: -4px; width: 15px; height: 15px; overflow: visible; }
+.badge .mk { stroke-width: 3; }
+.coin .pic, .small .pic { position: absolute; left: 50%; top: 50%; max-width: none; width: var(--fw, 150%); height: auto; transform: translate(calc(var(--fx) * -1), calc(var(--fy) * -1)); }
+.s1 { --fx: 47%; --fy: 43%; } .s2 { --fx: 54%; --fy: 44%; } .s3 { --fx: 49%; --fy: 52%; } .s4 { --fx: 48%; --fy: 41%; } .s5 { --fx: 49%; --fy: 50%; } .s6 { --fx: 51%; --fy: 41%; }
+.w1, .w2, .w3, .w4, .w5, .w6 { --fx: 50%; --fy: 50%; }
+.w1 { --fy: 42%; }
+.r1, .r2, .r3, .r4, .r5, .r6, .r7, .r8, .r9 { --fx: 50%; --fy: 56%; }
+
+/* ---------- The band: whose turn, clock, dice, the one next button ---------- */
+.band { flex: none; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: center; height: var(--band); padding: 3px 12px 9px; }
+.band > .full { grid-column: 1 / -1; }
+.turn { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 28px; font-weight: 700; }
+.turn .coin { width: 27px; height: 27px; margin-left: 3px; margin-right: 5px; }
+.turn .coin.you { box-shadow: 0 0 0 1.5px #14212c, 0 0 0 3.5px #fffaec; }
+.turn b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.turn > span:not([data-clock]):not(.coin) { flex: none; margin-left: -8px; }
+.turn [data-clock] { margin-left: auto; font: 700 1.1875rem/1.300 var(--lettering), sans-serif; padding-top: 3px; }
+#game-screen .lower [data-clock].urgent { color: var(--ink); background: var(--accent); outline: 0; }
+.turn .extra { flex: none; white-space: nowrap; font-style: normal; font-weight: 500; font-size: .9375rem; color: var(--print-soft); }
+.turn .extra:empty { display: none; }
+.dice { display: flex; gap: 6px; }
+.die { width: 38px; height: 38px; }
+.die rect { fill: #fffaec; stroke: #14212c; stroke-width: 1.5; }
+.die .side { fill: #cfc09a; stroke: #14212c; stroke-width: 1.5; }
+.die circle { fill: #14212c; }
+.die.blank rect { fill: none; stroke: #8ea1ac; stroke-width: 2; stroke-dasharray: 4 3; }
+.die.blank .side { display: none; }
+.band .btn-primary { min-height: 48px; padding: 6px 10px 9px; font-size: 1.0625rem; }
+.band .news { min-width: 0; min-height: 48px; display: flex; align-items: center; line-height: 1.2; overflow-wrap: anywhere; font-size: 1rem; }
+.band .news > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; padding: 3px 0; margin: -3px 0; }
+.band .news.full { font-size: .9375rem; }
+.acts { display: flex; gap: 8px; min-width: 0; }
+.acts > button { flex: 1 1 auto; min-width: 0; }
+.band .acts .btn-primary, .band .acts .btn-secondary { min-height: 48px; padding: 3px 6px 6px; font-size: .9375rem; line-height: 1.1; }
+.acts.three > button { flex: 1 1 0; font-size: .875rem; }
+.band .acts.three > .btn-primary { flex: 0 0 64px; font-size: 1rem; }
+.band .acts.three > .btn-secondary { font-size: .8125rem; }
+.band > .dice + .btn-primary { text-wrap: balance; line-height: 1.1; padding-block: 3px 6px; font-size: 1rem; }
+
+/* ---------- The notebook: leather, rings, ruled paper with a red line down the side ---------- */
+.notes { --page: var(--card); --on-page: var(--ink); --soft: var(--ink-soft); --ring: var(--velvet); position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 4px; color: var(--ink);
+  background: linear-gradient(90deg, #6b3a28 0 4px, #4a2619 4px 5px, transparent 5px calc(100% - 5px), #4a2619 calc(100% - 5px) calc(100% - 4px), #6b3a28 calc(100% - 4px)), linear-gradient(90deg, #d8ccac 0 2px, transparent 2px) 100% 0 / 7px 100% no-repeat, var(--card); }
+.notes::before { content: ""; position: absolute; z-index: 1; inset: -9px 0 auto; height: 16px; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 25 16'%3E%3Ccircle cx='12.500' cy='12.500' r='2.600' fill='%2314212c'/%3E%3Cpath d='M12.500 12.500V4.500a3 3 0 0 0-6 0' fill='none' stroke='%2314212c' stroke-width='3.600'/%3E%3Cpath d='M12.500 12.500V4.500a3 3 0 0 0-6 0' fill='none' stroke='%23d9a24a' stroke-width='2'/%3E%3Cpath d='M8 2.700a2.600 2.600 0 0 1 3.600.6' fill='none' stroke='%23fff0c0' stroke-width='1.200'/%3E%3C/svg%3E") 50% 0 / 25px 16px repeat-x, linear-gradient(transparent 5px, #6b3a28 5px 9px, transparent 9px); }
+.notes-top { flex: none; display: flex; align-items: center; gap: 14px; padding: 4px 12px 0; }
+.notes-top h2 { display: flex; align-items: center; gap: 12px; margin-right: auto; font-size: 1rem; letter-spacing: 0; white-space: nowrap; }
+.notes-top h2 .coin { width: 27px; height: 27px; margin-left: 4px; box-shadow: 0 0 0 1.5px #14212c, 0 0 0 3.500px #fffaec, 0 0 0 4.500px #14212c; }
+.notes-top .btn-text { min-width: 44px; min-height: 44px; font-size: .9375rem; white-space: nowrap; }
+/* my cards: real cards, but small and in one ink, on purpose */
+.hand { list-style: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.hand .card, .fan .card { padding: 3px; border-width: 1.5px; border-radius: 3px; box-shadow: none; }
+.hand .art, .fan .art { border-width: 1px; filter: grayscale(1); }
+.hand .badge, .fan .badge { display: none; }
+.hand .card b { min-height: 26px; padding: 2px 0 0; font-size: .75rem; font-weight: 600; letter-spacing: -.02em; }
+.mono { flex: none; width: 22px; height: 22px; }
+.mono .mk { fill: none; stroke: var(--ink); }
+.leaf { display: none; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 12px 20px; }
+.notes-open .leaf { display: flex; flex-direction: column; }
+.leaf > * { flex: none; }
+.leaf .hand-title, .leaf .hand { order: 1; margin: 6px 0 0; }
+.hand-title { font-size: 1rem; }
+.leaf .table { order: 2; } .leaf .leave { order: 3; }
+/* The same notes at a glance, under the house: small ink, all 21 lines. A tap opens the large ones */
+.glance { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 12px 6px; cursor: pointer; }
+.notes-open .glance { display: none; }
+.glance > div { display: grid; grid-template: calc(17px + (100% - 17px) * 2 / 3) minmax(0, 1fr) / repeat(3, minmax(0, 1fr)); gap: 0 8px; height: 100%; min-height: 134px; max-height: 270px; }
+.glance .g-r { grid-area: 1 / 3 / 3 / 4; }
+.glance section { display: grid; grid-template-rows: 17px minmax(0, 1fr); min-height: 0; }
+.glance h3, .names h3 { padding: 2px 0 0 5px; font-size: .8125rem; font-weight: 700; line-height: 15px; letter-spacing: 0; color: #f3ead3; background: #33495a; }
+.glance ul { list-style: none; display: grid; grid-auto-rows: minmax(0, 1fr); min-height: 0; }
+.glance li { display: flex; align-items: center; gap: 4px; min-height: 0; border-top: 1px solid var(--rule); font-size: clamp(.75rem, 3.5vw, .875rem); font-weight: 500; line-height: 1; white-space: nowrap; }
+.glance li svg { flex: none; width: 13px; height: 13px; fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.glance .off { text-decoration: line-through; text-decoration-thickness: 1px; }
+.in-hand { font-size: .8125rem; line-height: 1.2; overflow-wrap: anywhere; }
+.in-hand b { font-weight: 600; color: var(--soft); }
+.glance .g-hand { grid-area: 2 / 1 / 3 / 3; align-self: center; min-width: 0; }
+.fan { display: none; }
+.fan .card { padding: 2px; }
+@media (min-height: 760px) { .fan { display: grid; grid-template-columns: repeat(6, minmax(0, 32px)); gap: 4px; margin-bottom: 4px; } }
+.notes > .in-hand { display: none; }
+.wide-only { display: none; }
+@media (max-height: 619px) {
+  .play:not(.notes-open) .notes > .in-hand { display: block; flex: none; margin: 0 12px 2px; }
+  .glance .g-hand { display: none; }
+}
+.names { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 6px; }
+.names h3 { font-size: .875rem; line-height: 19px; }
+.names ul { list-style: none; }
+.entry { display: flex; align-items: center; gap: 6px; width: 100%; height: 44px; padding: 0; border: 0; border-top: 1px solid var(--rule); background: none; text-align: left; font-size: .875rem; font-weight: 500; line-height: 1; }
+.entry > svg { flex: none; width: 20px; height: 20px; fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.entry > svg g { display: none; }
+.entry.is-mine .m-mine, .entry.is-shown .m-shown, .entry.is-out .m-out, .entry.is-maybe .m-maybe { display: inline; }
+.entry > span { min-width: 0; }
+.entry b { font-weight: inherit; }
+.entry i { display: block; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; font-size: .75rem; color: var(--soft); }
+/* can't be in the envelope any more */
+.entry.is-mine b, .entry.is-shown b, .entry.is-out b { text-decoration: line-through; text-decoration-thickness: 1px; }
+.entry:focus-visible { outline-offset: -3px; outline-width: 2px; }
+.key { grid-area: 2 / 1 / 3 / 3; align-self: end; height: 132px; display: grid; grid-template-columns: 1fr 1fr; align-content: center; gap: 6px 4px; border-top: 1px solid var(--rule); font-size: .8125rem; line-height: 1; color: var(--soft); }
+.key li { display: flex; align-items: center; gap: 6px; min-height: 26px; }
+.key svg { flex: none; width: 20px; height: 20px; fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.names .col-w, .names .col-s { grid-row: 1; }
+.names .col-r { grid-row: 1 / 3; grid-column: 3; }
+/* who sits where, in the order they are asked */
+.table { margin-top: 16px; }
+.table h3 { margin-bottom: 4px; font-size: 1rem; }
+.table ol { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.table li { display: flex; align-items: center; gap: 13px; min-width: 0; min-height: 54px; padding-left: 5px; border-top: 1px solid var(--rule); font-size: .9375rem; line-height: 1.15; }
+.table div { min-width: 0; }
+.table b, .table div > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.table div > span { color: var(--soft); font-size: .8125rem; }
+
+/* the last thing that was asked, where there is empty paper under my notes */
+.last-ask { display: none; }
+@media (max-width: 899px) and (min-height: 760px) {
+  .play:not(.notes-open) .last-ask { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; flex: 0 1 auto; min-height: 0; overflow: hidden; margin: 0 14px 8px; padding-top: 4px; border-top: 1px solid var(--rule); font-size: .875rem; line-height: 1.22; overflow-wrap: anywhere; }
+}
+.watching .leaf { display: flex; flex-direction: column; }
+.watching .notes-top h2 { min-height: 44px; }
+.asked { list-style: none; }
+.asked li { padding: 7px 0; border-top: 1px solid var(--rule); font-size: .9375rem; line-height: 1.25; overflow-wrap: anywhere; }
+.asked span { display: block; color: var(--soft); }
+.leaf > .none { padding: 8px 0; color: var(--soft); }
+.leaf .leave { margin: 18px auto 0; }
+
+/* what is in the room I tapped. Taps go through it to the house */
+.tip { position: absolute; left: 8px; right: 8px; bottom: 4px; z-index: 3; width: fit-content; max-width: calc(100% - 16px); margin: 0 auto; padding: 6px 12px 7px; background: var(--card); box-shadow: 0 0 0 1.5px #14212c, inset 0 3px 0 var(--velvet); color: var(--ink); font-size: .9375rem; line-height: 1.2; pointer-events: none; }
+.tip.at-top { top: 6px; bottom: auto; }
+.tip b { display: block; padding-top: 2px; }
+.tip ul { list-style: none; display: flex; flex-wrap: wrap; gap: 3px 12px; margin-top: 3px; }
+.tip li { display: flex; align-items: center; gap: 4px; }
+.tip svg { flex: none; width: 24px; height: 28px; }
+.note { border-radius: 0; border-width: 0; color: var(--ink); background: var(--card); box-shadow: inset 5px 0 0 var(--velvet); font-weight: 600; }
+/* watching, paused: over the foot of the house; a watcher has no cards, so for them it takes its own line */
+#room-note { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 6px); z-index: 4; margin: 0; padding: 6px 12px; font-size: .9375rem; line-height: 1.25; }
+.watching #room-note { position: static; margin: 0 8px; }
+
+/* ---------- Cards ---------- */
+.card { display: flex; flex-direction: column; min-width: 0; padding: 5px; border: 1.5px solid #14212c; border-radius: 5px; background: #fffaec; color: var(--ink); text-align: center; }
+.art { position: relative; display: block; flex: none; width: 100%; aspect-ratio: 4 / 5; overflow: hidden; border: 1.5px solid #14212c; border-radius: 2px; background: #46637a; }
+.art > .pic { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; pointer-events: none; }
+.art .badge { position: absolute; left: 6%; top: 5%; width: 20%; min-width: 13px; max-width: 24px; height: auto; aspect-ratio: 1; overflow: visible; }
+.art .badge .mk { stroke-width: 6; stroke: #fffaec; paint-order: stroke; }
+.small > .pic { width: var(--fw, 118%); height: auto; }
+.card b { display: flex; align-items: center; justify-content: center; min-height: 34px; padding: 2px 0; font-size: .9375rem; font-weight: 700; line-height: 1.05; }
+.card .mark { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 28px; border-top: 1px solid var(--rule); font-size: .8125rem; font-weight: 500; white-space: nowrap; }
+.card .mark svg { flex: none; width: 14px; height: 14px; fill: none; stroke: var(--ink); stroke-width: 1.8; }
+.card .mark .on { display: none; }
+.card.is-picked .mark .on { display: inline; }
+.card[aria-disabled="true"] { cursor: default; }
+
+/* ---------- The sheet: being asked, and being shown a card ----------
+   Both hold the same three cards everybody heard, in the same places. What is secret stands in small ink only:
+   the line under the title and the mark under each card. The button never names a card. */
+.sheet { position: absolute; inset: auto 0 calc(100% - var(--house) - var(--band)); z-index: 5; margin: 0 8px 15px; padding: 17px 12px 13px; outline: 1.5px solid #14212c; }
+.sheet:focus { outline: 1.5px solid #14212c; }
+.sheet-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.sheet h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 800 1.5rem/1.2 var(--lettering), sans-serif; letter-spacing: -.025em; }
+.sheet h2.named { display: flex; gap: .3em; white-space: nowrap; }
+.sheet h2.named b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: inherit; }
+.sheet h2.named span { flex: none; }
+.sheet h2.wrap { white-space: normal; font-size: 1.375rem; line-height: 1.05; }
+.sheet-top .btn-text { flex: none; min-height: 32px; margin-left: auto; padding: 0 4px; font-size: .9375rem; }
+.sheet-top [data-clock] { flex: none; font: 700 1.125rem/1.3 var(--lettering), sans-serif; padding-top: 3px; }
+.sheet p { min-height: 2.6em; font-size: .9375rem; line-height: 1.3; overflow-wrap: anywhere; }
+.trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 6px 0 12px; }
+@media (max-width: 350px) { .trio .card, .envelope .card { padding: 4px; } .trio .card b, .envelope .card b { margin-inline: -2px; font-size: .8125rem; letter-spacing: -.02em; } .card .mark { letter-spacing: -.01em; } }
+
+/* suggesting and accusing */
+.sheet.tall { top: 4px; bottom: 4px; z-index: 7; display: flex; flex-direction: column; margin-bottom: 8px; padding: 14px 12px 6px; }
+.tall p { min-height: 0; }
+.tall .btn-primary { min-height: 46px; }
+.picks { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 3px 4px; margin: 0 -3px 6px; }
+.picks h3 { margin: 6px 0 3px; font-size: .875rem; font-weight: 700; letter-spacing: 0; color: var(--ink); }
+.six { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.six .card { position: relative; padding: 3px; }
+.six .card .art { aspect-ratio: auto; height: clamp(33px, 20vh - 74px, 118px); }
+.six .card b { min-height: 23px; font-size: .8125rem; font-weight: 600; line-height: 1; }
+.six .card.is-picked { background: #14212c; box-shadow: 0 0 0 3px #14212c, 0 0 0 5px #d9a24a; }   /* not on the three cards of a question: the table could see which */
+.six .card.is-picked b { color: #fffaec; }
+.card.known b { text-decoration: line-through; text-decoration-thickness: 1px; }
+.corner { position: absolute; top: 5px; right: 5px; width: 18px; height: 18px; border-radius: 3px; background: #fffaec; fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* small ones: picture beside the name, so that three picks fit on one sheet */
+.six.chips .card { flex-direction: row; align-items: stretch; text-align: left; }
+.six.chips .card .art { width: 36px; height: auto; min-height: clamp(34px, 14vh - 51px, 62px); }
+.six.chips .card .art { --fw: 190%; }
+.six.chips .art-w { --fw: 165%; }
+.six .art .badge { display: none; }
+.six.chips .card b { flex: 1; min-width: 0; justify-content: flex-start; min-height: 34px; padding: 1px 0 1px 4px; }
+.six.chips .card .corner { top: 2px; left: 2px; right: auto; width: 14px; height: 14px; }
+.six.rooms .card b { justify-content: center; min-height: clamp(34px, 14vh - 58px, 62px); padding-inline: 1px; }
+.six.rooms .card .art { display: none; }
+/* tall enough: a look into each room, above its name */
+@media (min-height: 760px) {
+  .six.rooms .card { flex-direction: column; }
+  .six.rooms .card .art { --fw: 100%; --fy: 58%; display: block; width: 100%; min-height: 0; height: clamp(26px, 14vh - 80px, 56px); }
+  .six.rooms .card b { min-height: 24px; }
+}
+.six.rooms .card .corner { top: 1px; right: 1px; left: auto; width: 13px; height: 13px; }
+@media (max-width: 899px) and (max-height: 700px) {
+  .six:not(.chips) .card { flex-direction: row; align-items: stretch; text-align: left; }
+  .six:not(.chips) .card .art { --fw: 175%; width: 40px; height: auto; min-height: clamp(48px, 20vh - 56px, 78px); }
+  .six:not(.chips) .art-w { --fw: 150%; }
+  .six:not(.chips) .card b { flex: 1; min-width: 0; justify-content: flex-start; padding: 1px 0 1px 4px; font-size: .8125rem; }
+  .six:not(.chips) .card .corner { top: 2px; left: 2px; right: auto; width: 15px; height: 15px; }
+}
+@media (max-width: 359px) {
+  .six .card .art.art { width: 33px; }
+  .six .card b.b, .six:not(.chips) .card b, .six.chips .card b { padding-left: 3px; font-size: .75rem; letter-spacing: -.03em; }
+  .six.rooms .card b { padding-left: 0; }
+  .entry { gap: 4px; font-size: .8125rem; letter-spacing: -.02em; }
+  .entry > svg { width: 18px; height: 18px; }
+}
+/* a short phone: the last question fits between the bar and the notebook */
+@media (max-height: 619px) {
+  .sheet:not(.tall) { margin-bottom: 11px; padding: 14px 10px 10px; }
+  .sheet.grave p { min-height: 0; line-height: 1.2; }
+  .sheet.grave .trio { margin: 5px 0 8px; }
+  .sheet.grave .trio .art { aspect-ratio: 1; }
+  .sheet.grave .btn-primary, .sheet.grave .btn-secondary { min-height: 44px; }
+  .sheet.grave .btn-secondary { margin-top: 6px; }
+}
+.sheet .btn-secondary { margin-top: 8px; min-height: 46px; }
+.sheet .quiet { display: block; flex: none; margin: 0 auto; min-height: 40px; font-size: .9375rem; }
+/* the only accusation: the room goes dark, one lamp on the three cards */
+.sheet.grave { --page: #14212c; --on-page: #f3ead3; --soft: #bccad1; --ring: var(--accent); color: #f3ead3;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 300' preserveAspectRatio='none'%3E%3Cpath d='M0 0h360v300H0z' fill='%2333212c'/%3E%3Cpath d='M0 0h50v300H0zM80 0h34v300H80zM150 0h28v300h-28zM214 0h28v300h-28zM276 0h30v300h-30zM336 0h24v300h-24z' fill='%233e2734'/%3E%3Cpath d='M150 0h60l130 300H20z' fill='%237a4a42' opacity='.55'/%3E%3Cpath d='M164 0h32l84 300H80z' fill='%23b98a5a' opacity='.45'/%3E%3C/svg%3E") 0 100% / 100% calc(100% - 96px) no-repeat, #14212c;
+  box-shadow: inset 0 5px 0 var(--velvet), inset 0 7px 0 #d9a24a, 0 6px 0 var(--base); }
+.sheet.grave .btn-primary:disabled, .sheet.grave .btn-secondary:disabled { color: #f3ead3; background: #2b3d4b; box-shadow: inset 0 0 0 2px var(--slate-edge); }
+.sheet.grave [data-clock].urgent { color: var(--ink); background: var(--accent); outline: 0; }
+
+/* ---------- Opening and lobby ---------- */
+.title.wordmark { font-size: clamp(4rem, 24vw, 7.5rem); }
+.opening .title { font-size: clamp(4rem, 24vw, 7.5rem); letter-spacing: -.055em; line-height: .84; }
+.opening .subtitle { margin-top: 2px; line-height: 1.28; }
+/* the six of them at the library table. The faces are in the upper two thirds of the picture */
+.opening .view { height: auto; aspect-ratio: 1200 / 672; margin-bottom: 16px; background: #14100e url("../img/clue/library.webp") 50% 50% / auto 100% no-repeat; }
+.opening .view::after, #lobby-screen .view::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: linear-gradient(#d9a24a 2px, #8a6428 2px); }
+@media (min-width: 790px) { .opening .view { aspect-ratio: auto; height: 440px; } }
+@media (max-width: 479px) and (max-height: 760px) { .opening .view { aspect-ratio: auto; height: 168px; background-size: 100% auto; background-position: 50% 14%; } }
+@media (max-width: 479px) and (max-height: 640px) { .opening .view { aspect-ratio: auto; height: 84px; margin-bottom: 10px; background-position: 50% 16%; } .opening .title { font-size: 3.6rem; } }
+.opening .entry-form { margin-top: 0; padding-top: 20px; }
+.poster { position: relative; width: 100%; margin: 34px auto 0; padding: 7px; background: #d9a24a; box-shadow: 0 0 0 1.5px #0e1820, 4px 6px 0 1.500px #0e1820; }
+.poster .house { width: 100%; height: auto; }
+
+#lobby-screen .sky { padding-top: 10px; }
+#lobby-screen .view { height: 190px; }
+@media (min-width: 480px) { #lobby-screen .view { height: 270px; } }
+@media (min-width: 1180px) { #lobby-screen .view { height: 320px; } }
+.room-code-val { font-weight: 800; letter-spacing: -.02em; }
+.room-code-display { margin-bottom: 16px; }
+.room-code-display > div { font-weight: 500; }
+.sky .btn-secondary { color: #f3ead3; }
+.people { gap: 8px; }
+.people li { min-height: 56px; padding: 7px 10px 8px 14px; background: #263a49; box-shadow: inset 4px 0 0 #d9a24a, inset 0 -3px 0 #14212c; }
+.people b { padding-top: 2px; font: 700 1.0625rem/1.15 var(--lettering), sans-serif; }
+.people span { font-size: 1rem; line-height: 1.2; }
+.how summary { font: 700 1.125rem/1.3 var(--lettering), sans-serif; }
+.how h3 { margin: 14px 0 6px; }
+.suspects { margin-top: 26px; }
+.suspects ul { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+.suspects .card { box-shadow: 3px 4px 0 #0e1820; }
+
+/* ---------- The end: the storm breaks, the six stand in the dark, and the envelope is opened ---------- */
+#results-screen h2 { margin: 6px 0 10px; }
+#results-screen { padding-top: 0; }
+#r-board h2 { margin-top: 26px; }
+#r-banner > h2 { position: relative; margin: 0; padding: 4px 0 12px; font-size: 1.5rem; font-weight: 800; background: #14212c; box-shadow: 0 0 0 100vmax #14212c; clip-path: inset(0 -100vmax); }
+.finale { position: relative; height: 218px; margin: 0 var(--wide); overflow: hidden; background: #101b24 url("../img/clue/storm.webp") 50% 0 / auto 100% no-repeat; }
+@media (min-width: 480px) { .finale { height: 310px; background-image: url("../img/clue/storm-wide.webp"); background-size: max(100%, 2170px) auto; } }
+.lineup { position: absolute; left: 50%; bottom: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); width: min(100vw, 560px); height: 92px; transform: translateX(-50%); }
+@media (min-width: 480px) { .lineup { height: 136px; } }
+.lineup::before { content: ""; position: absolute; inset: 0 -100vw; background: linear-gradient(transparent 52%, #101b24 52%); }
+.lineup span { position: relative; overflow: hidden; height: 100%; background: #0c141b; border: solid #5f7a8c; border-width: 2px 1px 0; }
+.lineup .pic { position: absolute; left: 50%; bottom: 0; width: 124%; max-width: none; transform: translateX(-50%); filter: grayscale(1) brightness(.5); }
+.lineup .guilty { z-index: 1; animation: caught 3s step-end both; }
+.lineup .guilty .pic { animation: seen 3s step-end both; }
+@keyframes caught { 0% { border-color: #5f7a8c; box-shadow: none; } 24%, 100% { border-color: #f2c668; box-shadow: 0 0 0 3px #f2c668; } }
+@keyframes seen { 0% { filter: grayscale(1) brightness(.5); } 24%, 100% { filter: none; } }
+/* the black envelope is on top; the cards come out from under its edge, face down, and are turned one after the other */
+.black { display: block; width: min(44%, 190px); margin: -26px auto -3px; position: relative; z-index: 1; }
+.envelope { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; max-width: 440px; margin: 0 auto 18px; padding-top: 8px; clip-path: inset(0 -20px -20px); perspective: 900px; }
+.slot { position: relative; min-width: 0; animation: slide .35s ease-out both; }
+.slot .card { height: 100%; animation: env1 3s linear both; }
+.cardback { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; border: 1.5px solid #14212c; border-radius: 5px; animation: back1 3s linear both; }
+.slot + .slot .card { animation-name: env2; } .slot + .slot .cardback { animation-name: back2; }
+.slot + .slot + .slot .card { animation-name: env3; } .slot + .slot + .slot .cardback { animation-name: back3; }
+@keyframes slide { from { transform: translateY(-110%); } }
+@keyframes back1 { 0%, 14% { transform: none; visibility: visible; } 20% { transform: rotateY(90deg); visibility: visible; } 20.1%, 100% { transform: rotateY(90deg); visibility: hidden; } }
+@keyframes env1 { 0%, 20% { transform: rotateY(-90deg); } 26%, 100% { transform: none; } }
+@keyframes back2 { 0%, 44% { transform: none; visibility: visible; } 50% { transform: rotateY(90deg); visibility: visible; } 50.1%, 100% { transform: rotateY(90deg); visibility: hidden; } }
+@keyframes env2 { 0%, 50% { transform: rotateY(-90deg); } 56%, 100% { transform: none; } }
+@keyframes back3 { 0%, 76% { transform: none; visibility: visible; } 82% { transform: rotateY(90deg); visibility: visible; } 82.1%, 100% { transform: rotateY(90deg); visibility: hidden; } }
+@keyframes env3 { 0%, 82% { transform: rotateY(-90deg); } 88%, 100% { transform: none; } }
+/* who won, the cards and the buttons come once the envelope is open */
+.late, #results-screen #results-actions, #results-screen > .leave { animation: late 3s step-end both; }
+@keyframes late { from { visibility: hidden; } to { visibility: visible; } }
+.verdict { text-align: center; overflow-wrap: anywhere; font-size: clamp(2rem, 10vw, 3rem); font-weight: 800; letter-spacing: -.035em; line-height: 1; }
+.why { text-align: center; color: var(--soft); margin-top: 6px; }
+.hands { list-style: none; margin-top: 4px; }
+.hands > li { margin-bottom: 9px; padding: 10px 12px 11px; color: var(--ink); --soft: var(--ink-soft); background: var(--card); box-shadow: inset 4px 0 0 var(--velvet), inset 0 -3px 0 #cfc09a; }
+.hands .who { display: flex; align-items: center; gap: 13px; min-width: 0; padding-left: 5px; }
+.hands .who b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hands .who > span:not(.coin) { flex: none; margin-left: auto; color: var(--soft); font-size: .9375rem; }
+.hands ul { list-style: none; display: flex; flex-wrap: wrap; gap: 3px 14px; margin-top: 8px; padding-left: 4px; font-size: .9375rem; }
+.hands ul li { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.hands ul svg { flex: none; width: 20px; height: 20px; }
+#results-actions { margin-top: 18px; }
+
+/* ---------- Help and the other dialogs: pages from the same file ---------- */
+.modal-overlay { background: rgba(10, 18, 25, .82); }
+.guide-card.guide-card { padding-top: 7px; }
+.guide-head h2 { padding-top: 4px; font-weight: 800; letter-spacing: -.025em; }
+.guide-tabs { border-bottom-width: 1.5px; }
+.guide-tabs button { border-radius: 0; padding-top: 7px; }
+.guide-tabs button[aria-selected="true"] { color: #f3ead3; }
+.guide-best, .guide-news { border-radius: 0; border-width: 1.5px; box-shadow: inset 0 -5px 0 var(--accent-dark); padding-bottom: 15px; }
+.guide-news:empty { padding: 0; box-shadow: none; }
+.guide-best b, .guide-list b { font: 700 1.125rem/1.2 var(--lettering), sans-serif; }
+.guide-list b { font-size: 1.0625rem; }
+.guide-how, .guide-cost, .guide-say, .guide-secret { font-weight: 600; }
+.guide-list li { border-top-width: 1px; border-top-color: var(--rule); }
+#invite, #night-pick, #night-move { --ring: var(--ink); border-radius: 0; font-weight: 500; box-shadow: inset 0 5px 0 var(--velvet), inset 0 7px 0 #d9a24a; }
+#invite h2, #night-pick h2, #night-move h2 { font-family: var(--lettering), sans-serif; padding-top: 6px; }
+#invite .btn-secondary, #night-pick .btn-secondary { color: #f3ead3; }
+.invite-link { border-radius: 0; }
+#toast { border-radius: 0; font-weight: 600; box-shadow: inset 0 -4px 0 var(--accent-dark), 0 0 0 2px #14212c; }
+
+/* ---------- Side by side ---------- */
+@media (min-width: 900px) and (min-height: 600px) {
+  /* in a narrow window the house gives way, so that the notebook keeps its three columns */
+  .play { --w: min((100vh - var(--nav) - 16px) * var(--ar), 750px, 100vw - 440px); display: grid; grid-template-columns: var(--w) minmax(0, 470px); justify-content: start; gap: 28px; padding: 8px 16px 0; }
+  .house-box { height: var(--house); background: none; }
+  .lower, .notes-open .lower { position: relative; inset: auto; z-index: auto; background: none; max-height: calc(100vh - var(--nav) - 16px); }
+  .band { height: auto; padding: 4px 0 20px; }
+  .notes-toggle, .glance, .notes-open .glance, .phone-only, .notes > .in-hand { display: none; }
+  .wide-only { display: inline; }
+  .notes-top { padding-inline: 16px; }
+  .leaf .hand { order: -1; margin: 0 0 8px; }
+  .hand-title { display: none; }
+  .hand .art { aspect-ratio: 1; }
+  .leaf .table { margin-top: 4px; }
+  .leaf, .notes-open .leaf { display: flex; flex-direction: column; padding-inline: 16px; }
+  .names { gap: 0 12px; }
+  .entry, .key { font-size: 1rem; }
+  .entry { height: 34px; }
+  .key { height: 102px; }
+  #room-note, .watching #room-note { position: static; margin: 0 0 8px; }
+  .sheet { inset: auto auto calc(100% - var(--house) + 16px) 16px; width: calc(var(--w) - 80px); margin: 0 40px; padding: 24px 26px 26px; }
+  .sheet p { min-height: 1.3em; }
+  .sheet.tall { top: 8px; bottom: 8px; padding: 20px 24px 10px; }
+  .trio { gap: 16px; margin: 12px 0 18px; }
+  .trio .card b { font-size: clamp(.8125rem, 1.35vw, 1.0625rem); }
+  .six .card { flex-direction: row; align-items: stretch; text-align: left; }
+  .six:not(.chips) .card .art { --fw: 112%; width: 46%; height: auto; min-height: clamp(76px, 14vh, 150px); }
+  .six.chips .card .art { width: 50px; height: auto; }
+  .six.rooms .card .art { display: none; }
+  .six .card b { flex: 1; justify-content: flex-start; padding-left: 10px; font-size: 1rem; }
+  .six.rooms .card { flex-direction: row; } .six.rooms .card b { padding-left: 1px; justify-content: center; min-height: clamp(34px, 6vh, 62px); }
+  .band .acts .btn-primary, .band .acts .btn-secondary { font-size: 1.0625rem; }
+}
+/* side by side in a small window: the house is small, so the sheet takes all its width */
+@media (min-width: 900px) and (min-height: 600px) and (max-width: 1099px) {
+  .sheet { inset: 6px auto auto 16px; width: calc(var(--w) - 16px); margin: 0 8px; padding: 20px 18px 22px; }
+  .trio { gap: 10px; }
+  .trio .card .art { aspect-ratio: 1; }
+  .six.chips .card .art { width: 36px; }
+  .six .card b, .entry { font-size: .8125rem; }
+}
