@@ -1,8 +1,9 @@
 /* ==========================================================================
-   COUP: a travel poster of a palace with an empty throne. Everybody at court wants it, nobody says who they are.
-   Above, pale stone and daylight (titles); then the throne hall or, while playing, the silk wall with a niche for each player;
-   below it the plum dark of the palace garden at night (buttons and lists). Flat shapes only, light from the upper left.
-   The pictures come out of polish/art/coup-poster: cards, coins and signs are in js/coup-art.js, places in img/coup.
+   COUP: a royal court of the near future with an empty throne. Everybody wants it, nobody says who they are.
+   Above, pale stone and daylight (titles); then the throne hall or, while playing, the plum wall with a niche for each player;
+   below it the dark, with the city and the palace at night (buttons and lists). The people and the hall are painted; cards,
+   chips and signs are flat drawings of silver, plum and gold.
+   The pictures come out of polish/art/coup-paint: cards, chips and signs are in js/coup-art.js, paintings and places in img/coup.
    Secrets: my own characters show, in color, only while I hold or choose to look. Nothing else on the page may
    depend on them: no color, size or place.
    ========================================================================== */
@@ -19,7 +20,7 @@
   --lettering: "League Spartan";
   --cream: #f9f1f3;
   --haze: #dcc6d2;           /* quieter words on the dark */
-  --dusk: #2a0f22;           /* the garden at night: under everything */
+  --dusk: #2a0f22;           /* the city at night: under everything */
   --velvet: #3c1730;
   --plum: #5a2747;
   --plum-edge: #80496b;
@@ -39,7 +40,7 @@ h1, h2 { font-weight: 800; line-height: 1.04; }
 .leave { display: block; }
 .bleed { margin-inline: calc(50% - 50vw); padding-inline: max(12px, calc(50vw - 50%)); }
 
-/* ---------- The poster behind everything: bands of pale stone, the picture, then the dark ---------- */
+/* ---------- Behind everything: bands of pale stone, the picture, then the dark ---------- */
 .top-navbar { background: var(--lid); box-shadow: 0 0 0 100vmax var(--lid); clip-path: inset(0 -100vmax); }
 main { position: relative; isolation: isolate; min-height: calc(100vh - 56px); overflow: hidden; overflow: clip; background: linear-gradient(var(--lid) 0 30px, #d3d5db 30px 96px, #dddee3 96px 176px, #e7e7ea 176px); }
 main::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 128px; z-index: -1; pointer-events: none; background: url("../img/coup/foot.svg") 50% 100% / auto 128px repeat-x; }
@@ -48,7 +49,7 @@ body:has(#game-screen.active) main { background: var(--dusk); }
 .scene { position: relative; }
 .scene::after { content: ""; position: absolute; z-index: -2; left: 0; right: 0; top: 100%; height: 4000px; background: var(--dusk); pointer-events: none; }
 /* the hall behind a picture, with a cornice over it and a ledge under it */
-.scene::before { content: ""; position: absolute; z-index: -1; inset: 0; background: url("../img/coup/cornice.svg") 50% 0 / 38px 16px repeat-x, url("../img/coup/ledge.svg") 50% 100% / 48px 16px repeat-x, url("../img/coup/hall.svg") 50% calc(100% - 12px) / max(100vw, calc(var(--H) * 3.077 - 66px)) auto no-repeat, var(--dusk); }
+.scene::before { content: ""; position: absolute; z-index: -1; inset: 0; background: url("../img/coup/cornice.svg") 50% 0 / 38px 16px repeat-x, url("../img/coup/ledge.svg") 50% 100% / 48px 16px repeat-x, url("../img/coup/hall.webp") 50% calc(100% - 12px) / max(100vw, calc(var(--H) * 3.077 - 66px)) auto no-repeat, var(--dusk); }
 .entry-form, #lobby-roster, #lobby-actions, .how, .leave, #game-screen, .winner, #r-board, #results-actions { --page: var(--dusk); --on-page: var(--cream); --soft: var(--haze); color: var(--on-page); }
 
 /* ---------- Buttons, fields, paper ---------- */
@@ -106,11 +107,11 @@ b.nm { font-weight: 700; }
   .opening .entry-form.panel { max-width: 460px; padding-top: 26px; text-align: left; }
 }
 
-/* ---------- Lobby: coats of arms on the wall of the hall ---------- */
+/* ---------- Lobby: the sign of each seat on the wall of the hall ---------- */
 .room-code-display { margin-bottom: 18px; }
 #lobby-roster { --strip: clamp(112px, 19vh, 230px); --side: max(10px, calc(50vw - 286px)); position: relative; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 8px; width: 100vw; margin: 10px 0 0 calc(50% - 50vw); padding: calc(var(--strip) + 12px) var(--side) 32px; }
 #lobby-roster::before { content: ""; position: absolute; z-index: -1; inset: 0; background: url("../img/coup/cornice.svg") 50% 0 / 38px 16px repeat-x, url("../img/coup/ledge.svg") 50% var(--strip) / 48px 16px repeat-x, url("../img/coup/ledge.svg") 50% 100% / 48px 16px repeat-x, url("../img/coup/wall.svg") 50% 0 / 60px 90px; }
-#lobby-roster::after { content: ""; position: absolute; z-index: -1; left: 0; right: 0; top: 14px; height: calc(var(--strip) - 14px); background: url("../img/coup/hall.svg") 50% 56% / max(100vw, calc(var(--strip) * 3.077 - 40px)) auto no-repeat; }
+#lobby-roster::after { content: ""; position: absolute; z-index: -1; left: 0; right: 0; top: 14px; height: calc(var(--strip) - 14px); background: url("../img/coup/hall.webp") 50% 56% / max(100vw, calc(var(--strip) * 3.077 - 40px)) auto no-repeat; }
 #lobby-screen > .panel, #lobby-actions, .how { position: relative; }
 #lobby-settings::before { content: ""; position: absolute; z-index: -2; left: calc(50% - 50vw); width: 100vw; top: -40px; height: 4000px; background: var(--dusk); }
 #lobby-roster li { flex-direction: column; align-items: stretch; gap: 0; min-height: 0; padding-top: 10px; text-align: center; }
@@ -290,8 +291,8 @@ button.seat:focus-visible, .wall .notice:focus-visible { outline: 3px solid var(
 #results-screen { padding-top: 0; }
 .winner { padding-bottom: 6px; text-align: center; }
 .winner .hall { --H: clamp(230px, 41vh, 430px); height: var(--H); margin-inline: calc(50% - 50vw); }
-.won .hall::before { background: url("../img/coup/cornice.svg") 50% 0 / 38px 16px repeat-x, url("../img/coup/ledge.svg") 50% 100% / 48px 16px repeat-x, url("../img/coup/hall-gold.svg") 50% calc(100% - 12px) / max(100vw, calc(var(--H) * 3.077 - 66px)) auto no-repeat, var(--dusk); }
-.fell .hall::before { background: url("../img/coup/cornice.svg") 50% 0 / 38px 16px repeat-x, url("../img/coup/ledge.svg") 50% 100% / 48px 16px repeat-x, url("../img/coup/hall-night.svg") 50% calc(100% - 12px) / max(100vw, calc(var(--H) * 3.077 - 66px)) auto no-repeat, var(--dusk); }
+.won .hall::before { background: url("../img/coup/cornice.svg") 50% 0 / 38px 16px repeat-x, url("../img/coup/ledge.svg") 50% 100% / 48px 16px repeat-x, url("../img/coup/hall-gold.webp") 50% calc(100% - 12px) / max(100vw, calc(var(--H) * 3.077 - 66px)) auto no-repeat, var(--dusk); }
+.fell .hall::before { background: url("../img/coup/cornice.svg") 50% 0 / 38px 16px repeat-x, url("../img/coup/ledge.svg") 50% 100% / 48px 16px repeat-x, url("../img/coup/hall-night.webp") 50% calc(100% - 12px) / max(100vw, calc(var(--H) * 3.077 - 66px)) auto no-repeat, var(--dusk); }
 .winner .pics { position: absolute; left: 0; right: 0; bottom: 10px; display: flex; justify-content: center; align-items: flex-end; gap: 10px; }
 .winner .pic { width: calc(var(--H) * .47); }
 .winner .two .pic { width: min(calc(var(--H) * .42), 38vw); }

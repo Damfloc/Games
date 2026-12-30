@@ -43,8 +43,8 @@
 <link rel="stylesheet" href="css/invite.css">
 <link rel="stylesheet" href="css/night.css">
 <link rel="stylesheet" href="css/coup.css">
-<link rel="prefetch" as="image" href="img/coup/hall-gold.svg">
-<link rel="prefetch" as="image" href="img/coup/hall-night.svg">
+<link rel="prefetch" as="image" href="img/coup/hall-gold.webp">
+<link rel="prefetch" as="image" href="img/coup/hall-night.webp">
 <script src="js/shared/ui.js"></script>
 <script src="js/shared/invite.js"></script>
 <script src="js/shared/night.js"></script>
@@ -58,7 +58,7 @@
 </head>
 <body>
 
-<!-- DRAWINGS: the cards, coins, signs and coats of arms of js/coup-art.js go in here -->
+<!-- DRAWINGS: the cards, chips, signs and seat signs of js/coup-art.js go in here -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" id="art"></svg>
 
 <canvas id="confetti-canvas" aria-hidden="true"></canvas>
@@ -662,6 +662,8 @@
   }
 
   byId("art").innerHTML = COUP_ART;
+  // All five paintings are fetched at once, whatever I hold, so a card never opens empty
+  const paintings = Object.keys(NAME).map(c => { const i = new Image(); i.src = `img/coup/${c}.webp`; if (i.decode) i.decode().catch(() => {}); return i; });
   byId("gallery").innerHTML = gallery();
   byId("table-body").innerHTML = guide();
 
@@ -701,7 +703,7 @@
   startRoom({
     key: "coup", title: "Coup", prefix: "COU-", min: 2, max: 6,
     rules: CoupRules,
-    icon: (id, i) => `<svg viewBox="0 0 40 46" aria-hidden="true"><use href="#a-${i % 8}"/></svg>`,   // a coat of arms
+    icon: (id, i) => `<svg viewBox="0 0 40 46" aria-hidden="true"><use href="#a-${i % 8}"/></svg>`,   // the sign of the seat
     opts: [{ name: "slow", label: "More time to react", note: "25 seconds to challenge or block, instead of 12.", value: false, toggle: true }],
     draw: () => { draw(); Guide.refresh(); }, changed
   });
