@@ -25,7 +25,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Elsie+Swash+Caps:wght@400;900&family=Gabarito:wght@400..800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400..700&family=League+Spartan:wght@600..800&display=swap">
 <link rel="stylesheet" href="css/box.css">
 <link rel="stylesheet" href="css/room.css">
 <link rel="stylesheet" href="css/guide.css">
@@ -40,369 +40,7 @@
 <script src="js/shared/room.js"></script>
 <script src="js/shared/guide.js"></script>
 <script src="js/clue-guide.js"></script>
-<style>
-  /* Clue: a mansion seen from above, richly furnished, is the one bold place. Rooms, suspects and weapons are the same
-     drawings on the board and on the cards. The detective's pad under it is plain paper in small ink, so that nobody
-     across the table can read it. The drawings are in ART, further down. */
-  :root {
-    --lid: #a9b8c2;            /* fog: the box */
-    --print: #14212c;
-    --print-soft: #2c3d4a;
-    --card: #f7f4ea;           /* notebook paper */
-    --ink: #14212c;
-    --ink-soft: #4a5863;
-    --base: #f0c23e;           /* gold: the edge under panels */
-    --accent: #f0c23e;
-    --on-accent: #14212c;
-    --lettering: "Elsie Swash Caps";
-    --velvet: #8c3142;         /* cushions, the back of the pad */
-    --rule: #c9c2ab;           /* lines printed on the pad */
-    --ar: 1.0976;              /* the house is wider than high, see house(V) */
-    /* the six suspects */
-    --s1: #ee6a55; --s2: #3c9157; --s3: #f0a81c; --s4: #7f8b96; --s5: #5257cf; --s6: #fdf6e1;
-    --nav: 48px;
-  }
-  .wordmark { font-weight: 900; }
-
-  /* ---------- Frame: house on top, .lower (band + notebook) under it ----------
-     On a phone the notebook slides up over the house (.play.notes-open): nine rows of 44 px need the height, and the
-     band with the button rides along, so the button never leaves the screen. From 900 px on both lie side by side. */
-  body:has(#game-screen.active) { --width: 1240px; }
-  body:has(#game-screen.active) .top-navbar { min-height: var(--nav); }
-  #game-screen { padding: 0; }
-  .play { --w: min(100vw, 52vh * var(--ar)); --w: min(100vw, 52svh * var(--ar)); --house: calc(var(--w) / var(--ar)); --band: 90px; position: relative; height: calc(100vh - var(--nav)); height: calc(100svh - var(--nav)); overflow: hidden; }
-  .house-box { height: var(--house); display: flex; justify-content: center; }
-  .house { display: block; width: 100%; height: 100%; }
-  .lower { position: absolute; inset: var(--house) 0 0; display: flex; flex-direction: column; background: var(--lid); transition: top .25s ease-out; }
-  .notes-open .lower { top: 0; z-index: 6; }
-
-  /* ---------- The house (all of it is written by house(V)) ---------- */
-  .house text { font: 600 17px Gabarito, "Trebuchet MS", sans-serif; text-anchor: middle; }
-  .house path, .house rect { stroke-linejoin: round; }
-  .wall { fill: none; stroke: var(--ink); stroke-width: 10; }
-  .core { fill: none; stroke: #b98d62; stroke-width: 3.2; }
-  .window { fill: none; stroke: #d3eef4; stroke-width: 3.6; }
-  .sill { fill: #f8e3a4; }
-  .jamb { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; }
-  .start { fill: #fbf3d6; stroke: #8a6212; stroke-width: 1; }
-  .hatch path { stroke: var(--ink); stroke-width: 1.6; }
-  .lid { fill: #d9a566; } .hole { fill: #27323c; } .hatch .rungs { fill: none; stroke: #f8e3a4; stroke-width: 1.8; }
-  .plate rect { fill: #fbf6e6; stroke: var(--ink); stroke-width: 1.8; }
-  .plate text { fill: var(--ink); }
-  /* somebody is in there: the name plate turns dark */
-  .here .plate rect { fill: var(--ink); stroke: #fbf6e6; }
-  .here .plate text { fill: #fff; }
-  /* where the dice take me: a white line in the wall and a paper key tag. Too far: the room is dimmed, a dark tag */
-  .room.near, .room.far { cursor: pointer; }
-  .veil { fill: var(--ink); opacity: .44; }
-  .near .wall { stroke-width: 13; }
-  .near .core { stroke: #fff; stroke-width: 6; }
-  .tag path { fill: var(--ink); stroke: #fbf6e6; stroke-width: 1.4; }
-  .tag circle { fill: #fbf6e6; }
-  .tag text { font-size: 16px; fill: #fff; }
-  .near .tag path { fill: #fff; stroke: var(--ink); stroke-width: 2.2; }
-  .near .tag circle { fill: var(--ink); }
-  .near .tag text { fill: var(--ink); font-weight: 800; }
-  /* the room I picked: a double line, and its tag turns round */
-  .picked .wall { stroke-width: 19; }
-  .picked .core { stroke: #fff; stroke-width: 11; }
-  .picked .tag path { fill: var(--ink); stroke: #fff; stroke-width: 2.6; }
-  .picked .tag circle { fill: #fff; }
-  .picked .tag text { fill: #fff; }
-  .room:focus { outline: none; }
-  .room:focus-visible .wall { stroke-width: 19; }
-  .room:focus-visible .core { stroke: #fff; stroke-width: 9; stroke-dasharray: 12 8; }
-  .step path { fill: var(--ink); stroke: #fbf3d6; stroke-width: 1.2; paint-order: stroke; }
-  .mine-ring { fill: #fff; stroke: var(--ink); stroke-width: 2.6; }
-  @media (max-width: 350px) {
-    .plate, .tag { transform: scale(1.09); transform-box: fill-box; transform-origin: center; }
-  }
-  /* the white line around a piece is the same drawing, white and thicker */
-  .under { --c: #fff; --k: #fff; --o: #fff; --m: #fff; --n: #fff; --h: #fff; --g: #fff; --p: #fff; --f: #fff; --f2: #fff; --kw: 6.5; --kc: 8; --kp: 20; --kq: 17; --kr: 15; }
-  .art .under { stroke: #fff; stroke-width: 7; }
-  /* metal: silver on the board, each its own on the cards */
-  .tok-w > :not(.under) { --m: #cfd8de; --n: #82919d; --h: #fff; --g: #82919d; --p: #fff; --f: #cfd8de; --f2: #fff; --kw: 3.4; }
-  .w1 { --m: #e3b04a; --n: #b07d22; --h: #fff1c4; } .w2, .w6 { --m: #b9c4cc; --n: #7f8d98; --h: #fff; --g: #6b3a22; }
-  .w3 { --m: #94a0aa; --n: #63707b; --h: #d9e0e5; } .w4 { --m: #6e7c88; --n: #46535f; --h: #c5d0d8; --g: #8a4f2a; } .w5 { --m: #dcb877; --n: #9a7238; --h: #fff; }
-
-  /* Pieces: shapes with a color each. .pc-s1 to .pc-s6 set the color */
-  .pc-s1 { --c: var(--s1); } .pc-s2 { --c: var(--s2); } .pc-s3 { --c: var(--s3); }
-  .pc-s4 { --c: var(--s4); } .pc-s5 { --c: var(--s5); } .pc-s6 { --c: var(--s6); }
-  .piece { flex: none; width: 21px; height: 28px; }
-
-  /* ---------- The band: whose turn, clock, dice, the one next button ---------- */
-  .band { flex: none; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: center; height: var(--band); padding: 0 12px 10px; }
-  .turn { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 28px; font-weight: 700; }
-  .turn b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .turn span:not([data-clock]) { flex: none; margin-left: -8px; }
-  .turn [data-clock] { margin-left: auto; font-size: 1.125rem; }
-  .dice { display: flex; gap: 6px; }
-  .die { width: 38px; height: 38px; }
-  .die rect { fill: var(--card); stroke: var(--ink); stroke-width: 2; }
-  .die circle { fill: var(--ink); }
-  .die.blank rect { fill: none; stroke-dasharray: 4 3; }
-  .band .btn-primary { min-height: 48px; padding: 6px 10px; font-size: 1.0625rem; }
-  .band .news { min-height: 48px; display: flex; align-items: center; line-height: 1.2; overflow-wrap: anywhere; font-size: 1rem; }
-
-  /* ---------- The notebook ---------- */
-  .notes { --page: var(--card); --on-page: var(--ink); --soft: var(--ink-soft); position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; color: var(--ink); background: var(--card); }
-  /* the glued back it is torn off from, stitched */
-  .notes::before { content: ""; position: absolute; inset: -6px 0 auto; height: 9px; background: var(--velvet); border-block: 1.5px solid var(--ink); }
-  .notes::after { content: ""; position: absolute; inset: -2.5px 0 auto; border-top: 1.5px dashed #f0dca6; }
-  .notes-top { flex: none; display: flex; align-items: center; gap: 14px; padding: 0 12px; }
-  .notes-top h2 { display: flex; align-items: center; gap: 6px; margin-right: auto; font-size: .9375rem; letter-spacing: 0; white-space: nowrap; }
-  .notes-top .btn-text { min-width: 44px; min-height: 44px; font-size: .9375rem; white-space: nowrap; text-decoration-thickness: 1.5px; }
-  .you { flex: none; width: 30px; height: 30px; }
-  /* my cards: real cards, but small and in one ink, on purpose */
-  .hand { list-style: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
-  .hand .card, .fan .card { padding: 3px; border-width: 1.5px; border-radius: 5px; box-shadow: none; }
-  .hand .art, .fan .art { border-width: 1px; filter: grayscale(1); }
-  .hand .card b { min-height: 26px; padding: 2px 0 0; font-size: .75rem; font-weight: 600; letter-spacing: -.02em; }
-  .mono { --c: none; --k: var(--ink); flex: none; width: 22px; height: 22px; }
-  .leaf { display: none; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 10px 20px; }
-  .notes-open .leaf { display: flex; flex-direction: column; }
-  .leaf > * { flex: none; }
-  .leaf .hand-title, .leaf .hand { order: 1; margin: 6px 0 0; }
-  .hand-title { font-size: .9375rem; }
-  .leaf .table { order: 2; } .leaf .leave { order: 3; }
-  /* ---------- The same notes at a glance, under the house: small ink, all 21 lines. A tap opens the large ones ---------- */
-  .glance { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 10px 6px; cursor: pointer; }
-  .notes-open .glance { display: none; }
-  .glance > div { display: grid; grid-template: calc(16px + (100% - 16px) * 2 / 3) minmax(0, 1fr) / repeat(3, minmax(0, 1fr)); gap: 0 8px; height: 100%; min-height: 134px; max-height: 270px; }
-  .glance .g-r { grid-area: 1 / 3 / 3 / 4; }
-  .glance section { display: grid; grid-template-rows: 16px minmax(0, 1fr); min-height: 0; }
-  .glance h3, .names h3 { padding-left: 4px; font-size: .75rem; font-weight: 700; line-height: 16px; color: var(--ink); background: #e9dfc1; }
-  .glance ul { list-style: none; display: grid; grid-auto-rows: minmax(0, 1fr); min-height: 0; }
-  .glance li { display: flex; align-items: center; gap: 4px; min-height: 0; border-top: 1px solid var(--rule); font-size: clamp(.75rem, 3.4vw, .8125rem); font-weight: 500; line-height: 1; white-space: nowrap; }
-  .glance li svg { flex: none; width: 13px; height: 13px; fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .glance .off { text-decoration: line-through; text-decoration-thickness: 1px; }
-  .in-hand { font-size: .75rem; line-height: 1.25; overflow-wrap: anywhere; }
-  .in-hand b { font-weight: 600; color: var(--soft); }
-  .glance .g-hand { grid-area: 2 / 1 / 3 / 3; align-self: center; min-width: 0; }
-  .fan { display: none; }
-  .fan .card { padding: 2px; }
-  @media (min-height: 760px) { .fan { display: grid; grid-template-columns: repeat(6, minmax(0, 32px)); gap: 4px; margin-bottom: 4px; } }
-  .notes > .in-hand { display: none; }
-  .wide-only { display: none; }
-  @media (max-height: 619px) {
-    .play:not(.notes-open) .notes > .in-hand { display: block; flex: none; margin: 0 10px 2px; }
-    .glance .g-hand { display: none; }
-  }
-  .names { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 6px; }
-  .names h3 { font-size: .8125rem; line-height: 20px; }
-  .names ul { list-style: none; }
-  .entry { display: flex; align-items: center; gap: 6px; width: 100%; height: 44px; padding: 0; border: 0; border-top: 1px solid var(--rule); background: none; text-align: left; font-size: .8125rem; font-weight: 500; line-height: 1; }
-  .entry > svg { flex: none; width: 20px; height: 20px; fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  .entry > svg g { display: none; }
-  .entry.is-mine .m-mine, .entry.is-shown .m-shown, .entry.is-out .m-out, .entry.is-maybe .m-maybe { display: inline; }
-  .entry > span { min-width: 0; }
-  .entry b { font-weight: inherit; }
-  .entry i { display: block; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; font-size: .75rem; color: var(--soft); }
-  /* can't be in the envelope any more */
-  .entry.is-mine b, .entry.is-shown b, .entry.is-out b { text-decoration: line-through; text-decoration-thickness: 1px; }
-  .entry:focus-visible { outline-offset: -3px; outline-width: 2px; }
-  .key { grid-area: 2 / 1 / 3 / 3; align-self: end; height: 132px; display: grid; grid-template-columns: 1fr 1fr; align-content: center; gap: 6px 4px; border-top: 1px solid var(--rule); font-size: .8125rem; line-height: 1; color: var(--soft); }
-  .key li { display: flex; align-items: center; gap: 6px; min-height: 26px; }
-  .key svg { flex: none; width: 20px; height: 20px; fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  .names .col-w, .names .col-s { grid-row: 1; }
-  .names .col-r { grid-row: 1 / 3; grid-column: 3; }
-  /* who sits where, in the order they are asked */
-  .table { margin-top: 14px; }
-  .table h3 { font-size: .9375rem; }
-  .table ol { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
-  .table li { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; border-top: 1px solid var(--rule); font-size: .875rem; line-height: 1.15; }
-  .table div { min-width: 0; }
-  .table b, .table span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .table span { color: var(--soft); font-size: .8125rem; }
-
-  /* ---------- The sheet: being asked, and being shown a card ----------
-     Both hold the same three cards everybody heard, in the same places. What is secret stands in small ink only:
-     the line under the title and the mark under each card. The button never names a card. */
-  .sheet { position: absolute; inset: auto 0 calc(100% - var(--house) - var(--band)); z-index: 5; margin: 0 8px 8px; padding: 14px 12px 14px; }
-  .sheet-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-  .sheet h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 900 1.5rem/1.2 var(--lettering), serif; letter-spacing: 0; }
-  .sheet p { min-height: 2.6em; font-size: .9375rem; line-height: 1.3; }
-  .trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 6px 0 12px; }
-  .card { display: flex; flex-direction: column; min-width: 0; padding: 5px; border: 2px solid var(--ink); border-radius: 9px; background: #fffdf5; color: var(--ink); text-align: center; }
-  .card .art { display: block; flex: none; width: 100%; aspect-ratio: 4 / 5; border: 1.5px solid var(--ink); border-radius: 4px; }
-  .card b { display: flex; align-items: center; justify-content: center; min-height: 34px; padding: 2px 0; font-size: .875rem; font-weight: 700; line-height: 1.05; }
-  .card .mark { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 28px; border-top: 1px solid var(--rule); font-size: .8125rem; font-weight: 500; letter-spacing: -.01em; white-space: nowrap; }
-  .card .mark svg { flex: none; width: 14px; height: 14px; fill: none; stroke: var(--ink); stroke-width: 1.8; }
-  @media (max-width: 350px) { .trio .card, .envelope .card { padding: 4px; } .trio .card b, .envelope .card b { margin-inline: -2px; font-size: .8125rem; letter-spacing: -.02em; } }
-  .card .mark .on { display: none; }
-  .card.is-picked .mark .on { display: inline; }
-  .card[aria-disabled="true"] { cursor: default; }
-
-
-  @media (min-width: 900px) and (min-height: 600px) {
-    .play { display: grid; grid-template-columns: var(--w) minmax(0, 470px); justify-content: center; gap: 28px; padding: 0 16px; }
-    .house-box { height: var(--house); }
-    .lower, .notes-open .lower { position: static; background: none; max-height: calc(100vh - var(--nav) - 16px); }
-    .band { height: auto; padding: 4px 0 20px; }
-    .notes { border-radius: 0 0 3px 3px; }
-    .notes-toggle, .glance, .notes-open .glance, .phone-only, .notes > .in-hand { display: none; }
-    .wide-only { display: inline; }
-        .notes-top { padding-inline: 16px; }
-    .leaf .hand { order: -1; margin: 0 0 8px; }
-    .hand-title { display: none; }
-    .hand .art { aspect-ratio: 1; }
-    .leaf .table { margin-top: 2px; }
-    .leaf, .notes-open .leaf { display: flex; flex-direction: column; padding-inline: 16px; }
-    .names { gap: 0 12px; }
-    .entry, .key { font-size: .9375rem; }
-    .entry { height: 34px; }
-    .key { height: 102px; }
-    .sheet { inset: auto auto calc(100% - var(--house) + 16px) 16px; width: calc(var(--w) - 80px); margin: 0 40px; padding: 22px 26px 26px; }
-    .play { justify-content: start; }
-    .sheet p { min-height: 1.3em; }
-    .trio { gap: 16px; margin: 12px 0 18px; }
-    .trio .card b { font-size: clamp(.8125rem, 1.35vw, 1.0625rem); }
-  }
-  /* ==================== Wiring: the parts the pictures did not have ==================== */
-  .lower { z-index: 2; }
-  .house-box { position: relative; }
-  #house { height: 100%; width: 100%; display: flex; justify-content: center; }
-  .room[role="button"] { cursor: pointer; }
-  /* what is in the room I tapped. Taps go through it to the house */
-  .tip { position: absolute; left: 8px; right: 8px; bottom: 4px; z-index: 3; width: fit-content; max-width: calc(100% - 16px); margin: 0 auto; padding: 5px 10px 6px; border: 2px solid var(--ink); border-radius: 6px; background: var(--card); color: var(--ink); font-size: .875rem; line-height: 1.2; pointer-events: none; }
-  .tip.at-top { top: 6px; bottom: auto; }
-  .tip b { display: block; }
-  .tip ul { list-style: none; display: flex; flex-wrap: wrap; gap: 3px 12px; margin-top: 3px; }
-  .tip li { display: flex; align-items: center; gap: 4px; }
-  .tip svg { flex: none; width: 24px; height: 28px; }
-  .tip svg.mono { height: 24px; }
-  /* watching, paused: over the foot of the house; a watcher has no cards, so for them it takes its own line */
-  #room-note { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 6px); z-index: 4; margin: 0; padding: 6px 10px; background: var(--card); color: var(--ink); font-size: .9375rem; line-height: 1.25; }
-  .watching #room-note { position: static; margin: 0 8px; }
-
-  .turn .extra { flex: none; white-space: nowrap; font-style: normal; font-weight: 500; font-size: .875rem; }
-  .turn .extra:empty { display: none; }
-  .band > .full { grid-column: 1 / -1; }
-  .band .news { min-width: 0; }
-  .band .news > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
-  .band .news.full { font-size: .9375rem; }
-  .acts { display: flex; gap: 8px; min-width: 0; }
-  .acts > button { flex: 1 1 auto; min-width: 0; }
-  .band .acts .btn-primary, .band .acts .btn-secondary { min-height: 48px; padding: 2px 6px; font-size: .9375rem; line-height: 1.1; }
-  .acts.three > button { flex: 1 1 0; font-size: .875rem; }
-  .band .acts.three > .btn-primary { flex: 0 0 64px; font-size: 1rem; }
-  .band .acts.three > .btn-secondary { font-size: .8125rem; }
-  .band > .dice + .btn-primary { text-wrap: balance; line-height: 1.1; padding-block: 2px; font-size: 1rem; }
-
-  /* the last thing that was asked, where there is empty paper under my notes */
-  .last-ask { display: none; }
-  @media (max-width: 899px) and (min-height: 760px) {
-    .play:not(.notes-open) .last-ask { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; flex: 0 1 auto; min-height: 0; overflow: hidden; margin: 0 12px 8px; padding-top: 4px; border-top: 1px solid var(--rule); font-size: .8125rem; line-height: 1.25; overflow-wrap: anywhere; }
-  }
-  .watching .leaf { display: flex; flex-direction: column; }
-  .watching .notes-top h2 { min-height: 44px; }
-  .asked { list-style: none; }
-  .asked li { padding: 7px 0; border-top: 1px solid var(--rule); font-size: .875rem; line-height: 1.25; overflow-wrap: anywhere; }
-  .asked span { display: block; color: var(--soft); }
-  .leaf > .none { padding: 8px 0; color: var(--soft); }
-  .table li svg { flex: none; }
-  .leaf .leave { margin: 18px auto 0; }
-
-  /* ---------- The sheet: suggesting and accusing ---------- */
-  .sheet:focus { outline: none; }
-  .sheet h2.named { display: flex; gap: .3em; white-space: nowrap; }
-  .sheet h2.named b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: inherit; }
-  .sheet h2.named span { flex: none; }
-  .sheet h2.wrap { white-space: normal; font-size: 1.375rem; }
-  .sheet-top .btn-text { flex: none; min-height: 32px; margin-left: auto; padding: 0 4px; font-size: .9375rem; }
-  .sheet-top [data-clock] { flex: none; }
-  .sheet p { overflow-wrap: anywhere; }
-  .sheet.tall { top: 4px; bottom: 4px; z-index: 7; display: flex; flex-direction: column; margin-bottom: 8px; padding-bottom: 6px; }
-  .tall p { min-height: 0; }
-  .tall .btn-primary { min-height: 46px; }
-  .picks { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 3px 4px; margin: 0 -3px 6px; }
-  .picks h3 { margin: 4px 0 2px; font-size: .8125rem; font-weight: 600; color: var(--soft); }
-  .six { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .six .card { position: relative; }
-  .six .card { padding: 3px; border-radius: 7px; }
-  .six .card .art { aspect-ratio: auto; height: clamp(33px, 20vh - 80px, 96px); }
-  .six .card b { min-height: 23px; font-size: .75rem; line-height: 1; }
-  .six .card.is-picked { box-shadow: 0 0 0 3px var(--ink); }   /* not on the three cards of a question: the table could see which */
-  .six .card.is-picked { background: var(--ink); }
-  .six .card.is-picked b { color: #fff; }
-  .card.known b { text-decoration: line-through; text-decoration-thickness: 1px; }
-  .corner { position: absolute; top: 4px; right: 4px; width: 18px; height: 18px; border-radius: 3px; background: #fff; fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  /* small ones: picture beside the name, so that three picks fit on one sheet */
-  .six.chips .card { flex-direction: row; align-items: stretch; text-align: left; }
-  .six.chips .card .art { width: 34px; height: auto; min-height: clamp(34px, 14vh - 46px, 48px); }
-  .six.chips .card b { flex: 1; min-width: 0; justify-content: flex-start; min-height: 34px; padding: 1px 0 1px 4px; }
-  .six.chips .card .corner { top: 1px; left: 1px; right: auto; width: 14px; height: 14px; }
-  .six.rooms .card b { justify-content: center; min-height: clamp(34px, 14vh - 50px, 48px); padding-inline: 1px; }
-  .six.rooms .card .corner { top: 1px; right: 1px; left: auto; width: 13px; height: 13px; }
-  .sheet .btn-secondary { margin-top: 8px; min-height: 46px; }
-  .sheet .quiet { display: block; flex: none; margin: 0 auto; min-height: 40px; font-size: .9375rem; font-weight: 600; }
-
-  /* ---------- Opening, lobby and results ---------- */
-  /* the six suspects in a row, then the form, then the house */
-  .cast { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; margin-top: 12px; }
-  .cast .card { padding: 4px; border-radius: 7px; margin: 0 -3px; }
-  .cast .card:nth-child(1) { transform: rotate(-5deg) translateY(4px); } .cast .card:nth-child(2) { transform: rotate(3deg); } .cast .card:nth-child(3) { transform: rotate(-2deg) translateY(3px); }
-  .cast .card:nth-child(4) { transform: rotate(2deg); } .cast .card:nth-child(5) { transform: rotate(-3deg) translateY(3px); } .cast .card:nth-child(6) { transform: rotate(5deg) translateY(2px); }
-  .opening .entry-form { margin-top: 16px; }
-  .poster { width: 100%; margin: 28px auto 0; }
-  .poster .house { width: 100%; height: auto; }
-  @media (max-width: 480px) and (max-height: 619px) { .opening .cast { display: none; } }
-  @media (min-width: 900px) {
-    body:has(.opening.active) { --width: 1080px; }
-    .opening.active { display: grid; grid-template: auto auto auto 1fr / minmax(0, 440px) minmax(0, 1fr); column-gap: 56px; align-items: start; }
-    .opening > * { grid-column: 1; }
-    .opening .poster { grid-area: 1 / 2 / 5 / 3; margin-top: 8px; }
-    .opening .title { font-size: 5rem; }
-  }
-  .suspects { margin-top: 26px; }
-  .suspects ul { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
-  #results-screen h2 { margin: 6px 0 10px; }
-  #r-board h2 { margin-top: 24px; }
-  /* the black envelope is on top; the cards come out from under its edge */
-  .black { display: block; width: min(56%, 230px); margin: 0 auto -3px; position: relative; z-index: 1; }
-  .envelope { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; max-width: 440px; margin: 0 auto 18px; padding-top: 12px; clip-path: inset(0 -20px -20px); }
-  .slot { min-width: 0; }
-  .slot .card { height: 100%; animation: env1 3s both; }
-  .slot + .slot .card { animation-name: env2; }
-  .slot + .slot + .slot .card { animation-name: env3; }
-  @keyframes env1 { 0%, 8% { transform: translateY(-110%); } 24%, 100% { transform: none; } }
-  @keyframes env2 { 0%, 40% { transform: translateY(-110%); } 56%, 100% { transform: none; } }
-  @keyframes env3 { 0%, 72% { transform: translateY(-110%); } 88%, 100% { transform: none; } }
-  /* who won, the cards and the buttons come once the envelope is open */
-  .late, #results-screen #results-actions, #results-screen > .leave { animation: late 3s step-end both; }
-  @keyframes late { from { visibility: hidden; } to { visibility: visible; } }
-  .verdict { text-align: center; overflow-wrap: anywhere; font-size: clamp(1.75rem, 8vw, 2.5rem); font-family: var(--lettering), serif; font-weight: 900; }
-  .why { text-align: center; color: var(--soft); margin-top: 4px; }
-  .hands { list-style: none; margin-top: 4px; }
-  .hands > li { padding: 10px 0; border-top: 2px solid color-mix(in srgb, currentColor 25%, transparent); }
-  .hands .who { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .hands .who b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .hands .who span { flex: none; margin-left: auto; color: var(--soft); font-size: .9375rem; }
-  .hands ul { list-style: none; display: flex; flex-wrap: wrap; gap: 3px 14px; margin-top: 4px; font-size: .9375rem; }
-  .hands ul li { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
-  .hands ul svg { flex: none; width: 20px; height: 20px; }
-  #results-actions { margin-top: 18px; }
-
-  @media (min-width: 900px) and (min-height: 600px) {
-    /* in a narrow window the house gives way, so that the notebook keeps its three columns */
-    .play { --w: min((100vh - var(--nav) - 16px) * var(--ar), 750px, 100vw - 440px); }
-    .lower, .notes-open .lower { position: relative; inset: auto; z-index: auto; }
-    #room-note, .watching #room-note { position: static; margin: 0 0 8px; }
-    .sheet.tall { top: 8px; bottom: 8px; }
-    .six .card .art { height: clamp(60px, 10vh, 110px); }
-    .six.chips .card .art { width: 50px; height: auto; }
-    .six .card b { font-size: .9375rem; }
-    .band .acts .btn-primary, .band .acts .btn-secondary { font-size: 1.0625rem; }
-  }
-  /* side by side in a small window: the house is small, so the sheet takes all its width */
-  @media (min-width: 900px) and (min-height: 600px) and (max-width: 1099px) {
-    .sheet { inset: 6px auto auto 16px; width: calc(var(--w) - 16px); margin: 0 8px; padding: 18px 18px 22px; }
-    .trio { gap: 10px; }
-    .trio .card .art { aspect-ratio: 1; }
-    .six.chips .card .art { width: 36px; }
-    .six .card b, .entry { font-size: .8125rem; }
-  }
-</style>
+<link rel="stylesheet" href="css/clue.css">
 </head>
 <body>
 <canvas id="confetti-canvas" aria-hidden="true"></canvas>
@@ -418,9 +56,11 @@
 
 <main>
   <div id="landing-screen" class="screen opening active">
-    <h1 class="wordmark title">Clue</h1>
-    <p class="subtitle">Lord Mumble is dead and somebody in the house did it. For 3 to 6 players, each with their own phone.</p>
-    <div class="cast" id="cast" aria-hidden="true"></div>
+    <div class="sky">
+      <h1 class="wordmark title">Clue</h1>
+      <p class="subtitle">Lord Mumble is dead and somebody in the house did it. For 3 to 6 players, each with their own phone.</p>
+    </div>
+    <div class="view" aria-hidden="true"><div class="cast" id="cast"></div></div>
     <div class="panel entry-form" id="entry-form">
       <div>
         <label class="input-label" for="player-name-input">Your name</label>
@@ -440,6 +80,7 @@
   </div>
 
   <div id="lobby-screen" class="screen">
+    <div class="sky">
     <div class="room-code-display">
       <div>
         <p>Room code</p>
@@ -451,6 +92,8 @@
       <h2>Who’s in</h2>
       <span id="lobby-count-title"></span>
     </div>
+    </div>
+    <div class="view" aria-hidden="true"></div>
     <ul class="people" id="lobby-roster"></ul>
     <div class="panel" id="lobby-settings"></div>
     <div id="lobby-actions"></div>
@@ -483,295 +126,18 @@
   </div>
 </main>
 
-<!-- The drawings: ART writes them in here -->
+<!-- The small drawings: js/clue-art.js writes them in here -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="art"></defs></svg>
 
+<script src="js/clue-art.js"></script>
 <script>
-/* ========== Names and drawings ========== */
+/* ========== Names (the drawings are in js/clue-art.js) ========== */
 const NAMES = {
   s1: "Madame Coral", s2: "Dr. Fern", s3: "Chef Saffron", s4: "Judge Slate", s5: "Baron Indigo", s6: "Nurse Ivory",
   w1: "candlestick", w2: "knife", w3: "lead pipe", w4: "revolver", w5: "rope", w6: "wrench",
   r1: "Study", r2: "Hall", r3: "Lounge", r4: "Library", r5: "Dining room", r6: "Billiard room", r7: "Conservatory", r8: "Ballroom", r9: "Kitchen"
 };
 
-/* ========== The drawings: flat shapes, one ink line, two or three tones ==========
-   Pieces of furniture are drawn around (0, 0), seen from above, and used twice: in the house and on the room's card.
-   Ids: f-r1 to f-r9 the furnished rooms (as large as on the board), k-r1 to k-r9 the rooms on their cards (64 x 80),
-   c-s1 to c-s6 the portraits (120 x 150), w-w1 to w-w6 the weapons (60 x 60), p-s1 to p-s6 the pawns (24 x 32),
-   m-s1 to m-s6 the suspects' marks (24 x 24). */
-const ART = (() => {
-  const K = "#14212c";
-  const put = (g, x, y, turn = 0, k = 1) => `<g transform="translate(${x} ${y})${turn ? ` rotate(${turn})` : ""}${k === 1 ? "" : ` scale(${k})`}">${g}</g>`;
-  const box = (x, y, w, h, fill, r = 0, more = "") => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"${r ? ` rx="${r}"` : ""}${more ? " " + more : ""}/>`;
-  const dot = (x, y, r, fill, more = "") => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"${more ? " " + more : ""}/>`;
-  const line = (d, more = "") => `<path d="${d}" fill="none"${more ? " " + more : ""}/>`;
-  const shape = (d, fill, more = "") => `<path d="${d}" fill="${fill}"${more ? " " + more : ""}/>`;
-  const thin = 'stroke-width=".8"', none = 'stroke="none"';
-  const ring = (n, f) => Array.from({ length: n }, (_, i) => f(i * 360 / n, i)).join("");
-
-  /* ---------- Furniture ---------- */
-  const BOOKS = ["#b8433a", "#e0b04a", "#3f7f8c", "#f1e6cb", "#5a6b3a", "#8a4a7a", "#c9713a", "#2f4f7a"];
-  const shelf = (len, seed = 1) => {
-    let out = box(-len / 2, -5.5, len, 11, "#6f4426"), x = -len / 2 + 2, i = seed;
-    for (; x < len / 2 - 4; i = (i * 7 + 3) % 31) {
-      const w = 2.6 + i % 3, h = 6 + i % 3;
-      if (x + w > len / 2 - 1.5) break;
-      if (i % 11 !== 5) out += box(+x.toFixed(1), 4 - h, w, h, BOOKS[i % 8], 0, 'stroke-width=".7"');
-      x += w;
-    }
-    return out;
-  };
-  const seat = c => box(-5, -5, 10, 10, c, 2, 'stroke-width="1.200"') + line("M-5.500 5.500h11", 'stroke-width="2.600"');       // a dining chair, its back below
-  const armchair = (c, d) => box(-10, -9, 20, 19, d, 5) + box(-6, -9, 12, 13, c, 2.5) + line("M-6 4.500v3M6 4.500v3", thin);
-  const sofa = (c, d) => box(-22, -9, 44, 19, d, 5) + box(-17.5, -9, 17.5, 13, c, 2.5) + box(0, -9, 17.5, 13, c, 2.5) + shape("m-15-1 5-5 5 5-5 5Z", "#f0c23e", thin);
-  const leaf = "M0 0C-7-5-6-14 0-20 6-14 7-5 0 0Z";
-  const plant = (r, a = "#4f9a4c", b = "#2f6d3c") => dot(0, 0, r * .5, "#b5613a") + ring(7, (t, i) => `<g transform="rotate(${t}) scale(${r / 20})"><path d="${leaf}" fill="${i % 2 ? a : b}" stroke-width="${20 / r}"/><path d="M0-3v-11" fill="none" stroke-width="${12 / r}"/></g>`) + dot(0, 0, r * .12, a, thin);
-  const palm = r => dot(0, 0, r * .42, "#d7cbb0") + ring(9, t => `<g transform="rotate(${t}) scale(${r / 20})"><path d="M0 0c-3-7-2-14 1-20 3 6 2 13-1 20Z" fill="#6fae3f" stroke-width="${18 / r}"/></g>`) + dot(0, 0, r * .14, "#8a5a34", thin);
-  const lampTop = c => dot(0, 0, 5.5, c) + dot(0, 0, 1.8, "#fff", thin);
-  const desk = box(-27, -12, 54, 24, "#8a4f2a", 1.5) + line("M-24.500-9.500h49v19h-49Z", 'stroke="#b8763f" stroke-width="1"') +
-    box(-12, -4, 24, 13, "#3d7356", 1) + box(-7, -3, 11, 9, "#fbf6e6", 0, 'stroke-width=".9" transform="rotate(-7)"') + line("M-5 0l7-.900M-4.700 2.200l5-.600", 'stroke-width=".7"') + line("M7 6 12-4", 'stroke="#f0c23e" stroke-width="1.600"') +
-    put(lampTop("#4f9a4c"), -19, -5) + box(15.500, -9, 8, 6, "#b8433a", .5, thin) + box(16.500, 1, 7, 6, "#3f7f8c", .5, thin + ' transform="rotate(12 20 4)"');
-  const deskChair = dot(0, 0, 6.5, "#a3423a") + line("M-7 1C-6 9 6 9 7 1", 'stroke-width="3"');
-  const globe = dot(0, 0, 11.5, "#8a4f2a") + dot(0, 0, 8.7, "#7fc0d6") + shape("M-6-4c2-3 6-3 7-1s-2 2-2 4-3 3-4 1-2-2-1-4ZM2 1c2-2 5-1 5 1s-2 4-4 4-2-3-1-5Z", "#5d9a4a", thin) + line("M0-11.500C5-6 5 6 0 11.500", 'stroke="#f0c23e" stroke-width="1.500"') + dot(0, -11.5, 1.6, "#f0c23e", thin) + dot(0, 11.5, 1.6, "#f0c23e", thin);
-  const fire = shape("M-19 9C-17 17 17 17 19 9Z", "#b9b2a4") + box(-23, -8, 46, 17, "#d8d2c4", 1) + box(-14, -5, 28, 14, "#2a2f36") + line("M-10 6 9 1M-9 1l19 5", 'stroke="#8a4f2a" stroke-width="3"') + shape("M-8 5c-2-5 2-6 2-10 4 2 4 4 5 6 1-3 3-4 3-6 5 4 6 6 5 10-2 4-13 4-15 0Z", "#f0862e", thin) + shape("M-3 5c-1-3 2-4 2-6 4 3 5 4 4 6-1 2-5 2-6 0Z", "#ffd95c", none);
-  const tea = dot(0, 0, 9, "#a8683a") + dot(0, 0, 6.6, "#c98a52", thin) + dot(-2, -1.500, 3, "#fff", thin) + line("M.5-3 3-4.500", 'stroke-width="1.200"') + dot(3, 2.500, 1.700, "#fff", thin) + dot(-1.500, 4, 1.500, "#fff", thin);
-  const setting = dot(0, 0, 4.300, "#fff", 'stroke-width="1"') + dot(0, 0, 2.300, "#dbe6ea", 'stroke-width=".6"') + line("M-6.200-2.500v5M6.200-2.500v5", 'stroke-width="1"');
-  const candles = dot(0, 0, 4.400, "#d9dfe3", thin) + ring(3, t => `<g transform="rotate(${t})"><circle cy="-4.500" r="2" fill="#f0c23e" stroke-width=".8"/></g>`) + dot(0, 0, 1.400, "#ffe68f", thin);
-  const diningSet = n => {
-    const w = n * 21 + 10, xs = Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * 21);
-    return xs.map(x => put(seat("#a3423a"), x, -21, 180) + put(seat("#a3423a"), x, 21)).join("") + put(seat("#a3423a"), -w / 2 - 6, 0, 90) + put(seat("#a3423a"), w / 2 + 6, 0, -90) +
-      box(-w / 2, -16, w, 32, "#8a4f2a", 3) + box(-w / 2 + 2.500, -13.500, w - 5, 27, "#fbf6e6", 1.500, thin) + box(-w / 2 + 2.500, -3, w - 5, 6, "#e0b04a", 0, 'stroke-width=".7"') +
-      xs.map(x => put(setting, x, -8.500) + put(setting, x, 8.500)).join("") +
-      (n > 2 ? put(candles, -21, 0) + put(candles, 21, 0) : "") + dot(0, 0, 4.600, "#4f9a4c", thin) + dot(-1.500, -1, 1.800, "#ee6a55", 'stroke-width=".5"') + dot(1.800, .5, 1.800, "#fff", 'stroke-width=".5"') + dot(-.5, 2, 1.500, "#f0c23e", 'stroke-width=".5"');
-  };
-  const BALLS = ["#b8433a", "#f0c23e", "#2f4f7a", "#e07a2e", "#5c3a7a", "#7a2a2a"];
-  const billiard = box(-39, -20, 78, 40, "#7a4526", 4) + box(-34, -15, 68, 30, "#2f8a55", 1) + line("M-19-15v30M-19-5a5 5 0 0 0 0 10", 'stroke="#8fd0a8" stroke-width=".9"') +
-    [[-34, -15], [0, -16.500], [34, -15], [-34, 15], [0, 16.500], [34, 15]].map(q => dot(q[0], q[1], 3, K, none)).join("") +
-    [[12, 0], [16.300, -2.500], [16.300, 2.500], [20.600, -5], [20.600, 0], [20.600, 5]].map((q, i) => dot(q[0], q[1], 2.300, BALLS[i], 'stroke-width=".8"')).join("") + dot(-13, 4, 2.300, "#fff", 'stroke-width=".8"') +
-    line("M-17 5.500-46 16", 'stroke-width="3.600"') + line("M-17 5.500-46 16", 'stroke="#e6c48f" stroke-width="1.800"');
-  const cues = box(-18, -4, 36, 8, "#6f4426") + [-12, -4, 4, 12].map(x => dot(x, 0, 2, "#e6c48f", thin)).join("");
-  const piano = shape("M-17-4H17V8C17 18 9 17 7 24 5 32-2 34-9 33-15 32-17 29-17 24Z", "#27323c") + shape("M-13-1H13V7C13 14 6 14 3 21 1 28-3 30-8 29.500-12 29-13 27-13 23Z", "#c98a3c", thin) + line("M-9 3 -9 27M-5 3-5 27M-1 3-1 22M3 3 3 17M7 3 7 13", 'stroke="#fbf6e6" stroke-width=".8"') +
-    box(-19, -13, 38, 10, "#27323c", 1.500) + box(-15, -12, 30, 6.500, "#fff", 0, thin) + line("M-11-12v6.500M-7-12v6.500M-3-12v6.500M1-12v6.500M5-12v6.500M9-12v6.500", 'stroke-width=".6"') + line("M-9-12v3.500M-5-12v3.500M3-12v3.500M7-12v3.500M11-12v3.500", 'stroke-width="1.700"') + box(-7, -23, 14, 7, "#a3423a", 1.500);
-  const cello = shape("M0-9c5-2 7 2 5 5s-1 4 1 7-1 8-6 8-8-5-6-8 3-4 1-7 0-7 5-5Z", "#c9713a") + line("M0-20V8", 'stroke-width="2.600"') + line("M-2.500 5h5M-2.600 0v3M2.600 0v3", thin);
-  const floorStar = r => dot(0, 0, r, "#f6e3b8") + dot(0, 0, r * .9, "#d58a4c", thin) + ring(8, (t, i) => `<g transform="rotate(${t}) scale(${r / 40})"><path d="M0 0-7-13 0-35Z" fill="${i % 2 ? "#a3553a" : "#fbf0d2"}" stroke-width=".9"/><path d="M0 0 7-13 0-35Z" fill="${i % 2 ? "#7d3a2c" : "#e6c07a"}" stroke-width=".9"/></g>`) + dot(0, 0, r * .13, "#f0c23e", thin);
-  const fountain = dot(0, 0, 17, "#d5dcd8") + dot(0, 0, 13.500, "#7fc0d6") + line("M-9-3a9.500 9.500 0 0 1 6-6M9 3a9.500 9.500 0 0 1-6 6M-9 4a10 10 0 0 0 3 4M9-4a10 10 0 0 0-3-4", 'stroke="#fff" stroke-width="1.300"') + dot(0, 0, 5, "#eef2ee") + dot(0, 0, 2.200, "#7fc0d6", thin);
-  const pots = c => box(-9, -5, 18, 10, "#8a5a34", 1) + [-4.500, 4.500].map((x, i) => dot(x, 0, 3.600, "#b5613a", thin) + dot(x, 0, 2.600, i ? c : "#6fae3f", thin) + dot(x, 0, 1, i ? "#f0c23e" : "#2f6d3c", none)).join("");
-  const stove = box(-15, -11, 30, 22, "#e9edf0", 1.500) + box(-15, 6.500, 30, 4.500, "#8d9aa5", 0, thin) + [-10, -3.500, 3.500, 10].map(x => dot(x, 8.700, 1.100, "#fff", 'stroke-width=".6"')).join("") + [[-7.500, -5.500], [-7.500, 2], [7.500, 2]].map(q => dot(q[0], q[1], 3.300, "#39434c", thin) + dot(q[0], q[1], 1.500, "#ee6a55", none)).join("") + line("M8-5.500 17-9", 'stroke-width="3"') + dot(7, -5, 5.200, "#c9713a") + dot(7, -5, 3.500, "#f0a81c", thin);
-  const sink = box(-15, -10, 30, 20, "#c98a52", 1) + box(-11, -5.500, 22, 12.500, "#dfe7ea", 2.500) + box(-8.500, -3.500, 17, 8.500, "#7fc0d6", 1.500, thin) + line("M0-8.500V-1", 'stroke-width="3"') + dot(-4.500, -8, 1.300, "#fff", thin) + dot(4.500, -8, 1.300, "#fff", thin);
-  const cook = box(-24, -14, 48, 28, "#d9a566", 2) + box(-19, -8, 20, 15, "#f3dcae", 1.500, thin) + shape("M-16 3 -5-3l2.500 2.500Z", "#f0862e", thin) + line("m-3.500-2.500 3-2.500M-3-1.500l3.500 0", 'stroke="#4f9a4c" stroke-width="1.600"') + line("M-15-4.500h9", 'stroke-width="2"') + dot(11, 4, 6.500, "#7fc0d6") + dot(9, 3, 2.500, "#b8433a", thin) + dot(13, 2.500, 2.500, "#b8433a", thin) + dot(11.500, 6.500, 2.500, "#f0c23e", thin) + shape("M6-7c4-4 9-3 12-1l3-2v5l-3-1.500c-4 2-9 2-12-.5Z", "#dfe7ea", thin);
-  const pans = box(-27, -4, 54, 8, "#8d9aa5", 1) + [[-19, 4.300], [-6, 5.200], [8, 4.300], [20, 3.600]].map((q, i) => line(`M${q[0]}-2v5`, 'stroke-width="2.200"') + dot(q[0], 7, q[1], i % 2 ? "#39434c" : "#c9713a", thin) + dot(q[0], 7, q[1] * .55, i % 2 ? "#5d6a75" : "#e39a5e", none)).join("");
-  const hatStand = ring(5, t => `<g transform="rotate(${t})"><path d="M0 0v-8" fill="none" stroke-width="2.600"/></g>`) + shape("M2-3c6-3 9 2 8 8s-7 5-9 1-1-7 1-9Z", "#4f6f9a") + `<ellipse cx="-5" cy="-2" rx="6.500" ry="6" fill="#27323c"/><ellipse cx="-5" cy="-2" rx="3.500" ry="3.200" fill="#4a5863" stroke-width=".9"/>` + dot(0, 0, 2, "#8a4f2a");
-  const clock = box(-9, -6, 18, 12, "#6f4426", 1) + dot(0, 0, 4.500, "#fbf6e6", thin) + line("M0-3V0l2 1.500", 'stroke-width="1"');
-  const console_ = box(-15, -5, 30, 10, "#8a4f2a", 1.500) + dot(0, 0, 4, "#dbe6ea", thin) + dot(-1.500, -1, 2, "#ee6a55", thin) + dot(2, 0, 2, "#f0c23e", thin) + dot(-.5, 2, 1.700, "#fff", thin) + box(-12, -2.500, 6, 5, "#fbf6e6", 0, thin);
-  const rug = (w, h, c, d, e = "#f0dca6") => box(-w / 2, -h / 2, w, h, c) + line(`M${-w / 2 + 3}-${h / 2 - 3}h${w - 6}v${h - 6}h${6 - w}Z`, `stroke="${e}" stroke-width="1.500"`) + line(`M${-w / 2 + 6}-${h / 2 - 6}h${w - 12}v${h - 12}h${12 - w}Z`, `stroke="${d}" stroke-width="1.200"`);
-  const longRug = h => { const fr = Array.from({ length: 9 }, (_, i) => `M${i * 4 - 16} ${-h / 2}v-3.500M${i * 4 - 16} ${h / 2}v3.500`).join(""); let d = ""; for (let y = -h / 2 + 14; y < h / 2 - 8; y += 15) d += shape(`M0 ${y - 6.500} 7 ${y} 0 ${y + 6.500}-7 ${y}Z`, "#f0dca6", none) + shape(`M0 ${y - 3} 3.500 ${y} 0 ${y + 3}-3.500 ${y}Z`, "#2f4f7a", none); return line(fr, 'stroke="#f0dca6" stroke-width="1.300"') + rug(36, h, "#a93a3a", "#7c2630") + d; };
-  const frontDoor = box(-19, -4, 38, 8, "#f6e3b8") + shape("M-18 0H-1.200V5H-18Z", "#5b8f6a") + shape("M1.200 0H18V5H1.200Z", "#5b8f6a") + dot(-3.500, 3, 1, "#f0c23e", none) + dot(3.500, 3, 1, "#f0c23e", none);
-  const openBook = shape("M0-4c-3-2-7-2-9-1v9c2-1 6-1 9 1 3-2 7-2 9-1v-9c-2-1-6-1-9 1Z", "#fbf6e6", 'stroke-width="1"') + line("M0-4v9M-7-2.500h4M-7 0h4M3-2.500h4M3 0h4", 'stroke-width=".7"');
-  const readTable = box(-20, -12, 40, 24, "#8a4f2a", 2) + line("M-17-9h34v18h-34Z", 'stroke="#b8763f" stroke-width="1"') + put(openBook, -4, 1, -8) + put(lampTop("#e0b04a"), 13, -4) + box(8, 4, 8, 5, "#3f7f8c", .5, thin);
-
-  /* ---------- Floors ---------- */
-  const floors = {
-    r1: ["#c08350", 20, 20, `<path d="M0 0 10 10 20 0V10L10 20 0 10Z" fill="#ad7040"/><path d="M0 0 10 10 20 0M0 10 10 20 20 10M5 5v10M15 5v10M10 0v10" fill="none" stroke="#7d4a28" stroke-width=".7"/>`],
-    r2: ["#f3ecdb", 24, 24, `<path d="M0 0h12v12H0ZM12 12h12v12H12Z" fill="#8fa3b0"/><path d="M0 0h24v24H0ZM0 12h24M12 0v24" fill="none" stroke="#5f7483" stroke-width=".5"/>`],
-    r3: ["#8c4a5c", 12, 12, `<path d="m6 2.500 3.500 3.500L6 9.500 2.500 6Z" fill="#7a3b4d"/><circle cx="0" cy="0" r="1.200" fill="#c98a8f"/><circle cx="12" cy="0" r="1.200" fill="#c98a8f"/><circle cx="0" cy="12" r="1.200" fill="#c98a8f"/><circle cx="12" cy="12" r="1.200" fill="#c98a8f"/>`],
-    r4: ["#4a7f68", 14, 14, `<path d="M0 7 7 0l7 7-7 7Z" fill="#3f7059"/><circle cx="7" cy="7" r="1.300" fill="#a5cbb2"/>`],
-    r5: ["#dcab70", 44, 14, `<path d="M0 0h44v7H0Z" fill="#d09c60"/><path d="M0 0h44M0 7h44M14 0v7M36 7v7" fill="none" stroke="#9a6a38" stroke-width=".8"/>`],
-    r6: ["#c0784f", 16, 22, `<path d="M8 0 16 11 8 22 0 11Z" fill="#a75f3c"/><path d="M8 0 16 11 8 22 0 11Z" fill="none" stroke="#84452a" stroke-width=".7"/>`],
-    r7: ["#c9d2bd", 40, 32, `<path d="M0 0h17v14H0ZM29 14h11v18H29Z" fill="#b8c4ab"/><path d="M17 14h12v10H17Z" fill="#dbe2cf"/><path d="M0 0h40M0 14h40M17 0v24M29 14v18M0 24h29M8 24v8M33 0v14" fill="none" stroke="#84947c" stroke-width="1"/>`],
-    r8: ["#e5b272", 16, 16, `<path d="M0 0h8v8H0ZM8 8h8v8H8Z" fill="#d9a060"/><path d="M0 0h16M0 8h16M0 0v16M8 0v16M0 2.700h8M0 5.400h8M8 10.700h8M8 13.400h8M10.700 0v8M13.400 0v8M2.700 8v8M5.400 8v8" fill="none" stroke="#a87038" stroke-width=".6"/>`],
-    r9: ["#f7f4ea", 16, 16, `<path d="M0 0h8v8H0ZM8 8h8v8H8Z" fill="#8cc4bd"/><path d="M0 0h16M0 8h16M0 0v16M8 0v16" fill="none" stroke="#5f9a94" stroke-width=".5"/>`]
-  };
-  const pattern = (id, w, h, g) => `<pattern id="${id}" width="${w}" height="${h}" patternUnits="userSpaceOnUse">${g}</pattern>`;
-  // wide: the floor goes on past the card's picture, for a frame of another shape
-  const floor = (r, x, y, w, h) => box(x, y, w, h, floors[r][0], 0, none) + box(x, y, w, h, `url(#fl-${r})`, 0, none);
-  const border = (w, h, c, d) => line(`M9.500 9.500H${w - 9.500}V${h - 9.500}H9.500Z`, `stroke="${d}" stroke-width="5"`) + line(`M9.500 9.500H${w - 9.500}V${h - 9.500}H9.500Z`, `stroke="${c}" stroke-width="1.500"`);
-
-  /* ---------- The rooms, as large as on the board (22 x 20 to a square) ---------- */
-  const rooms = {
-    r1: [154, 80, () => put(shelf(48, 4), 10, 50, 90) + put(rug(78, 48, "#7c2f3f", "#c98a8f"), 66, 51) + put(deskChair, 66, 67) + put(desk, 66, 47) + put(globe, 136, 20)],
-    r2: [132, 120, () => put(longRug(84), 66, 68) + put(frontDoor, 66, 10, 0, 1.150) + put(hatStand, 20, 22) + put(clock, 114, 10) + put(console_, 11, 58, 90) + put(plant(9), 116, 108) + put(plant(9), 14, 108)],
-    r3: [154, 120, () => border(154, 120, "#f0dca6", "#6a3044") + put(rug(50, 84, "#e6cfa0", "#a93a3a", "#7c3a4a"), 110, 68) + put(fire, 144, 68, 90) + put(sofa("#5f9e84", "#3b7562"), 86, 68, 90) + put(armchair("#e0a24a", "#b87a2c"), 112, 37, 180) + put(armchair("#e0a24a", "#b87a2c"), 112, 100) + put(tea, 113, 68) + put(plant(9), 17, 101) + put(box(-13, -6, 26, 12, "#6f4426", 1) + dot(-6, 0, 3.600, "#8fbf5a", thin) + dot(2, -1, 2.800, "#e0a24a", thin) + dot(8, 1.500, 2.600, "#fff", thin), 11, 52, 90)],
-    r4: [154, 100, () => border(154, 100, "#e8d79c", "#2f5a48") + put(shelf(144, 2), 77, 10) + put(shelf(74, 5), 10, 54, 90) + put(shelf(78, 9), 58, 90, 180) + put(armchair("#a3524a", "#7c3a38"), 30, 62, 90) + put(readTable, 61, 62)],
-    r5: [176, 140, () => put(rug(150, 74, "#3f6a8a", "#a9cbd8"), 92, 66) + put(diningSet(5), 92, 66) + put(plant(9), 163, 126) + put(plant(9), 163, 15)],
-    r6: [132, 100, () => put(cues, 9, 48, 90) + put(billiard, 66, 46) + dot(120, 55, 5.500, "#a3423a") + dot(120, 55, 3, "#c0625a", thin)],
-    r7: [132, 100, () => box(3, 3, 6, 94, "#bfe3ea", 0, none) + line("M9 3v94M3 18h6M3 34h6M3 50h6M3 66h6M3 82h6", 'stroke="#fff" stroke-width="1.500"') + put(palm(17), 26, 26) + put(fountain, 62, 42) + put(plant(13), 97, 20) + put(plant(9, "#8fbf5a", "#5a8f32"), 40, 66) + put(pots("#d8637a"), 118, 66) + put(palm(10), 92, 62)],
-    r8: [176, 140, () => put(floorStar(38), 100, 58) + put(piano, 30, 72) + put(cello, 62, 106, 14) + [92, 108, 124, 140, 156].map(x => put(seat("#a3423a"), x, 107)).join("") + [25, 151].map(x => box(x - 16, 131, 32, 6, "#bfe3ea", 0, thin) + shape(`M${x - 20} 137v-8h7l3 8ZM${x + 20} 137v-8h-7l-3 8Z`, "#a93a3a", thin)).join("")],
-    r9: [132, 140, () => box(101, 4, 28, 108, "#c98a52") + line("M103.500 6.500h23v103h-23Z", 'stroke="#e6b57c" stroke-width="1"') + put(stove, 116, 36, 90) + put(sink, 116, 76, 90) + put(pots("#e07a2e"), 116, 102) + put(pans, 60, 8) + put(cook, 52, 62) + box(84, 52, 9, 9, "#8a4f2a", 2) + box(84, 66, 9, 9, "#8a4f2a", 2)]
-  };
-  /* ---------- The same pieces, close up, on the cards (64 x 80) ---------- */
-  const cards = {
-    r1: () => put(shelf(80, 4), 32, 9, 0, 1.25) + put(rug(66, 46, "#7c2f3f", "#c98a8f"), 32, 57) + put(deskChair, 26, 71, 0, 1.1) + put(desk, 27, 51, 0, .92) + put(globe, 50, 28, 0, 1.05),
-    r2: () => put(longRug(70), 32, 48) + put(frontDoor, 32, 4, 0, 1.2) + put(hatStand, 11, 30, 0, .95) + put(clock, 54, 24, 90, 1.05) + put(plant(9), 54, 64) + put(console_, 6, 60, 90, .9),
-    r3: () => put(rug(58, 50, "#e6cfa0", "#a93a3a", "#7c3a4a"), 32, 44) + put(fire, 32, 11, 0, 1.15) + put(armchair("#e0a24a", "#b87a2c"), 10, 42, 90, .9) + put(armchair("#e0a24a", "#b87a2c"), 54, 42, -90, .9) + put(tea, 32, 42) + put(sofa("#5f9e84", "#3b7562"), 32, 65, 0, 1.05),
-    r4: () => put(shelf(70, 2), 32, 9, 0, 1.3) + put(shelf(70, 5), 32, 25, 0, 1.3) + put(armchair("#a3524a", "#7c3a38"), 32, 70, 0, 1.05) + put(readTable, 32, 49, 0, 1.15),
-    r5: () => put(rug(80, 70, "#3f6a8a", "#a9cbd8"), 32, 40) + put(diningSet(2), 32, 40, 0, 1.12),
-    r6: () => put(cues, 42, 6, 0, .9) + put(billiard, 32, 43, 90, .88) + dot(8, 14, 5, "#a3423a") + dot(8, 14, 2.700, "#c0625a", thin),
-    r7: () => box(-30, 0, 124, 7, "#bfe3ea", 0, none) + line("M-30 7H94M-6 0v7M8 0v7M22 0v7M36 0v7M50 0v7M64 0v7", 'stroke="#fff" stroke-width="1.500"') + put(fountain, 32, 44, 0, 1.05) + put(palm(17), 12, 20) + put(plant(15), 52, 20) + put(plant(12, "#8fbf5a", "#5a8f32"), 11, 68) + put(palm(12), 53, 69),
-    r8: () => put(floorStar(35), 40, 54) + put(piano, 23, 26, 0, 1.02) + put(cello, 55, 24, 14, .9),
-    r9: () => box(-30, 0, 124, 23, "#c98a52") + put(stove, 15, 12, 0, .95) + put(sink, 47, 12, 0, .95) + put(cook, 32, 51, 0, 1.15) + box(17, 70, 10, 9, "#8a4f2a", 2) + box(37, 70, 10, 9, "#8a4f2a", 2)
-  };
-
-  /* ---------- The staircase in the middle, 110 x 140, with the black envelope ---------- */
-  const letter = `<path d="M-31-20h62v41h-62Z" fill="#fbf6e6" transform="translate(2 3)"/><path d="M-31-20h62v41h-62Z" fill="#1b1f27"/><path d="m-31 21 25-20M31 21 6 1" fill="none" stroke="#59606d" stroke-width="1.400"/><path d="M-31-20 0 6l31-26Z" fill="#2b313c"/><path d="M-31-20 0 6l31-26" fill="none" stroke="#7b8492" stroke-width="1.400"/><circle cy="4" r="7" fill="#b8332f"/><path d="M-2.200 2.200c0-3 4.600-2.700 4.300 0C1.900 3.900 0 4 0 5.600M0 7.700v.1" fill="none" stroke="#fff" stroke-width="1.500"/>`;
-  const STEPS = ["#f0cd94", "#e2b678", "#d09c5c", "#b98244", "#9c6833", "#7f5127"];      // the further down, the darker
-  const steps = (x, y, w, h, n, up) => Array.from({ length: n }, (_, i) => box(x, +(y + i * h / n).toFixed(1), w, +(h / n + .3).toFixed(1), STEPS[up ? n - 1 - i : i], 0, none)).join("") + line(Array.from({ length: n - 1 }, (_, i) => `M${x} ${(y + (i + 1) * h / n).toFixed(1)}h${w}`).join(""), 'stroke-width="1"') + line(`M${x} ${y}h${w}v${h}h${-w}Z`);
-  const stairs = box(0, 0, 110, 140, "#a86a34", 0, none) + steps(6, 5, 98, 36, 6) + steps(6, 99, 98, 36, 6) +
-    box(41, 5, 28, 130, "#a93a3a") + line("M44.500 5v130M65.500 5v130", 'stroke="#f0dca6" stroke-width="1.300"') + line("M41 11h28M41 17h28M41 23h28M41 29h28M41 35h28M41 105h28M41 111h28M41 117h28M41 123h28M41 129h28", 'stroke="#7c2630" stroke-width="1"') +
-    box(6, 41, 98, 58, "#c98a52") + box(10, 45, 90, 50, "#7c2f3f") + line("M13 48h84v44H13Z", 'stroke="#f0dca6" stroke-width="1.300"') +
-    line("M6 5v130M104 5v130", 'stroke-width="5"') + line("M6 5v130M104 5v130", 'stroke="#8a4f2a" stroke-width="2.200"') + [5, 41, 99, 135].map(y => dot(6, y, 4, "#f0c23e") + dot(104, y, 4, "#f0c23e")).join("") + put(letter, 55, 70);
-  const envelope = letter;
-
-  /* ---------- Suspects: marks, pawns, portraits ---------- */
-  const marks = {
-    s1: `<circle cx="12" cy="12" r="9"/>`, s2: `<path d="M12 1.500C21 7 21 17 12 22.500 3 17 3 7 12 1.500Z"/><path d="M12 8v10" fill="none"/>`, s3: `<path d="M12 2.500 22.500 21h-21Z"/>`, s4: `<path d="M3.500 3.500h17v17h-17Z"/>`,
-    s5: `<path d="m12 1.500 3.200 6.900 7.500.900-5.500 5.200 1.400 7.400L12 18.300l-6.600 3.600 1.400-7.400L1.300 9.300l7.500-.900Z"/>`, s6: `<path d="M8 2h8v6h6v8h-6v6H8v-6H2V8h6Z"/>`
-  };
-  const pawnBody = "M8.200 13.500C9 18 5 20.500 3 24.500 1.600 27.500 1.800 31 4.500 31h15c2.700 0 2.900-3.500 1.500-6.500-2-4-6-6.500-5.200-11Z";
-  const pawn = s => `<g stroke="var(--k,${K})" stroke-width="var(--kw,1.700)" stroke-linejoin="round"><path d="${pawnBody}" fill="var(--c)"/><path d="M14.500 14c.2 5 4.500 7 5 11 .3 3-.500 5-2 5.700 3.500.3 4.700-2.700 3.500-6.200-2-4-6-6.500-5.200-11Z" fill="var(--k,${K})" opacity=".28" stroke="none"/><circle cx="12" cy="7" r="5.700" fill="var(--c)"/><path d="M15 3.500a5 5 0 0 1-3.500 8.600 5.500 5.500 0 0 0 5.900-5.100 5 5 0 0 0-2.400-3.500Z" fill="var(--k,${K})" opacity=".28" stroke="none"/><path d="M6.700 13.300h10.600" stroke-width="var(--kc,3.300)" stroke-linecap="round"/><path d="M7 13.300h10" stroke="var(--c)" stroke-width="1.700" stroke-linecap="round"/></g>` +
-    `<g fill="var(--o,#fff)" stroke="var(--k,${K})" stroke-width="2.400" stroke-linejoin="round" transform="translate(6.500 18.700) scale(.460)">${marks[s]}</g>`;
-
-  const P = {};   // set below: the portraits
-  const eye = (x, y, r = 2.300) => dot(x, y, r, K, none) + dot(x + .8, y - .9, .7, "#fff", none);
-  const back = c => box(-200, -200, 520, 550, c, 0, none);
-  const tile = id => box(-200, -200, 520, 550, `url(#bg-${id})`, 0, none);
-  // [id, width, height, drawing]: the wallpaper behind each of them, in their color
-  const BG = {
-    s1: ["s1", 34, 40, `<path d="M0 0h13v40H0Z" fill="#f09a83"/><path d="M13 0h5v40h-5Z" fill="#fbc9b8"/>`],
-    s2: ["s2", 44, 44, `<path d="M22 42C20 28 21 14 24 4M22 34c-7-1-11-5-13-11 7 0 12 4 13 11Zm.5-6c6-1 10-5 11-11-6 1-10 5-11 11ZM22 23c-5-1-9-4-10-9 5 0 9 3 10 9Zm.8-6c4-1 7-4 8-8-5 1-7 4-8 8Z" fill="#86bd8c" stroke="#86bd8c" stroke-width="1.500"/>`],
-    s3: ["s3", 26, 26, `<path d="M0 0h26M0 0v26" fill="none" stroke="#e8b849" stroke-width="2.400"/><path d="m13 8 5 5-5 5-5-5Z" fill="#edc25c"/>`],
-    s4: ["s4", 60, 40, `<path d="M4 0h9v40H4ZM19 0h9v40h-9ZM34 0h9v40h-9Z" fill="#a9b5bf"/><path d="M49 0h11v40H49Z" fill="#8f9da9"/>`],
-    s5: ["s5", 28, 40, `<path d="M14 0 28 20 14 40 0 20Z" fill="#a4a8ea"/><circle cx="14" cy="20" r="3" fill="#8488da"/><circle cx="0" cy="0" r="3" fill="#a4a8ea"/><circle cx="28" cy="0" r="3" fill="#a4a8ea"/><circle cx="0" cy="40" r="3" fill="#a4a8ea"/><circle cx="28" cy="40" r="3" fill="#a4a8ea"/>`],
-    s6: ["s6", 30, 30, `<path d="M0 0h10v30H0Z" fill="#e6d6a6"/><path d="M20 10v10M15 15h10" stroke="#d9c58c" stroke-width="3"/>`]
-  };
-  // Madame Coral, singer: hair piled high, feathers, long gloves, a fan
-  P.s1 = back("#f6b19d") + tile("s1") +
-    shape("M60 15C30 12 28 44 33 60c4 12 15 15 27 15s23-3 27-15c5-16 3-48-27-45Z", "#4a2440") +
-    shape("M50 66v17c-3 7-20 8-28 16l12 30h52l12-30c-8-8-25-9-28-16V66Z", "#eab792") + shape("M50 72c4 7 15 8 20 3v8c0 3 2 5 4 6-10 3-20 0-24-9Z", "#d2946f", none) +
-    shape("M27 106c10 9 23 9 33 1 10 8 23 8 33-1 7 14 8 30 10 50H17c2-20 3-36 10-50Z", "#e2553f") + shape("M93 106c7 14 8 30 10 50H80c6-14 5-32 3-46 4-1 7-2 10-4Z", "#b53a2c", none) + line("M60 107c-1 14-6 26-14 46M60 107c3 14 5 26 6 46", 'stroke="#b53a2c" stroke-width="2"') +
-    // feathers over both shoulders
-    ["M20 92c-8 3-12 12-10 22 1 12 8 18 16 18 7-1 9-8 7-15-1-10 0-20-5-25-3-2-6-1-8 0Z"].map(d => shape(d, "#fbe3d6") + shape("M100 92c8 3 12 12 10 22-1 12-8 18-16 18-7-1-9-8-7-15 1-10 0-20 5-25 3-2 6-1 8 0Z", "#fbe3d6")).join("") + line("M14 100l8 5M11 112l10 1M16 124l8-5M106 100l-8 5M109 112l-10 1M104 124l-8-5M26 98l-2 7M94 98l2 7", 'stroke="#d99a85" stroke-width="2"') +
-    // face
-    shape("M39 48c0-16 8-22 21-22s21 6 21 22c0 17-9 29-21 29S39 65 39 48Z", "#f3c6a4") + shape("M72 30c6 4 9 10 9 18 0 17-9 29-21 29 9-5 14-14 14-27 0-8 0-14-2-20Z", "#deA382".toLowerCase(), none) +
-    shape("M37 55C32 32 42 19 61 19c20 0 28 14 22 36-2-10-6-16-14-22-8 6-27 6-32 22Z", "#6b3558") + shape("M60 23c-12 0-18 5-20 14 6-7 14-7 22-9 8 3 13 8 17 14-1-12-8-19-19-19Z", "#8b4a74", none) +
-    `<ellipse cx="61" cy="13" rx="17" ry="11.500" fill="#6b3558"/>` + line("M48 11c6-6 18-7 26 1M52 18c5-4 13-4 18 0", 'stroke="#8b4a74" stroke-width="2.200"') + shape("M44 21c10-5 24-5 34 0l-2 5c-9-4-21-4-30 0Z", "#f0c23e") + dot(61, 20, 2.4, "#fff", 'stroke-width="1.400"') +
-    shape("M45 51c3-4 9-4 12 0-3 2-9 2-12 0ZM64 51c3-4 9-4 12 0-3 2-9 2-12 0Z", "#fff", 'stroke-width="1.600"') + dot(52, 50.500, 2, K, none) + dot(69, 50.500, 2, K, none) + shape("M44 50c4-5 10-5 14 0l-1-5c-4-2-8-2-12 1ZM63 50c4-5 10-5 14 0l-1-4c-4-3-8-3-12-1Z", "#b0587a", 'stroke-width="1.400"') +
-    line("M44 42c3-4 8-4 11-2M66 40c4-2 8-1 11 2M60 52l-2 7h4", 'stroke-width="1.800"') + shape("M53 66c3-3 5-2 7-1 2-1 4-2 7 1-3 5-11 5-14 0Z", "#c8322f", 'stroke-width="1.600"') + line("M53 66c5 1 9 1 14 0", 'stroke-width="1.300"') + dot(73, 60, 1.300, K, none) +
-    dot(37, 62, 2.600, "#f0c23e", 'stroke-width="1.500"') + shape("M37 65l3 8h-6Z", "#f0c23e", 'stroke-width="1.500"') + dot(83, 62, 2.600, "#f0c23e", 'stroke-width="1.500"') + shape("M83 65l3 8h-6Z", "#f0c23e", 'stroke-width="1.500"') +
-    [[43, 88], [48, 93], [54, 96], [60, 97], [66, 96], [72, 93], [77, 88]].map(q => dot(q[0], q[1], 3.200, "#fff", 'stroke-width="1.500"')).join("") +
-    // the fan and the hand that holds it
-    ["-74", "-50", "-26", "-2", "22", "46"].map((t, i) => `<path d="M0 0-7.500-37C-3-41 3-41 7.500-37Z" fill="${i % 2 ? "#6b3558" : "#8b4a74"}" stroke-width="2" transform="translate(34 141) rotate(${t})"/>`).join("") + `<path d="M4.800 136.200a30 30 0 0 1 48-20.500" fill="none" stroke="#f0c23e" stroke-width="2.400"/>` +
-    shape("M56 156c-2-8-8-10-14-12-7-2-14-3-15-7 1-5 10-3 16-2 10 1 22 6 27 21Z", "#4a2440") + line("M29 137c5 0 8 1 12 3", 'stroke="#8b4a74" stroke-width="1.800"');
-
-  // Dr. Fern, plant doctor: round glasses, tweed, a stethoscope and his favorite patient
-  P.s2 = back("#a5d2a9") + tile("s2") +
-    shape("M8 156c-1-32 4-52 24-59l18-7h20l18 7c20 7 25 27 24 59Z", "#3c8f57") + shape("M88 97c20 7 25 27 24 59H88c4-20 5-40 0-59Z", "#2a6b40", none) +
-    shape("M46 89 60 128 74 89Z", "#fbf6e6") + shape("M47 66v22c4 8 8 12 13 15 5-3 9-7 13-15V66Z", "#8a5638") + shape("M47 74c7 8 19 9 26 3v6c-8 6-20 4-26-3Z", "#6d4029", none) +
-    shape("M46 87 34 95l6 14-5 5 24 38 1-20Z", "#2a6b40") + shape("M74 87 86 95l-6 14 5 5-24 38-1-20Z", "#2a6b40") + shape("M55 103l5-3 5 3 3 24-8 10-8-10Z", "#c9713a", 'stroke-width="2"') + line("M54 112l12 5M53 121l12 5", 'stroke="#f0c23e" stroke-width="2"') +
-    shape("M34 44c-10-22 8-37 27-36 20 0 34 15 26 37-1 6-4 10-7 12H42c-4-2-7-6-8-13Z", "#231c22") + ["M41 20c3-4 7-6 11-7", "M38 30c1-4 2-6 4-8", "M62 12c5 0 9 2 12 4"].map(d => line(d, 'stroke="#4d414b" stroke-width="2.400"')).join("") +
-    dot(39, 53, 5, "#a06a47") + dot(81, 53, 5, "#8a5638") +
-    shape("M40 46c0-13 8-18 20-18s20 5 20 18c0 18-8 31-20 31S40 64 40 46Z", "#a87150") + shape("M73 32c5 3 7 8 7 14 0 18-8 31-20 31 8-5 13-15 13-28 0-7 1-12 0-17Z", "#8a5638", none) +
-    shape("M39 46c2-6 4-9 8-12 9 2 18 2 26-1 4 4 6 8 8 13 3-14-6-22-21-22S36 32 39 46Z", "#231c22") +
-    dot(50.500, 51, 8.500, "#eef6f0") + dot(70, 51, 8.500, "#eef6f0") + line("M59 50c1-1.500 2-1.500 2.500 0M42 49l-3-2M78.500 49l3-2") + eye(51.500, 52) + eye(69, 52) + line("M45 39.500c3-2 7-2 10 0M65.500 39c3-2 7-2 10 1", 'stroke-width="2.800"') +
-    line("M60 53v7c-2 1-2 2 0 3h2", 'stroke-width="1.800"') + shape("M53 67c4 4 11 4 15-1-4 0-11 0-15 1Z", "#fff", 'stroke-width="1.700"') +
-    line("M42 92c-5 14-4 24 4 32M78 92c5 14 4 20 1 26", 'stroke="#27323c" stroke-width="4.500"') + line("M42 92c-5 14-4 24 4 32M78 92c5 14 4 20 1 26", 'stroke="#8d9aa5" stroke-width="1.600"') + dot(79, 121, 5, "#dfe5e8") + dot(79, 121, 2, "#8d9aa5", none) +
-    // the patient
-    put(ring(1, () => "") + [-62, -38, -14, 12, 38, 64].map((t, i) => `<g transform="rotate(${t})"><path d="M0 0c-9-9-9-24 0-36 9 12 9 27 0 36Z" fill="${i % 2 ? "#bfe08a" : "#8cc46a"}" stroke-width="2.200"/><path d="M0-2v-26M0-10l-4-4M0-10l4-4M0-18l-4-4M0-18l4-4" fill="none" stroke-width="1.500"/></g>`).join(""), 34, 121, -4, .92) +
-    shape("M17 118h34l-5 27H22Z", "#c9713a") + shape("M40 124h9l-4 21h-9Z", "#a3552a", none) + shape("M14 114h40v8H14Z", "#d98a52") + line("M27 133h12", 'stroke="#fbf6e6" stroke-width="5"') +
-    shape("M8 156c2-12 10-15 18-13 8 1 18-1 21 3 1 3-3 5-8 5-4 2-7 5-9 7Z", "#a87150") + line("M33 146.500l12 0", 'stroke-width="1.700"');
-
-  // Chef Saffron: tall hat, big moustache, arms crossed, spoon at the ready
-  P.s3 = back("#f6d27a") + tile("s3") +
-    shape("M6 156c-2-30 4-50 26-57l16-6h24l16 6c22 7 28 27 26 57Z", "#fbf8ee") + shape("M88 99c22 7 28 27 26 57H90c5-18 5-40-2-57Z", "#d8d3c2", none) +
-    shape("M36 91c3-7 10-11 24-11s21 4 24 11c-3 9-12 14-24 14s-21-5-24-14Z", "#f0a81c") + shape("M66 103l10 14-13 1-6-13Z", "#f0a81c") + shape("M55 104l-9 13 12 2 5-13Z", "#c98412") + line("M44 91c8 6 24 6 32 0", 'stroke="#c98412" stroke-width="2.200"') +
-    dot(36, 60, 5, "#f0b894") + dot(84, 60, 5, "#dc9a74") +
-    shape("M37 52c0-14 9-19 23-19s23 5 23 19c0 21-9 34-23 34S37 73 37 52Z", "#f5c8a6") + shape("M75 37c6 4 8 9 8 15 0 21-9 34-23 34 10-6 16-17 16-31 0-7 1-13-1-18Z", "#e0a27e", none) +
-    shape("M38 42C22 42 20 20 37 19 38 4 57-1 63 8 74-1 91 7 87 20c14 3 11 22-5 22v3H38Z", "#fff") + shape("M87 20c14 3 11 22-5 22H70c10-4 16-12 17-22Z", "#dcd7c6", none) + line("M49 36V26M60 36V22M71 36V26", 'stroke="#b9b3a0" stroke-width="2.200"') + shape("M37 38c14-4 32-4 46 0v9c-14-4-32-4-46 0Z", "#fff") + shape("M74 36.500l9 1.500v9l-9-2Z", "#dcd7c6", none) +
-    eye(49, 57, 2.600) + eye(71, 57, 2.600) + line("M43 51c3-3 8-3 11-1M66 50c4-2 8-1 11 1", 'stroke-width="3.400"') + `<ellipse cx="60" cy="63" rx="5.500" ry="4.500" fill="#ea9a7c" stroke-width="2"/>` + dot(43, 66, 3.600, "#ef9f84", none) + dot(77, 66, 3.600, "#d9826a", none) +
-    shape("M60 69c-7-5-19-3-26 5-3-1-5-3-5-6-4 6 0 13 8 13 9 0 18-3 23-8 5 5 14 8 23 8 8 0 12-7 8-13 0 3-2 5-5 6-7-8-19-10-26-5Z", "#8f4517") + line("M41 76c5 0 10-1 14-4M79 76c-5 0-10-1-14-4", 'stroke="#c06a2c" stroke-width="1.800"') + line("M55 80c3 2 7 2 10 0", 'stroke-width="2"') +
-    // the spoon, then the crossed arms
-    `<g transform="rotate(16 96 100)">` + line("M96 128V84", 'stroke-width="8"') + line("M96 128V84", 'stroke="#d9a566" stroke-width="3.600"') + `<ellipse cx="96" cy="74" rx="9" ry="12" fill="#d9a566"/><ellipse cx="96" cy="75" rx="5" ry="8" fill="#b57f42" stroke="none"/></g>` +
-    shape("M10 118c-3 14 0 24 8 26l56-2 6-18-46 1c-3-7-6-10-10-13Z", "#fbf8ee") + shape("M110 118c3 14 0 24-8 26l-52 2c-6 0-11-5-9-11 2-5 6-7 12-7l33-2c3-7 6-10 10-13Z", "#fbf8ee") + shape("M110 118c3 14 0 24-8 26l-52 2c-3 0-6-1-7-3 20 1 40 0 52-3 7-2 11-10 9-24Z", "#d8d3c2", none) +
-    shape("M50 128c-6-1-12-3-16 0-4 2-5 5-4 8 0 6 4 9 9 9l11 1Z", "#f5c8a6") + line("M31 134h8M32 140h8", 'stroke-width="1.700"') + shape("M88 126c3-5 8-9 14-9 5 1 6 5 4 9l-5 8-11 0Z", "#f5c8a6") + line("M96 121l3 6M102 119l0 6", 'stroke-width="1.700"') + line("M57 128l-1 17M81 126l3 16", 'stroke="#f0a81c" stroke-width="3"');
-
-  // Judge Slate: the wig, the bands, the gavel up
-  P.s4 = back("#bcc7cf") + tile("s4") +
-    shape("M6 156c0-32 6-50 28-57l12-5h28l12 5c22 7 28 25 28 57Z", "#3a4651") + shape("M86 99c22 7 28 25 28 57H92c4-20 3-40-6-57Z", "#26303a", none) + line("M34 108c-3 14-4 30-3 46M86 108c3 14 4 30 3 46M48 118c-2 10-2 24-1 36M73 118c2 10 2 24 1 36", 'stroke="#5d6b78" stroke-width="2.200"') +
-    shape("M30 100c8 10 18 15 30 15s22-5 30-15l-8-6H38Z", "#b8332f") + shape("M84 96l6 4c-8 10-18 15-30 15v-5c10-1 18-6 24-14Z", "#8a2420", none) +
-    shape("M28 48c-3-26 9-40 32-40s35 14 32 40c4 14 6 34 3 50-1 7-15 7-17 0V56H42v42c-2 7-16 7-17 0-3-16-1-36 3-50Z", "#eef1f2") + shape("M79 14c10 6 15 18 13 34 4 14 6 34 3 50-1 5-8 6-13 4 6-16 6-34 2-46 2-16 1-30-5-42Z", "#c4ccd2", none) +
-    line("M27 58h14M26 68h15M25 78h16M25 88h16M79 58h14M79 68h15M79 78h16M79 88h16", 'stroke="#8493a0" stroke-width="2.200"') + line("M36 24c14 9 34 9 48 0M32 36c5 2 9 1 12-2M88 36c-5 2-9 1-12-2M60 9v18", 'stroke="#8493a0" stroke-width="2.200"') +
-    shape("M41 50c0-13 6-18 19-18s19 5 19 18c0 11-1 20-4 27-2 7-8 12-15 12s-13-5-15-12c-3-7-4-16-4-27Z", "#dcae8a") + shape("M73 36c4 3 6 8 6 14 0 11-1 20-4 27-2 7-8 12-15 12 7-6 11-14 12-26 1-10 2-18 1-27Z", "#bf8c68", none) +
-    line("M45 47l11 4M75 47l-11 4", 'stroke="#eef1f2" stroke-width="6.500"') + line("M44 45.500 56.500 50.500M76 45.500 63.500 50.500", 'stroke-width="2.400"') + eye(51, 56, 2.200) + eye(69, 56, 2.200) + line("M46.500 62c2 1.500 5 1.500 7 0M66.500 62c2 1.500 5 1.500 7 0", 'stroke-width="1.400"') + line("M60 53c-1 5-4 9-3 12 2 2 5 2 7 0", 'stroke-width="2"') + line("M51 77c5-4 13-4 18 0M48 68c-1 3-1 5 0 7M72 68c1 3 1 5 0 7M57 83h6", 'stroke-width="2"') +
-    shape("M60 92 46 126l12 3 2-20 2 20 12-3Z", "#fff") + line("M60 95v14", 'stroke-width="2"') +
-    // gavel
-    `<g transform="translate(97 104) rotate(20)">` + line("M0 32V-14", 'stroke-width="9"') + line("M0 32V-14", 'stroke="#a8683a" stroke-width="4.400"') + box(-19, -30, 38, 18, "#8a4f2a", 3) + box(-19, -18, 38, 6, "#6b3a1c", 0, none) + box(-13, -31.500, 5, 21, "#f0c23e", 1, 'stroke-width="2"') + box(8, -31.500, 5, 21, "#f0c23e", 1, 'stroke-width="2"') + line("M-19-28v14M19-28v14") + "</g>" +
-    shape("M112 156c4-12 3-20-4-26l-20-2c-7 8-8 18-6 28Z", "#3a4651") + shape("M80 118c3-6 9-8 15-7 5 1 7 5 6 9 0 6-3 11-8 12-8 0-15-6-13-14Z", "#dcae8a") + line("M83 117l9 2M82 123l9 2", 'stroke-width="1.700"') + shape("M81 128c8-2 18-2 27 2l1 6c-9-3-19-4-28-2Z", "#fff");
-
-  // Baron Indigo: top hat, monocle, waxed moustache, both hands on the cane
-  P.s5 = back("#bcbff2") + tile("s5") +
-    shape("M8 156c-1-32 5-52 26-58l14-6h24l14 6c21 6 27 26 26 58Z", "#4a4fc4") + shape("M86 98c21 6 27 26 26 58H90c5-20 4-42-4-58Z", "#33379b", none) +
-    shape("M44 92h32l-3 64H47Z", "#e0b04a") + line("M52 108l4 5-4 5M68 108l-4 5 4 5M52 124l4 5M68 124l-4 5", 'stroke="#b5862a" stroke-width="2"') + shape("M46 90 34 97l-2 12 9 3-5 6 20 38 1-24Z", "#33379b") + shape("M74 90 86 97l2 12-9 3 5 6-20 38-1-24Z", "#272b80") +
-    shape("M46 84h28l4 12c-10 8-26 8-36 0Z", "#fff") + shape("M60 96c-7-6-15-6-17-1-1 5 0 11 3 13 5 0 10-4 14-8 4 4 9 8 14 8 3-2 4-8 3-13-2-5-10-5-17 1Z", "#c23a34") + shape("M55 94h10v9H55Z", "#8a2420") +
-    dot(37, 58, 4.600, "#eebf9b") + dot(83, 58, 4.600, "#d79c74") +
-    shape("M38 42h44v14c0 18-8 32-22 32S38 74 38 56Z", "#f3c9a7") + shape("M74 42h8v14c0 18-8 32-22 32 9-6 14-16 14-30Z", "#dda47e", none) + shape("M38 44h7v18c-1 5-5 5-6 0ZM82 44h-7v18c1 5 5 5 6 0Z", "#3b2c33") +
-    shape("M37 2c14-4 32-4 46 0-3 11-3 22 0 34H37c3-12 3-23 0-34Z", "#2d3189") + shape("M73 0l10 2c-3 11-3 22 0 34H70c4-12 5-24 3-36Z", "#1f226a", none) + shape("M38 26c14 4 30 4 44 0l1 10H37Z", "#f0c23e") + shape("M22 36c10-3 66-3 76 0 3 6-6 10-14 9-16-3-32-3-48 0-8 1-17-3-14-9Z", "#2d3189") + line("M28 38c18-2 46-2 64 0", 'stroke="#5a5fd0" stroke-width="2"') +
-    line("M44 52c3-3 7-3 10-1", 'stroke-width="2.800"') + eye(50, 57.500) + dot(70, 57, 8, "#eef4fb") + eye(70, 57.500) + line("M64 48c3-3 9-3 12 0", 'stroke-width="2.800"') + line("M77.500 61c5 10 4 22-2 34", 'stroke="#b5862a" stroke-width="1.700"') + line("M59 57c0 4-3 7-2 9 2 2 4 2 6 0", 'stroke-width="1.900"') +
-    shape("M60 71c-4-3-9-2-13 1-5 4-10 3-13-2-1 8 4 13 11 12 6 0 12-3 15-6 3 3 9 6 15 6 7 1 12-4 11-12-3 5-8 6-13 2-4-3-9-4-13-1Z", "#3b2c33") + line("M56 81c2 2 6 2 8 0", 'stroke-width="2"') +
-    line("M60 156v-22", 'stroke-width="8"') + line("M60 156v-22", 'stroke="#8a4f2a" stroke-width="3.600"') + dot(60, 125, 8.500, "#dfe5e8") + dot(57.500, 122, 2.200, "#fff", none) +
-    shape("M14 156c4-14 14-20 26-21l12 1 4 13-10 9Z", "#4a4fc4") + shape("M106 156c-4-14-14-20-26-21l-12 1-4 13 10 9Z", "#33379b") + shape("M46 134c5-5 12-6 17-3 4 3 3 9-1 12-5 3-12 3-16 0Z", "#fff") + shape("M74 134c-4-5-10-7-15-5-4 3-3 8 1 11 5 4 10 6 14 3Z", "#fff") + line("M62 133l8 4M61 138l8 3", 'stroke="#8d9aa5" stroke-width="1.700"') + line("M46 133v11M74 133v11", 'stroke="#f0c23e" stroke-width="3.400"');
-
-  // Nurse Ivory: starched cap and cape, a smile, and a very large syringe
-  P.s6 = back("#f1e6c2") + tile("s6") +
-    shape("M14 156c-2-30 4-50 24-57l12-5h20l12 5c20 7 26 27 24 57Z", "#86a7b8") + shape("M42 100l18 8 18-8 4 56H38Z", "#fffaf0") + line("M42 100l-3 56M78 100l3 56M39 134h42", 'stroke="#c9bfa4" stroke-width="2"') +
-    shape("M50 72v18c3 6 17 6 20 0V72Z", "#cf9670") + shape("M46 90l14 14 14-14 6 8-14 14-6-6-6 6-14-14Z", "#fff") + dot(60, 108, 4.600, "#c23a34", 'stroke-width="2"') +
-    shape("M38 97c-20 6-28 26-28 59h22c0-20 4-38 12-50Z", "#2f5a72") + shape("M82 97c20 6 28 26 28 59H88c0-20-4-38-12-50Z", "#234557") + line("M41 101c-9 12-13 30-13 54M79 101c9 12 13 30 13 54", 'stroke="#c23a34" stroke-width="3"') +
-    shape("M34 72C26 40 38 24 60 24s34 16 26 48c-2 9-13 10-17 3H51c-4 7-15 6-17-3Z", "#a5441f") + shape("M80 34c9 8 11 22 6 38-2 8-11 10-16 5 8-10 12-26 10-43Z", "#7f3115", none) + line("M37 58c-1 6 0 12 3 16M83 58c1 6 0 12-3 16", 'stroke="#d2703f" stroke-width="2.200"') +
-    shape("M40 54c0-15 8-20 20-20s20 5 20 20c0 17-9 28-20 28S40 71 40 54Z", "#f2c7a5") + shape("M74 40c4 3 6 8 6 14 0 17-9 28-20 28 8-5 13-14 13-27 0-6 1-10 1-15Z", "#dba47f", none) +
-    shape("M38 56c0-14 8-22 24-23 12 1 20 8 20 22-6-2-13-7-18-14-6 8-15 13-26 15Z", "#a5441f") + line("M44 46c7-2 13-5 17-9", 'stroke="#d2703f" stroke-width="2.200"') +
-    shape("M36 30 41 8c12-5 26-5 38 0l5 22c-15-6-33-6-48 0Z", "#fffaf0") + shape("M73 6l6 2 5 22-10-3Z", "#dccfae", none) + shape("M36 30c15-6 33-6 48 0l1 6c-16-6-34-6-50 0Z", "#fff") + shape("M57 9.500h6v5h5v6h-5v4.500h-6v-4.500h-5v-6h5Z", "#c23a34", 'stroke-width="1.800"') +
-    eye(51, 58) + eye(69, 58) + line("M46.500 55.500l-3-1.500M73.500 55.500l3-1.500M47 51c3-2 6-2 8-1M65 50c3-1 6-1 8 1", 'stroke-width="1.900"') + line("M60 59l-1.500 6h3", 'stroke-width="1.700"') + shape("M52 71c5 5 12 5 16-1-5 1-11 2-16 1Z", "#c8322f", 'stroke-width="1.700"') + dot(47, 67, 3, "#ef9f84", none) + dot(73, 67, 3, "#d9826a", none) + dot(45, 63, .8, "#b5653f", none) + dot(49, 63.500, .8, "#b5653f", none) + dot(71, 63.500, .8, "#b5653f", none) +
-    // syringe
-    `<g transform="translate(30 116) rotate(-14)">` + line("M0-26v-16", 'stroke-width="2.200"') + shape("M-3.500-26h7l2 6h-11Z", "#8d9aa5") + box(-8, -20, 16, 34, "#eef4f6", 2) + box(-6.700, -6, 13.400, 18.700, "#8cc46a", 1, none) + line("M-8-12h6M-8-4h6M-8 4h6", 'stroke-width="1.800"') + box(-8, -20, 16, 34, "none", 2) + box(-12, 13, 24, 5, "#8d9aa5", 1.500) + box(-2.500, 18, 5, 14, "#dfe5e8") + box(-9, 31, 18, 5, "#8d9aa5", 2) + "</g>" +
-    shape("M12 156c1-12 5-20 12-24l18 2c4 8 3 16 0 22Z", "#2f5a72") + shape("M22 122c-2-6 1-10 6-10l12-1c4 1 4 5 1 6 4 1 4 5 1 6 3 2 2 5-1 6-1 4-5 6-10 5-6-1-9-6-9-12Z", "#f2c7a5") + line("M41 117l-9 1M42 123l-9 1M41 129l-8 0", 'stroke-width="1.700"') + shape("M21 131c7 2 14 3 21 2l1 5c-8 2-16 1-23-2Z", "#fff");
-
-  /* ---------- Weapons, 60 x 60. m, n, h: metal, its shade, its shine; g: the grip. On the board all are of silver ---------- */
-  const k = `stroke="var(--k,${K})"`, kw = 'stroke-width="var(--kw,2.200)"', M = "var(--m)", N = "var(--n)", H = "var(--h)", G = "var(--g)";
-  const tube = (d, a, b, c) => `<path d="${d}" fill="none" ${k} stroke-width="var(--${a},${b + 4.6})"/><path d="${d}" fill="none" stroke="${M}" stroke-width="${b}"/>${c || ""}`;
-  const W = {
-    w1: shape("M30 2c5 5 6 8 6 10a6 6 0 0 1-12 0c0-2 1-5 6-10Z", "var(--f,#f6a52e)") + shape("M30 8c2 2 2.500 4 2.500 5a2.500 2.500 0 0 1-5 0c0-1 .5-3 2.500-5Z", "var(--f2,#ffe68f)", none) + box(25, 17, 10, 11, "var(--p,#fbf6e6)", 1) + shape("M16 26h28c0 5-4 7.500-9 7.500H25c-5 0-9-2.500-9-7.500Z", M) + shape("M26.500 33.500h7c0 4 4.500 4 4.500 8s-4.500 4-4.500 7h-7c0-3-4.500-3-4.500-7s4.500-4 4.500-8Z", M) + shape("M26 47h8c2 4.500 13 4 14 11H12c1-7 12-6.500 14-11Z", M) +
-      shape("M36 27.500h6c-1 3-4 4.500-7 4.500h-3c3 0 4-2 4-4.500ZM32.500 34.800c0 3 3.500 4 3.500 6.700s-3 4-3.700 6.300c4 5 8 4 10 8.800h4c-1.500-5-11-4-13.500-9.300.7-3 4.200-3 4.200-5.800s-3.700-3-4.500-6.700Z", N, none) + line("M20 28.500h7M25.500 40.500c.3-1 1-1.700 1.600-2.500M17 55c2-2.500 6-3 9-5", `stroke="${H}" stroke-width="1.800"`),
-    w2: `<g transform="translate(3 3) scale(.900) rotate(45 30 30)">` + shape("M30-6C37 4 38 18 37 32H24V10C24 3 26-2 30-6Z", M) + shape("M31-3c4 9 4 22 3.500 34H36c1-13 0-26-5-34Z", N, none) + line("M27.500 6v22", `stroke="${H}" stroke-width="2"`) + box(19, 32, 23, 5, N, 2) + box(25, 37, 11, 25, G, 3.500) + dot(30.500, 43, 1.500, H, none) + dot(30.500, 49.500, 1.500, H, none) + dot(30.500, 56, 1.500, H, none) + "</g>",
-    w3: tube("M9 52 35 26C41 20 38 15 44 8", "kp", 10) + line("M9.500 48 32.500 25C37 20.500 35 14 40.500 8", `stroke="${H}" stroke-width="2"`) + line("M13.500 53.500 38 29C43 24 42 17 46.500 11", `stroke="${N}" stroke-width="2.600"`) + tube("M4.500 47.500 13.500 56.500", "kq", 7) + tube("M37 4.500 50 11", "kq", 7) + tube("M29.500 22.500 38 32", "kq", 5),
-    w4: `<g transform="translate(4 5) scale(.860) rotate(-18 30 30) translate(0 3)">` + line("M29 32c0 11 13 11 14 1M36 31c0 3-1 4-2.500 5", 'stroke-width="var(--kw,2.600)"') + shape("M43 24 53 20C54 32 60 38 61 50c0 4-10 6-12 3-1-9-7-13-8-22Z", G) + line("M52 34 47 36M54.500 40l-6 2.500M57 46l-7 2.500", 'stroke-width="1"') + shape("M49 14l6-6 4 3-6 9Z", N) + shape("M1 14h33v11H4v-3H1Z", M) + box(1, 10.500, 4, 4, N) + box(4, 25, 24, 4.500, N, 1) + line("M7 17.500h24", `stroke="${H}" stroke-width="2"`) + shape("M44 13h9l3 7-2 8-10 4Z", M) + box(29, 12, 17, 19, M, 3.500) + shape("M29.500 24h16v4c0 2-1 2.500-2.500 2.500H32c-1.500 0-2.500-1-2.500-3Z", N, none) + line("M33 17.500h9M33 22.500h9", 'stroke-width="1.700"') + "</g>",
-    w5: ["M41 41C52 44 41 52 53 56", "M30 9.500a19 17.500 0 1 0 .1 0Z", "M30 17a11.500 10 0 1 0 .1 0Z"].map(d => tube(d, "kr", 5.400, `<path d="${d}" fill="none" stroke="${N}" stroke-width="5.400" stroke-linecap="butt" stroke-dasharray="1.700 3.200"/>`)).join("") + `<g transform="rotate(28 30 42)">` + tube("M25 37.500v13M31 37.500v13", "kr", 4.600, `<path d="M25 37.500v13M31 37.500v13" fill="none" stroke="${N}" stroke-width="4.600" stroke-linecap="butt" stroke-dasharray="1.500 3"/>`) + "</g>",
-    w6: `<g transform="translate(2 7) scale(.860) rotate(45 30 30)">` + shape("M20-5C12-1 9 7 11 14s7 10 13 11.500V54a6.500 6.500 0 0 0 13 0V25.500C43 24 48 21 50 14S49-1 41-5V8l-6 5h-9l-6-5Z", M) + shape("M43-1C48 3 49 9 47 14s-7 8-13 9.500V54c0 2-1 3.500-2.500 4.500 3 .3 4-2 4-4.500V24C42 23 46.500 20 48 14S48 2 43-1Z", N, none) + line("M14 6c-1 6 3 12 9 14M27.500 29v17", `stroke="${H}" stroke-width="2"`) + dot(30.500, 53.500, 2.600, "var(--p,#fbf6e6)") + "</g>"
-  };
-
-  const lined = (id, g, w = 1.5) => `<g id="${id}" stroke="${K}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round">${g}</g>`;
-  const all = ClueRules.ROOMS.map(r => { const [bg, w, h, g] = floors[r]; return pattern("fl-" + r, w, h, g) + lined("f-" + r, floor(r, 0, 0, rooms[r][0], rooms[r][1]) + rooms[r][2]()) + lined("k-" + r, floor(r, -60, -20, 184, 120) + cards[r]()); }).join("") +
-    ClueRules.SUSPECTS.map(s => `<g id="m-${s}" fill="var(--c)" stroke="var(--k,${K})" stroke-width="2.200" stroke-linejoin="round" stroke-linecap="round">${marks[s]}</g><g id="p-${s}">${pawn(s)}</g>` + lined("c-" + s, P[s] || "", 2.6)).join("") + Object.values(BG).map(b => pattern("bg-" + b[0], b[1], b[2], b[3])).join("") +
-    ClueRules.WEAPONS.map(w => `<g id="w-${w}" ${k} ${kw} stroke-linejoin="round" stroke-linecap="round">${W[w]}</g>`).join("") +
-    pattern("fl-hall", 44, 40, `<path d="M0 0h44v40H0Z" fill="#f2c44c"/><path d="M0 0h22v20H0ZM22 20h22v20H22Z" fill="#edb93a"/><path d="M0 0h44M0 20h44M0 0v40M22 0v40" fill="none" stroke="#8a6212" stroke-width="1.600"/>`) +
-    lined("stairs", stairs) + lined("letter", envelope) +
-    lined("cushion", box(-60, -60, 180, 195, "#d9c08c", 0, none) + box(-60, -60, 180, 195, "url(#bg-cloth)", 0, none) + shape("M5 9c9 3 41 3 50 0 3-1 5 1 4 4-3 10-3 40 0 50 1 3-1 5-4 4-9-3-41-3-50 0-3 1-5-1-4-4 3-10 3-40 0-50C0 10 2 8 5 9Z", "#8c3142") + shape("M55 9c3-1 5 1 4 4-3 10-3 40 0 50 1 3-1 5-4 4-9-3-41-3-50 0 20-7 40-6 45-9 4-6 3-38 5-49Z", "#6f2436", none) + line("M9 13c9 2 33 2 42 0M9 63c9-2 33-2 42 0M8.500 14c2 10 2 38 0 48M51.500 14c-2 10-2 38 0 48", 'stroke="#e0b04a" stroke-width="1.300"') + [[2.500, 9], [57.500, 9], [2.500, 67], [57.500, 67]].map(q => dot(q[0], q[1], 2.800, "#e0b04a")).join("")) +
-    pattern("bg-cloth", 14, 14, `<path d="M7 2.500 11.500 7 7 11.500 2.500 7Z" fill="#cdb27a"/>`);
-  return all;
-})();
-document.getElementById("art").innerHTML = ART;
-
-// A pawn in its color with its mark, for text lines
-const piece = s => `<svg class="piece pc-${s}" viewBox="0 0 24 32" aria-hidden="true"><use href="#p-${s}"/></svg>`;
-// The same on the disc that means "you" (also on the board)
-const youPiece = s => `<svg class="you pc-${s}" viewBox="0 0 38 38" aria-hidden="true"><circle class="mine-ring" cx="19" cy="19" r="17.500"/><use href="#p-${s}" transform="translate(7 3)"/></svg>`;
-// Small one-ink picture for lists of names
-const inkIcon = c => c[0] === "s" ? `<svg class="mono" viewBox="0 0 24 24" aria-hidden="true"><use href="#m-${c}"/></svg>`
-  : `<svg class="mono" viewBox="0 0 24 24" aria-hidden="true"><path d="${c[0] === "w" ? "M4 20 17 7M13 4l7 7M6 14l4 4" : "M4 21V4h16v17M9 21V11h6v10M2 21h20"}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-// The picture on a card. small: closer to the face or the thing, and the wall behind fills a frame of any shape
-function art(c, small) {
-  const svg = (view, g) => `<svg class="art art-${c[0]} ${c}" viewBox="${view}" aria-hidden="true">${g}</svg>`;
-  if (c[0] === "s") return svg(small ? "16 2 88 88" : "0 0 120 150", `<use href="#c-${c}"/><g class="pc-${c}" transform="translate(${small ? "18 62" : "6 6"}) scale(${small ? 1.150 : 1.050})"><use class="under" href="#m-${c}"/><use href="#m-${c}"/></g>`);
-  if (c[0] === "w") return svg(small ? "4 12 52 52" : "0 0 60 75", `<use href="#cushion"/><use href="#w-${c}" transform="translate(4.500 12) scale(.850)"/>`);
-  return svg(small ? "0 8 64 64" : "0 0 64 80", `<use href="#k-${c}"/>`);
-}
 // A playing card. tag: li or div
 const cardHTML = (c, tag = "div", small) => `<${tag} class="card">${art(c, small)}<b>${NAMES[c]}</b></${tag}>`;
 
@@ -897,7 +263,7 @@ const house = (() => {
       }
       const [px, py, pw] = plan.plate, hatch = plan.hatch;
       return `<g class="${cls}" data-room="${r}" ${opts.still ? 'role="img"' : `role="button" tabindex="0" data-k="room-${r}"${opts.picked === r ? ' aria-pressed="true"' : ""}`} aria-label="${say}">
-        <use href="#f-${r}" transform="translate(${b.x} ${b.y})"/>${reach && !near(r) ? `<path class="veil" d="${rect(b)}"/>` : ""}
+        ${reach && !near(r) ? `<path class="veil" d="${rect(b)}"/>` : ""}
         ${hatch ? `<g class="hatch" transform="translate(${b.x + hatch[0]} ${b.y + hatch[1]})"><path class="lid" d="M0 0h18v18H0Z"/><path class="hole" d="M2.500 2.500h13v13h-13Z"/><path class="rungs" d="M4 13.500h3.500v-3.300h3.500V6.900h3.500V4"/></g>` : ""}
         <path class="wall" d="${rect(b)}"/><path class="core" d="${rect(b)}"/><path class="window" d="${windows(r)}"/>
         ${doors.filter(d => d.r === r).map(door).join("")}
@@ -913,9 +279,9 @@ const house = (() => {
     const outside = mineFirst(out).map(p => token(p.s, p.x, p.y, S, p.s === my)).join("");
 
     return `<svg class="house" viewBox="-6 -6 ${W + 12} ${N + 12}" role="group" aria-label="The house from above">
-      <path d="M0 0h${W}v${N}H0Z" fill="url(#fl-hall)"/>${starts}
+      ${starts}
       <path class="wall" d="M0 0h${W}v${N}H0Z"/><path class="core" d="M0 0h${W}v${N}H0Z"/>
-      <use href="#stairs" transform="translate(${stair.x} ${stair.y})"/><path class="wall" d="${rect(stair)}"/><path class="core" d="${rect(stair)}"/>
+      <path class="wall" d="${rect(stair)}"/><path class="core" d="${rect(stair)}"/>
       ${rooms.map(room).join("")}
       ${feet}${outside}</svg>`;
   };
@@ -924,11 +290,11 @@ const house = (() => {
 /* ========== The band ==========
    The turn line, then what I can do now (dice and buttons) or one line about what is going on. */
 const PIPS = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
-const die = n => `<svg class="die${n ? "" : " blank"}" viewBox="0 0 38 38" aria-hidden="true"><rect x="2" y="2" width="34" height="34" rx="6"/>${PIPS[n || 0].map(i => `<circle cx="${10 + i % 3 * 9}" cy="${10 + Math.floor(i / 3) * 9}" r="3.200"/>`).join("")}</svg>`;
+const die = n => `<svg class="die${n ? "" : " blank"}" viewBox="0 0 38 38" aria-hidden="true"><rect x="1" y="1" width="36" height="36" rx="5"/><path class="side" d="M1 29h36v3a5 5 0 0 1-5 5H6a5 5 0 0 1-5-5z"/>${PIPS[n || 0].map(i => `<circle cx="${10 + i % 3 * 9}" cy="${7 + Math.floor(i / 3) * 8}" r="3.200"/>`).join("")}</svg>`;
 const diceHTML = d => `<div class="dice" role="img" aria-label="${d ? `Dice: ${d[0]} and ${d[1]}` : "Dice, not rolled yet"}">${die(d && d[0])}${die(d && d[1])}</div>`;
 // o: { suspect, mine, name, extra, dice (undefined: none), buttons: [[key, text, quiet]], news }
 function band(o) {
-  const turn = `<div class="turn">${o.mine ? youPiece(o.suspect) : piece(o.suspect)}${o.mine ? "<b>Your turn</b>" : `<b>${escapeHTML(o.name)}</b><span>’s turn</span>`}<i class="extra">${o.extra || ""}</i><span data-clock role="timer"></span></div>`;
+  const turn = `<div class="turn">${coin(o.suspect, o.mine)}${o.mine ? "<b>Your turn</b>" : `<b>${escapeHTML(o.name)}</b><span>’s turn</span>`}<i class="extra">${o.extra || ""}</i><span data-clock role="timer"></span></div>`;
   const dice = o.dice === undefined ? "" : diceHTML(o.dice), full = dice ? "" : " full";
   if (!o.buttons) return turn + dice + `<p class="news${full}"><span>${o.news}</span></p>`;
   const off = sending() || gameState.paused ? " disabled" : "";
@@ -979,7 +345,7 @@ function askedHTML(V) {
 }
 const tableHTML = V => `<div class="table"><h3>Around the table</h3><ol>${V.players.map(p => {
   const extra = [NAMES[p.suspect], p.left ? "left" : `${p.n} cards`, p.out && !p.left ? "accused" : "", !p.left && isAway(p.id) ? "away" : ""].filter(Boolean).join(", ");
-  return `<li>${V.me && V.me.id === p.id ? youPiece(p.suspect) : piece(p.suspect)}<div><b>${escapeHTML(pname(p.id))}</b><span>${extra}</span></div></li>`;
+  return `<li>${coin(p.suspect, V.me && V.me.id === p.id)}<div><b>${escapeHTML(pname(p.id))}</b><span>${extra}</span></div></li>`;
 }).join("")}</ol></div>`;
 
 // view: "house" | "notes" | "asked"
@@ -1029,7 +395,7 @@ function sheet(o) {
 function pickers(V, chips) {
   const card = (c, group) => {
     const o = known(V, c), on = U[group] === c;
-    return `<button type="button" class="card${on ? " is-picked" : ""}${o.k === "mine" || o.k === "shown" || o.k === "out" ? " known" : ""}" data-k="pick-${c}" data-pick="${c}" aria-pressed="${on}" aria-label="${escapeHTML(NAMES[c] + (o.k ? ", " + o.word : ""))}">${group === "room" ? "" : art(c, true)}<b>${chips ? NAMES[c].replace("candlestick", "candle<wbr>stick") : NAMES[c]}</b>${o.k ? markOnly(o.k, "corner") : ""}</button>`;
+    return `<button type="button" class="card${on ? " is-picked" : ""}${o.k === "mine" || o.k === "shown" || o.k === "out" ? " known" : ""}" data-k="pick-${c}" data-pick="${c}" aria-pressed="${on}" aria-label="${escapeHTML(NAMES[c] + (o.k ? ", " + o.word : ""))}">${art(c, true)}<b>${NAMES[c].replace("candlestick", "candle<wbr>stick")}</b>${o.k ? markOnly(o.k, "corner") : ""}</button>`;
   };
   const group = (title, name, list, cls) => `<h3>${title}</h3><div class="six${cls}" role="group" aria-label="${title}">${list.map(c => card(c, name)).join("")}</div>`;
   return group("Who", "who", ClueRules.SUSPECTS, chips ? " chips" : "") + group("With what", "what", ClueRules.WEAPONS, chips ? " chips" : "") +
@@ -1041,7 +407,7 @@ function pickers(V, chips) {
    ========================================================================== */
 const byId = id => document.getElementById(id);
 const STORE = "clue_notes";
-window.CONFETTI_COLORS = ["#f0c23e", "#14212c", "#f7f4ea", "#ee6a55", "#3c9157"];
+window.CONFETTI_COLORS = ["#f2c668", "#46637a", "#f3ead3", "#c9503f", "#4f8a5e"];
 
 const fresh = () => ({ pick: null, who: null, what: null, room: null, card: null, accuse: false, sure: false, hidden: false, none: false });
 let U = fresh();        // what this phone has open. Emptied at every step
@@ -1206,12 +572,12 @@ function drawResults() {
   const verdict = !won.length ? "Nobody wins" : mine ? "You win" : `${escapeHTML(pname(won[0]))} wins`;
   const why = !won.length ? "" : win && win.who ? `${mine ? "You" : escapeHTML(pname(won[0]))} named all three.`
     : others.every(p => p.out) ? "Everyone else accused wrongly." : others.some(p => p.out) ? "The others accused wrongly or left." : "Everyone else left.";
-  setHTML(byId("r-banner"), `<h2 class="center">The envelope</h2><svg class="black" viewBox="-34 -23 68 47" aria-hidden="true"><use href="#letter"/></svg><div class="envelope">${V.envelope.map(c => `<div class="slot">${cardHTML(c)}</div>`).join("")}</div>` +
+  setHTML(byId("r-banner"), `<h2 class="center">The envelope</h2><div class="finale" aria-hidden="true"><div class="lineup">${ClueRules.SUSPECTS.map(s => `<span class="${s}${s === V.envelope[0] ? " guilty" : ""}">${picture(s)}</span>`).join("")}</div></div><svg class="black" viewBox="-34 -23 68 47" aria-hidden="true"><use href="#letter"/></svg><div class="envelope">${V.envelope.map(c => `<div class="slot">${cardHTML(c)}<img class="cardback" src="img/clue/back.svg" alt=""></div>`).join("")}</div>` +
     `<div class="late"><h1 class="verdict">${verdict}</h1><p class="why">${why}</p></div>`);
   const list = V.players.slice().sort((a, b) => won.includes(b.id) - won.includes(a.id));
   setHTML(byId("r-board"), `<div class="late"><h2>Everybody’s cards</h2><ul class="hands">${list.map(p => {
     const note = p.left ? "left" : p.out && !won.includes(p.id) ? "accused wrongly" : "";
-    return `<li><div class="who">${V.me && V.me.id === p.id ? youPiece(p.suspect) : piece(p.suspect)}<b>${escapeHTML(pname(p.id))}</b><span>${note || NAMES[p.suspect]}</span></div>` +
+    return `<li><div class="who">${coin(p.suspect, V.me && V.me.id === p.id)}<b>${escapeHTML(pname(p.id))}</b><span>${note || NAMES[p.suspect]}</span></div>` +
       `<ul>${(p.cards || []).map(c => `<li>${inkIcon(c)}${NAMES[c]}</li>`).join("")}</ul></li>`;
   }).join("")}</ul></div>`);
 }
@@ -1252,6 +618,7 @@ function render() {
   S.hidden = !kind;
   const tall = kind === "suggest" || kind === "accuse";
   S.classList.toggle("tall", tall);
+  S.classList.toggle("grave", kind === "sure");
   setHTML(S, kind ? sheetHTML(V, kind) : "");
   if (kind !== sheetKind) {
     sheetKind = kind;
