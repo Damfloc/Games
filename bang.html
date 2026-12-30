@@ -214,6 +214,9 @@
   .me-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 5px 0; font-weight: 700; }
   .me-row .lives { gap: 3px; }
   #my-role-badge { font-weight: 700; }
+  /* A secret role is only written out while a finger is on it: the person next to you sees the same button whatever you are */
+  .role-peek { display: block; width: 100%; min-height: 44px; margin: 4px 0; padding: 6px 10px; border: 2px dashed currentColor; border-radius: 6px; background: none; color: inherit; font-weight: 700; text-align: left; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .role-peek p { font-weight: 400; }
   #my-char-ability { line-height: 1.3; color: var(--soft); }
   .cards-horizontal-scroll { display: flex; gap: 10px; margin: 0 -12px; padding: 12px 12px 8px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: #c98f55 transparent; }
   #my-hand-cards { min-height: 238px; }
@@ -1995,6 +1998,21 @@
   }
   const roleName = role => role ? role[0].toUpperCase() + role.slice(1) : "";
 
+  // Your own role: written out if the table already knows it, otherwise only while the button is held
+  function fillRole(el, role, open, html, hint) {
+    const key = role ? `${role}|${open}` : "";
+    if (el.dataset.key === key) return;
+    el.dataset.key = key;
+    el.innerHTML = !role ? "" : open ? html : `<button type="button" class="role-peek">${hint}</button>`;
+    const b = el.querySelector(".role-peek");
+    if (!b) return;
+    const show = () => { b.innerHTML = html; }, hide = () => { b.innerHTML = hint; };
+    b.addEventListener("pointerdown", show);
+    for (const ev of ["pointerup", "pointercancel", "pointerleave", "blur", "keyup"]) b.addEventListener(ev, hide);
+    b.addEventListener("keydown", e => { if (e.key === " " || e.key === "Enter") show(); });
+    b.addEventListener("contextmenu", e => e.preventDefault());
+  }
+
   function showCharacterSelectModal(choices) {
     const modal = document.getElementById("character-select-modal");
     const container = document.getElementById("char-choice-container");
@@ -2004,7 +2022,7 @@
     const roleLine = document.getElementById("char-role-line");
     if (roleLine) {
       const open = me && (me.role === "sheriff" || Object.keys(roomPlayers).length === 3);
-      roleLine.innerHTML = me && me.role ? `<h2>${open ? "Your role" : "Your secret role"}: ${roleName(me.role)}</h2><p>${roleGoal(me.role)}</p>` : "";
+      fillRole(roleLine, me && me.role, open, me && me.role ? `<h2>${open ? "Your role" : "Your secret role"}: ${roleName(me.role)}</h2><p>${roleGoal(me.role)}</p>` : "", "Hold to see your secret role");
     }
 
     container.innerHTML = "";
@@ -5289,7 +5307,7 @@
     if (charNameEl) charNameEl.innerText = started ? `${me.name}, playing ${charInfo.name}` : me.name;
     if (abilityEl) abilityEl.innerText = started ? plain(charInfo.desc) : "";
     // Same words and colors for every secret role: nobody can tell them apart from across the table
-    if (roleBadgeEl) roleBadgeEl.innerText = me.role ? `${openRole ? "Role" : "Secret role"}: ${roleName(me.role)}` : "";
+    if (roleBadgeEl) fillRole(roleBadgeEl, me.role, openRole, me.role ? `${openRole ? "Role" : "Secret role"}: ${roleName(me.role)}` : "", "Hold to see your secret role");
 
     if (bulletsRow) {
       bulletsRow.innerHTML = started ? `${livesHTML(me.currentLp, me.maxLp)}<span>${me.isAlive ? `${me.currentLp} of ${me.maxLp} lives` : (me.isShadow ? "You’re a ghost" : "You’re out")}</span>${config.enableGoldRush ? `<span class="gold">${ico("gold")} ${me.gold || 0} gold</span>` : ""}` : "";
