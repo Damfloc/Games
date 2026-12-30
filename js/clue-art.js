@@ -1,5 +1,5 @@
-/* The pictures of Clue, in the style of an old travel poster: a country house at dusk, and somebody in it did it.
-   The large drawings are files in img/clue: s1 to s6 the suspects, w1 to w6 the weapons, r1 to r9 the rooms (their cards), back (the back
+/* The pictures of Clue: a country house at dusk, and somebody in it did it. The suspects, weapons and rooms are painted, in lamplight and firelight.
+   The large drawings are files in img/clue: s1 to s6 the suspects, w1 to w6 the weapons, r1 to r9 the rooms (their cards), library (all six at the table), back (the back
    of a card), plan (the house from above, without walls), manor and storm (the house on its hill), foot. This file holds the small
    ones: the pawns and the weapons on the board, the marks of the suspects, the envelope, the dice. A pawn has one color, set by .pc-s1 to .pc-s6. */
 const CLUE_MARKS = {
@@ -44,7 +44,7 @@ document.getElementById("art").innerHTML = (() => {
 })();
 
 // (an <svg>, not an <img>: the tests take any <img> on the game screen for a player's name that became markup)
-const picture = c => `<svg class="pic" viewBox="0 0 ${c[0] === "r" ? "320 400" : "700 870"}" preserveAspectRatio="xMidYMid slice"><image href="img/clue/${c}.svg" width="100%" height="100%"/></svg>`;
+const picture = c => `<svg class="pic" viewBox="0 0 400 500" preserveAspectRatio="xMidYMid slice"><image href="img/clue/${c}.webp" width="100%" height="100%"/></svg>`;
 // A pawn in its color with its mark, for text lines
 const piece = s => `<svg class="piece pc-${s}" viewBox="0 0 24 32" aria-hidden="true"><use href="#p-${s}"/></svg>`;
 // The face in a small frame of its color, with the mark that is on the pawn. mine: the frame that means "you"

@@ -60,7 +60,7 @@
       <h1 class="wordmark title">Clue</h1>
       <p class="subtitle">Lord Mumble is dead and somebody in the house did it. For 3 to 6 players, each with their own phone.</p>
     </div>
-    <div class="view" aria-hidden="true"><div class="cast" id="cast"></div></div>
+    <div class="view" aria-hidden="true"></div>
     <div class="panel entry-form" id="entry-form">
       <div>
         <label class="input-label" for="player-name-input">Your name</label>
@@ -790,7 +790,6 @@ Guide.setup({
 byId("c-how").innerHTML = Guide.html("goal") + Guide.html("turns") + "<p>Every move is explained under Help, at the top.</p>";
 
 /* The opening screen: the suspects and the house. Nothing on them can be tapped */
-byId("cast").innerHTML = ClueRules.SUSPECTS.map(s => `<div class="card">${art(s)}</div>`).join("");
 byId("suspects").innerHTML = ClueRules.SUSPECTS.map(s => cardHTML(s, "li")).join("");
 byId("poster").innerHTML = house({
   pawns: { s1: "r8", s2: "r7", s3: "r9", s4: "r4", s5: [15, 12], s6: [8, 16] },
