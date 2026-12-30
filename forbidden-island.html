@@ -54,6 +54,7 @@
     --print-soft: #12343b;     /* the same ink: a softer one fails on the sea */
     --card: #f8eed6;           /* pale stone: tiles I can use, cards, panels */
     --ground: #ecdbb0;         /* the other tiles: hardly paler than the beach */
+    --deck: #2c7f7e;            /* behind the helicopter and the sandbags */
     --danger: #b93a22;         /* could sink next */
     --ink: #12343b;
     --ink-soft: #3b555a;
@@ -194,21 +195,26 @@
   .role b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
 
   .hand { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+  /* a painted thing on its treasure's color, the same as the mark on its two tiles, and its name on stone (on ink: the
+     two cards for any time). The pictures are in img/island, cut out, 256 px */
   .card {
-    position: relative; min-width: 0; height: 62px; padding: 5px 0 4px;
-    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    position: relative; min-width: 0; height: 62px; padding: 0; overflow: hidden;
+    display: flex; flex-direction: column; align-items: stretch;
     font-size: .8125rem; font-weight: 700; line-height: 1.1; letter-spacing: -.01em; white-space: nowrap;
     color: var(--ink); background: var(--card); border: 0; border-radius: 6px; box-shadow: 0 3px 0 var(--cliff);
   }
-  .card svg { flex: none; width: 32px; height: 32px; }
+  .card .pic { flex: 1; min-height: 0; padding: 2px; background: var(--c); }
+  .card img { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .card > span { flex: none; display: flex; align-items: center; justify-content: center; height: 19px; }
   .card.special { color: var(--card); background: var(--ink); box-shadow: 0 3px 0 #061d22; }
   .slot { height: 62px; border-radius: 6px; background: var(--hole); opacity: .55; }
   .card[aria-pressed="true"] { outline: 4px solid var(--accent); outline-offset: 0; box-shadow: 0 0 0 6px var(--ink); z-index: 1; }
-  .card .cross { position: absolute; right: 3px; top: 3px; width: 17px; height: 17px; stroke: currentColor; stroke-width: 3.500; stroke-linecap: round; }
+  .card .cross { position: absolute; right: 4px; top: 4px; width: 12px; height: 12px; stroke: currentColor; stroke-width: 3.500; stroke-linecap: round; }
   /* six cards only while one has to go: two rows of three, and the role line steps aside */
   .hand.six { grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .six .card { flex-direction: row; justify-content: flex-start; gap: 5px; height: 46px; padding: 0 5px; font-size: .875rem; }
-  .six .card svg:first-child { width: 28px; height: 28px; }
+  .six .card { flex-direction: row; height: 46px; font-size: .875rem; }
+  .six .pic { flex: none; width: 38px; }
+  .six .card > span { height: 100%; padding-left: 5px; }
   #i-side:has(.six) .role { display: none; }
 
   /* the turn: actions, clock, and the one button. Done stays light while there are actions left to lose */
@@ -252,8 +258,9 @@
     .pick span { font-size: .875rem; }
     .hand { gap: 3px; }
     .card { font-size: .78rem; letter-spacing: -.045em; }
-    .six .card { gap: 3px; padding: 0 4px; font-size: .8125rem; letter-spacing: -.03em; }
-    .six .card svg:first-child { width: 23px; height: 23px; }
+    .six .card { font-size: .8125rem; letter-spacing: -.03em; }
+    .six .pic { width: 34px; padding: 1px; }
+    .six .card > span { padding-left: 4px; }
   }
   @media (max-height: 599px) and (max-width: 700px) {
     body { --nav: 40px; }
@@ -261,8 +268,6 @@
     #i-side { gap: 4px; padding-top: 3px; }
     .pick { min-height: 44px; }
     .hand:not(.six) .card, .slot { height: 52px; }
-    .card { padding-block: 4px 3px; }
-    .card svg { width: 28px; height: 28px; }
     .bar, .bar .btn-primary { min-height: 46px; padding-block: 4px; }
     #i-others { margin-top: 2px; }
   }
@@ -273,8 +278,6 @@
     .pick:not(.news) b { font-size: 1.25rem; }
     #i-others { margin-top: auto; }
     .hand:not(.six) .card, .slot { height: clamp(62px, 10.500svh, 90px); }
-    .hand:not(.six) .card { padding-block: 9px 8px; }
-    .hand:not(.six) .card svg { width: 38px; height: 38px; }
   }
   @media (min-width: 800px) {
     body { --nav: 56px; --t: min(104px, (100svh - 100px) / 6, (100vw - 480px) / 6); --top: calc(var(--nav) + (100svh - var(--nav) - 12px - var(--t) * 6) / 2); }
@@ -293,10 +296,10 @@
     .pick span, .role { font-size: 1.0625rem; }
     .do button { min-height: 52px; padding-inline: 16px; }
     .card, .slot { height: 92px; }
-    .card { padding: 9px 0 8px; font-size: .9375rem; }
-    .card svg { width: 46px; height: 46px; }
-    .six .card { height: 58px; font-size: 1rem; gap: 6px; }
-    .six .card svg:first-child { width: 32px; height: 32px; }
+    .card { font-size: .9375rem; }
+    .card > span { height: 25px; }
+    .six .card { height: 58px; }
+    .six .pic { width: 46px; }
     .role .pawn { width: 44px; height: 51px; }
     .others { grid-auto-flow: row; gap: 4px; }
     .other { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-inline: -10px; padding-inline: 10px; }
@@ -350,7 +353,8 @@
   .who-head .pawn { width: 40px; height: 47px; }
   .who-head > div { min-width: 0; line-height: 1.25; }
   .who-cards { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .who-cards .card:not(.special) { border: 2px solid var(--ink); box-shadow: none; }   /* pale on pale needs an edge */
+  .who-cards .card { height: 104px; border: 2px solid var(--ink); box-shadow: none; }   /* pale on pale needs an edge */
+  .who-cards .pic { padding: 4px; }
 
   /* opening: four of the treasure places in a row */
   .stones-row { display: flex; justify-content: center; gap: 8px; margin-top: 18px; }
@@ -764,7 +768,8 @@ function roleHTML(v) {
   const me = meIn(v);
   return me ? `<button type="button" class="role" data-player="${esc(me.id)}" data-k="role">${pawn(me.role)}<span><b>${POWER[me.role][0]}</b>: ${SHORT[me.role]}</span></button>` : "";
 }
-const cardFace = c => `<svg aria-hidden="true"${R.TREASURES.includes(c) ? ` style="color:var(--${c})"` : ""}><use href="#i-${c}"/></svg><span>${CARD[c]}</span>`;
+const cardFace = c => `<i class="pic" style="--c:var(--${special(c) ? "deck" : c})"><img src="img/island/${c}.webp" alt=""></i><span>${CARD[c]}</span>`;
+Object.keys(CARD).forEach(c => { new Image().src = `img/island/${c}.webp`; });   // here before the first card is drawn
 function handHTML(v, ui) {
   const me = meIn(v); if (!me) return "";
   const drop = v.me.can.discard.length > 0, six = me.hand.length > R.LIMIT;
