@@ -34,7 +34,7 @@
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..800&family=Cinzel:wght@700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400..700&family=League+Spartan:wght@600..800&display=swap">
 <link rel="stylesheet" href="css/box.css">
 <link rel="stylesheet" href="css/room.css">
 <link rel="stylesheet" href="css/guide.css">
@@ -42,6 +42,9 @@
 <!-- Shared Modular Libraries -->
 <link rel="stylesheet" href="css/invite.css">
 <link rel="stylesheet" href="css/night.css">
+<link rel="stylesheet" href="css/coup.css">
+<link rel="prefetch" as="image" href="img/coup/hall-gold.svg">
+<link rel="prefetch" as="image" href="img/coup/hall-night.svg">
 <script src="js/shared/ui.js"></script>
 <script src="js/shared/invite.js"></script>
 <script src="js/shared/night.js"></script>
@@ -51,352 +54,12 @@
 <script src="js/shared/room.js"></script>
 <script src="js/shared/guide.js"></script>
 <script src="js/coup-guide.js"></script>
-<style>
-  /* Coup: a palace wall of portraits. A secret character hangs with its face to the wall, so you see the back of the
-     picture. A lost one is turned around for everybody. The wall is the one bold place; the rest is quiet silver. */
-  :root {
-    --lid: #c9ccd3;            /* silver: the box, and the frames */
-    --print: #2a0d16;
-    --print-soft: #56323d;
-    --card: #f6f6f8;           /* panels */
-    --ink: #2a0d16;
-    --ink-soft: #623e49;
-    --base: #7a1730;
-    --accent: #ecbf4b;         /* coins, and whatever is chosen */
-    --on-accent: #2a0d16;
-    --lettering: "Cinzel";
-    --wall: #6b1329;           /* the wallpaper */
-    --wall-line: #7c2239;      /* its pattern */
-    --on-wall: #ffffff;
-    --linen: #d8cfc3;          /* back of a canvas; my own characters are drawn on the same color */
-    --wood: #a5886a;
-  }
-  .wordmark { font-weight: 700; letter-spacing: 0; }
-  .leave { display: block; }
-
-  /* ---------- The wallpaper ---------- */
-  .wallpaper {
-    color: var(--on-wall);
-    background: var(--wall) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='64'%3E%3Cg fill='none' stroke='%237c2239' stroke-width='2'%3E%3Cpath d='M22 4c9 9 9 17 0 27-9-10-9-18 0-27zM0 36c9 9 9 17 0 27M44 36c-9 9-9 17 0 27M22 31v9M14 40h16M0 -1v5M44 -1v5'/%3E%3Cpath d='M0 36c-2 2-4 4-5 7M44 36c2 2 4 4 5 7M0 4h8M36 4h8'/%3E%3C/g%3E%3C/svg%3E") center top;
-    border-top: 5px solid var(--ink);
-    border-bottom: 5px solid var(--ink);
-  }
-  .bleed { margin-inline: calc(50% - 50vw); padding-inline: max(12px, calc(50vw - 50%)); }
-
-  /* ---------- Pictures ----------
-     pic(c, how): "back" (face to the wall), "paint" (in color, for what everybody may see) or
-     "quiet" (thin lines on linen, the same for all five: what I see of my own). */
-  .pic { display: block; width: 100%; height: auto; overflow: visible; }
-  .pic .frame { fill: #dfe1e6; stroke: var(--ink); stroke-width: 1.2; }
-  .pic .bevel { fill: none; stroke: #8b8f9a; stroke-width: 1.4; }
-  .pic .string { fill: none; stroke: #dfe1e6; stroke-width: 1.3; }
-  .pic .nail { fill: var(--accent); }
-  .pic .cloth { fill: var(--linen); }
-  .pic .slat { fill: var(--wood); }
-  .pic .wire { fill: none; stroke: var(--ink); stroke-width: 1; }
-  .b { fill: var(--b); } .c { fill: var(--c); } .d { fill: var(--d); } .s { fill: var(--s); } .h { fill: var(--h); }
-  .w { fill: #f7f3ee; } .g { fill: #ecbf4b; } .m { fill: #dfe1e6; } .r { fill: #a3203c; } .k { fill: #2a0d16; }
-  .l { fill: none; stroke: #2a0d16; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; }
-  .duke { --b: #f0dcc3; --c: #c25f22; --d: #8a3d12; --s: #e8b891; --h: #6d6460; }
-  .assassin { --b: #c5cbd6; --c: #3f4657; --d: #1d212c; --s: #d8a27c; --h: #1d212c; }
-  .captain { --b: #cfe2ee; --c: #2767a5; --d: #153f6b; --s: #96603f; --h: #2b1a12; }
-  .ambassador { --b: #e3d8f0; --c: #7a55ae; --d: #4a2f74; --s: #c98d62; --h: #3b2417; }
-  .contessa { --b: #d5eadb; --c: #2f8759; --d: #175236; --s: #7d4a30; --h: #33171c; }
-  /* Quiet: the same drawings as thin lines, on the color of the back of a canvas */
-  .cloth-q { fill: var(--linen); }
-  .thin, .thin-l { fill: var(--linen); stroke: #84716b; stroke-width: .75; stroke-linejoin: round; stroke-linecap: round; }
-  .thin-l { fill: none; stroke-width: .6; }
-  .weave { fill: none; stroke: #a3948a; stroke-width: .55; }   /* over the whole canvas: evens the five out from afar */
-  .sym { width: 1.05em; height: 1.05em; flex: none; vertical-align: -.16em; fill: currentColor; }
-  .coin { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 4px; border: 2px solid var(--ink); border-radius: 13px; color: var(--on-accent); background: var(--accent); font-weight: 800; font-size: 1rem; line-height: 1; font-variant-numeric: tabular-nums; }
-  .nm { display: inline-block; max-width: 9.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
-
-  .of { display: inline-flex; max-width: 100%; vertical-align: bottom; white-space: nowrap; overflow-wrap: normal; }
-  .of .nm { flex: 0 1 auto; min-width: 0; }
-
-  /* ---------- Opening screen ---------- */
-  .gallery { display: flex; justify-content: center; align-items: flex-start; gap: clamp(8px, 3vw, 22px); margin-top: 18px; padding-block: 0 34px; }
-  .gallery .pic { width: clamp(50px, 16.5vw, 96px); }
-  .gallery .pic:nth-child(even) { margin-top: clamp(14px, 4.500vw, 26px); }
-  .opening .title { font-size: clamp(3.4rem, 19vw, 6rem); line-height: .95; }
-  .opening .entry-form { margin-top: -20px; }
-
-  /* ---------- Playing ---------- */
-  body:has(#game-screen.active) { --width: 1040px; }
-  #game-screen { padding-top: 0; }
-  #game-screen #room-note { margin: 4px 0 8px; padding-block: 6px; }
-
-  /* The wall: everybody else in turn order, then the notice */
-  .wall { list-style: none; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 6px 8px; padding-block: 4px 7px; --cols: 3; --pw: min(43px, 6.4svh); }
-  .wall.n2 { --cols: 2; --pw: 64px; }
-  .wall.n3 { --pw: min(12vw, 60px); }
-  .wall.n4 { --cols: 2; }
-  .wall.n7 { --cols: 4; --pw: min(9.500vw, 43px); }
-  .wall li { min-width: 0; }
-  /* Around me: from my left on, up, over and down again, with the notice in the middle */
-  .wall .on-left { grid-column: 1; } .wall .on-right { grid-column: -2; }
-  .wall.n3 { --cols: 3; } .wall.n3 .middle { grid-area: 1 / 2; }
-  .wall.n4 { --cols: 3; } .wall.n4 :is(.on-left, .on-right) { grid-row: 1 / 3; align-self: center; } .wall.n4 .middle { grid-area: 2 / 2; }
-  .wall.n5 .middle { grid-area: 1 / 2 / 3 / 3; align-self: center; }
-  .wall.n6 .middle { grid-area: 2 / 2; }
-  .wall.n7 .middle { grid-area: 2 / 2 / 3 / 4; }
-  .seat, .notice { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; position: relative; width: 100%; height: 100%; min-width: 0; padding: 0; border: 0; color: inherit; background: none; font-weight: 600; }
-  .pair { position: relative; display: flex; justify-content: center; gap: 4px; }
-  .pair .pic { width: var(--pw); }
-  .pair .lost { transform: rotate(-4deg) scale(.9); transform-origin: 50% 0; }
-  .pair .lost + .lost { transform: rotate(4deg) scale(.9); }
-  .pair .coin { position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%); }
-  .plate { display: flex; align-items: center; justify-content: center; gap: 4px; max-width: 100%; min-height: 20px; margin-top: 6px; padding: 0 5px; border-radius: 2px; font-size: .9375rem; line-height: 20px; }
-  .plate b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-  .plate svg { flex: none; width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-  .acts .plate { color: var(--ink); background: var(--on-wall); }
-  .aimed .plate { outline: 2px solid var(--on-wall); outline-offset: -1px; }
-  .gone .plate b { text-decoration: line-through; text-decoration-thickness: 2px; }
-  .out-tag { position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%); padding: 0 7px; border: 2px solid var(--ink); border-radius: 3px; color: var(--ink); background: #dfe1e6; font-size: .875rem; font-weight: 800; line-height: 20px; }
-  button.seat { outline: 3px dashed var(--accent); outline-offset: 0; border-radius: 4px; }
-  button.seat:focus-visible { outline: 4px solid var(--on-wall); }
-  .wall button:focus-visible, .wall .notice:focus-visible { outline-color: var(--on-wall); }
-  .notice .paper { display: grid; place-items: center; width: calc(var(--pw) * 2 + 4px); min-width: 78px; max-width: 100%; aspect-ratio: 1.42; min-height: 48px; padding: 2px; border: 4px solid #dfe1e6; box-shadow: 0 0 0 1.2px var(--ink); color: var(--ink); background: var(--card); font-size: .875rem; font-weight: 700; line-height: 1.1; text-align: center; }
-  .n7 .notice .paper { min-width: 0; padding: 0; font-size: .8125rem; border-width: 3px; }
-  .notice .plate { padding: 0; font-weight: 600; white-space: nowrap; }
-
-  /* My two characters, what to do now, my coins */
-  .strip { display: flex; gap: 14px; align-items: flex-start; padding: 8px 0 6px; }
-  .strip:has(.peek) { min-height: 108px; }
-  .strip:has(#g-mine:empty) { gap: 0; }
-  .peek { flex: none; display: grid; grid-template-columns: 67px 67px; gap: 0 4px; padding: 0; border: 0; background: none; text-align: center; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
-  .peek .pic { width: 67px; }
-  .peek .lost { transform: rotate(-3deg) scale(.92); }
-  .peek .hold { grid-column: 1 / 3; font-size: .875rem; font-weight: 600; line-height: 17px; }
-  /* The name of a secret character, in a line of the same length and grayness for all five */
-  .engraved { display: flex; align-items: center; gap: 2px; min-width: 0; font-size: .75rem; font-weight: 600; line-height: 17px; letter-spacing: -.01em; }
-  .engraved::before, .engraved::after { content: ""; flex: 1; height: 7px; background: repeating-linear-gradient(90deg, var(--ink) 0 1.2px, transparent 1.2px 3.4px); }
-  .open .pic { animation: turn .16s ease-out; }
-  @keyframes turn { from { transform: scaleX(.05); } }
-  .now { flex: 1; min-width: 0; }
-  .now .row { align-items: flex-start; gap: 6px; }
-  #g-turn { flex: 1; min-width: 0; font-size: 1.25rem; line-height: 1.12; letter-spacing: -.01em; }
-  #g-turn .nm { max-width: 100%; }
-  .strip [data-clock].urgent { color: var(--card); }
-  .strip [data-clock] { flex: none; color: var(--ink); margin-top: -2px; font-size: 1.375rem; line-height: 1.2; }
-  .purse { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-weight: 700; line-height: 1.2; }
-  .news { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 4px; font-size: .9375rem; line-height: 1.22; color: var(--soft); }
-  .news .nm { max-width: 6.5em; }
-
-  /* The lower part: what I can do now. White when it wants something from me. */
-  .desk { --page: var(--card); --on-page: var(--ink); --soft: var(--ink-soft); position: relative; padding-block: 11px 12px; color: var(--ink); background: var(--card); }
-  .desk.rest { --page: var(--lid); background: none; }
-  .bar.bleed { padding-inline: 0; }
-  .bar { height: 5px; background: color-mix(in srgb, var(--ink) 22%, transparent); }
-  .bar [data-clock-bar] { height: 5px; border-radius: 0; color: var(--ink); }
-
-  .acts-list { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 6px; }
-  .do { display: grid; grid-template-columns: 1fr auto; align-content: center; gap: 0 4px; min-height: 44px; padding: 2px 9px 3px; border: 2px solid var(--ink); border-radius: 5px; color: var(--ink); background: none; text-align: left; line-height: 1.15; }
-  .do b { font-weight: 700; white-space: nowrap; }
-  .do .pay { display: inline-flex; align-items: center; gap: 3px; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .do .pay i { width: 12px; height: 12px; border: 2px solid var(--ink); border-radius: 50%; background: var(--accent); }
-  .do small { grid-column: 1 / 3; display: flex; align-items: center; gap: 4px; font-size: .875rem; color: var(--ink-soft); white-space: nowrap; }
-  .do.coup { grid-column: 1 / 3; }
-  .do:disabled { border-style: dashed; border-color: var(--ink-soft); color: var(--ink-soft); cursor: default; }
-  .do:disabled b { font-weight: 500; }
-  .do:disabled .pay { font-weight: 500; }
-  .do:disabled .pay i { background: none; border-color: var(--ink-soft); }
-  .do.must { color: var(--card); background: var(--ink); }
-  .do.must small { color: inherit; }
-  @media (hover: hover) { .do:hover:not(:disabled) { color: var(--on-accent); background: var(--accent); } .do:hover:not(:disabled) small { color: inherit; } .do:hover:not(:disabled) .pay i { background: var(--card); } }
-
-  .claim { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 13px; align-items: center; min-height: 76px; }
-  .claim.plain { grid-template-columns: minmax(0, 1fr); min-height: 0; }
-  .claim p { font-size: 1.0625rem; line-height: 1.28; text-wrap: pretty; }
-  .claim p + p { margin-top: 5px; color: var(--soft); }
-  .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 9px; }
-  .choices button { min-height: 48px; padding: 4px 6px; font-size: 1.0625rem; }
-  .choices button .sym { flex: none; }
-  .choices .wide { grid-column: 1 / 3; }
-  .choices button:has(.sym) { font-size: 1rem; gap: 6px; }
-  .names button { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; min-height: 46px; padding: 2px 9px; border: 2px solid var(--ink); border-radius: 5px; background: none; font-weight: 700; text-align: left; }
-  .names button b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
-  .desk h2 + .choices { margin-top: 8px; }
-  .names .btn-secondary { justify-content: center; border-style: solid; text-align: center; }
-
-  .log { list-style: none; }
-  .log li { padding: 5px 0; line-height: 1.28; color: var(--soft); }
-  .log li:first-child { color: var(--on-page); font-weight: 600; }
-  .wait-line { margin-bottom: 4px; font-weight: 700; }
-
-  /* Picking among my own characters: losing one, or swapping */
-  .pickset { display: flex; justify-content: center; gap: 8px; }
-  .pick { position: relative; flex: 0 1 82px; min-width: 0; padding: 4px 4px 0; border: 3px solid transparent; border-radius: 5px; background: none; text-align: center; }
-  .pick[aria-pressed="true"] { border-color: var(--ink); }
-  .pick .tick { position: absolute; right: 0; top: 0; display: none; width: 26px; height: 26px; padding: 4px; border: 2px solid var(--ink); border-radius: 50%; background: var(--accent); fill: none; stroke: var(--ink); stroke-width: 3; }
-  .pick[aria-pressed="true"] .tick { display: block; }
-  .pick .engraved { height: 20px; line-height: 20px; }
-  .pick .cover { display: block; height: 20px; font-size: .875rem; line-height: 20px; }
-  .four .pick { flex-basis: 25%; max-width: 96px; padding-inline: 0; }
-  .four { gap: 0; }
-
-  /* ---------- Who does what ---------- */
-  #table-dialog .modal-card { padding: 14px 16px 16px; max-width: 520px; }
-  #table-dialog h2 { display: flex; align-items: center; justify-content: space-between; }
-  .guide { width: 100%; margin: 4px 0 8px; border-collapse: collapse; font-size: .9375rem; line-height: 1.22; }
-  .guide th { text-align: left; vertical-align: middle; }
-  .guide thead th { padding: 2px 6px 4px 0; font-weight: 600; color: var(--soft); }
-  .guide td, .guide tbody th { padding: 5px 8px 5px 0; border-top: 2px solid color-mix(in srgb, var(--ink) 18%, transparent); }
-  .guide .pic { width: 32px; }
-  .guide td:first-child { width: 40px; }
-  .guide th span { display: block; font-weight: 400; }
-  .guide td:last-child { font-weight: 700; }
-  #table-dialog p { font-size: .9375rem; line-height: 1.3; }
-  @media (max-height: 600px) { .guide td, .guide tbody th { padding-block: 2px; } }
-
-  /* ---------- Results ---------- */
-  #results-screen { padding-top: 0; }
-  .winner { padding-block: 12px 20px; text-align: center; }
-  .winner .pics { display: flex; justify-content: center; gap: 16px; }
-  .winner .pic { width: clamp(120px, 40vw, 190px); }
-  .winner .two .pic { width: clamp(108px, 36vw, 170px); }
-  .winner h1 { margin-top: 14px; font-family: var(--lettering), Gabarito, serif; font-weight: 700; font-size: clamp(2rem, 10vw, 3.2rem); }
-  .winner h1.long { font-size: clamp(1.15rem, 6.1vw, 2.4rem); }
-  .winner p { margin-top: 6px; }
-  #r-board h2 { margin: 20px 0 2px; }
-  .shown { list-style: none; }
-  .shown li { display: flex; align-items: center; gap: 12px; padding: 7px 0; border-top: 2px solid color-mix(in srgb, currentColor 22%, transparent); }
-  .shown li:first-child { border-top: 0; }
-  .shown .pics { flex: none; display: flex; gap: 4px; }
-  .shown .pic { width: 36px; }
-  .shown div:last-child { min-width: 0; line-height: 1.25; }
-  .shown b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .shown span { color: var(--soft); }
-
-  /* ---------- Taller phones ---------- */
-  @media (min-width: 360px) and (min-height: 640px) {
-    .wall { gap: 10px 10px; padding-block: 8px 11px; --pw: 50px; }
-    .wall.n7 { --pw: 40px; }
-    .wall.n2 { --pw: 84px; }
-    .wall.n3 { --pw: 52px; }
-    .do { min-height: 50px; padding-inline: 11px; }
-    .acts-list { gap: 7px 8px; }
-    .strip { padding-block: 11px 9px; }
-    .peek { grid-template-columns: 70px 70px; }
-    .peek .pic { width: 70px; }
-    .engraved { font-size: .8125rem; letter-spacing: -.02em; }
-    .pick { flex-basis: 88px; }
-    .desk { padding-block: 13px 16px; }
-    .claim { grid-template-columns: 76px minmax(0, 1fr); }
-    .claim p { font-size: 1.125rem; }
-    .choices button { min-height: 54px; }
-    .choices button:has(.sym) { font-size: 1.0625rem; }
-  }
-  /* ---------- Wide: the wall, then my characters beside what I can do ---------- */
-  @media (min-width: 760px) {
-    .wall { justify-content: center; grid-template-columns: repeat(var(--cols), 200px); gap: 10px 34px; padding-block: 14px 18px; --pw: min(clamp(48px, 5.4vw, 72px), 8vh) !important; }
-    .plate { font-size: 1.0625rem; min-height: 26px; line-height: 26px; margin-top: 10px; }
-    .notice .paper, .n7 .notice .paper { font-size: 1.125rem; }
-    #g-low { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 0 40px; padding-top: 26px; }
-    .strip { flex-direction: column; gap: 16px; padding: 0; }
-    .now { width: 100%; }
-    .peek { grid-template-columns: 118px 118px; gap: 0 12px; }
-    .peek .pic { width: 118px; }
-    .peek .hold, .engraved { font-size: 1rem; line-height: 26px; }
-    .peek .engraved::before, .peek .engraved::after { height: 9px; }
-    #g-turn { flex: 1; min-width: 0; font-size: 1.75rem; }
-    .strip [data-clock] { font-size: 1.875rem; }
-    .news { -webkit-line-clamp: 3; margin-top: 10px; font-size: 1.0625rem; }
-    #g-desk { min-width: 0; }
-    .desk, .desk.rest { margin-inline: 0; padding: 22px 24px 24px; }
-    .desk.rest { padding-inline: 0; }
-    .bar.bleed { margin-inline: 0; }
-    .wall.n7 { gap: 14px; --pw: 58px !important; }
-    .do { min-height: 62px; padding-inline: 16px; font-size: 1.125rem; }
-    .do small { font-size: 1rem; }
-    .acts-list { gap: 10px; }
-    .claim { grid-template-columns: 116px minmax(0, 1fr); gap: 22px; }
-    .claim p { font-size: 1.375rem; }
-    .claim p + p { font-size: 1.125rem; }
-    .pick, .four .pick { flex: 0 1 118px; max-width: none; padding: 5px 5px 0; }
-    .pickset { gap: 8px; }
-    .names button { min-height: 54px; padding-inline: 14px; }
-  }
-</style>
+<script src="js/coup-art.js"></script>
 </head>
 <body>
 
-<!-- DRAWINGS: five characters on a 50 x 62 canvas, and one small sign for each. Colors come from .duke, .captain… -->
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="p-duke" viewBox="0 0 50 62">
-    <path class="b" d="M0 0h50v62H0z"/>
-    <path class="c" d="M2 62C3 49 11 44 25 44s22 5 23 18z"/>
-    <path class="d" d="M20 46h10l-1 16h-8z"/>
-    <path class="w" d="M7 42a5 5 0 0 1 5-5 6 6 0 0 1 8-1h10a6 6 0 0 1 8 1 5 5 0 0 1 5 5 5 5 0 0 1-6 5 6 6 0 0 1-8 2 6 6 0 0 1-8 0 6 6 0 0 1-8-2 5 5 0 0 1-6-5z"/>
-    <path class="l" d="M14 38l2 9M22 40v10M29 40v10M36 38l-2 9"/>
-    <path class="s" d="M15 19h20v11a10 10 0 0 1-20 0z"/>
-    <path class="h" d="M13 24h4c1 5 4 5 8 5s7 0 8-5h4c1 12-2 21-12 21S12 36 13 24z"/>
-    <path class="s" d="M21 32h8l-2 3h-4z"/>
-    <circle class="k" cx="20.500" cy="23.500" r="1.300"/><circle class="k" cx="29.500" cy="23.500" r="1.300"/>
-    <path class="g" d="M12 20 9 7l8 5 8-8 8 8 8-5-3 13z"/>
-    <circle class="r" cx="25" cy="15" r="2"/>
-    <g class="g"><path d="M32 51h14v4H32zM30 55h14v4H30z"/></g>
-    <path class="l" d="M32 51h14v4H32zM30 55h14v4H30z"/>
-  </symbol>
-  <symbol id="p-assassin" viewBox="0 0 50 62">
-    <path class="b" d="M0 0h50v62H0z"/>
-    <path class="c" d="M25 2c10 9 16 20 16 35l6 25H3l6-25C9 22 15 11 25 2z"/>
-    <path class="d" d="M25 13c7 6 10 13 10 21 0 7-4 11-10 11s-10-4-10-11c0-8 3-15 10-21z"/>
-    <path class="s" d="M16 27c5-3 13-3 18 0l1 6c-6-2-14-2-20 0z"/>
-    <path class="l" d="M18.500 29.500l4 1M31.500 29.500l-4 1M19 39l6 3 6-3M25 45v17"/>
-    <path class="m" d="M39 23l3.500 7v15h-7V30z"/>
-    <path class="g" d="M32 45h14v3H32zM37 48h4v9h-4z"/>
-    <path class="l" d="M39 25v19"/>
-    <path class="s" d="M34 50h10v5H34z"/>
-  </symbol>
-  <symbol id="p-captain" viewBox="0 0 50 62">
-    <path class="b" d="M0 0h50v62H0z"/>
-    <path class="c" d="M4 62V50c5-6 12-7 21-7s16 1 21 7v12z"/>
-    <path class="w" d="M19 41h12l-2 12-4 4-4-4z"/>
-    <path class="g" d="M1 47h12v4H1zM37 47h12v4H37z"/>
-    <path class="l" d="M3 51v4M7 51v4M11 51v4M39 51v4M43 51v4M47 51v4"/>
-    <path class="s" d="M16 18h18v13c0 7-4 11-9 11s-9-4-9-11z"/>
-    <path class="h" d="M14 18h4v13h-4zM32 18h4v13h-4z"/>
-    <path class="d" d="M1 21C5 10 14 11 18 9c3-4 11-4 14 0 4 2 13 1 17 12-13-5-35-5-48 0z"/>
-    <path class="g" d="M1 21c13-5 35-5 48 0l-1 2.500c-13-4-33-4-46 0z"/>
-    <path class="k" d="M27 23h7v5a3.500 3.500 0 0 1-7 0z"/>
-    <path class="l" d="M16 21l12 3M21 36c3 2 6 2 8 0"/>
-    <circle class="k" cx="21" cy="26" r="1.300"/>
-    <circle class="g" cx="25" cy="11.500" r="2.600"/>
-    <path class="l" d="M25 47v10M21.500 49.500h7M20 54c1 3 3 4 5 4s4-1 5-4"/>
-  </symbol>
-  <symbol id="p-ambassador" viewBox="0 0 50 62">
-    <path class="b" d="M0 0h50v62H0z"/>
-    <path class="c" d="M7 62c0-11 3-17 18-17s18 6 18 17z"/>
-    <path class="d" d="M18 45l7 9 7-9 4 3-9 14h-4l-9-14z"/>
-    <path class="s" d="M17 19h16v14c0 6-3 9-8 9s-8-3-8-9z"/>
-    <path class="h" d="M20 36c3-2 7-2 10 0l-5 12zM15 21h3v9h-3zM32 21h3v9h-3z"/>
-    <path class="d" d="M15 2h20l-2 17H17z"/>
-    <path class="d" d="M9 18h32v3.500H9z"/>
-    <path class="r" d="M16.500 13h17l-.5 4H17z"/>
-    <path class="l" d="M17.500 27a3.500 3.500 0 1 0 7 0 3.500 3.500 0 1 0-7 0zM25.500 27a3.500 3.500 0 1 0 7 0 3.500 3.500 0 1 0-7 0z"/>
-    <circle class="k" cx="21" cy="27" r="1.200"/><circle class="k" cx="29" cy="27" r="1.200"/>
-    <path class="w" d="M2 45l20-3 2 13-20 3z"/>
-    <path class="l" d="M2 45l20-3 2 13-20 3zM2 45l12 6 8-9"/>
-    <circle class="r" cx="13.500" cy="51" r="2.800"/>
-  </symbol>
-  <symbol id="p-contessa" viewBox="0 0 50 62">
-    <path class="b" d="M0 0h50v62H0z"/>
-    <path class="c" d="M5 62c0-9 5-14 11-15h18c6 1 11 6 11 15z"/>
-    <path class="s" d="M21 36h8v8c3 2 6 3 8 4-6 6-18 6-24 0 2-1 5-2 8-4z"/>
-    <path class="h" d="M14 27C6 21 10 14 13 13c-1-8 6-12 12-12s13 4 12 12c3 1 7 8-1 14z"/>
-    <path class="s" d="M17 21c4 0 6-2 8-4 2 2 4 4 8 4v9c0 6-4 9-8 9s-8-3-8-9z"/>
-    <path class="l" d="M19.500 26c1-1 3-1 4 0M26.500 26c1-1 3-1 4 0M23 33.500c1 1 3 1 4 0"/>
-    <g class="w"><circle cx="16" cy="13" r="1.600"/><circle cx="20.500" cy="11" r="1.600"/><circle cx="25" cy="10.200" r="1.600"/><circle cx="29.500" cy="11" r="1.600"/><circle cx="34" cy="13" r="1.600"/><circle cx="16" cy="33" r="1.800"/><circle cx="34" cy="33" r="1.800"/></g>
-    <path class="g" d="M25 62 5 50c3-5 7-8 11-9 2 2 4 2 5 0 3-1 5-1 8 0 1 2 3 2 5 0 4 1 8 4 11 9z"/>
-    <path class="l" d="M25 62 5 50c3-5 7-8 11-9 2 2 4 2 5 0 3-1 5-1 8 0 1 2 3 2 5 0 4 1 8 4 11 9zM25 62 13 45M25 62l-5-19M25 62l5-19M25 62l12-17"/>
-  </symbol>
-  <symbol id="s-duke" viewBox="0 0 16 16"><path d="M2 11h12v3H2zM2 7h12v3H2zM4 3h12v3H4z"/></symbol>
-  <symbol id="s-assassin" viewBox="0 0 16 16"><path d="M8 0l2 3v6h4v2h-5v5H7v-5H2V9h4V3z"/></symbol>
-  <symbol id="s-captain" viewBox="0 0 16 16"><path d="M8 0a2.500 2.500 0 0 1 1 4.800V6h3v2H9v5.500c2 0 3.500-1.500 3.700-3.500H15c-.3 4-3 6-7 6s-6.700-2-7-6h2.300c.2 2 1.700 3.500 3.700 3.500V8H4V6h3V4.800A2.500 2.500 0 0 1 8 0z"/></symbol>
-  <symbol id="s-ambassador" viewBox="0 0 16 16"><path d="M0 3h16L8 9.500zM0 5.500 8 12l8-6.500V14H0z"/></symbol>
-  <symbol id="s-contessa" viewBox="0 0 16 16"><path d="M8 15 0 7a11 11 0 0 1 3-3zM8 14 4.500 3.200a11 11 0 0 1 3-.7zM8 14l.5-11.500a11 11 0 0 1 3 .7zM8 15l5-11a11 11 0 0 1 3 3z"/></symbol>
-</svg>
+<!-- DRAWINGS: the cards, coins, signs and coats of arms of js/coup-art.js go in here -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" id="art"></svg>
 
 <canvas id="confetti-canvas" aria-hidden="true"></canvas>
 
@@ -420,7 +83,7 @@
 <div id="landing-screen" class="screen opening active">
   <h1 class="wordmark title">Coup</h1>
   <p class="subtitle">Say you’re any character you like, and hope nobody checks. The last one left at court wins. For 2 to 6 players, each with their own phone.</p>
-  <div class="gallery wallpaper bleed" id="gallery" aria-hidden="true"></div>
+  <div class="gallery scene bleed" id="gallery" aria-hidden="true"></div>
   <div class="panel entry-form" id="entry-form">
     <div>
       <label class="input-label" for="player-name-input">Your name</label>
@@ -532,7 +195,6 @@
   const NAME = { duke: "Duke", assassin: "Assassin", captain: "Captain", ambassador: "Ambassador", contessa: "Contessa" };
   const COST = { coup: 7, kill: 3 };
   const TICK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 9l4 4 8-10"/></svg>';
-  const WEAVE = Array.from({ length: 27 }, (_, i) => { const t = 4 + i * 4, x = Math.min(50, t), y = Math.min(62, t); return `M${5 + x} ${5 + t - x}L${5 + t - y} ${5 + y}`; }).join("");
   const byId = id => document.getElementById(id);
   const self = V => V.me ? V.players.find(p => p.id === V.me.id) : null;
   const isMe = (V, id) => !!V.me && V.me.id === id;
@@ -545,16 +207,15 @@
   const arg = v => escapeHTML(JSON.stringify(v));      // a value inside onclick="..."
   const windows = ["react", "block", "reactBlock"];
 
-  // One picture. how: "back" (face to the wall), "paint" (color, public) or "quiet" (thin lines, my secret).
-  // hang: with its string and nail
-  function pic(c, how, hang, cls) {
-    const inside = how === "back"
-      ? `<path class="cloth" d="M5 5h50v62H5z"/><path class="slat" d="M5 5h50v62H5zm7 7v21h36V12zm0 27v21h36V39z" fill-rule="evenodd"/><path class="wire" d="M8 22c15 6 29 6 44 0"/>`
-      : `<use href="#${how === "quiet" ? "q" : "p"}-${c}" x="5" y="5" width="50" height="62"/>` + (how === "quiet" ? `<path class="weave" d="${WEAVE}"/>` : "");
-    return `<svg class="pic ${how} ${how === "back" ? "" : c} ${cls || ""}" viewBox="0 ${hang ? -11 : 0} 60 ${hang ? 83 : 72}" aria-hidden="true">` +
-      (hang ? '<path class="string" d="M10 1 30-8 50 1"/><circle class="nail" cx="30" cy="-8" r="2.4"/>' : "") +
-      `<path class="frame" d="M.6.6h58.800v70.800H.6z"/>${inside}<path class="bevel" d="M4.300 4.300h51.400v63.400H4.300z"/></svg>`;
+  // One card. how: "back" (face down), "paint" (color, public) or "quiet" (an engraving in one ink, my secret).
+  // cls "lost": turned up for everybody, with a black ribbon across the corner
+  function pic(c, how, cls) {
+    return `<svg class="pic ${how} ${how === "back" ? "" : c} ${cls || ""}" viewBox="0 0 60 80" aria-hidden="true"><use href="#${how === "back" ? "c-back" : (how === "quiet" ? "q-" : "p-") + c}"/>` +
+      (cls === "lost" ? '<path class="ribbon" d="M35 .8h15L59.200 10v15z"/><path class="ribbon-edge" d="M37.500 .8 59.200 22.500M47.500 .8 59.200 12.500"/>' : "") + "</svg>";
   }
+  // Coins lying on each other: n of them, six to a pile
+  const pile = n => `<svg class="pile" viewBox="0 0 24 ${(12.5 + 4.2 * (n - 1)).toFixed(1)}" aria-hidden="true"><use href="#c-pile${n}"/></svg>`;
+  const piles = n => n ? `<span class="piles" aria-hidden="true">${Array.from({ length: Math.ceil(n / 6) }, (_, i) => pile(Math.min(6, n - i * 6))).join("")}</span>` : "";
   // The small sign of a character
   const sym = c => `<svg class="sym" aria-hidden="true"><use href="#s-${c}"/></svg>`;
 
@@ -571,7 +232,7 @@
       const says = [p.out ? "out" : coins(p.coins), p.out ? "" : p.n + (p.n === 1 ? " character left" : " characters left"),
         p.up.length ? "lost the " + p.up.map(c => NAME[c]).join(" and the ") : "", acts ? "it’s their turn" : "", aimed ? "is the target" : "",
         done ? "has answered" : "", away ? "is away" : ""].filter(Boolean).join(", ");
-      const body = `<span class="pair" aria-hidden="true">${pic("", "back", true).repeat(p.n)}${p.up.map(c => pic(c, "paint", true, "lost")).join("")}` +
+      const body = `<span class="pair" aria-hidden="true">${pic("", "back").repeat(p.n)}${p.up.map(c => pic(c, "paint", "lost")).join("")}` +
         (p.out ? '<span class="out-tag">Out</span>' : `<span class="coin">${p.coins}</span>`) +
         (away ? '<span class="out-tag" style="bottom:auto;top:10%">Away</span>' : "") + "</span>" +
         `<span class="plate">${mark}<b>${escapeHTML(pname(p.id))}</b></span><span class="sr">, ${says}</span>`;
@@ -580,8 +241,11 @@
         : `<div class="${cls}" data-p="${escapeHTML(p.id)}">${body}</div>`) + "</li>";
     };
     return `<ul class="wall wallpaper bleed n${list.length + 1}">${list.map(seat).join("")}<li class="middle"><button type="button" class="notice" data-k="table" onclick="tapTable()">` +
-      `<span class="paper">Who does what</span><span class="plate">${V.deck} in deck</span></button></li></ul>`;
+      `<span class="pair">${deck(V.deck)}<span class="paper">Who does what</span></span><span class="plate">${V.deck} in deck</span></button></li></ul>`;
   }
+
+  // The deck, fanned: three cards at most
+  const deck = n => `<svg class="stack" viewBox="-52 -84 104 86" aria-hidden="true">${[[0], [-7, 7], [-13, 13, 0]][Math.min(3, n) - 1 || 0].slice(0, n).map(a => `<use href="#c-back" x="-30" y="-80" width="60" height="80" transform="rotate(${a})"/>`).join("")}</svg>`;
 
   // Where the i-th of n others hangs: the first on my left, the last on my right
   const HANGS = { 2: ["on-left", "on-right"], 3: ["on-left", "1/2", "on-right"], 4: ["2/1", "1/1", "1/3", "2/3"], 5: ["2/1", "1/1", "1/2", "1/3", "2/3"], 6: ["2/1", "1/1", "1/2", "1/3", "1/4", "2/4"] };
@@ -594,7 +258,7 @@
     const p = self(V);
     if (!p || picking(V)) return "";
     const open = U.open && V.me.cards.length > 0;
-    const lost = p.up.map(c => pic(c, "paint", false, "lost")).join("");
+    const lost = p.up.map(c => pic(c, "paint", "lost")).join("");
     if (!V.me.cards.length) return `<div class="peek" role="img" aria-label="You lost the ${p.up.map(c => NAME[c]).join(" and the ")}">${lost}<span class="hold">Both lost</span></div>`;
     const label = open ? "Your characters: " + V.me.cards.map(c => NAME[c]).join(" and ") + ". Tap to cover them." : "Look at your characters. Hold, or tap.";
     return `<button type="button" class="peek ${open ? "open" : ""}" data-k="peek" onclick="tapPeek()" aria-label="${label}">` +
@@ -633,7 +297,7 @@
     const news = last && !U.act && (asked || big) ? `<p class="news">${tell(V, last)}</p>` : "";
     return purseOnly(p) + news;
   }
-  const purseOnly = p => (p ? p.out ? '<p class="purse">You’re out</p>' : `<p class="purse"><span class="coin" aria-hidden="true">${p.coins}</span><span><span class="sr">You have ${p.coins} </span>${p.coins === 1 ? "coin" : "coins"}</span></p>` : "");
+  const purseOnly = p => (p ? p.out ? '<p class="purse">You’re out</p>' : `<p class="purse"><span class="coin" aria-hidden="true">${p.coins}</span><span><span class="sr">You have ${p.coins} </span>${p.coins === 1 ? "coin" : "coins"}</span>${piles(p.coins)}</p>` : "");
 
   // The lower part of the screen: exactly one of the panels below
   function panel(V, U) {
@@ -652,7 +316,7 @@
       const cost = COST[what] || 0;
       const why = must && what !== "coup" ? "Only a Coup now" : have < cost ? `Needs ${cost} coins` : "";
       return `<button type="button" class="do ${what} ${must && what === "coup" ? "must" : ""}" data-k="do-${what}" onclick="tapDo('${what}')" ${why || off() ? "disabled" : ""}>` +
-        `<b>${label}</b><span class="pay">${money}</span><small>${why || (as ? sym(as) : "") + note}</small></button>`;
+        `<i class="seal" aria-hidden="true">${as ? sym(as) : what === "coup" ? pile(6) : pile(what === "aid" ? 2 : 1)}</i><b>${label}</b><span class="pay">${money}</span><small>${why || (as ? sym(as) : "") + note}</small></button>`;
     };
     const c = n => `${n}<i aria-hidden="true"></i><span class="sr"> coins</span>`;
     return `<div class="desk bleed"><div class="acts-list">` +
@@ -703,7 +367,8 @@
       more = planned ? "<p>If it stands, you block it.</p>" : "";   // no character: a neighbor may be reading
       more += `<p>${n === 1 ? `Waiting for ${nm(V.wait.who[0])}${isAway(V.wait.who[0]) ? ", who is away" : ""}.` : `Waiting for ${n} more.`}</p>`;
     }
-    const top = `<div class="claim ${face ? "" : "plain"}">${face ? pic(face, "paint") : ""}<div><p>${claimText(V)}</p>${more}</div></div>`;
+    const stage = face ? pic(face, "paint") : a.what === "aid" ? pile(2) : "";
+    const top = `<div class="claim ${stage ? "" : "plain"}">${stage ? `<span class="stage ${V.block ? "gate" : ""}">${stage}</span>` : ""}<div><p>${claimText(V)}</p>${more}</div></div>`;
     if (!mine) return `<div class="desk rest bleed">${top}</div>`;
     const block = c => `<button type="button" class="btn-secondary ${blockers.length === 1 && V.phase !== "block" ? "wide" : ""}" data-k="block-${c}" onclick="tapBlock('${c}')" ${dis}>${sym(c)}Block as ${NAME[c]}</button>`;
     return `<div class="desk bleed">${top}<div class="choices">` +
@@ -741,9 +406,14 @@
     const list = V.log.filter(e => e.k !== "allow" && !(e.k === "do" && e.what === "income")).slice(-4).reverse();
     const out = V.me && self(V).out;
     return `<div class="desk rest bleed">${out ? '<p class="wait-line">Watch how it ends.</p>' : ""}` +
-      (list.length ? `<ul class="log">${list.map(e => `<li>${tell(V, e)}</li>`).join("")}</ul>` :
+      (list.length ? `<ul class="log">${list.map(e => `<li>${mark(e)}<span>${tell(V, e)}</span></li>`).join("")}</ul>` :
         `<p>Everyone has two secret characters.${V.me && !out ? " Hold your pictures to look at yours." : ""}</p>`) + "</div>";
   }
+
+  // The small sign in front of an event: only what the sentence says anyway
+  const CLAIMS = { tax: "duke", kill: "assassin", steal: "captain", swap: "ambassador" };
+  const SIGNS = { challenge: "duel", swap: "cards", out: "fallen", left: "fallen" };
+  const mark = e => e.k === "coins" || (e.k === "do" && !CLAIMS[e.what]) ? '<i class="coin" aria-hidden="true"></i>' : sym(e.as || CLAIMS[e.what] || SIGNS[e.k] || "duke");
 
   // A log event as a sentence
   function tell(V, e) {
@@ -766,11 +436,11 @@
   // Results, on the wall: the winner's characters, big. Once the game is over `view` gives everybody's players[].cards.
   function winner(V) {
     const p = V.players.find(q => q.id === V.winners[0]);
-    if (!p) return '<div class="winner wallpaper bleed"><h1>Nobody wins</h1></div>';
+    if (!p) return '<div class="winner"><div class="hall scene"></div><h1>Nobody wins</h1></div>';
     const cards = p.cards || (isMe(V, p.id) ? V.me.cards : null), name = pname(p.id);
-    const pics = cards ? cards.map(c => pic(c, "paint", true)).join("") : pic("", "back", true).repeat(p.n);
+    const pics = cards ? cards.map(c => pic(c, "paint")).join("") : pic("", "back").repeat(p.n);
     const had = cards && cards.length ? `With the ${cards.map(c => NAME[c]).join(" and the ")} still in hand.` : "Their secret stays on the wall.";
-    return `<div class="winner wallpaper bleed"><div class="pics ${p.n > 1 ? "two" : ""}">${pics}</div>` +
+    return `<div class="winner ${!V.me ? "" : isMe(V, p.id) ? "won" : "fell"}"><div class="hall scene"><div class="pics ${p.n > 1 ? "two" : ""}">${pics}</div></div>` +
       `<h1 class="${name.length > 8 ? "long" : ""}">${isMe(V, p.id) ? "You win" : escapeHTML(name) + " wins"}</h1><p>${had}</p></div>`;
   }
 
@@ -795,8 +465,8 @@
       "</tbody></table><p><b>Anyone</b> can take Income (1 coin), ask for Aid (2 coins), or pay 7 for a Coup: someone loses a character, and nobody can stop it. With 10 coins you must.</p>";
   }
 
-  // The pictures on the opening screen: one of them keeps its secret
-  const gallery = () => pic("duke", "paint", true) + pic("contessa", "paint", true) + pic("", "back", true) + pic("captain", "paint", true) + pic("ambassador", "paint", true);
+  // The cards on the opening screen: one of them keeps its secret
+  const gallery = () => pic("contessa", "paint") + pic("captain", "paint") + pic("", "back") + pic("duke", "paint") + pic("assassin", "paint");
 
   /* ==========================================================================
      THE PAGE: taps, looking at my characters, sounds and small moments. js/shared/room.js does the rest.
@@ -807,7 +477,7 @@
   let peekTimer = 0;
   const HOLD_MS = 350, TAP_MS = 4000;
   const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-  window.CONFETTI_COLORS = ["#ecbf4b", "#c9ccd3", "#f6f6f8", "#c25f22", "#2767a5", "#7a55ae", "#2f8759"];
+  window.CONFETTI_COLORS = ["#f0c463", "#dda440", "#f3eff2", "#a03046", "#c9ccd3"];
 
   // Cover my characters and drop what I had half chosen
   function forget() {
@@ -962,11 +632,11 @@
   const animate = (el, frames, ms) => { if (el && el.animate && !still()) el.animate(frames, { duration: ms, easing: "ease-out" }); };
   // Where a player's characters are on this screen
   const place = id => isMe(V, id) ? byId("g-mine") : byId("g-wall").querySelector(`[data-p="${CSS.escape(id)}"]`);
-  // A character is lost: its picture turns round and glows for a moment (never past its own box: nothing may shift)
+  // A character is lost: its card turns round, with a gold line round it for a moment (never past its own box: nothing may shift)
   function turnRound(id) {
     const box = place(id), lost = box ? box.querySelectorAll(".lost") : [];
-    const glow = n => `drop-shadow(0 0 ${n}px #ecbf4b) drop-shadow(0 0 ${n}px #ecbf4b)`;
-    animate(lost[lost.length - 1], [{ scale: "0.05 1", filter: glow(0) }, { scale: "1", filter: glow(6), offset: .35 }, { scale: "1", filter: glow(6), offset: .7 }, { scale: "1", filter: glow(0) }], 1100);
+    const line = w => `${w}px solid #f0c463`;
+    animate(lost[lost.length - 1], [{ scale: "0.05 1", outline: line(0) }, { scale: "1", outline: line(4), offset: .35 }, { scale: "1", outline: line(4), offset: .8 }, { scale: "1", outline: line(0) }], 1100);
   }
   // A bluff is caught: the bluffer shakes
   const shake = id => animate(place(id), [0, -8, 8, -6, 6, -3, 0].map(x => ({ translate: x + "px 0" })), 550);
@@ -991,19 +661,13 @@
     }
   }
 
-  // The quiet pictures are the same drawings with the fills taken out
-  document.querySelectorAll('symbol[id^="p-"]').forEach(s => {
-    const q = s.cloneNode(true);
-    q.id = s.id.replace("p-", "q-");
-    q.querySelectorAll("*").forEach(n => { const c = n.getAttribute("class"); if (c) n.setAttribute("class", c === "l" ? "thin-l" : c === "b" ? "cloth-q" : "thin"); });
-    s.after(q);
-  });
+  byId("art").innerHTML = COUP_ART;
   byId("gallery").innerHTML = gallery();
   byId("table-body").innerHTML = guide();
 
   /* ---------- Help (js/shared/guide.js): the advice is in js/coup-guide.js, the pictures are ours.
      The keys of the advice never depend on my characters, so neither does any picture ---------- */
-  const line = d => `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+  const line = d => `<svg class="line" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
   function helpIcon(key) {
     const coin = { income: "+1", aid: "+2", coup: "−7" }[key];
     if (coin) return `<span class="coin">${coin}</span>`;
@@ -1014,7 +678,7 @@
     if (key === "allow") return line("M2 9l4 4 8-10");
     if (key === "challenge") return line("M5 5a3 3 0 1 1 4.500 2.600C8.500 8.200 8 9 8 10.500M8 14v0");
     if (key === "block") return line("M8 1.500 14 4v4c0 3.500-2.500 5.500-6 6.500C4.500 13.500 2 11.500 2 8V4z");
-    return pic("", "back");   // what my characters decide: the back of a picture
+    return pic("", "back");   // what my characters decide: the back of a card
   }
   function helpNow() {
     if (!V || V.over || gameState.status !== "play") return null;
@@ -1037,6 +701,7 @@
   startRoom({
     key: "coup", title: "Coup", prefix: "COU-", min: 2, max: 6,
     rules: CoupRules,
+    icon: (id, i) => `<svg viewBox="0 0 40 46" aria-hidden="true"><use href="#a-${i % 8}"/></svg>`,   // a coat of arms
     opts: [{ name: "slow", label: "More time to react", note: "25 seconds to challenge or block, instead of 12.", value: false, toggle: true }],
     draw: () => { draw(); Guide.refresh(); }, changed
   });
