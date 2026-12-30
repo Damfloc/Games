@@ -1,6 +1,6 @@
 /* The pictures of Clue: a country house at dusk, and somebody in it did it. The suspects, weapons and rooms are painted, in lamplight and firelight.
    The large drawings are files in img/clue: s1 to s6 the suspects, w1 to w6 the weapons, r1 to r9 the rooms (their cards), library (all six in the library), back (the back
-   of a card), plan (the house from above, without walls), manor and storm (the house on its hill), foot. This file holds the small
+   of a card), plan.webp (the house from above, without walls), manor and storm (the house on its hill), foot. This file holds the small
    ones: the pawns and the weapons on the board, the marks of the suspects, the envelope, the dice. A pawn has one color, set by .pc-s1 to .pc-s6. */
 const CLUE_MARKS = {
   s1: `<circle cx="12" cy="12" r="9"/>`, s2: `<path d="M12 1.500C21 7 21 17 12 22.500 3 17 3 7 12 1.500Z"/><path d="M12 8v10" fill="none"/>`, s3: `<path d="M12 2.500 22.500 21h-21Z"/>`, s4: `<path d="M3.500 3.500h17v17h-17Z"/>`,
