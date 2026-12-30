@@ -68,7 +68,6 @@
     --foam: #f4fbf3;
     --cliff: #a97f45;
     --bell: #ad3d28; --lantern: #9c5208; --mask: #684a9e; --compass: #2b7040;
-    --explorer: #f2b632; --pilot: #ffffff; --navigator: #b56bb0; --engineer: #f0793a; --diver: #5b8fe8; --messenger: #86bd4c;
   }
 
   /* ---------- Frame ----------
@@ -85,26 +84,27 @@
   }
   body:has(#game-screen.active) { --width: 1120px; --step: .584; }   /* no line ever crosses the words in the corners, and the tenth mark stays under the bar at the top */
   body:has(#game-screen.active) .top-navbar { position: relative; min-height: var(--nav); background: none; }
+  .top-navbar { background: var(--lid) url(img/island/beach.webp) 50% 0 / 560px; }   /* the same sand as under it */
   body:has(#game-screen.active) .nav-brand { padding-block: 8px; }
   #game-screen { padding: 0 10px 12px; }
   #i-play { display: flex; flex-direction: column; min-height: calc(100svh - var(--nav) - 12px); }
   #i-side { flex: 1; display: flex; flex-direction: column; gap: 5px; padding: 5px 0 0; }
 
   /* ---------- The sea ---------- */
-  /* painted, but faint: no brush stroke is far enough from the plain color to disturb the words on it */
-  #i-sea { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: url(img/island/beach.webp) 50% 0 / 512px; }
+  /* painted: ink on the darkest stroke is still 5:1 on the water and 6:1 on the sand */
+  #i-sea { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: var(--lid) url(img/island/beach.webp) 50% 0 / 560px; }
   #i-sea i {
     position: absolute; inset: 0; margin-top: 11px;
     transform: translateY(var(--line));
     transition: transform 1s cubic-bezier(.45, 0, .3, 1);
-    background: var(--water) url(img/island/sea.webp) 50% 0 / 640px;
+    background: linear-gradient(rgba(135, 206, 195, 0) 90px, rgba(135, 206, 195, .42) 250px), var(--water) url(img/island/sea.webp) 50% 0 / 640px;   /* lively at the shore, calmer under the words */
   }
   /* on whole pixels, or a hairline shows over the foam */
   @supports (width: round(1.5px, 1px)) { #i-sea i { transform: translateY(round(var(--line), 1px)); } }
-  /* the foam: the strip above the sea, cut from the same picture */
+  /* the shore: wet sand, the breaking edge at 22 px, and loose foam running out over the first 27 px of the sea */
   #i-sea i::before, .rise-band::before, .rise-band::after {
-    content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 20px; margin-bottom: -1px;
-    background: url(img/island/foam.webp) 50% 0 / 640px 20px repeat-x;
+    content: ""; position: absolute; left: 0; right: 0; bottom: calc(100% - 31px); height: 64px;
+    background: url(img/island/foam.webp) 50% 0 / 640px 64px repeat-x;
   }
   /* the ten marks, cut into the right edge at the heights the water will reach */
   #i-gauge { position: absolute; right: 0; top: var(--top); }
@@ -119,7 +119,7 @@
     transform: translateY(calc(var(--line) - var(--nav) + 11px));
     color: var(--ink); background: var(--water) url(img/island/sea.webp) 50% 0 / 640px;
   }
-  .rise-band::after { bottom: auto; top: 100%; margin: -1px 0 0; transform: scaleY(-1); }
+  .rise-band::after { bottom: auto; top: calc(100% - 31px); transform: scaleY(-1); }
   .rise-band svg { width: 48px; height: 48px; }
   .rise-band b { font: 400 clamp(2.5rem, 12vw, 4rem)/1 var(--lettering), Gabarito, sans-serif; }
 
@@ -130,6 +130,13 @@
     grid-template: repeat(6, var(--t)) / repeat(6, var(--t));
     justify-content: center;
   }
+  /* life in the free corners, never under a word: a shoal and a turtle once the water is there, shells until it comes */
+  #i-map::before, #i-map::after { content: ""; pointer-events: none; transition: opacity 1s; }
+  #i-map::before {
+    grid-area: 6 / 1 / 7 / 7; opacity: clamp(0, var(--m) - 1, 1);
+    background: url(img/island/fish.webp) calc(var(--t) * .3) 55% / calc(var(--t) * 1.45) auto no-repeat, url(img/island/turtle.webp) calc(100% - var(--t) * .55) 60% / calc(var(--t) * .86) auto no-repeat;
+  }
+  #i-map::after { grid-area: 2 / 1 / 3 / 2; opacity: clamp(0, 9 - var(--m), 1); background: url(img/island/shells.webp) 40% 60% / 58% auto no-repeat; }
   .tile { position: relative; z-index: 1; display: block; padding: 2px 2px 4px; border: 0; background: none; color: var(--ink); }
   .slab { position: absolute; inset: 2px 2px 5px; overflow: hidden; border-radius: 4px; background: var(--ground); box-shadow: 0 3px 0 var(--cliff); }
   /* the 24 places are one picture, 6 by 4, on white: multiplied, their paper takes the color of the stone, so the ones I can
@@ -156,17 +163,25 @@
   .tile:focus-visible { outline-offset: 0; border-radius: 4px; }
   @media (hover: hover) { .tile:not(.gone):hover .slab { --stone: #fff6e3; } }
 
-  .pawns { position: absolute; z-index: 2; left: 0; right: 0; bottom: 3px; display: flex; flex-wrap: wrap; justify-content: center; pointer-events: none; }
-  .pawn { flex: none; display: block; width: calc(var(--t) * .46); height: calc(var(--t) * .53); }
-  .pawns .pawn { position: relative; }
-  .pawn svg { width: 100%; height: 100%; display: block; }
-  .n1 { justify-content: flex-end; right: 3px; }
-  .warn + .n1 { justify-content: flex-start; left: 3px; }   /* never over the warning */
-  .n3 .pawn, .n4 .pawn { width: calc(var(--t) * .42); height: calc(var(--t) * .47); }
-  .n3, .n4 { bottom: 1px; }
-  .mine::before { content: ""; position: absolute; left: 50%; top: -8px; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top: 8px solid var(--ink); }
-  .n3 .mine::before, .n4 .mine::before { top: -7px; }
-
+  /* painted figures on a stand in the role's color, six in one picture; --p: the place in it. What each one holds or wears
+     tells the role without the color. They may stand a little over the edges of their tile */
+  .pawns { position: absolute; z-index: 2; left: 0; right: 0; bottom: 1px; display: flex; justify-content: center; align-items: flex-end; pointer-events: none; contain: layout; }   /* contain: what stands over the edge never widens the page */
+  .pawn { flex: none; display: block; width: 28px; aspect-ratio: 34 / 54; background: url(img/island/pawns.webp) var(--p) 0 / 600% 100%; }
+  .pawns .pawn { position: relative; width: calc(var(--t) * .56); }
+  .n1 { justify-content: flex-end; }
+  .warn + .n1 { justify-content: flex-start; }   /* never over the warning */
+  .slab:has(.chip) + .warn + .n1 { justify-content: center; }   /* between the treasure's mark and the warning */
+  .pawns.n2 .pawn { width: calc(var(--t) * .5); }
+  /* three or four stand in a row, a little over the sides: the marks at the top of the tile stay in sight */
+  .pawns.n3 .pawn { width: calc(var(--t) * .44); margin-inline: calc(var(--t) * -.045); }
+  .pawns.n4 .pawn { width: calc(var(--t) * .43); margin-inline: calc(var(--t) * -.06); }
+  .tile:has(.pawns) { z-index: 2; }
+  /* mine: in front, larger, under an arrow */
+  .pawns .mine { z-index: 1; transform: scale(1.12); transform-origin: 50% 100%; }
+  .mine::before {
+    content: ""; position: absolute; left: 50%; bottom: calc(100% - 1px); margin-left: -7px; border: 7px solid transparent; border-bottom: 0; border-top: 10px solid var(--ink);
+    filter: drop-shadow(1.5px 0 0 var(--card)) drop-shadow(-1.5px 0 0 var(--card)) drop-shadow(0 -1.5px 0 var(--card)) drop-shadow(0 1.5px 0 var(--card));
+  }
   /* the two free corners over the island: what we have, and how high the water is. The turn is under the island */
   .corner { display: flex; flex-direction: column; justify-content: center; gap: 2px; font-size: .9375rem; font-weight: 600; line-height: 1.15; white-space: nowrap; }
   .corner.tr { grid-area: 1 / 5 / 2 / 7; align-items: flex-end; padding-right: 8px; }
@@ -196,7 +211,7 @@
 
   /* my part: who I am, over my cards. A tap shows the power in full */
   .role { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font-size: .9375rem; line-height: 1.2; text-align: left; }
-  .role .pawn { width: 30px; height: 35px; }
+  .role .pawn { width: 30px; }
   .role b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
 
   .hand { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
@@ -241,8 +256,8 @@
   /* whose turn it is: the one name on a stone */
   .other.turn { background: var(--card); }
   .other.turn b { font-weight: 800; }
-  .other > span { display: flex; align-items: center; gap: 1px; height: 25px; }
-  .other .pawn { width: 21px; height: 25px; margin-right: 3px; }
+  .other > span { display: flex; align-items: center; gap: 1px; height: 38px; }
+  .other .pawn { width: 24px; margin-right: 3px; }
   .mini { display: flex; align-items: center; font-style: normal; font-size: .875rem; font-weight: 800; }
   .mini svg { width: 16px; height: 16px; }
 
@@ -301,12 +316,12 @@
     .card > span { height: 25px; }
     .six .card { height: 58px; }
     .six .pic { width: 46px; }
-    .role .pawn { width: 44px; height: 51px; }
+    .role .pawn { width: 36px; }
     .others { grid-auto-flow: row; gap: 4px; }
     .other { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-inline: -10px; padding-inline: 10px; }
     .other b { font-size: 1.0625rem; }
     .other > span { flex: none; flex-direction: row-reverse; gap: 4px; height: 36px; }
-    .other .pawn { width: 30px; height: 35px; margin: 0 0 0 6px; }
+    .other .pawn { width: 24px; margin: 0 0 0 6px; }
     .mini { font-size: 1.0625rem; }
     .mini svg { width: 24px; height: 24px; }
     .bar, .bar .btn-primary { min-height: 60px; }
@@ -314,14 +329,6 @@
 
   /* ---------- Added for the working page ---------- */
   body.still #i-sea i { transition: none; }
-  .pawn svg { overflow: visible; }
-  /* a thin pale edge around the ink, so a pawn stands off the painting behind it */
-  .pawns .pawn svg { filter: drop-shadow(1px 0 0 var(--card)) drop-shadow(-1px 0 0 var(--card)) drop-shadow(0 -1px 0 var(--card)); }
-  /* three or four pawns: small, two by two along the bottom edge, so the drawing between them stays in sight */
-  .pawns.n3, .pawns.n4 { display: grid; grid-template-columns: auto auto; justify-content: space-between; align-items: end; left: 1px; right: 1px; bottom: 1px; }
-  .pawns.n3 .pawn, .pawns.n4 .pawn { width: calc(var(--t) * .3); height: calc(var(--t) * .34); }
-  .pawns.n3 .mine::before, .pawns.n4 .mine::before { top: -5px; margin-left: -4px; border-width: 4px; border-bottom: 0; border-top-width: 6px; }
-
   /* the row under the island with more in it: it wraps, nothing scrolls sideways */
   .pick.many .do { flex-wrap: wrap; }
   .pick.many .do > * { flex: 1 1 auto; }
@@ -336,7 +343,7 @@
   .chips { display: flex; gap: 5px; }
   .chips button { flex: 1 1 0; min-width: 0; min-height: 46px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 2px; font-size: .8125rem; font-weight: 700; line-height: 1.1; color: var(--ink); background: var(--card); border: 2px dashed var(--ink); border-radius: 6px; }
   .chips button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .chips button .pawn { width: 18px; height: 21px; }
+  .chips button .pawn { width: 20px; }
   .chips button[aria-pressed="true"] { background: var(--accent); border-style: solid; box-shadow: inset 0 0 0 1.500px var(--ink); }
   #i-next .btn-primary.win { color: var(--on-accent); background: var(--accent); }
   .other b > span { display: block; overflow: hidden; text-overflow: ellipsis; }
@@ -353,7 +360,7 @@
   #i-who::backdrop { background: rgba(18, 52, 59, .6); }
   #i-who-in { display: grid; gap: 14px; padding: 16px 16px max(16px, env(safe-area-inset-bottom)); --page: var(--card); --on-page: var(--ink); }
   .who-head { display: flex; align-items: center; gap: 12px; }
-  .who-head .pawn { width: 40px; height: 47px; }
+  .who-head .pawn { width: 58px; }
   .who-head > div { min-width: 0; line-height: 1.25; }
   .who-cards { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .who-cards .card { height: 104px; border: 2px solid var(--ink); box-shadow: none; }   /* pale on pale needs an edge */
@@ -362,6 +369,8 @@
   /* opening: four of the treasure places in a row */
   .stones-row { display: flex; justify-content: center; gap: 8px; margin-top: 18px; }
   .stones-row i { position: relative; width: 58px; height: 58px; border-radius: 6px; overflow: hidden; --stone: #fff6e3; box-shadow: 0 4px 0 var(--cliff); }
+  .crew { position: relative; display: flex; justify-content: center; gap: 3px; margin: -22px 0 -8px; }
+  .crew .pawn { width: 46px; }
   .opening .entry-form { margin-top: 22px; }
   [data-k^="opt-level-"] { flex: 1 1 auto; white-space: nowrap; }
 
@@ -372,7 +381,8 @@
   .flight { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 0 8px; animation: away 2.4s cubic-bezier(.4, 0, .2, 1) both; }
   .flight .heli { width: 112px; height: 112px; color: var(--ink); }
   .flight > div { display: flex; gap: 6px; }
-  .flight .pawn { width: 34px; height: 40px; }
+  .flight .pawn { width: 50px; }
+  .guide-ico > .pawn { width: 30px; }
   @keyframes away { from { transform: translateY(70px); } }
   .drowned { display: flex; justify-content: center; gap: 22px; padding: 18px 0 10px; }
   .drowned > svg { width: 96px; height: 96px; }
@@ -389,7 +399,8 @@
     .card { font-size: .8125rem; letter-spacing: -.06em; }
     .other b .full { display: none; }
     .other b .first { display: block; }
-    .other .pawn { width: 18px; margin-right: 1px; }
+    .other .pawn { width: 22px; margin-right: 1px; }
+    .other:nth-last-child(n + 4) .pawn, .other:nth-last-child(n + 4) ~ .other .pawn { width: 18px; }   /* four others, when I only watch */
     .mini svg { width: 15px; }
   }
   /* "Forbidden Island" is too long for one line beside the room code on a phone: the two words stand on two */
@@ -442,20 +453,11 @@
   <symbol id="i-lift" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M2 4h17M10.500 4v3M4 21h14M8 18v3M14 18v3M22 7v5"/><path fill="currentColor" fill-rule="evenodd" d="M10 7c5 0 6 2 8 2.500h4v2h-5C16.500 16 14 18.500 10 18.500c-5 0-8-2.500-8-5.500 0-3.500 3-6 8-6zM9 9c-2.500.3-4 1.700-4.300 4H9z"/></symbol>
   <symbol id="i-sand" viewBox="0 0 24 24"><path fill="currentColor" d="M7.500 3.500h9q3.500 0 3.500 4t-3.500 4h-9Q4 11.500 4 7.500t3.500-4zM3.500 13h5.500q2.500 0 2.500 4t-2.500 4H3.500Q1 21 1 17t2.500-4zM15 13h5.500q2.500 0 2.500 4t-2.500 4H15q-2.500 0-2.500-4T15 13z"/></symbol>
 
-  <!-- pawns: the head tells the role; fill = --explorer and so on -->
-  <symbol id="i-explorer" viewBox="0 0 24 28"><path class="o" d="M4 26.500c0-7 3-7 4-12h8c1 5 4 5 4 12z"/><path class="o" d="M1.500 12.500q3-1.500 5-1.500 0-8.500 5.500-8.500T17.500 11q2 0 5 1.500-3 3-10.500 3t-10.500-3z"/></symbol>
-  <symbol id="i-pilot" viewBox="0 0 24 28"><path class="o" d="M4 26.500c0-7 3-7 4-11h8c1 4 4 4 4 11z"/><circle class="o" cx="12" cy="11.500" r="5"/><path class="o" d="M12 5.500q-8-5-10.500-1.500T12 5.500q8 5 10.500 1.500T12 5.500z"/></symbol>
-  <symbol id="i-navigator" viewBox="0 0 24 28"><path class="o" d="M4 26.500c0-6 3-6 4-10h8c1 4 4 4 4 10z"/><path class="o" d="M12 1.500 21.500 17h-19z"/></symbol>
-  <symbol id="i-engineer" viewBox="0 0 24 28"><path class="o" d="M4 26.500c0-6 4-6 4-12-4-2-5-8-2-12.500h3V9h6V2h3c3 4.500 2 10.500-2 12.500 0 6 4 6 4 12z"/></symbol>
-  <symbol id="i-diver" viewBox="0 0 24 28"><path class="o" d="M4 26.500c0-5 3-6 4-9h8c1 3 4 4 4 9z"/><circle class="o" cx="12" cy="10" r="8.500"/><circle cx="12" cy="10" r="4" fill="#12343b"/></symbol>
-  <symbol id="i-messenger" viewBox="0 0 24 28"><path class="o" d="M4 26.500c0-6 3-6 4-9h8c1 3 4 3 4 9z"/><path class="o" d="M2 3h20v13.500H2z"/><path class="o" style="fill:none" d="m2.500 3.500 9.500 7 9.500-7"/></symbol>
-
   <!-- states of a tile, 48 x 48 -->
   <symbol id="i-warn" viewBox="0 0 24 24"><path fill="#b93a22" stroke="#fffdf5" stroke-width="1.700" stroke-linejoin="round" d="M12 2 22.500 21.500h-21z"/><path stroke="#fffdf5" stroke-width="2.800" stroke-linecap="round" d="M12 9.500v4M12 17.800v.1"/></symbol>
   <symbol id="i-hooks" viewBox="0 0 48 48"><path d="M-1 12V-1h13M36-1h13v13M49 36v13H36M12 49H-1V36"/></symbol>
   <symbol id="i-stone" viewBox="0 0 28 22"><path d="M8 3c5-2 11-1.500 14.500 2S27 14 22 18s-14 3-18-.500S1.500 5.500 8 3z"/></symbol>
 </svg>
-<style>.o { stroke: #12343b; stroke-width: 2; stroke-linejoin: round; }</style>
 
 <div id="i-sea" aria-hidden="true"><i></i><div id="i-gauge"><b style="--n:1"></b><b style="--n:2"></b><b style="--n:3"></b><b style="--n:4"></b><b style="--n:5"></b><b style="--n:6"></b><b style="--n:7"></b><b style="--n:8"></b><b style="--n:9"></b><b style="--n:10"></b></div></div>
 
@@ -481,6 +483,7 @@
   <h1 class="wordmark title">Forbidden Island</h1>
   <p class="subtitle">Take the four treasures and fly off before the island sinks. You win or lose together. For 2 to 4 players, each with their own phone.</p>
   <div class="stones-row" aria-hidden="true"><i><b class="art" style="--x:0%;--y:0%"></b></i><i><b class="art" style="--x:40%;--y:0%"></b></i><i><b class="art" style="--x:80%;--y:0%"></b></i><i><b class="art" style="--x:0%;--y:33.333%"></b></i></div>
+  <div class="crew" aria-hidden="true"><i class="pawn" style="--p:0%"></i><i class="pawn" style="--p:20%"></i><i class="pawn" style="--p:40%"></i><i class="pawn" style="--p:60%"></i><i class="pawn" style="--p:80%"></i><i class="pawn" style="--p:100%"></i></div>
   <div class="panel entry-form" id="entry-form">
     <div>
       <label class="input-label" for="player-name-input">Your name</label>
@@ -573,7 +576,7 @@ const SHORT = {
 const $ = id => document.getElementById(id);
 const esc = s => escapeHTML(s);
 const icon = (id, cls) => `<svg${cls ? ` class="${cls}"` : ""} aria-hidden="true"><use href="#i-${id}"/></svg>`;
-const pawn = (role, mine) => `<i class="pawn${mine ? " mine" : ""}" style="fill:var(--${role})">${icon(role)}</i>`;
+const pawn = (role, mine) => `<i class="pawn${mine ? " mine" : ""}" style="--p:${Object.keys(POWER).indexOf(role) * 20}%"></i>`;
 const art = (k, cls) => { const n = +k.slice(1); return `<i class="${cls || "art"}" style="--x:${n % 6 * 20}%;--y:${(n / 6 | 0) * 33.333}%"></i>`; };
 const TIDE = `<i class="tide"></i>`;
 const tileOf = (v, i) => R.TILES[+v.tiles[i].k.slice(1)];
@@ -1210,7 +1213,7 @@ const DRAWN = {
 const ROLE_OF = { explorer: "explorer", fly: "pilot", guide: "navigator", engineer: "engineer", diver: "diver", messenger: "messenger" };
 function helpIcon(key, v) {
   const role = ROLE_OF[key];
-  if (role) return `<svg viewBox="0 0 24 28" style="fill:var(--${role})" aria-hidden="true"><use href="#i-${role}"/></svg>`;
+  if (role) return pawn(role);
   if (DRAWN[key]) return lines(DRAWN[key]);
   if (key === "take") return icon((v && v.me.can.take) || "bell");
   return icon(key === "flood" ? "rise" : key === "sand" ? "sand" : "lift");
