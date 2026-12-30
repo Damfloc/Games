@@ -89,7 +89,7 @@ main::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; hei
 #landing-screen { padding-bottom: 0; }
 #landing-screen.active { display: flex; flex-direction: column; min-height: calc(100vh - 56px); }
 .hero, .deepsea { flex: none; }
-.hero { --H: clamp(112px, calc(100vh - 500px), 300px); --e: calc(var(--H) / 250); --y: calc(var(--H) * .14); height: var(--H); margin-top: -10px; }
+.hero { --H: clamp(112px, calc(100vh - 500px), 300px); --e: calc(var(--H) / 250); --y: calc(var(--H) * .14); height: var(--H); margin-top: 3px; }
 .hero .sky, .hero .land { height: calc(var(--H) * 1.28); }
 .hero .land { bottom: auto; }
 .hero .sails { position: absolute; left: 50%; bottom: 0; width: min(100%, 560px); height: 100%; transform: translateX(-50%); }
