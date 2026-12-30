@@ -3,7 +3,7 @@
    Above, pale stone and daylight (titles); then the throne hall or, while playing, the silk wall with a niche for each player;
    below it the plum dark of the palace garden at night (buttons and lists). Flat shapes only, light from the upper left.
    The pictures come out of polish/art/coup-poster: cards, coins and signs are in js/coup-art.js, places in img/coup.
-   Secrets: my own characters are engravings in one ink, the five equally grey from afar (.quiet). Nothing else on the page may
+   Secrets: my own characters show, in color, only while I hold or choose to look. Nothing else on the page may
    depend on them: no color, size or place.
    ========================================================================== */
 :root {
@@ -74,7 +74,7 @@ body:has(#game-screen.active) main { background: var(--dusk); }
 @media (max-width: 359px) { .panel { padding: 22px 20px; } }
 
 /* ---------- Cards and coins ----------
-   pic(c, how): "back", "paint" (in color, for what everybody may see) or "quiet" (engraved, the same grey for all five: my own). */
+   pic(c, how): "back" or "paint" (in color). */
 .pic { display: block; width: 100%; height: auto; aspect-ratio: 60 / 80; overflow: visible; }
 .pic .ribbon { fill: #1d0713; }
 .pic .ribbon-edge { fill: none; stroke: #dda440; stroke-width: 1; }
@@ -186,9 +186,8 @@ button.seat:focus-visible, .wall .notice:focus-visible { outline: 3px solid var(
 .peek .pic { width: 63px; }
 .peek .lost { transform: rotate(-2.500deg) scale(.95); }
 .peek .hold { grid-column: 1 / 3; padding-top: 1px; font-size: .9375rem; line-height: 18px; }
-/* The name of a secret character, in a line of the same length and grayness for all five */
-.engraved { display: flex; align-items: center; gap: 1px; min-width: 0; padding-top: 1px; font-size: .75rem; font-weight: 600; line-height: 18px; letter-spacing: -.035em; }
-.engraved::before, .engraved::after { content: ""; flex: 1; height: 7px; background: repeating-linear-gradient(90deg, currentColor 0 1.2px, transparent 1.2px 3.4px); }
+/* The name under a card of mine while I look at it */
+.cname { min-width: 0; padding-top: 1px; font-size: .75rem; font-weight: 600; line-height: 18px; text-align: center; letter-spacing: -.02em; }
 .open .pic { animation: turn .16s ease-out; }
 @keyframes turn { from { transform: scaleX(.05); } }
 .now { flex: 1; min-width: 0; }
@@ -266,7 +265,7 @@ button.seat:focus-visible, .wall .notice:focus-visible { outline: 3px solid var(
 .pick[aria-pressed="true"] { background: var(--accent); color: var(--ink); }
 .pick .tick { position: absolute; right: 0; top: 0; display: none; width: 27px; height: 27px; padding: 6px; background: var(--accent); fill: none; stroke: var(--ink); stroke-width: 3; }
 .pick[aria-pressed="true"] .tick { display: block; }
-.pick .engraved { height: 21px; line-height: 20px; }
+.pick .cname { height: 21px; line-height: 20px; }
 .pick .cover { display: block; height: 21px; font-weight: 600; line-height: 21px; }
 .four .pick { flex-basis: 25%; max-width: 74px; padding-inline: 3px; }
 .four { gap: 0; }
@@ -347,7 +346,7 @@ button.seat:focus-visible, .wall .notice:focus-visible { outline: 3px solid var(
   .strip:has(.peek) { min-height: 127px; }
   .peek { grid-template-columns: 71px 71px; }
   .peek .pic { width: 71px; }
-  .engraved { font-size: .8125rem; }
+  .cname { font-size: .8125rem; }
   #g-turn { font-size: 1.4375rem; }
   .pick { flex-basis: 88px; }
   .four .pick { max-width: 92px; }
@@ -407,8 +406,7 @@ button.seat:focus-visible, .wall .notice:focus-visible { outline: 3px solid var(
   .now { width: 100%; }
   .peek { grid-template-columns: 124px 124px; gap: 0 12px; }
   .peek .pic { width: 124px; }
-  .peek .hold, .engraved { font-size: 1.0625rem; line-height: 26px; }
-  .peek .engraved::before, .peek .engraved::after { height: 9px; }
+  .peek .hold, .cname { font-size: 1.0625rem; line-height: 26px; }
   #g-turn { font-size: 1.875rem; }
   .strip [data-clock] { font-size: 2rem; }
   .news { -webkit-line-clamp: 3; margin-top: 10px; font-size: 1.0625rem; }

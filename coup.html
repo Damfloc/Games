@@ -207,10 +207,10 @@
   const arg = v => escapeHTML(JSON.stringify(v));      // a value inside onclick="..."
   const windows = ["react", "block", "reactBlock"];
 
-  // One card. how: "back" (face down), "paint" (color, public) or "quiet" (an engraving in one ink, my secret).
+  // One card. how: "back" (face down) or "paint" (in color: what is public, and my own while I look at it).
   // cls "lost": turned up for everybody, with a black ribbon across the corner
   function pic(c, how, cls) {
-    return `<svg class="pic ${how} ${how === "back" ? "" : c} ${cls || ""}" viewBox="0 0 60 80" aria-hidden="true"><use href="#${how === "back" ? "c-back" : (how === "quiet" ? "q-" : "p-") + c}"/>` +
+    return `<svg class="pic ${how} ${how === "back" ? "" : c} ${cls || ""}" viewBox="0 0 60 80" aria-hidden="true"><use href="#${how === "back" ? "c-back" : "p-" + c}"/>` +
       (cls === "lost" ? '<path class="ribbon" d="M35 .8h15L59.200 10v15z"/><path class="ribbon-edge" d="M37.500 .8 59.200 22.500M47.500 .8 59.200 12.500"/>' : "") + "</svg>";
   }
   // Coins lying on each other: n of them, six to a pile
@@ -262,8 +262,8 @@
     if (!V.me.cards.length) return `<div class="peek" role="img" aria-label="You lost the ${p.up.map(c => NAME[c]).join(" and the ")}">${lost}<span class="hold">Both lost</span></div>`;
     const label = open ? "Your characters: " + V.me.cards.map(c => NAME[c]).join(" and ") + ". Tap to cover them." : "Look at your characters. Hold, or tap.";
     return `<button type="button" class="peek ${open ? "open" : ""}" data-k="peek" onclick="tapPeek()" aria-label="${label}">` +
-      V.me.cards.map(c => open ? pic(c, "quiet") : pic("", "back")).join("") + lost +
-      (open ? V.me.cards.map(c => `<span class="engraved">${NAME[c]}</span>`).join("") : '<span class="hold">Hold to look</span>') + "</button>";
+      V.me.cards.map(c => open ? pic(c, "paint") : pic("", "back")).join("") + lost +
+      (open ? V.me.cards.map(c => `<span class="cname">${NAME[c]}</span>`).join("") : '<span class="hold">Hold to look</span>') + "</button>";
   }
   const picking = V => !!V.me && ((V.phase === "lose" && V.loser === V.me.id) || (V.phase === "swap" && !!V.me.choice));
 
@@ -382,8 +382,8 @@
     return `<div class="pickset ${four ? "four" : ""} ${U.open ? "open" : ""}">` + list.map((c, i) => {
       const on = U.pick.includes(i);
       return `<button type="button" class="pick" data-k="pick-${i}" onclick="tapPick(${i})" aria-pressed="${on}" aria-label="${U.open ? NAME[c] : "Character " + (i + 1) + ", covered"}">` +
-        `${pic(U.open ? c : "", U.open ? "quiet" : "back")}<svg class="tick" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 9l4 4 8-10"/></svg>` +
-        (U.open ? `<span class="engraved">${NAME[c]}</span>` : `<span class="cover">${i + 1}</span>`) + "</button>";
+        `${pic(U.open ? c : "", U.open ? "paint" : "back")}<svg class="tick" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 9l4 4 8-10"/></svg>` +
+        (U.open ? `<span class="cname">${NAME[c]}</span>` : `<span class="cover">${i + 1}</span>`) + "</button>";
     }).join("") + "</div>";
   }
   const look = U => `<button type="button" class="btn-secondary" data-k="look" onclick="tapPeek()">${U.open ? "Cover them" : "Look at them"}</button>`;
