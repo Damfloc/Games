@@ -44,14 +44,17 @@
 <script src="js/island-guide.js"></script>
 <style>
   /* Forbidden Island: the page is a beach and the sea climbs it. The water line crosses the screen at the height of
-     the meter, from the island's last row (mark 1) to above its first (mark 10). That water is the one bold place;
-     the island is cut stone with ink prints, everything else is ink on sand or sea.
+     the meter, from the island's last row (mark 1) to its first (mark 10). That water is the one bold place.
+     One thing speaks at a time: the island lies there as sand, and only the tiles I can use now turn into pale stone
+     with a yellow edge. Yellow means "I can use this", red the tile that could sink next, and nothing else.
      Ink on sand 8.2:1, ink on sea 6:1: all text outside the cards is --ink, so it reads at every mark. */
   :root {
     --lid: #e8d3a6;            /* sand: the box, and the beach above the water */
     --print: #12343b;
     --print-soft: #12343b;     /* the same ink: a softer one fails on the sea */
-    --card: #f8eed6;           /* pale stone: tiles, cards, panels */
+    --card: #f8eed6;           /* pale stone: tiles I can use, cards, panels */
+    --ground: #ecdbb0;         /* the other tiles: hardly paler than the beach */
+    --danger: #b93a22;         /* could sink next */
     --ink: #12343b;
     --ink-soft: #3b555a;
     --base: #1f8c86;           /* turquoise: the bottom of the box */
@@ -60,7 +63,7 @@
     --lettering: "Caesar Dressing";
     --sea: #4fbfb4;
     --water: #87cec3;          /* the sea around the island: softer than the water printed on the tiles */
-    --deep: #22767a;           /* a missing tile */
+    --hole: #6fbdb2;           /* a missing tile: a shadow in the water */
     --foam: #f4fbf3;
     --cliff: #a97f45;
     --bell: #ad3d28; --lantern: #9c5208; --mask: #684a9e; --compass: #2b7040;
@@ -74,16 +77,17 @@
     --m: 1;
     --t: min((100vw - 20px) / 6, max(48px, (100svh - 335px) / 6));
     --top: var(--nav);       /* where the island begins */
-    --line: calc(var(--top) + var(--t) * (5.62 - (var(--m) - 1) * .66));
+    --step: .66;
+    --line: calc(var(--top) + var(--t) * (5.62 - (var(--m) - 1) * var(--step)));
     position: relative;
     isolation: isolate;
   }
-  body:has(#game-screen.active) { --width: 1120px; }
+  body:has(#game-screen.active) { --width: 1120px; --step: .584; }   /* no line ever crosses the words in the corners, and the tenth mark stays under the bar at the top */
   body:has(#game-screen.active) .top-navbar { position: relative; min-height: var(--nav); background: none; }
   body:has(#game-screen.active) .nav-brand { padding-block: 8px; }
   #game-screen { padding: 0 10px 12px; }
   #i-play { display: flex; flex-direction: column; min-height: calc(100svh - var(--nav) - 12px); }
-  #i-side { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 5px; padding: 5px 0 0; }
+  #i-side { flex: 1; display: flex; flex-direction: column; gap: 5px; padding: 5px 0 0; }
 
   /* ---------- The sea ---------- */
   #i-sea { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
@@ -93,14 +97,16 @@
     transition: transform 1s cubic-bezier(.45, 0, .3, 1);
     background: var(--water);   /* flat: the busy pictures are the tiles */
   }
+  /* on whole pixels, or a hairline shows over the foam */
+  @supports (width: round(1.5px, 1px)) { #i-sea i { transform: translateY(round(var(--line), 1px)); } }
   #i-sea i::before, .rise-band::before, .rise-band::after {
     content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 14px; margin-bottom: -1px;
     background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='14'%3E%3Cpath fill='%2387cec3' d='M0 14V8Q16-3 32 8T64 8V14z'/%3E%3Cpath fill='none' stroke='%23f4fbf3' stroke-width='4' d='M-2 9.300Q0 8 0 8 16-3 32 8T64 8l2 1.300'/%3E%3C/svg%3E") 0 0 / 64px 14px repeat-x;
   }
   /* the ten marks, cut into the right edge at the heights the water will reach */
   #i-gauge { position: absolute; right: 0; top: var(--top); }
-  #i-gauge b { position: absolute; right: 0; top: calc(var(--t) * (5.62 - (var(--n) - 1) * .66)); width: 9px; height: 3px; background: var(--ink); }
-  #i-gauge b:last-child { box-shadow: 0 5px 0 var(--ink); }
+  #i-gauge b { position: absolute; right: 0; top: calc(var(--t) * (5.62 - (var(--n) - 1) * var(--step))); width: 6px; height: 2px; background: var(--ink); }
+  #i-gauge b:last-child { width: 9px; height: 3px; box-shadow: 0 5px 0 var(--ink); }
 
   /* Waters Rise: a breaker over the island while the line climbs. islandRise() shows it for 2.4 s */
   .rise-band {
@@ -122,55 +128,49 @@
     justify-content: center;
   }
   .tile { position: relative; z-index: 1; display: block; padding: 2px 2px 4px; border: 0; background: none; color: var(--ink); }
-  .slab { position: absolute; inset: 2px 2px 5px; overflow: hidden; border-radius: 4px; background: var(--card); box-shadow: 0 3px 0 var(--cliff); }
+  .slab { position: absolute; inset: 2px 2px 5px; overflow: hidden; border-radius: 4px; background: var(--ground); box-shadow: 0 3px 0 var(--cliff); }
   .slab svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .chip { position: absolute; left: 0; top: 0; width: 42%; height: 42%; padding: 2px; border-radius: 0 0 8px 0; color: var(--card); }
+  .chip { position: absolute; left: 0; top: 0; width: 38%; height: 38%; padding: 2px; border-radius: 0 0 7px 0; color: var(--card); }
   .chip svg { position: static; display: block; }
   .tide { transform: none; }
   .fresh .tide { animation: flood .9s cubic-bezier(.3, 0, .3, 1) both; }
   @keyframes flood { from { transform: translateY(60%); } }
-  .warn { position: absolute; z-index: 1; right: 3px; top: 3px; width: calc(var(--t) * .34); height: calc(var(--t) * .34); }
+  .warn { position: absolute; z-index: 1; right: 3px; top: 3px; width: calc(var(--t) * .36); height: calc(var(--t) * .36); }
   /* gone: no stone at all, the sea came through */
-  .tile.gone { z-index: 0; background: var(--deep); padding: 0; }
-  .tile.gone > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-  /* I can use it now: a yellow edge inside an ink line */
-  .lit .slab { box-shadow: 0 0 0 2px var(--ink), 0 4px 0 1px var(--ink); }
-  .lit .slab::after { content: ""; position: absolute; inset: 0; border: 3px solid var(--accent); border-radius: 4px; box-shadow: inset 0 0 0 1.500px var(--ink); }
+  .tile.gone { z-index: 0; padding: 0; }
+  .tile.gone > svg:first-child { position: absolute; inset: 2px 2px 4px; width: calc(100% - 4px); height: calc(100% - 6px); border-radius: 4px; background: var(--hole); }
+  /* I can use it now: pale stone with a yellow edge, standing on an ink line */
+  .lit .slab { background: var(--card); box-shadow: 0 0 0 1px var(--ink), 0 4px 0 var(--ink); }
+  .lit .slab::after { content: ""; position: absolute; inset: 0; border: 3px solid var(--accent); border-radius: 4px; }
   /* tapped, or just flooded: four corner hooks */
   .hooks { position: absolute; z-index: 3; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke: var(--ink); stroke-width: 6; pointer-events: none; }
   .hooks + .hooks { stroke: var(--foam); stroke-width: 2.400; }
   #i-hooks { overflow: visible; }
   .picked, .tile:focus-visible { z-index: 4; }
   .tile:focus-visible { outline-offset: 0; border-radius: 4px; }
-  @media (hover: hover) { .tile:not(.gone):hover .slab { background: #fffaf0; } }
+  @media (hover: hover) { .tile:not(.gone):hover .slab { background: var(--card); } }
 
   .pawns { position: absolute; z-index: 2; left: 0; right: 0; bottom: 3px; display: flex; flex-wrap: wrap; justify-content: center; pointer-events: none; }
   .pawn { flex: none; display: block; width: calc(var(--t) * .46); height: calc(var(--t) * .53); }
   .pawns .pawn { position: relative; }
   .pawn svg { width: 100%; height: 100%; display: block; }
   .n1 { justify-content: flex-end; right: 3px; }
+  .warn + .n1 { justify-content: flex-start; left: 3px; }   /* never over the warning */
   .n3 .pawn, .n4 .pawn { width: calc(var(--t) * .42); height: calc(var(--t) * .47); }
   .n3, .n4 { bottom: 1px; }
   .mine::before { content: ""; position: absolute; left: 50%; top: -8px; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top: 8px solid var(--ink); }
   .n3 .mine::before, .n4 .mine::before { top: -7px; }
 
-  /* the four free corners of the island */
+  /* the two free corners over the island: what we have, and how high the water is. The turn is under the island */
   .corner { display: flex; flex-direction: column; justify-content: center; gap: 2px; font-size: .9375rem; font-weight: 600; line-height: 1.15; white-space: nowrap; }
   .corner.tr { grid-area: 1 / 5 / 2 / 7; align-items: flex-end; padding-right: 8px; }
   .corner.tl { grid-area: 1 / 1 / 2 / 3; }
-  .corner.bl { grid-area: 6 / 1 / 7 / 3; }
-  .corner.br { grid-area: 6 / 5 / 7 / 7; align-items: flex-end; padding-right: 8px; }
   .corner b { font-size: 1.1875rem; font-weight: 800; font-variant-numeric: tabular-nums; }
-  .found { display: flex; gap: 2px; }
-  .found i { width: 23px; height: 23px; padding: 2px; border-radius: 5px; }
+  .found { display: flex; gap: 3px; margin-left: -2px; }
+  .found i { width: 24px; height: 24px; padding: 2px; border-radius: 5px; }
   .found svg { display: block; width: 100%; height: 100%; }
   .found .yes { color: var(--card); }
-  .found .no { color: var(--ink); border: 1.500px dashed var(--ink); padding: 1px; }
-  .stones { display: flex; gap: 4px; }
-  .stones svg { width: 27px; height: 21px; fill: var(--ink); stroke: var(--ink); stroke-width: 2; }
-  .stones .used { fill: none; stroke-dasharray: 4 3; }
-  #i-map [data-clock] { font-size: 1.375rem; line-height: 1.2; text-align: right; }
-  #i-map [data-clock]:empty + .secs { display: none; }
+  .found .no { color: var(--ink); }
 
   /* ---------- Under the island ---------- */
   .pick { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; }
@@ -188,20 +188,21 @@
   .pick.many b { display: inline; margin-right: 6px; }
   .pick.many .do > * { flex: 1; }
 
-  .role { display: flex; align-items: center; gap: 8px; min-height: 38px; font-size: .9375rem; line-height: 1.2; }
-  .role .pawn { width: 32px; height: 37px; }
-  .role p { text-wrap: pretty; }
+  /* my part: who I am, over my cards. A tap shows the power in full */
+  .role { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font-size: .9375rem; line-height: 1.2; text-align: left; }
+  .role .pawn { width: 30px; height: 35px; }
+  .role b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
 
   .hand { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
   .card {
     position: relative; min-width: 0; height: 62px; padding: 5px 0 4px;
     display: flex; flex-direction: column; align-items: center; justify-content: space-between;
     font-size: .8125rem; font-weight: 700; line-height: 1.1; letter-spacing: -.01em; white-space: nowrap;
-    color: var(--ink); background: var(--card); border: 2px solid var(--ink); border-radius: 6px;
+    color: var(--ink); background: var(--card); border: 0; border-radius: 6px; box-shadow: 0 3px 0 var(--cliff);
   }
   .card svg { flex: none; width: 32px; height: 32px; }
-  .card.special { color: var(--card); background: var(--ink); }
-  .slot { height: 62px; border: 2px dashed var(--ink); border-radius: 6px; opacity: .45; }
+  .card.special { color: var(--card); background: var(--ink); box-shadow: 0 3px 0 #061d22; }
+  .slot { height: 62px; border-radius: 6px; background: var(--hole); opacity: .55; }
   .card[aria-pressed="true"] { outline: 4px solid var(--accent); outline-offset: 0; box-shadow: 0 0 0 6px var(--ink); z-index: 1; }
   .card .cross { position: absolute; right: 3px; top: 3px; width: 17px; height: 17px; stroke: currentColor; stroke-width: 3.500; stroke-linecap: round; }
   /* six cards only while one has to go: two rows of three, and the role line steps aside */
@@ -210,13 +211,25 @@
   .six .card svg:first-child { width: 28px; height: 28px; }
   #i-side:has(.six) .role { display: none; }
 
-  #i-next .btn-primary { min-height: 50px; }
-  #i-next p { display: flex; align-items: center; justify-content: center; min-height: 50px; border: 2px solid var(--ink); border-radius: 6px; font-size: 1.0625rem; font-weight: 700; text-align: center; }
+  /* the turn: actions, clock, and the one button. Done stays light while there are actions left to lose */
+  .bar { display: flex; align-items: center; gap: 16px; min-height: 50px; font-size: .9375rem; font-weight: 600; line-height: 1.15; }
+  .bar > div { flex: none; white-space: nowrap; }
+  .bar .btn-primary { flex: 1; width: auto; min-width: 0; min-height: 50px; padding-inline: 10px; }
+  .bar .btn-primary.early { color: var(--ink); background: transparent; }
+  @media (hover: hover) { .bar .btn-primary.early:hover:not(:disabled) { background: var(--card); } }
+  .bar p { flex: 1; min-width: 0; font-size: 1rem; overflow-wrap: anywhere; }
+  .stones { display: flex; gap: 4px; height: 24px; align-items: center; }
+  .stones svg { width: 25px; height: 20px; fill: var(--ink); stroke: var(--ink); stroke-width: 2; }
+  .stones .used { fill: none; }
+  .clock [data-clock] { display: block; height: 24px; font-size: 1.375rem; font-weight: 800; line-height: 24px; font-variant-numeric: tabular-nums; }
+  .clock:has([data-clock]:empty) { display: none; }
 
   .others { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
-  .other { min-width: 0; min-height: 46px; padding: 2px 0; border: 0; background: none; color: var(--ink); text-align: left; }
+  .other { position: relative; min-width: 0; min-height: 46px; padding: 3px 4px; border: 0; border-radius: 6px; background: none; color: var(--ink); text-align: left; }
   .other b { display: block; letter-spacing: -.015em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .875rem; font-weight: 600; line-height: 1.25; }
-  .other.turn b { font-weight: 800; text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 2px; }
+  /* whose turn it is: the one name on a stone */
+  .other.turn { background: var(--card); }
+  .other.turn b { font-weight: 800; }
   .other > span { display: flex; align-items: center; gap: 1px; height: 25px; }
   .other .pawn { width: 21px; height: 25px; margin-right: 3px; }
   .mini { display: flex; align-items: center; font-style: normal; font-size: .875rem; font-weight: 800; }
@@ -230,7 +243,10 @@
   @media (max-width: 359px) {
     .corner { font-size: .875rem; }
     .found i { width: 22px; height: 22px; }
-    .corner.tr, .corner.br { padding-right: 4px; }
+    .corner.tr { padding-right: 6px; }
+    .bar { gap: 12px; font-size: .875rem; }
+    .stones { gap: 3px; }
+    .stones svg { width: 23px; }
     .do button { padding-inline: 8px; }
     .pick b { font-size: 1.0625rem; }
     .pick span { font-size: .875rem; }
@@ -243,21 +259,35 @@
     body { --nav: 40px; }
     #i-play { min-height: 0; }
     #i-side { gap: 4px; padding-top: 3px; }
-    .hand:not(.six) .card, .slot { height: 56px; }
+    .pick { min-height: 44px; }
+    .hand:not(.six) .card, .slot { height: 52px; }
+    .card { padding-block: 4px 3px; }
     .card svg { width: 28px; height: 28px; }
-    #i-next .btn-primary, #i-next p { min-height: 46px; padding-block: 6px; }
-    #i-others { order: 1; margin-top: 8px; }
+    .bar, .bar .btn-primary { min-height: 46px; padding-block: 4px; }
+    #i-others { margin-top: 2px; }
+  }
+  /* a taller phone: the room goes to the cards and between the groups (now, mine, the others) */
+  @media (min-height: 730px) and (max-width: 799px) {
+    #i-side { gap: 8px; padding-top: 10px; }
+    #i-next { margin-top: 10px; }
+    .pick:not(.news) b { font-size: 1.25rem; }
+    #i-others { margin-top: auto; }
+    .hand:not(.six) .card, .slot { height: clamp(62px, 10.500svh, 90px); }
+    .hand:not(.six) .card { padding-block: 9px 8px; }
+    .hand:not(.six) .card svg { width: 38px; height: 38px; }
   }
   @media (min-width: 800px) {
     body { --nav: 56px; --t: min(104px, (100svh - 100px) / 6, (100vw - 480px) / 6); --top: calc(var(--nav) + (100svh - var(--nav) - 12px - var(--t) * 6) / 2); }
     #game-screen { padding-inline: 24px; }
     #i-play { flex-direction: row; align-items: center; justify-content: center; gap: 48px; }
-    #i-side { flex: 0 1 400px; justify-content: center; gap: 22px; padding: 0; }
+    #i-side { flex: 0 1 400px; justify-content: center; gap: 20px; padding: 0; }
     .corner { font-size: 1.125rem; gap: 6px; }
     .corner b { font-size: 1.75rem; }
     .found i { width: 40px; height: 40px; padding: 4px; }
-    .stones svg { width: 44px; height: 34px; }
-    #i-map [data-clock] { font-size: 2rem; }
+    .bar { gap: 24px; font-size: 1.0625rem; }
+    .stones, .clock [data-clock] { height: 32px; line-height: 32px; }
+    .stones svg { width: 32px; height: 25px; }
+    .clock [data-clock] { font-size: 1.75rem; }
     .pick { min-height: 64px; }
     .pick b { font-size: 1.625rem; }
     .pick span, .role { font-size: 1.0625rem; }
@@ -269,13 +299,13 @@
     .six .card svg:first-child { width: 32px; height: 32px; }
     .role .pawn { width: 44px; height: 51px; }
     .others { grid-auto-flow: row; gap: 4px; }
-    .other { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .other { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-inline: -10px; padding-inline: 10px; }
     .other b { font-size: 1.0625rem; }
     .other > span { flex: none; flex-direction: row-reverse; gap: 4px; height: 36px; }
     .other .pawn { width: 30px; height: 35px; margin: 0 0 0 6px; }
     .mini { font-size: 1.0625rem; }
     .mini svg { width: 24px; height: 24px; }
-    #i-next .btn-primary, #i-next p { min-height: 60px; }
+    .bar, .bar .btn-primary { min-height: 60px; }
   }
 
   /* ---------- Added for the working page ---------- */
@@ -303,8 +333,6 @@
   .chips button .pawn { width: 18px; height: 21px; }
   .chips button[aria-pressed="true"] { background: var(--accent); border-style: solid; box-shadow: inset 0 0 0 1.500px var(--ink); }
   #i-next .btn-primary.win { color: var(--on-accent); background: var(--accent); }
-  #i-next p span { padding: 0 8px; line-height: 1.15; }
-
   .other b > span { display: block; overflow: hidden; text-overflow: ellipsis; }
   .other b .first { display: none; }
   /* five different cards in a narrow column: the drawings give way, never the page */
@@ -322,6 +350,7 @@
   .who-head .pawn { width: 40px; height: 47px; }
   .who-head > div { min-width: 0; line-height: 1.25; }
   .who-cards { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .who-cards .card:not(.special) { border: 2px solid var(--ink); box-shadow: none; }   /* pale on pale needs an edge */
 
   /* opening: four of the treasure places in a row */
   .stones-row { display: flex; justify-content: center; gap: 8px; margin-top: 18px; }
@@ -352,7 +381,6 @@
     #game-screen { padding-inline: 6px; }
     .hand { gap: 2px; }
     .card { font-size: .8125rem; letter-spacing: -.06em; }
-    .card { border-width: 1.500px; }
     .other b .full { display: none; }
     .other b .first { display: block; }
     .other .pawn { width: 18px; margin-right: 1px; }
@@ -368,9 +396,16 @@
     body:has(#room-note:not([hidden])) { --top: calc(var(--nav) + 58px); }
     #room-note { margin-bottom: 8px; padding-block: 6px; min-height: 50px; line-height: 1.2; }
   }
+  @media (min-height: 600px) { #i-hand { padding-bottom: 3px; } }   /* the cards' edge stays clear of the button */
+  /* two rows of answers: who I am steps aside, so the button of the turn stays on the screen */
+  @media (max-height: 729px) and (max-width: 799px) {
+    #i-side:has(.pick.tall) .role { display: none; }
+  }
+  @media (min-height: 800px) and (max-width: 799px) {
+    #i-pick { min-height: 78px; }   /* room for a row of answers, so the cards stay where they are */
+  }
   /* a short phone: what is being answered takes the room of what is not needed for it */
   @media (max-height: 599px) and (max-width: 700px) {
-    #i-side:has(.pick.tall) .role { display: none; }
     .pick.tall { gap: 2px; }
     .pick.tall .do { gap: 4px; }
     .pick.tall .do button { min-height: 44px; padding-block: 3px; }
@@ -408,9 +443,9 @@
   <symbol id="i-messenger" viewBox="0 0 24 28"><path class="o" d="M4 26.500c0-6 3-6 4-9h8c1 3 4 3 4 9z"/><path class="o" d="M2 3h20v13.500H2z"/><path class="o" style="fill:none" d="m2.500 3.500 9.500 7 9.500-7"/></symbol>
 
   <!-- states of a tile, 48 x 48 -->
-  <symbol id="i-tide" viewBox="0 0 48 48"><path fill="#2f9790" fill-opacity=".8" d="M0 24q6-6 12 0t12 0 12 0 12 0v40H0z"/><path fill="none" stroke="#f4fbf3" stroke-width="3" d="M0 24q6-6 12 0t12 0 12 0 12 0"/><path fill="none" stroke="#f4fbf3" stroke-width="2" stroke-linecap="round" d="M5 33q4-4 8 0t8 0 8 0M20 42q4-4 8 0t8 0 8 0"/></symbol>
-  <symbol id="i-gone" viewBox="0 0 48 48"><path fill="none" stroke="#7cc9c2" stroke-width="2.200" stroke-linecap="round" d="M8 15q4-4 8 0t8 0M22 28q4-4 8 0t8 0M7 40q4-4 8 0"/></symbol>
-  <symbol id="i-warn" viewBox="0 0 24 24"><path fill="#ffd23f" stroke="#12343b" stroke-width="2.500" stroke-linejoin="round" d="M12 2 22.500 21.500h-21z"/><path stroke="#12343b" stroke-width="3" stroke-linecap="round" d="M12 9v5M12 18v.1"/></symbol>
+  <symbol id="i-tide" viewBox="0 0 48 48"><path fill="#4aa9a0" fill-opacity=".9" d="M0 24q6-6 12 0t12 0 12 0 12 0v40H0z"/><path fill="none" stroke="#f4fbf3" stroke-width="3" d="M0 24q6-6 12 0t12 0 12 0 12 0"/></symbol>
+  <symbol id="i-gone" viewBox="0 0 48 48"><path fill="none" stroke="#4d9f96" stroke-width="2.200" stroke-linecap="round" d="M16 25q4-4 8 0t8 0"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path fill="#b93a22" stroke="#fffdf5" stroke-width="1.700" stroke-linejoin="round" d="M12 2 22.500 21.500h-21z"/><path stroke="#fffdf5" stroke-width="2.800" stroke-linecap="round" d="M12 9.500v4M12 17.800v.1"/></symbol>
   <symbol id="i-hooks" viewBox="0 0 48 48"><path d="M-1 12V-1h13M36-1h13v13M49 36v13H36M12 49H-1V36"/></symbol>
   <symbol id="i-stone" viewBox="0 0 28 22"><path d="M8 3c5-2 11-1.500 14.500 2S27 14 22 18s-14 3-18-.500S1.500 5.500 8 3z"/></symbol>
 
@@ -550,6 +585,11 @@ const POWER = {
   diver: ["Diver", "Swims through flooded and missing tiles in one action."],
   messenger: ["Messenger", "Gives cards to anyone, however far away."]
 };
+// beside the cards there is room for the short of it; the whole line is on the sheet that opens with a tap
+const SHORT = {
+  explorer: "acts diagonally too", pilot: "flies anywhere once a turn", navigator: "can move other players",
+  engineer: "shores up two at once", diver: "swims through water", messenger: "gives cards from anywhere"
+};
 const $ = id => document.getElementById(id);
 const esc = s => escapeHTML(s);
 const icon = (id, cls) => `<svg${cls ? ` class="${cls}"` : ""} aria-hidden="true"><use href="#i-${id}"/></svg>`;
@@ -602,22 +642,20 @@ function tileHTML(v, ui, i, lit) {
   const picked = ui.picked === i || ui.fresh === i || (ui.mode === "lift" && (ui.from === i || ui.to === i)) || (ui.mode === "guide" && ui.to === i);
   const can = lit.includes(i);
   const cls = ["tile", s, can && "lit", picked && "picked", ui.fresh === i && "fresh"].filter(Boolean).join(" ");
-  const label = [t.name, t.treasure && "place of the " + t.treasure, stateWord(v, ui, i).toLowerCase(),
+  const label = [t.name, t.treasure && !v.got.includes(t.treasure) && "place of the " + t.treasure, stateWord(v, ui, i).toLowerCase(),
     on.length && on.map(p => ui.names[p.id]).join(", ") + (on.length > 1 ? " are here" : " is here"), can && "you can act here"].filter(Boolean).join(", ");
   return `<button type="button" class="${cls}" data-tile="${i}" data-k="tile-${i}" style="grid-area:${row + 1}/${col + 1}" aria-pressed="${ui.picked === i}" aria-label="${esc(label)}">` +
-    (s === "gone" ? icon("gone") : `<span class="slab">${icon(v.tiles[i].k)}${t.treasure ? `<span class="chip" style="background:var(--${t.treasure})">${icon(t.treasure)}</span>` : ""}${s === "wet" ? icon("tide", "tide") : ""}</span>`) +
+    // a treasure we have needs no place any more: its mark goes
+    (s === "gone" ? icon("gone") : `<span class="slab">${icon(v.tiles[i].k)}${t.treasure && !v.got.includes(t.treasure) ? `<span class="chip" style="background:var(--${t.treasure})">${icon(t.treasure)}</span>` : ""}${s === "wet" ? icon("tide", "tide") : ""}</span>`) +
     (atRisk(v, i) ? icon("warn", "warn") : "") +
     (on.length ? `<span class="pawns n${on.length}">${on.map(p => pawn(p.role, v.me && p.id === v.me.id)).join("")}</span>` : "") +
     (picked ? icon("hooks", "hooks") + icon("hooks", "hooks") : "") + `</button>`;
 }
 function mapHTML(v, ui) {
-  const lit = litTiles(v, ui), left = R.LAST_MARK - v.mark;
+  const lit = litTiles(v, ui);
   return `<div class="corner tl"><div class="found" aria-hidden="true">${R.TREASURES.map(t => v.got.includes(t) ? `<i class="yes" style="background:var(--${t})">${icon(t)}</i>` : `<i class="no">${icon(t)}</i>`).join("")}</div><span>${v.got.length} of 4 found</span><span class="sr">${v.got.join(", ")}</span></div>` +
-    `<div class="corner tr"><span><b>${v.rate}</b> flood cards</span><span><b>${left}</b> ${left === 1 ? "mark" : "marks"} left</span></div>` +
-    v.tiles.map((t, i) => tileHTML(v, ui, i, lit)).join("") +
-    `<div class="corner bl"><div class="stones" aria-hidden="true">${[1, 2, 3].map(n => icon("stone", n > v.left ? "used" : "")).join("")}</div><span>${plural(v.left, "action")} left</span></div>` +
-    // room.js writes the seconds into [data-clock] by itself, so the island is never redrawn for the clock
-    `<div class="corner br"><span data-clock role="timer"></span><span class="secs">seconds left</span></div>`;
+    `<div class="corner tr"><span><b>${v.rate}</b> flood cards</span><span>Water <b>${v.mark}</b> of ${R.LAST_MARK}</span></div>` +
+    v.tiles.map((t, i) => tileHTML(v, ui, i, lit)).join("");
 }
 
 /* ---------- The line under the island: what to do now ---------- */
@@ -642,7 +680,7 @@ function doNow(v, ui) {
   }
   // somebody else's turn: what they are doing now
   const turn = `${nm(v.turn)}’s turn`;
-  if (v.phase === "act") return [turn, `Moving, ${plural(v.left, "action")} left`];
+  if (v.phase === "act") return [turn, "Choosing what to do"];
   if (v.phase === "draw") return [turn, "Drawing treasure cards"];
   return [turn, v.wait.who[0] === v.turn ? "Drawing flood cards" : `${waiting} draws the flood cards`];
 }
@@ -724,7 +762,7 @@ function pickHTML(v, ui) {
 }
 function roleHTML(v) {
   const me = meIn(v);
-  return me ? `<div class="role">${pawn(me.role)}<p><b>${POWER[me.role][0]}.</b> ${POWER[me.role][1]}</p></div>` : "";
+  return me ? `<button type="button" class="role" data-player="${esc(me.id)}" data-k="role">${pawn(me.role)}<span><b>${POWER[me.role][0]}</b>: ${SHORT[me.role]}</span></button>` : "";
 }
 const cardFace = c => `<svg aria-hidden="true"${R.TREASURES.includes(c) ? ` style="color:var(--${c})"` : ""}><use href="#i-${c}"/></svg><span>${CARD[c]}</span>`;
 function handHTML(v, ui) {
@@ -734,19 +772,24 @@ function handHTML(v, ui) {
     `<button type="button" class="card${special(c) ? " special" : ""}" data-card="${n}" data-k="card-${n}" aria-pressed="${ui.card === n}">${cardFace(c)}${drop && ui.card === n ? `<svg class="cross" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 3 10 10M13 3 3 13"/></svg>` : ""}</button>`).join("")}${
     '<i class="slot" aria-hidden="true"></i>'.repeat(Math.max(0, R.LIMIT - me.hand.length))}</div>`;
 }
-/* the one button, or whose turn it is */
+/* the bar of the turn: the actions while there are any to spend, the clock, and the one button.
+   room.js writes the seconds into [data-clock] by itself, so nothing is redrawn for the clock */
 function nextHTML(v, ui) {
   const c = v.me && v.me.can;
+  const stones = `<div><span class="stones" aria-hidden="true">${[1, 2, 3].map(n => icon("stone", n > v.left ? "used" : "")).join("")}</span>${plural(v.left, "action")} left</div>`;
+  const clock = `<div class="clock"><span data-clock role="timer"></span>seconds</div>`;
+  const bar = (...parts) => `<div class="bar">${parts.join("")}</div>`;
   const b = (words, a, cls) => `<button type="button" class="btn-primary${cls || ""}" data-k="next" ${a ? `data-do="${act(a)}"` : ""}${!a || ui.sending ? " disabled" : ""}>${words}</button>`;
-  if (ui.paused) return `<p>Paused</p>`;
-  if (c && c.win) return b("Fly everyone off the island", { t: "leaveIsland" }, " win");
-  if (c && c.discard.length) return ui.card == null ? b("Choose a card to throw away") : b(`Throw away ${CARD[meIn(v).hand[ui.card]].toLowerCase()}`, { t: "discard", card: meIn(v).hand[ui.card] });
-  if (c && c.swim.length) return b("Tap a lit tile to swim to");
-  if (c && c.draw) return b(`Draw a card ${3 - v.toDraw} of 2`, { t: "draw" });
-  if (c && c.flood) return b(`Draw a flood card ${v.rate - v.toDraw + 1} of ${v.rate}`, { t: "flood" });
-  if (c && c.done) return b("Done", { t: "done" });
+  if (ui.paused) return bar("<p>Paused</p>");
+  if (c && c.win) return bar(clock, b("Fly everyone off the island", { t: "leaveIsland" }, " win"));
+  if (c && c.discard.length) return bar(clock, ui.card == null ? b("Choose a card to throw away") : b(`Throw away ${CARD[meIn(v).hand[ui.card]].toLowerCase()}`, { t: "discard", card: meIn(v).hand[ui.card] }));
+  if (c && c.swim.length) return bar(clock, "<p>This costs no action</p>");
+  if (c && c.draw) return bar(clock, b(`Draw a card ${3 - v.toDraw} of 2`, { t: "draw" }));
+  if (c && c.flood) return bar(clock, b(`Draw a flood card ${v.rate - v.toDraw + 1} of ${v.rate}`, { t: "flood" }));
+  if (c && c.done) return bar(stones, clock, b("Done", { t: "done" }, v.left > 0 || (v.free && c.shore.length) ? " early" : ""));
+  if (v.phase === "act") return bar(stones, clock);
   const who = list(v.wait.who.map(id => esc(ui.short[id])));
-  return `<p>${who ? `<span>Waiting for ${who}</span>` : ""}</p>`;
+  return bar(clock, `<p>${who ? `Waiting for ${who}` : "Waiting"}</p>`);
 }
 const cardCounts = p => Object.keys(CARD).map(c => [c, p.hand.filter(x => x === c).length]).filter(x => x[1]);
 function othersHTML(v, ui) {
@@ -777,6 +820,9 @@ function islandDraw(v, ui) {
   setHTML($("i-role"), roleHTML(v));
   setHTML($("i-hand"), handHTML(v, ui));
   setHTML($("i-next"), nextHTML(v, ui));
+  // room.js fills the clock four times a second; a bar just drawn doesn't wait for it, so its button never jumps
+  const clock = $("i-next").querySelector("[data-clock]"), left = secondsLeft();
+  if (clock && !clock.textContent && left !== null) clock.textContent = left;
   setHTML($("i-others"), othersHTML(v, ui));
 }
 /* Waters Rise: call together with islandDraw() of the new view. keep = stays (pictures) */
@@ -1000,7 +1046,7 @@ function closeSheet() {
   sheetFor = null;
   if (d.open !== true) return;
   d.close();
-  const back = id && document.querySelector(`#i-others [data-player="${id}"]`);
+  const back = id && document.querySelector(`#i-side [data-player="${id}"]`);
   if (back && back.focus) back.focus({ preventScroll: true });
 }
 function drawSheet(ui) {
