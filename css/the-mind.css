@@ -1,98 +1,107 @@
 /* ==========================================================================
-   THE MIND: a harbor at night, and a tide that rises from 1 to 100.
-   One harbor is drawn twice, dry (harbour.svg) and drowned (deep.svg), on exactly the same spot. The water is a window onto
-   the second drawing, so whatever the tide reaches really goes under, and the higher it gets, the more swims by.
-   One shape runs through everything: the scallop of a wave. Clouds, roof tiles, sails, the card backs and the cards all use it.
+   THE MIND: a travel poster of a coast, and a tide that rises from 1 to 100.
+   The page itself is the poster: sky behind the top bar, sea behind the buttons, darker and darker down to a wreck on the floor.
+   One coast is drawn twice on exactly the same spot, dry (land.svg) and drowned (deep.svg). The water is a window onto the
+   second drawing, so whatever the tide reaches really goes under. The last card played is the sail of the boat.
+   Flat shapes only: hard-edged light and shadow, no outlines, no rounded corners. Every picture comes out of polish/art/mind-poster.
    ========================================================================== */
 :root {
-  --lid: #b4a8ea;
-  --print: #221850;
-  --print-soft: #3a2f6b;
-  --card: #ffffff;
-  --paper: #fffdf6;
-  --ink: #221850;
-  --ink-soft: #554a86;
-  --base: #43379a;
-  --accent: #ffd05c;
-  --on-accent: #221850;
-  --lettering: "Comfortaa";
-  --deep: #33287f;            /* the water, and the color deep.svg stands on */
-  --swell: #7868d0;           /* the wave behind it */
-  --cream: #fff0c4;
-  --num: var(--lettering), Gabarito, sans-serif;
-  /* one scallop of water with its line of foam, 32 wide. The part below it is filled by whatever it sits on */
-  --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='12' viewBox='0 0 32 12'%3E%3Cpath d='M0 1Q3 9 16 9T32 1V12H0z' fill='%2333287f'/%3E%3Cpath d='M0 1Q3 9 16 9T32 1' fill='none' stroke='%23d9d2fa' stroke-width='2'/%3E%3C/svg%3E");
-  --wave-back: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='12' viewBox='0 0 32 12'%3E%3Cpath d='M0 1Q3 9 16 9T32 1V12H0z' fill='%237868d0'/%3E%3Cpath d='M0 1Q3 9 16 9T32 1' fill='none' stroke='%23b4a8ea' stroke-width='2'/%3E%3C/svg%3E");
-  /* paper: a few loose fibres, too faint to get in the way of a letter */
-  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='120' fill='none' stroke='%2343379a' stroke-opacity='.1' stroke-linecap='round'%3E%3Cpath d='M12 18l5 2M47 9l2 4M88 21l6-1M121 12l3 4M29 47l4-3M66 40l1 5M104 52l5 1M8 74l3 4M52 71l6 1M83 83l4-3M131 78l1 5M24 103l5-1M71 109l3 3M112 104l5-2' stroke-width='1.200'/%3E%3Cpath d='M33 27h.01M73 13h.01M107 34h.01M16 58h.01M92 66h.01M41 92h.01M97 97h.01M129 47h.01M59 56h.01M134 113h.01' stroke-width='2'/%3E%3C/svg%3E");
+  --lid: #c3a7df;             /* the top of the sky */
+  --print: #2a1030;
+  --print-soft: #4a2f5e;
+  --card: #fff3e0;
+  --paper: #fff3e0;
+  --ink: #2a1b5e;
+  --ink-soft: #5a4a86;
+  --base: #8e74c2;
+  --accent: #ffd98f;
+  --on-accent: #2a1b5e;
+  --lettering: "League Spartan";
+  --cream: #fff1e6;
+  --sea: #4a3896;
+  --floor: #140b37;           /* where the sea ends, at the foot of the page */
+  /* one wave, 120 wide: the line of foam, the shape of the water under it, and the swells around it */
+  --foam: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='14'%3E%3Cpath d='M-1 5.200 0 5C20 1 40 1 60 5S100 9 120 5l1-.2' fill='none' stroke='%23fff1e6' stroke-width='2'/%3E%3C/svg%3E");
+  --under: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='14'%3E%3Cpath d='M0 5C20 1 40 1 60 5S100 9 120 5V14H0z'/%3E%3C/svg%3E");
+  --behind: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='14'%3E%3Cpath d='M0 5C20 1 40 1 60 5S100 9 120 5V14H0z' fill='%236b57b4'/%3E%3C/svg%3E");
+  --near: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='14'%3E%3Cpath d='M0 5C20 1 40 1 60 5S100 9 120 5V14H0z' fill='%2338287a'/%3E%3Cpath d='M-1 5.200 0 5C20 1 40 1 60 5S100 9 120 5l1-.2' fill='none' stroke='%238e74c2' stroke-width='1.600'/%3E%3C/svg%3E");
+  --nearer: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='14'%3E%3Cpath d='M0 5C20 1 40 1 60 5S100 9 120 5V14H0z' fill='%23241857'/%3E%3Cpath d='M-1 5.200 0 5C20 1 40 1 60 5S100 9 120 5l1-.2' fill='none' stroke='%235c48a4' stroke-width='1.600'/%3E%3C/svg%3E");
+  --sky: linear-gradient(#dbbddf 0 14%, #eacbdb 0 30%, #f5dbd3 0 46%, #fbe8cf 0);
+  --coast: url("../img/the-mind/land.svg");
 }
-main { overflow-x: clip; }
-.wordmark { font-weight: 700; letter-spacing: -.03em; }
-@media (max-width: 420px) { .nav-brand.nav-brand { font-size: .9375rem; } }
-@media (max-width: 379px) { .nav-brand.nav-brand { display: none; } }
-.title { font-size: clamp(2.8rem, 14vw, 5rem); }
-.room-code-val { font-weight: 700; }
+body { font-family: Jost, Gabarito, "Trebuchet MS", sans-serif; }
+h1, h2, h3, .btn-primary, .btn-secondary { font-family: var(--lettering), Jost, sans-serif; letter-spacing: -.015em; }
+h1, h2 { font-weight: 800; }
+.wordmark { font-weight: 800; letter-spacing: -.02em; }
+.title { font-size: clamp(3rem, 16vw, 5.2rem); line-height: .95; }
+.room-code-val { font-weight: 800; letter-spacing: -.02em; }
+.nav-brand { padding: 14px 0; }
+.btn-text, .nav-btn, .nav-room { font-weight: 500; }
+.btn-text { text-decoration-thickness: 1.500px; }
+@media (max-width: 420px) { .nav-btn, .nav-room { font-size: 1rem; } body:not(:has(.opening.active)) .nav-controls { gap: 8px; } }
 
-/* ---------- The foot of the page ----------
-   In the lobby the moon comes up out of the tide. While you play the moon is up there in the picture, so down here is the sea floor.
-   A strip of its own under everything: it never runs behind words. */
-body { position: relative; padding-bottom: 156px; }
-body::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 150px; z-index: -1; pointer-events: none; background: url("../img/the-mind/sea.svg") 50% 100% / auto 100% no-repeat; }
-body:has(#game-screen.active)::after, body:has(#results-screen.active)::after {
-  background: url("../img/the-mind/floor.svg") 50% 100% / auto 112px repeat-x, var(--wave) 50% 14px / 32px 12px repeat-x, linear-gradient(var(--deep), var(--deep)) 0 100% / 100% 125px no-repeat, var(--wave-back) calc(50% + 14px) 3px / 32px 12px repeat-x, linear-gradient(var(--swell), var(--swell)) 0 100% / 100% 136px no-repeat;
+/* ---------- The poster behind everything ----------
+   Each screen has one full-width picture (z-index -1). From there down its ::after is sea, cut off where the page ends. */
+.top-navbar { box-shadow: 0 0 0 100vmax var(--lid); clip-path: inset(0 -100vmax); }
+main { position: relative; isolation: isolate; min-height: calc(100vh - 56px); overflow: hidden; overflow: clip; background: linear-gradient(var(--lid) 0 8px, #cdb1e0 0 64px, #dbbddf 0); }
+main::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 130px; z-index: -1; pointer-events: none; background: url("../img/the-mind/foot.svg") 50% 100% / auto 130px repeat-x; }
+.screen { padding-bottom: 152px; }
+.tide, .vignette, .hero, .deepsea { position: relative; z-index: -1; width: 100vw; margin-left: calc(50% - 50vw); }
+.tide::after, .vignette::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 3000px; background: url("../img/the-mind/depths.svg") 50% 0 / 750px 560px repeat-x, linear-gradient(#241857 0 500px, var(--floor) 0); }
+#lobby-roster::after, .deepsea::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0; bottom: auto; height: 3000px; background: url("../img/the-mind/shallows.svg") 50% 0 / 750px 470px repeat-x, #241857; }
+/* everything that stands in the sea is printed in cream */
+.deepsea, #lobby-roster, #lobby-settings, #lobby-actions, #lobby-screen .how, #lobby-screen .leave, #g-table .panel, .crew, #g-mine, #g-actions, #game-screen .leave, #r-banner, #results-actions, #results-screen .leave {
+  --page: var(--sea); --on-page: var(--cream); --soft: #dcd0f3; color: var(--cream);
 }
-body:has(.opening.active) { padding-bottom: 0; }
-body:has(.opening.active)::after { content: none; }
 
-/* ---------- Paper, card and wood ---------- */
-.panel { background: var(--grain), var(--paper); border-radius: 8px 8px 5px 5px; box-shadow: inset 0 0 0 1px #d6cef3, 0 3px 0 #e2dbf7, 0 9px 0 var(--base); }
-.btn-primary, .btn-secondary { position: relative; border-radius: 9px; transition: transform .09s, box-shadow .09s; }
-.btn-primary { box-shadow: 0 5px 0 #6b5cc4; }
-.btn-secondary { color: var(--ink); background: var(--grain), var(--paper); border-color: var(--ink); box-shadow: 0 5px 0 var(--ink); }
-.btn-primary:active:not(:disabled), .btn-secondary:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
-.btn-primary:disabled, .btn-secondary:disabled { background: transparent; box-shadow: none; }
+/* ---------- Buttons, fields ---------- */
+.btn-primary, .btn-secondary { border: 0; border-radius: 0; font-size: 1.1875rem; padding-bottom: 13px; transition: transform .09s, box-shadow .09s; }
+.btn-primary { color: var(--ink); background: var(--accent); font-weight: 800; box-shadow: inset 0 -5px 0 #d9964f; }
+.btn-secondary { color: var(--cream); background: var(--sea); font-weight: 700; box-shadow: inset 0 -4px 0 #6b57b4; }
+.btn-primary:active:not(:disabled), .btn-secondary:active:not(:disabled) { transform: translateY(3px); }
+.btn-primary:active:not(:disabled) { box-shadow: inset 0 -2px 0 #d9964f; }
+.btn-secondary:active:not(:disabled) { box-shadow: inset 0 -2px 0 #6b57b4; }
+.btn-primary:disabled, .btn-secondary:disabled { color: var(--on-page); background: transparent; border: 2px dashed currentColor; box-shadow: none; padding-bottom: 10px; }
 @media (hover: hover) {
-  .btn-primary:hover:not(:disabled) { box-shadow: 0 5px 0 #a86a08; }
-  .btn-secondary:hover:not(:disabled) { color: var(--on-accent); background: var(--accent); }
+  .btn-primary:hover:not(:disabled) { color: var(--ink); background: #ffe7b4; }
+  .btn-secondary:hover:not(:disabled) { color: #fff; background: #5c48a4; }
 }
-.btn-secondary svg, .btn-primary > .fishstar { width: 26px; height: 26px; margin: -4px 0; flex: none; }
+.btn-secondary svg, .btn-primary > .star { width: 27px; height: 27px; margin: -4px 0; flex: none; }
+.text-input { background: var(--paper); border-color: var(--paper); border-radius: 0; font-weight: 500; }
+.panel { border-radius: 0; box-shadow: none; }
+.note, #toast, [data-clock], .switch i, .switch i::after { border-radius: 0; }
+#invite, #night-pick, #night-move, .night-box { border-radius: 0; }
 
-/* A printed number card: the tide on it stands as high as its number */
-.ncard { --s: 1; position: relative; flex: none; display: inline-grid; place-items: center; width: calc(62px * var(--s)); height: calc(78px * var(--s)); overflow: hidden; color: var(--ink); background: var(--paper); border: 1.500px solid var(--ink); border-radius: calc(7px * var(--s)); font: 700 calc(33px * var(--s))/1 var(--num); letter-spacing: -.05em; }
-.ncard.c100 { font-size: calc(26px * var(--s)); }
-.ncard b { position: relative; font-weight: 700; }
-.ncard i { position: absolute; left: calc(4px * var(--s)); right: calc(4px * var(--s)); bottom: calc(4px * var(--s)); height: calc(var(--n) * .62px * var(--s)); background: #dcd4f8; border-radius: 0 0 calc(4px * var(--s)) calc(4px * var(--s)); }
-.ncard i::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: calc(4px * var(--s)); margin-bottom: -1px; background: radial-gradient(circle at 50% -40%, transparent 68%, #dcd4f8 72%) 0 0 / calc(9px * var(--s)) 100%; }
-.ncard::before, .ncard::after { content: attr(data-n); position: absolute; z-index: 1; font: 700 calc(11px * var(--s))/1 Gabarito, sans-serif; letter-spacing: 0; }
-.ncard::before { left: calc(6px * var(--s)); top: calc(6px * var(--s)); }
-.ncard::after { right: calc(6px * var(--s)); bottom: calc(6px * var(--s)); }   /* upright, unlike on most cards: a 66 must not look like a 99 */
-.ncard.small { --s: .62; }
-.ncard.small b { font-size: 1.1875rem; font-family: Gabarito, sans-serif; letter-spacing: 0; }
-.ncard.small.c100 b { font-size: 1.0625rem; }
-.ncard.small::before, .ncard.small::after { content: none; }
-.ncard.back { background: #43379a url("../img/the-mind/back.svg") 50% 50% / 100% 100%; }
-.ncard.back::before, .ncard.back::after { content: none; }
+/* ---------- A printed number card: the sea along its foot stands a little higher the higher the number ---------- */
+.ncard { --c: 1px; position: relative; flex: none; display: inline-grid; justify-items: center; align-items: start; width: calc(62 * var(--c)); height: calc(78 * var(--c)); overflow: hidden; color: var(--ink); background: var(--paper); font: 800 calc(36 * var(--c))/1 var(--lettering), Jost, sans-serif; letter-spacing: -.03em; }
+.ncard b { position: relative; margin-top: calc(18 * var(--c)); font-weight: inherit; }
+.ncard i, .ncard i::after { position: absolute; left: 0; right: 0; bottom: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 62 50' preserveAspectRatio='none'%3E%3Cpath d='M0 3C12 0 20 5 31 3S50 0 62 2.500V50H0z' fill='%23c9a6d8'/%3E%3C/svg%3E") 0 0 / 100% calc(50 * var(--c)) no-repeat; }
+.ncard i { height: calc((15 + var(--n, 30) * .115) * var(--c)); }
+.ncard i::after { content: ""; height: 54%; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 62 50' preserveAspectRatio='none'%3E%3Cpath d='M0 2C14 5 24 0 37 2.500S54 4 62 2V50H0z' fill='%238e74c2'/%3E%3C/svg%3E"); }
+.ncard.c100 { font-size: calc(30 * var(--c)); }
+.ncard.c100 b { margin-top: calc(20 * var(--c)); }
+.ncard.small { --c: .6px; font-size: 1.25rem; }
+.ncard.small b { margin-top: 10px; }
+.ncard.small.c100 { font-size: 1.0625rem; }
+.ncard.back { background: url("../img/the-mind/back.svg") 50% 50% / 100% 100%; }
 
 /* ---------- Opening: three cards sail in, in order, and your name goes down where the water starts ---------- */
 #landing-screen { padding-bottom: 0; }
 #landing-screen.active { display: flex; flex-direction: column; min-height: calc(100vh - 56px); }
-.hero, .deepsea { position: relative; width: 100vw; margin-left: calc(50% - 50vw); }
-.hero { flex: none; height: clamp(104px, calc(100vh - 480px), 240px); overflow: hidden; background: url("../img/the-mind/cove.svg") 50% calc(100% - 22px) / auto min(100% - 22px, 42vw, 215px) repeat-x; }
+.hero, .deepsea { flex: none; }
+.hero { --H: clamp(112px, calc(100vh - 500px), 300px); --e: calc(var(--H) / 250); --y: calc(var(--H) * .14); height: var(--H); margin-top: -10px; }
+.hero .sky, .hero .land { height: calc(var(--H) * 1.28); }
+.hero .land { bottom: auto; }
 .hero .sails { position: absolute; left: 50%; bottom: 0; width: min(100%, 560px); height: 100%; transform: translateX(-50%); }
-.hero .raft { --v: 0; --y: 0px; transform: translateX(-50%) scale(.82); transform-origin: 50% 100%; }
-.hero .raft:nth-child(1) { left: 17%; bottom: 7px; }
-.hero .raft:nth-child(2) { left: 49%; bottom: 13px; }
-.hero .raft:nth-child(3) { left: 82%; bottom: 20px; }
+.hero .raft { left: 18%; }
+.hero .raft:nth-child(2) { left: 47%; }
+.hero .raft:nth-child(3) { left: 76%; }
 .hero .raft:nth-child(2) .bob { animation-delay: -1.300s; }
 .hero .raft:nth-child(3) .bob { animation-delay: -2.600s; }
-.hero .swell { height: 24px; }
-.hero .water { height: 10px; background: var(--deep); }
-.hero .crest { bottom: 9px; }
-.deepsea { flex: 1 0 auto; padding: 4px 16px 128px; background: url("../img/the-mind/floor.svg") 50% 100% / auto 118px repeat-x, var(--deep); }
-.opening .deepsea .entry-form { width: 100%; max-width: 460px; margin: 0 auto; }
-.deepsea .belt { position: absolute; right: max(12px, 50% - 274px); top: -20px; width: 50px; height: 50px; transform: rotate(14deg); }
-.deepsea .fish { left: 8%; bottom: 74px; }
-.deepsea .fish + .fish { left: 56%; bottom: 98px; }
+.hero .in { background: var(--sea); }
+.deepsea { flex: 1 0 auto; z-index: auto; padding: 14px 16px 132px; }
+.deepsea::before { top: 0; }
+.opening .deepsea .entry-form { width: 100%; max-width: 460px; margin: 0 auto; padding: 0; background: none; color: var(--on-page); --page: var(--sea); --on-page: var(--cream); --soft: #dcd0f3; }
 @media (max-width: 480px) { .opening .subtitle { max-width: 40ch; } }
 @media (min-width: 560px) {
   #landing-screen { text-align: center; }
@@ -103,179 +112,184 @@ body:has(.opening.active)::after { content: none; }
   .entry-form:not(.invited) .or, .entry-form:not(.invited) .join { grid-column: 1 / -1; }
 }
 
-/* ---------- Boats, waves and things that float ---------- */
-.boat { display: block; width: 32px; height: auto; }
-@keyframes bob { from { transform: translateY(1px) rotate(-1.400deg); } to { transform: translateY(-2px) rotate(1.400deg); } }
-@keyframes roll { to { transform: translateX(-32px); } }
-@keyframes rollback { to { transform: translateX(32px); } }
-@keyframes twinkle { 50% { opacity: .15; } }
-@keyframes sweep { from { transform: rotate(-9deg); } to { transform: rotate(7deg); } }
-@keyframes swim { 0%, 100% { transform: translateX(0); } 46% { transform: translateX(var(--go)); } 50% { transform: translateX(var(--go)) scaleX(-1); } 96% { transform: translateX(0) scaleX(-1); } }
-@keyframes pulse { 50% { transform: translateY(-9px) scaleY(1.060); } }
-@keyframes land { 0% { transform: translateY(-46px) rotate(9deg); opacity: 0; } 60% { transform: translateY(4px) rotate(-2deg); opacity: 1; } 100% { transform: none; } }
+/* ---------- What moves ---------- */
+@keyframes bob { from { transform: translateY(1px) rotate(-1.300deg); } to { transform: translateY(-2px) rotate(1.300deg); } }
+@keyframes roll { to { transform: translateX(120px); } }
+@keyframes rollback { to { transform: translateX(-120px); } }
+@keyframes glide { from { transform: translate(7px, 0) rotate(.6deg); } to { transform: translate(-11px, 3px) rotate(-1deg); } }
+@keyframes clouds { from { transform: translateX(-9px); } to { transform: translateX(13px); } }
+@keyframes hoist { from { transform: scaleY(.08); } 70% { transform: scaleY(1.040); } to { transform: none; } }
+@keyframes rain { from { transform: translate(5px, -14px); } to { transform: translate(-4px, 12px); } }
 
-/* ---------- The table: a framed picture of the harbor ---------- */
+/* ---------- The table ---------- */
 .tide {
-  --H: clamp(206px, 36vh, 320px);                       /* the frame, borders included */
-  --head: 92px;                                         /* above 100: room for the boat with the card */
-  --low: 16px;                                          /* the water at 0 */
-  --u: calc((var(--H) - 10px - var(--head) - var(--low)) / 100);
+  --H: clamp(212px, 38vh, 330px);
+  --e: max(.82px, calc(var(--H) / 300));                /* everything that floats is measured in this */
+  --head: calc(103 * var(--e));                         /* above 100: room for the boat with the card */
+  --low: 15px;                                          /* the water at 0 */
+  --u: calc((var(--H) - var(--head) - var(--low)) / 100);
   --y: calc(var(--low) + var(--v) * var(--u));          /* where the water stands */
-  position: relative; height: var(--H); overflow: hidden; border: 5px solid var(--paper); border-radius: 12px; box-shadow: 0 3px 0 #ddd5f6, 0 9px 0 var(--base);
-  margin-bottom: 9px; isolation: isolate;
-  background: #7e70d2 url("../img/the-mind/harbour.svg") 50% 100% / auto 100% no-repeat;
+  height: var(--H); background: var(--sky);
 }
-.tide > * { position: absolute; }
-.sparks { left: 50%; top: 0; height: 100%; aspect-ratio: 5 / 2; transform: translateX(-50%); }
-.sparks path { fill: #fff6dc; }
-.sparks path:nth-child(3n) { animation: twinkle 3.600s ease-in-out infinite; }
-.sparks path:nth-child(6n) { animation-delay: -1.900s; animation-duration: 4.700s; }
-.beam { left: calc(50% + (var(--H) - 10px) * .41 - 150px); top: calc((var(--H) - 10px) * .28 - 26px); width: 146px; height: 52px; background: linear-gradient(to left, #fff0c4 20%, transparent); opacity: .5; clip-path: polygon(100% 44%, 100% 56%, 0 100%, 0 0); transform-origin: 100% 50%; animation: sweep 6s ease-in-out infinite alternate; }
+.tide > *, .hero > *, .vignette > * { position: absolute; }
+.sky { left: 50%; top: 0; height: 100%; aspect-ratio: 16 / 3; transform: translateX(-50%); }
+.sky g path { animation: clouds 40s ease-in-out infinite alternate; }
+.sky g path + path { animation-duration: 61s; animation-delay: -22s; }
+.land { left: 0; right: 0; top: 0; bottom: 0; background: var(--coast) 50% 100% / auto 100% repeat-x; }
 
-.swell, .crest { position: absolute; left: 0; right: -40px; }
-.swell { bottom: 0; height: calc(var(--y) + 9px); background: linear-gradient(var(--swell), var(--swell)) 0 100% / 100% calc(100% - 11px) no-repeat; transition: height 1s cubic-bezier(.3, .8, .4, 1); }
-.swell::before, .crest::before { content: ""; position: absolute; left: -32px; right: -32px; top: 0; height: 12px; background: var(--wave-back) 9px 0 / 32px 12px repeat-x; animation: rollback 5.500s linear infinite; }
-.water { position: absolute; left: 0; right: 0; bottom: 0; height: var(--y); overflow: hidden; background: var(--deep) url("../img/the-mind/deep.svg") 50% 100% / auto calc(var(--H) - 10px) no-repeat; transition: height 1s cubic-bezier(.3, .8, .4, 1); }
-.water > * { position: absolute; }
-.crest { bottom: calc(var(--y) - 2px); height: 12px; transition: bottom 1s cubic-bezier(.3, .8, .4, 1); }
-.crest::before { background: var(--wave) 0 0 / 32px 12px repeat-x; animation: roll 4s linear infinite; }
+.swell, .crest, .water, .wake { left: -120px; right: 0; }
+.swell { bottom: 0; height: calc(var(--y) + 9px); background: var(--behind) 47px 0 / 120px 14px repeat-x, linear-gradient(#6b57b4, #6b57b4) 0 100% / 100% calc(100% - 13px) no-repeat; animation: roll 13s linear infinite reverse; transition: height 1s cubic-bezier(.3, .8, .4, 1); }
+/* the water rolls to the right and what you see through it rolls back just as fast, so only the edge moves */
+.water { position: absolute; bottom: 0; height: calc(var(--y) + 5px); overflow: hidden; -webkit-mask: var(--under) 0 0 / 120px 14px repeat-x, linear-gradient(#000, #000) 0 100% / 100% calc(100% - 13px) no-repeat; mask: var(--under) 0 0 / 120px 14px repeat-x, linear-gradient(#000, #000) 0 100% / 100% calc(100% - 13px) no-repeat; animation: roll 9s linear infinite; transition: height 1s cubic-bezier(.3, .8, .4, 1); }
+.in { position: absolute; left: 120px; right: 0; bottom: 0; height: 100%; background: url("../img/the-mind/deep.svg") 50% 100% / auto var(--H) repeat-x; animation: rollback 9s linear infinite; }
+.in > * { position: absolute; }
+.crest { position: absolute; bottom: calc(var(--y) - 9px); height: 14px; background: var(--foam) 0 0 / 120px 14px repeat-x; animation: roll 9s linear infinite; transition: bottom 1s cubic-bezier(.3, .8, .4, 1); }
+.glint { left: calc(50% - var(--H) * .337); top: 14px; width: calc(56 * var(--e)); margin-left: calc(-30 * var(--e)); }
 
-/* The last card stands in a rowing boat; the ones before it lie behind it */
-.raft { position: absolute; left: 43%; bottom: calc(var(--y) - 7px); width: 118px; height: 104px; margin-left: -59px; transition: bottom 1s cubic-bezier(.3, .8, .4, 1); }
-.hero .raft { margin-left: 0; }
-.bob { position: absolute; inset: 0; transform-origin: 50% 90%; animation: bob 3.400s ease-in-out infinite alternate; }
-.raft .hull { position: absolute; left: 0; bottom: 0; width: 100%; height: auto; }
-.raft .ncard, .raft .under { position: absolute; left: 28px; bottom: 15px; }
-.raft .ncard::after { content: none; }   /* the boat's side is in front of it */
-.raft .under { width: 62px; height: 78px; background: var(--paper); border: 1.500px solid var(--ink); border-radius: 7px; transform-origin: 50% 100%; }
-.raft .under:nth-child(1) { transform: rotate(7deg) translate(3px, 2px); }
-.raft .under:nth-child(2) { transform: rotate(-6deg) translate(-2px, 2px); }
-.raft .under:nth-child(3) { transform: rotate(3.500deg) translate(1px, 1px); }
-.raft .under.back { background: #43379a url("../img/the-mind/back.svg") 50% 50% / 100% 100%; }
-.raft .land { animation: land .5s ease-out; }
-.gull { position: absolute; right: 1px; bottom: 24px; width: 26px; }
-.sign { left: 43%; top: 10px; width: 112px; margin-left: -56px; padding: 6px 8px 7px; font-weight: 700; font-size: 1rem; line-height: 1.15; text-align: center; text-wrap: balance; color: var(--ink); background: var(--grain), var(--paper); border: 1.500px solid var(--ink); border-radius: 6px; box-shadow: 0 3px 0 #b4a8ea; }
-.sign::after { content: ""; position: absolute; left: 50%; top: calc(100% + 3px); width: 3px; height: calc(var(--H) - 84px); margin-left: -1.500px; background: var(--ink); z-index: -1; }
+/* The boat. The last card hangs from its yard */
+.raft { position: absolute; left: 48%; bottom: calc(var(--y) - 19 * var(--e)); width: calc(125 * var(--e)); height: calc(140 * var(--e)); margin-left: calc(-61 * var(--e)); transition: bottom 1s cubic-bezier(.3, .8, .4, 1); }
+.bob { position: absolute; inset: 0; transform-origin: 50% 88%; animation: bob 3.800s ease-in-out infinite alternate; }
+.ship { position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; }
+.raft .ncard { --c: var(--e); position: absolute; left: calc(30 * var(--e)); top: calc(23 * var(--e)); overflow: visible; box-shadow: calc(3 * var(--e)) calc(3 * var(--e)) 0 #6e4a86; transform-origin: 50% 0; }
+.raft .land-in { animation: hoist .5s ease-out; }
+.raft .blank { left: calc(23 * var(--e)); width: calc(76 * var(--e)); font-size: max(.9375rem, 16 * var(--e)); font-weight: 700; line-height: 1.080; letter-spacing: -.01em; text-align: center; }
+.raft .blank b { margin-top: calc(9 * var(--e)); padding: 0 calc(6 * var(--e)); }
+.raft .blank i { height: calc(14 * var(--e)); }
 
-/* The gauge on the left counts to 100. It is there twice too: painted cream in the air, dark under water */
-.gauge { left: 8px; bottom: 0; width: 37px; height: calc(var(--low) + 100 * var(--u) + 15px); border-radius: 5px 5px 0 0; color: var(--ink); background: repeating-linear-gradient(to top, currentColor 0 1.500px, transparent 1.500px calc(5 * var(--u))) 0 calc(-1 * var(--low)) / 5px 100% no-repeat, var(--cream); box-shadow: inset 0 0 0 1.500px var(--ink); }
-.gauge.wet { color: #e6e0fb; background-color: #4a3d9f; box-shadow: inset 0 0 0 1.500px #8172d3; }
-.gauge span { position: absolute; left: 0; right: 5px; bottom: calc(var(--low) + var(--at) * var(--u)); height: 1.500px; }
-.gauge span::before { content: ""; position: absolute; left: 0; width: 9px; height: 2.500px; bottom: -.500px; background: currentColor; }
-.gauge span[data-n="100"]::before { width: 5px; }
-.gauge span::after { content: attr(data-n); position: absolute; right: 0; bottom: -.55em; font: 700 .875rem/1.200 Gabarito, sans-serif; font-variant-numeric: tabular-nums; }
-.gauge span[data-n="100"]::after { font-size: .8125rem; }
+/* The scale on the left is there twice too: dark in the air, cream under water */
+.gauge { left: max(0px, calc(50% - 296px)); bottom: 0; width: 52px; height: calc(var(--low) + 100 * var(--u) + 1px); color: var(--ink); background: repeating-linear-gradient(to top, currentColor 0 1.800px, transparent 1.800px calc(5 * var(--u))) 0 calc(-1 * var(--low)) / 8px 100% no-repeat; }
+.gauge.wet { color: var(--cream); }
+.gauge span { position: absolute; left: 0; bottom: calc(var(--low) + var(--at) * var(--u)); width: 15px; height: 1.800px; background: currentColor; }
+.gauge span::after { content: attr(data-n); position: absolute; left: 21px; bottom: -.44em; font: 700 .9375rem/1 var(--lettering), Jost, sans-serif; }
 
-/* Your own cards are pennants on the mooring post: only you have them on your phone */
-.post { right: 9px; bottom: 0; width: 13px; height: calc(var(--low) + 100 * var(--u) + 24px); border-radius: 4px 4px 0 0; background: linear-gradient(#5b3f52, #5b3f52) 0 6px / 100% 5px no-repeat, linear-gradient(90deg, transparent 8px, #7b5148 8px), #b98b6c; box-shadow: inset 0 0 0 1.500px var(--ink); }
-.post.wet { background: linear-gradient(90deg, transparent 8px, #3d2f78 8px), #55458f; }
-.flags { inset: 0; }
-.flags svg { position: absolute; right: 13px; bottom: calc(var(--low) + var(--at) * var(--u) - 6px); width: 22px; height: 13px; overflow: visible; }
-.flags svg.low { width: 36px; height: 20px; bottom: calc(var(--low) + var(--at) * var(--u) - 10px); }
+.gauge span[data-n="100"]::after { bottom: 3px; }   /* stands on its line, so a high tide leaves it dry */
+
+/* Your own cards are pennants on the scale: only you have them on your phone */
+.flags { left: max(0px, calc(50% - 296px)); bottom: 0; }
+.flags svg { position: absolute; left: 0; bottom: calc(var(--low) + var(--at) * var(--u) - 4.500px); width: 15px; height: 10px; overflow: visible; }
+.flags svg.low { width: 25px; height: 16px; bottom: calc(var(--low) + var(--at) * var(--u) - 7px); }
 
 /* Who lives there: each at its own depth, so they only show once the tide is over them */
-.fish { position: absolute; width: 27px; }
-.water .fish, .water .jelly, .water .whale { bottom: calc(var(--low) + var(--at) * var(--u) - var(--tall)); opacity: calc(var(--v) - var(--at) + 1); transition: opacity .8s .3s; }
-.fish svg, .whale svg, .jelly svg { display: block; width: 100%; height: auto; }
-.fish { --go: 66px; animation: swim 15s ease-in-out infinite; }
-.water .fish { --at: 20; --tall: 17px; left: 24%; }
-.water .f2 { --go: -58px; left: 82%; width: 24px; --at: 42; --tall: 16px; animation-duration: 12s; animation-delay: -4s; }
-.water .f3 { --at: 58; --tall: 15px; left: 30%; width: 22px; animation-duration: 18s; animation-delay: -9s; }
-.jelly { --at: 74; --tall: 34px; left: 77%; width: 22px; animation: pulse 3s ease-in-out infinite; }
-.whale { --go: 46px; --at: 90; --tall: 50px; left: 22%; width: 96px; animation: swim 26s ease-in-out infinite; }
-.f2 svg { transform: scaleX(-1); }
+.whale, .far, .school { bottom: calc(var(--low) + var(--at) * var(--u) - var(--tall)); opacity: calc(var(--v) - var(--at) + 1); transition: opacity .8s .3s; animation: glide 11s ease-in-out infinite alternate; }
+.whale { --at: 31; --tall: calc(var(--H) * .23); left: calc(50% - var(--H) * .37); width: calc(var(--H) * .53); }
+.far { --at: 88; --tall: calc(var(--H) * .11); left: calc(50% - var(--H) * .43); width: calc(var(--H) * .24); animation-duration: 17s; animation-delay: -6s; }
+.school { --at: 48; --tall: calc(var(--H) * .10); left: calc(50% - var(--H) * .41); width: calc(var(--H) * .25); animation-duration: 7s; }
+.school svg { display: block; width: 100%; }
 
-/* A level done, and the end: the harbor at high tide with everybody's boats */
-.banner { position: absolute; left: 50%; bottom: 24px; min-width: 128px; padding: 15px 14px 17px; transform: translateX(-50%); font: 700 1.6875rem/1 var(--num); letter-spacing: -.04em; text-align: center; white-space: nowrap; color: var(--ink); background: radial-gradient(circle at 50% 0, transparent 5.500px, #dcd4f8 6px) 0 100% / 12px 9px repeat-x, var(--paper); border: 1.500px solid var(--ink); border-radius: 7px 7px 3px 3px; }
-.tide.full { --head: 124px; }
-.full .gauge, .full .post { display: none; }
-.full .raft { left: 50%; }
-.full .gull { right: 6px; bottom: 81px; }
-.gift { right: 4%; bottom: calc(var(--y) - 8px); width: 42px; }
-.gift svg { display: block; width: 100%; height: auto; animation: bob 2.700s ease-in-out infinite alternate; }
-.tide.end { --H: clamp(230px, 40vh, 340px); --head: 124px; }
-.end .whale { --tall: 112px; }
-.end .f2, .end .f3, .end .jelly, .lost .whale { display: none; }
-.tide.end .gauge, .tide.end .post { display: none; }
-.fleet { display: flex; justify-content: space-evenly; left: 2px; right: 2px; bottom: calc(var(--y) - 49px); }
-.fleet .boat { width: min(34px, 12%); flex: none; animation: bob 2.900s ease-in-out infinite alternate; transform-origin: 50% 90%; }
+/* A level done: high tide */
+.tide.full { --e: max(1px, calc(var(--H) / 262)); --head: calc(118 * var(--e)); }
+.full .gauge, .end .gauge, .end .glint { display: none; }
+.told { left: calc(12 * var(--e)) !important; width: calc(98 * var(--e)) !important; height: calc(74 * var(--e)) !important; font-size: calc(25 * var(--e)); white-space: nowrap; }
+.told b { margin-top: calc(20 * var(--e)); }
+.gift { left: calc(48% - 121 * var(--e)); bottom: calc(var(--y) - 14px); width: calc(46 * var(--e)); animation: bob 2.700s ease-in-out infinite alternate; }
+.gift > * { display: block; width: 100%; height: auto; }
+.belt { display: block; }
+
+/* The end: everybody's boats come home on an open sea */
+.tide.end { --H: clamp(236px, 41vh, 350px); --e: max(1px, calc(var(--H) / 250)); --head: calc(112 * var(--e)); }
+.end .in { background: var(--sea); }
+.wake { bottom: 0; height: calc(var(--y) - 24 * var(--e)); background: var(--near) 31px 0 / 120px 14px repeat-x, linear-gradient(#38287a, #38287a) 0 100% / 100% calc(100% - 13px) no-repeat; animation: roll 11s linear infinite reverse; }
+.wake.w2 { height: 22px; background: var(--nearer) 77px 0 / 120px 14px repeat-x, linear-gradient(#241857, #241857) 0 100% / 100% calc(100% - 13px) no-repeat; animation: roll 7s linear infinite; }
+.fleet { display: flex; justify-content: space-evenly; left: max(4px, calc(50% - 296px)); right: max(4px, calc(50% - 296px)); bottom: calc(var(--y) - 33 * var(--e)); }
+.fleet .boat { width: min(46px, 12%); flex: none; animation: bob 2.900s ease-in-out infinite alternate; transform-origin: 50% 90%; }
 .fleet .boat:nth-child(2n) { animation-delay: -1.700s; }
 .fleet .boat:nth-child(3n) { animation-delay: -.8s; animation-duration: 3.500s; }
-.wake { left: 0; right: -40px; bottom: calc(var(--y) - 54px); height: 12px; }
-.wake::before { content: ""; position: absolute; left: -32px; right: -32px; top: 0; height: 12px; background: var(--wave) 13px 0 / 32px 12px repeat-x; animation: rollback 4.600s linear infinite; }
 
-/* Lost: the lamp is out, the moon is gone behind the rain, and the last card goes under */
-.lost::before { content: ""; position: absolute; inset: 0; background: rgba(34, 24, 80, .42); }
-.lost .raft { bottom: calc(var(--y) - 20px); }
-.lost .bob { transform: rotate(-17deg); animation: none; }
-.rain { left: 0; top: 0; width: 100%; height: 100%; }
-.float { width: 38px; left: 72%; bottom: calc(var(--y) - 10px); animation: bob 2.400s ease-in-out infinite alternate; }
+@media (min-width: 1700px) { .tide, .tide.end { --H: min(20vw, 52vh); } }   /* the drawing has to reach both edges */
+
+/* Bad weather, for a card too early and for the end of the game */
+.lost, .vignette:not(.star) { --sky: linear-gradient(#36265f 0 14%, #463473 0 30%, #5a4785 0 46%, #75609c 0); --coast: url("../img/the-mind/storm.svg"); }
+.lost .sky { opacity: .35; }
+.lost .glint { display: none; }
+.lost .raft { bottom: calc(var(--y) - 36 * var(--e)); }
+.lost .bob { transform: rotate(-16deg); animation: none; }
+.lost .in { background: #413088; }
+.rain { left: 0; top: 0; width: 100%; height: 100%; animation: rain .7s linear infinite; }
+.float { width: 46px; left: 74%; bottom: calc(var(--y) - 44 * var(--e)); animation: bob 2.400s ease-in-out infinite alternate; }
+.float .belt, .vignette .belt { width: 100%; }
+
+/* Cards that went down by mistake, or with a star */
+.vignette { height: clamp(116px, 21vh, 190px); --H: clamp(116px, 21vh, 190px); overflow: visible; background: var(--sky); margin-bottom: 14px; --y: 34px; }
+.vignette .land { background-size: auto 170%; background-position: 50% 12%; }
+.vignette .swell { height: 48px; }
+.vignette .wake { height: 36px; }
+.vignette .w2 { height: 17px; }
+.vignette .thing { left: 50%; bottom: 14px; width: min(24vh, 96px); margin-left: calc(min(24vh, 96px) / -2); animation: bob 2.600s ease-in-out infinite alternate; }
+main:has(.vignette:not(.star)) { background: linear-gradient(var(--lid) 0 8px, #b59ad7 0 64px, #a78fd4 0); }
+.vignette.star { --sky: linear-gradient(#dbbddf 0 24%, #eacbdb 0 48%, #f5dbd3 0 70%, #fbe8cf 0); }
+.vignette.star .thing { bottom: 26px; animation: none; }
+.vignette .thing svg { display: block; width: 100%; height: auto; }
+.rays { inset: 0; overflow: hidden; }
+.rays svg { position: absolute; left: 50%; bottom: calc(26px + min(12vh, 48px) - 50vmax); width: 100vmax; height: 100vmax; margin-left: -50vmax; opacity: .75; }
+#g-table .panel { padding: 0; background: none; }
+.went { list-style: none; margin-top: 10px; }
+.went li { display: flex; align-items: center; gap: 11px; min-width: 0; padding: 4px 0; }
+.went .boat { flex: none; width: 34px; }
+.went li > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.125rem; font-weight: 600; }
+.went + p { margin-top: 10px; font-weight: 700; font-size: 1.125rem; }
+.panel > p { text-wrap: pretty; overflow-wrap: anywhere; }
 
 /* ---------- Lives, stars, who is still in ---------- */
-.status { display: flex; align-items: center; gap: 14px; min-height: 34px; font-weight: 700; white-space: nowrap; }
-.status > span { display: inline-flex; align-items: center; gap: 7px; }
-.status svg { flex: none; width: 27px; height: 27px; }
-.status svg + svg { margin-left: -19px; }
-.status svg.none { opacity: .4; filter: grayscale(1); }
+.status { display: flex; align-items: center; gap: 16px; min-height: 30px; font-weight: 600; white-space: nowrap; }
+.status > span { display: inline-flex; align-items: center; }
+.status svg { flex: none; width: 24px; height: 24px; }
+.status svg:last-of-type { margin-right: 7px; }
+.status span:has(svg:nth-of-type(5)) svg { width: 19px; height: 19px; }
+.status span:has(svg:nth-of-type(5)) svg:last-of-type { margin-right: 6px; }
+@media (max-width: 359px) { .status { gap: 11px; } .status span:has(svg:nth-of-type(3)) svg { width: 19px; height: 19px; } .status span:has(svg:nth-of-type(4)) svg { width: 16px; height: 16px; } }
+.status svg.none { opacity: .45; filter: grayscale(1); }
 .status [data-clock] { margin-left: auto; }
-#g-turn { margin: 2px 0 9px; font-size: 1.5rem; line-height: 1.15; text-wrap: balance; overflow-wrap: anywhere; }
-.crew { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 3px 16px; margin: 15px 0 14px; }
-.crew li { display: flex; align-items: center; gap: 6px; min-width: 0; line-height: 1.35; }
-.crew .boat { flex: none; width: 23px; margin-top: -2px; }
-.crew b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#g-turn { margin: 4px 0 6px; font-size: clamp(1.625rem, 8.2vw, 1.9375rem); line-height: 1.04; text-wrap: balance; overflow-wrap: anywhere; }
+.crew { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 3px 18px; margin: 11px 0 12px; }
+.crew li { display: flex; align-items: center; gap: 7px; min-width: 0; line-height: 1.35; }
+.crew .boat { flex: none; width: 27px; margin-top: -4px; }
+.crew b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
 .crew span { flex: none; color: var(--soft); }
-@media (max-width: 359px) { .crew { gap: 1px 12px; margin: 13px 0 11px; } .crew .boat { width: 20px; } .crew li { gap: 5px; font-size: 1rem; }
+.crew .pile { display: none; }
+.crew .pile .ncard { width: 13px; height: 19px; }
+.crew .pile .ncard + .ncard { margin-left: -5px; box-shadow: -1.500px 0 0 #241857; }
+.crew .pile:has(.ncard:nth-child(6)) .ncard + .ncard { margin-left: -9px; }
+.crew:has(li:nth-child(3)) { column-gap: 12px; }
+.crew li:only-child { grid-column: 1 / -1; justify-content: center; }
+.crew li:only-child b { flex: 0 1 auto; }
+.crew li:only-child .pile { display: flex; margin-left: 6px; }
+@media (max-width: 359px) { .crew { gap: 1px 12px; margin: 8px 0 9px; } .crew .boat { width: 23px; } .crew li { gap: 5px; font-size: 1rem; }
   .crew:not(:has(li:nth-child(3))) { grid-template-columns: 1fr; }   /* one or two others: a line each */
   .crew:has(li:nth-child(3)) .boat { display: none; } }              /* more than that: the names need the room */
 
 /* ---------- Your hand ---------- */
-.play { gap: 18px; min-height: 84px; padding: 0 20px 6px; font-size: 1.625rem; overflow: visible; border-color: var(--ink); background: radial-gradient(circle at 50% -2px, transparent 11.500px, #3a2f86 12px) 50% 100% / 22px 15px repeat-x, var(--ink); color: #fff; }
-.play .ncard { --s: 1.080; margin: -9px 0 0; transform: rotate(-3deg); box-shadow: 0 3px 0 #b4a8ea; transition: transform .12s; }
-.play:active:not(:disabled) .ncard { transform: rotate(0) translateY(-7px); }
-@media (hover: hover) { .play:hover:not(:disabled) { color: #fff; background-color: #33287f; border-color: var(--accent); } }
-.later { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin-top: 14px; font-weight: 600; }
-.later .ncard { box-shadow: 0 2px 0 var(--base); }
-.later.many .ncard { --s: .56; }
-#g-actions { display: grid; gap: 14px; margin-top: 14px; }
+.play { gap: 26px; min-height: 84px; padding: 0 20px 6px; font-size: 1.9375rem; overflow: visible; }
+.play .ncard { --c: 1.060px; margin: -11px 0 -3px; transform: rotate(3deg); box-shadow: 4px 3px 0 #d9964f; transition: transform .12s; }
+.play:active:not(:disabled) .ncard { transform: rotate(0) translateY(-6px); }
+.later { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin-top: 11px; font-weight: 500; }
+.later.many { gap: 6px; }
+.later.many .ncard { --c: .54px; font-size: 1.125rem; }
+.later.many .ncard b { margin-top: 9px; }
+#g-actions { display: grid; gap: 14px; margin-top: 12px; }
 #g-table .panel { margin-bottom: 24px; }
 #g-actions .hint { text-align: center; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 
-/* Cards that went down by mistake, or with a star */
-.vignette { position: relative; height: 84px; margin: -20px -20px 14px; overflow: hidden; border-radius: 8px 8px 0 0; background: #7e70d2; --y: 24px; --H: 94px; }
-.vignette > * { position: absolute; }
-.vignette .water { background: var(--deep); }
-.vignette .sparks { height: 220px; }
-.vignette .thing { left: 50%; bottom: 10px; width: 56px; margin-left: -28px; animation: bob 2.300s ease-in-out infinite alternate; }
-.vignette .thing svg { display: block; width: 100%; height: auto; }
-.vignette.star .thing { bottom: 14px; }
-.vignette .drops { left: 50%; bottom: 22px; width: 132px; margin-left: -66px; }
-.vignette .gull { left: 14%; bottom: 14px; width: 34px; }
-.went { list-style: none; margin-top: 10px; }
-.went li { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 4px 0; }
-.went .boat { flex: none; width: 27px; }
-.went b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.went .ncard b { overflow: visible; }
-.went + p { margin-top: 10px; font-weight: 700; }
-.panel > p { text-wrap: pretty; overflow-wrap: anywhere; }
-@media (max-width: 359px) { .vignette { margin: -16px -16px 12px; height: 74px; } }
-
-/* ---------- Lobby: everybody is a boat in the harbor ---------- */
-#lobby-roster { --row: 68px; gap: 0; margin: 10px 0 32px; padding: 0 0 9px; overflow: hidden; color: #fff; --soft: #ded7fa; background: var(--deep); border: 5px solid var(--paper); border-radius: 12px; box-shadow: 0 3px 0 #ddd5f6, 0 9px 0 var(--base); }
-/* the town looks on from the quay */
-#lobby-roster::before { content: ""; grid-column: 1 / -1; height: 62px; background: var(--wave) 0 100% / 32px 12px repeat-x, url("../img/the-mind/harbour.svg") 50% 74% / auto 240px no-repeat #7e70d2; }
-#lobby-roster li { position: relative; gap: 9px; min-height: var(--row); padding: 4px 6px 4px 8px; }
-#lobby-roster b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; line-height: 1.12; }
-#lobby-roster li > .boat { width: 40px; position: relative; top: -2px; animation: bob 3.200s ease-in-out infinite alternate; transform-origin: 50% 90%; }
+/* ---------- Lobby: everybody is a boat on the water ---------- */
+#lobby-roster { --strip: clamp(104px, 18vh, 170px); --side: max(16px, calc(50vw - 280px)); position: relative; width: 100vw; margin: 8px 0 14px calc(50% - 50vw); padding: calc(var(--strip) + 8px) var(--side) 12px; gap: 0 10px; }
+#lobby-roster::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: calc(var(--strip) + 7px); z-index: -1; background: var(--foam) 0 100% / 120px 14px repeat-x, var(--coast) 50% 0 / auto calc(var(--strip) * 1.42) repeat-x, var(--sky); }
+#lobby-roster::after { top: calc(var(--strip) - 2px); -webkit-mask: var(--under) 0 0 / 120px 14px repeat-x, linear-gradient(#000, #000) 0 100% / 100% calc(100% - 13px) no-repeat; mask: var(--under) 0 0 / 120px 14px repeat-x, linear-gradient(#000, #000) 0 100% / 100% calc(100% - 13px) no-repeat; }
+#lobby-roster li { position: relative; gap: 10px; min-height: 64px; padding: 3px 0; }
+#lobby-roster b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; line-height: 1.12; font-weight: 700; }
+#lobby-roster li > .boat { width: 48px; position: relative; top: -2px; animation: bob 3.200s ease-in-out infinite alternate; transform-origin: 50% 90%; }
 #lobby-roster li:nth-child(2n) > .boat { animation-delay: -1.500s; }
 #lobby-roster li:nth-child(3n) > .boat { animation-delay: -2.400s; }
-#lobby-roster li::after { content: ""; position: absolute; left: 0; width: 51px; bottom: 5px; height: 12px; background: var(--wave) 0 0 / 32px 12px repeat-x; }
-@media (max-width: 359px) { #lobby-roster { gap: 0; } #lobby-roster li { gap: 6px; padding-inline: 6px 2px; } #lobby-roster li > .boat { width: 34px; } #lobby-roster b { font-size: .9375rem; } #lobby-roster li::after { width: 43px; } }
-.how { padding: 0 2px; }
-.how[open] { --soft: var(--ink-soft); padding: 6px 18px 12px; color: var(--ink); background: var(--grain), var(--paper); border-radius: 8px 8px 5px 5px; box-shadow: inset 0 0 0 1px #d6cef3, 0 3px 0 #e2dbf7, 0 9px 0 var(--base); }
-.how li::marker { color: #7a5fc9; }
+/* the water each one lies in */
+#lobby-roster li::after { content: ""; position: absolute; left: -7px; width: 62px; top: calc(50% + 13px); height: 12px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 62 12'%3E%3Cpath d='M2 5C12 1 21 1 31 4S51 8 60 4Q54 11 31 11T2 5z' fill='%235c48a4'/%3E%3Cpath d='M2 5C12 1 21 1 31 4S51 8 60 4' fill='none' stroke='%23dcd0f3' stroke-width='1.500'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; }
+@media (max-width: 359px) { #lobby-roster { --side: 12px; gap: 0 4px; } #lobby-roster li { gap: 7px; } #lobby-roster li > .boat { width: 40px; } #lobby-roster b { font-size: 1rem; } #lobby-roster li::after { left: -5px; width: 52px; top: calc(50% + 10px); } }
+#lobby-settings { --ink: var(--cream); padding: 0; background: none; }
+.switch { border-top: 1.500px solid #8e74c2; border-bottom: 1.500px solid #8e74c2; }
+.switch[aria-checked="true"] i { border-color: var(--accent); }
+.switch[aria-checked="true"] i::after { background: #2a1b5e; }
+.how li::marker { color: #c9a6d8; }
 
 /* ---------- The end ---------- */
 #r-banner { text-align: center; }
-#r-banner h1 { margin-top: 24px; font-size: 1.8rem; line-height: 1.15; text-wrap: balance; }
+#r-banner h1 { margin-top: 20px; font-size: 2rem; line-height: 1.080; text-wrap: balance; }
 #r-banner p { margin-top: 6px; color: var(--soft); text-wrap: balance; }
+#results-screen .tide { margin-top: -12px; }

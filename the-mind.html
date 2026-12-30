@@ -8,7 +8,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="apple-touch-icon" href="img/icon-180.png">
 <link rel="manifest" href="site.webmanifest">
-<meta name="theme-color" content="#b4a8ea">
+<meta name="theme-color" content="#c3a7df">
 
 <!-- Open Graph / Social Previews -->
 <meta property="og:type" content="website">
@@ -34,13 +34,13 @@
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..800&family=Comfortaa:wght@700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400..700&family=League+Spartan:wght@700..800&display=swap">
 <link rel="stylesheet" href="css/box.css">
 <link rel="stylesheet" href="css/invite.css">
 <link rel="stylesheet" href="css/night.css">
 <link rel="stylesheet" href="css/room.css">
 <link rel="stylesheet" href="css/the-mind.css">
-<link rel="prefetch" as="image" href="img/the-mind/harbour.svg">
+<link rel="prefetch" as="image" href="img/the-mind/land.svg">
 <link rel="prefetch" as="image" href="img/the-mind/deep.svg">
 
 <!-- Shared Modular Libraries -->
@@ -157,34 +157,34 @@
   const Name = id => id === clientId ? "You" : name(id);
   const and = l => l.length > 1 ? l.slice(0, -1).join(", ") + " and " + l[l.length - 1] : l[0] || "";
   const count = (n, one, more) => `${n} ${n === 1 ? one : more}`;
-  window.CONFETTI_COLORS = ["#ffd05c", "#ffffff", "#43379a"];
+  window.CONFETTI_COLORS = ["#ffd98f", "#fff1e6", "#e07c74", "#8e74c2"];
 
-  /* ---------- The harbor (css/the-mind.css says how it works, js/mind-art.js draws the small things) ---------- */
-  const { boat, BELT, STAR, FISH, JELLY, WHALE, GULL, HULL, card, back } = MindArt;
+  /* ---------- The coast (css/the-mind.css says how it works, js/mind-art.js draws the small things) ---------- */
+  const { boat, BELT, STAR, SKY, SCHOOL, card, back } = MindArt;
   const boatOf = id => boat(Math.max(0, V.players.findIndex(p => p.id === id)));
-  const spark = (x, y, r) => `<path d="M${x} ${y - r}l${r * .26} ${r * .74} ${r * .74} ${r * .26}-${r * .74} ${r * .26}-${r * .26} ${r * .74}-${r * .26}-${r * .74}-${r * .74}-${r * .26} ${r * .74}-${r * .26}z"/>`;
-  const SPARKS = `<svg class="sparks" viewBox="0 0 1000 400" aria-hidden="true">${[[58, 40, 10], [120, 92, 7], [176, 30, 12], [236, 126, 7], [430, 34, 12], [474, 100, 7], [530, 28, 8], [590, 74, 12], [700, 30, 10], [752, 106, 8], [806, 50, 12], [880, 104, 7], [936, 36, 10], [234, 40, 8], [560, 128, 7]].map(a => spark(...a)).join("")}</svg>`;
-  const FLAG = low => `<svg viewBox="0 0 36 20" class="${low ? "low" : ""}" style="--at:`, PENNANT = `" aria-hidden="true"><path d="M35 1v18L2 10z" fill="#ffd05c" stroke="#221850" stroke-width="2" stroke-linejoin="round"/></svg>`;
+  const pic = (name, cls) => `<img class="${cls || name}" src="img/the-mind/${name}.svg" alt="">`;
+  const FLAG = low => `<svg viewBox="0 0 26 16" class="${low ? "low" : ""}" style="--at:`, PENNANT = `" aria-hidden="true"><path d="M0 1 24 8 0 15z" fill="#c04a5e"/><path d="M0 1 24 8H0z" fill="#f08a7c"/><path d="M0 .800 24.500 8 0 15.200" fill="none" stroke="#fff1e6" stroke-width="1.400" stroke-linejoin="round"/></svg>`;
   const gauge = wet => `<div class="gauge${wet}">${[25, 50, 75, 100].map(n => `<span data-n="${n}" style="--at:${n}"></span>`).join("")}</div>`;
-  const LIFE = `<div class="whale">${WHALE}</div><div class="jelly">${JELLY}</div><div class="fish">${FISH[0]}</div><div class="fish f2">${FISH[1]}</div><div class="fish f3">${FISH[2]}</div>`;
-  const sea = `<div class="water">${LIFE}${gauge(" wet")}<div class="post wet"></div></div><div class="crest"></div>`;
-  const raft = load => `<div class="raft"><div class="bob">${load}<span class="gull">${GULL}</span>${HULL}</div></div>`;
-  const under = (n, cls) => `<span class="under${cls}"></span>`.repeat(n);
-  const harbor = (v, label, cls, load, front) => `<div class="tide${cls}" style="--v:${v}" role="img" aria-label="${label}">${SPARKS}<div class="beam"></div>${gauge("")}<div class="post"></div><div class="swell"></div>${raft(load)}${sea}${front}</div>`;
+  const GLINT = `<svg class="glint" viewBox="0 0 74 26" aria-hidden="true"><path d="M0 0H74V2.200H0zM9 5H65V7.200H9zM6 10H68V12.200H6zM19 16H55V18.200H19zM25 23H49V25.200H25z" fill="#f6d9d2"/></svg>`;
+  const sea = life => `<div class="water"><div class="in">${GLINT}${life}</div></div><div class="crest"></div>`;
+  const LIFE = `${pic("whale2", "far")}<div class="school">${SCHOOL}</div>${pic("whale")}${gauge(" wet")}`;
+  const raft = load => `<div class="raft"><div class="bob">${pic("ship")}${load}</div></div>`;
+  const coast = (v, label, cls, load, life, front) => `<div class="tide${cls}" style="--v:${v}" role="img" aria-label="${label}">${SKY}<div class="land"></div>${gauge("")}<div class="swell"></div>${raft(load)}${sea(life)}${front}</div>`;
 
   const tide = (top, hand) => {
-    const dealt = V.level * V.players.filter(p => !p.left).length, down = dealt - V.players.reduce((n, p) => n + p.n, 0);
-    const load = top ? under(Math.max(0, Math.min(3, down - 1)), "") + card(top) : under(2, " back") + back();
     const mine = (hand || []).map((c, i) => FLAG(!i) + c + PENNANT).reverse().join("");
-    return harbor(top, top ? "Last card: " + top : "No card is down yet", "", load, `<div class="flags">${mine}</div>${top ? "" : `<div class="sign">No card is down yet</div>`}`);
+    return coast(top, top ? "Last card: " + top : "No card is down yet", "", top ? card(top) : `<span class="ncard blank"><i></i><b>No card is down yet</b></span>`, LIFE, `<div class="flags">${mine}</div>`);
   };
-  const full = (text, more, cls) => harbor(100, "High tide", " full" + (cls || ""), `<div class="banner">${text}</div>`, more || "");
-  const gift = g => g ? `<div class="gift">${g === "life" ? BELT : STAR}</div>` : "";
-  const fleet = () => `<div class="fleet">${V.players.map((p, i) => p.left ? "" : boat(i)).join("")}</div><div class="wake"></div>`;
-  const RAIN = `<svg class="rain" viewBox="0 0 400 260" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><path d="${[[40, 96], [84, 120], [122, 98], [168, 118], [206, 94], [250, 122], [292, 100], [338, 118], [374, 92], [62, 150], [146, 152], [230, 154], [314, 150]].map(([x, y]) => `M${x} ${y}l-6 17`).join("")}" stroke="#cfc6f5" stroke-width="2.500" stroke-linecap="round" opacity=".7"/><path d="M-10 0H410V44a17 13 0 0 1-34 0 22 17 0 0 1-44 0 16 13 0 0 1-32 0 25 20 0 0 1-50 0 18 14 0 0 1-36 0 24 19 0 0 1-48 0 17 13 0 0 1-34 0 25 20 0 0 1-50 0 18 14 0 0 1-36 0 20 16 0 0 1-40 0 8 8 0 0 1-16 0z" fill="#43379a"/><path d="M-10 0H410V22a21 14 0 0 1-42 0 17 12 0 0 1-34 0 24 16 0 0 1-48 0 18 12 0 0 1-36 0 24 16 0 0 1-48 0 19 13 0 0 1-38 0 25 16 0 0 1-50 0 18 12 0 0 1-36 0 24 16 0 0 1-48 0 20 12 0 0 1-40 0z" fill="#33287f"/></svg>`;
-  const sunk = top => harbor(Math.max(46, Math.min(top, 84)), top ? "Last card: " + top : "No card is down yet", " end lost", (top ? card(top) : back()) + "", `<div class="float">${BELT}</div>${fleet()}`).replace(`<div class="beam"></div>`, RAIN);
-  const DROPS = `<svg class="drops" viewBox="0 0 132 50" aria-hidden="true"><path d="M30 44Q22 26 8 24M102 44q8-18 22-20M42 40Q38 18 26 8M90 40Q94 18 106 8" fill="none" stroke="#d9d2fa" stroke-width="3.500" stroke-linecap="round"/><g fill="#d9d2fa"><circle cx="16" cy="12" r="3"/><circle cx="116" cy="12" r="3"/><circle cx="40" cy="6" r="2.200"/><circle cx="92" cy="5" r="2.200"/></g></svg>`;
-  const vignette = star => `<div class="vignette${star ? " star" : ""}" aria-hidden="true">${SPARKS}<div class="swell"></div>${star ? "" : `<span class="gull">${GULL}</span>`}${DROPS}<div class="thing">${star ? STAR : BELT}</div><div class="water"></div><div class="crest"></div></div>`;
+  const sail = text => `<span class="ncard told"><i></i><b>${text}</b></span>`;
+  const full = (text, more) => coast(100, "High tide", " full", sail(text), LIFE, more || "");
+  const gift = g => g ? `<div class="gift">${g === "life" ? pic("belt") : STAR}</div>` : "";
+  const fleet = () => `<div class="fleet">${V.players.map((p, i) => p.left ? "" : boat(i)).join("")}</div>`;
+  const NEAR = `<div class="wake"></div>`, NEARER = `<div class="wake w2"></div>`;
+  const home = text => coast(34, "High tide", " full end", sail(text), "", fleet() + NEAR + NEARER);
+  const RAIN = `<svg class="rain" viewBox="0 0 400 260" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><path d="${[[24, 30], [58, 74], [92, 18], [120, 96], [150, 48], [186, 110], [214, 26], [246, 78], [278, 40], [310, 104], [342, 60], [376, 22], [36, 130], [80, 158], [138, 146], [204, 164], [262, 140], [322, 156], [386, 128]].map(([x, y]) => `M${x} ${y}l-9 26`).join("")}" stroke="#d9cdf2" stroke-width="1.600" opacity=".6"/></svg>`;
+  const sunk = top => coast(40, top ? "Last card: " + top : "No card is down yet", " end lost", top ? card(top) : back(), "", `${RAIN}${NEAR}<div class="float">${pic("belt")}</div>${NEARER}`);
+  const RAYS = `<svg viewBox="-100 -100 200 200" aria-hidden="true"><path d="${Array.from({ length: 16 }, (_, i) => { const a = i * Math.PI / 8, q = t => `${(140 * Math.cos(t)).toFixed(1)} ${(140 * Math.sin(t)).toFixed(1)}`; return `M0 0 ${q(a)} ${q(a + .19)}z`; }).join("")}" fill="#ffe3a0"/></svg>`;
+  const vignette = star => `<div class="vignette${star ? " star" : ""}" aria-hidden="true">${star ? `<div class="rays">${RAYS}</div>` : ""}<div class="land"></div><div class="swell"></div>${star ? "" : RAIN}<div class="thing">${star ? STAR : pic("belt")}</div><div class="wake"></div><div class="wake w2"></div></div>`;
 
   // The tide has to rise from where it was, and the waves keep their rhythm: only what changed in the picture is touched
   function paint(el, html) {
@@ -195,21 +195,16 @@
     const now = t.content.firstChild, was = old.querySelector(".raft .ncard").dataset.n;
     old.setAttribute("aria-label", now.getAttribute("aria-label"));
     old.style.setProperty("--v", now.style.getPropertyValue("--v"));
-    const a = old.querySelector(".bob"), b = now.querySelector(".bob");
-    if (a.innerHTML !== b.innerHTML) {
-      const top = b.querySelector(".ncard");
-      if (top.dataset.n && top.dataset.n !== was) top.classList.add("land");
-      a.replaceChildren(...b.childNodes);
+    const a = old.querySelector(".raft .ncard"), b = now.querySelector(".raft .ncard");
+    if (a.outerHTML.replace(" land-in", "") !== b.outerHTML) {
+      if (b.dataset.n && b.dataset.n !== was) b.classList.add("land-in");
+      a.replaceWith(b);
     }
     const f = old.querySelector(".flags"), g = now.querySelector(".flags");
     if (f.innerHTML !== g.innerHTML) f.innerHTML = g.innerHTML;
-    const s = old.querySelector(".sign");
-    if (s && !now.querySelector(".sign")) s.remove();
-    else if (!s && now.querySelector(".sign")) old.append(now.querySelector(".sign"));
   }
 
-  byId("hero").innerHTML = `<div class="swell"></div><div class="sails">${[12, 47, 88].map(n => raft(card(n)).replace(/<span class="gull">.*?<\/span>/, n === 47 ? "$&" : "")).join("")}</div><div class="water"></div><div class="crest"></div>`;
-  byId("deepsea").insertAdjacentHTML("beforeend", `<div class="fish" aria-hidden="true">${FISH[0]}</div><div class="fish f2" aria-hidden="true">${FISH[1]}</div>${BELT}`);
+  byId("hero").innerHTML = `${SKY}<div class="land"></div><div class="swell"></div><div class="sails">${[12, 47, 88].map(n => raft(card(n))).join("")}</div>${sea("")}`;
 
   const button = (k, text, act) => `<button type="button" class="btn-primary" data-k="${k}" onclick="${act || `tap({t:'${k}'})`}" ${sending() ? "disabled" : ""}>${text}</button>`;
   const second = (k, text, act) => `<button type="button" class="btn-secondary" data-k="${k}" onclick="${act}" ${sending() ? "disabled" : ""}>${text}</button>`;
@@ -221,7 +216,7 @@
     if (gameState.status === "done") return results();
     const me = V.me, hand = me ? me.hand : [], self = me && V.players.find(p => p.id === me.id);
     const asking = V.phase === "play" && V.players.filter(p => p.star);
-    setHTML(byId("g-status"), `<span>${BELT.repeat(V.lives)}${count(V.lives, "life", "lives")}</span><span>${V.stars ? STAR.repeat(V.stars) : STAR.replace("fishstar", "fishstar none")}${count(V.stars, "star", "stars")}</span><span data-clock role="timer"></span>`);
+    setHTML(byId("g-status"), `<span>${BELT.repeat(V.lives)}${count(V.lives, "life", "lives")}</span><span>${V.stars ? STAR.repeat(V.stars) : STAR.replace(`"star"`, `"star none"`)}${count(V.stars, "star", "stars")}</span><span data-clock role="timer"></span>`);
     let turn = "", table = tide(V.top, hand), mine = "", actions = "", crew = "";
 
     if (V.phase === "ready") {
@@ -254,7 +249,7 @@
         (V.phase === "play" && rest.length ? `<div class="later${many}">Then ${rest.map(c => card(c, "small")).join("")}</div>` : "");
     }
     if (V.phase !== "oops") crew = V.players.filter(p => !p.left && p.id !== clientId).map(p =>
-      `<li>${boatOf(p.id)}<b>${escapeHTML(pname(p.id))}</b><span>${isAway(p.id) ? "Away" : V.phase === "ready" ? (p.ready ? "Ready" : "Not yet") : p.star && asking.length ? "Wants a star" : p.n ? count(p.n, "card", "cards") : "Done"}</span></li>`).join("");
+      `<li>${boatOf(p.id)}<b>${escapeHTML(pname(p.id))}</b><span class="pile" aria-hidden="true">${back().repeat(p.n)}</span><span>${isAway(p.id) ? "Away" : V.phase === "ready" ? (p.ready ? "Ready" : "Not yet") : p.star && asking.length ? "Wants a star" : p.n ? count(p.n, "card", "cards") : "Done"}</span></li>`).join("");
 
     setHTML(byId("g-turn"), turn);
     paint(byId("g-table"), table);
@@ -271,7 +266,7 @@
     const won = V.winners.length > 0, L = V.last;
     const why = won ? `All ${V.levels} levels, without a word.` : V.players.filter(p => !p.left).length < 2 ? "Not enough players were left."
       : L && L.k === "oops" ? `${Name(L.a)} played ${L.v}, but there was still a ${L.cards[0][1]}. That was your last life.` : "";
-    setHTML(byId("r-banner"), `${won ? full(V.levels + " of " + V.levels, fleet(), " end") : sunk(V.top)}<h1>${won ? "You are one mind!" : `You got to level ${V.level} of ${V.levels}`}</h1><p>${why}</p>`);
+    setHTML(byId("r-banner"), `${won ? home(V.levels + " of " + V.levels) : sunk(V.top)}<h1>${won ? "You are one mind!" : `You got to level ${V.level} of ${V.levels}`}</h1><p>${why}</p>`);
     setHTML(byId("r-board"), "");
   }
 
