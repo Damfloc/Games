@@ -1,42 +1,45 @@
-/* The small drawings of The Mind, as SVG text: boats, lifebelts, the starfish, who swims by, and the number cards.
-   The big scenes are files in img/the-mind/: harbour.svg (dry) and deep.svg (the same harbour under water), floor.svg, cove.svg. */
+/* The small drawings of The Mind, as SVG text: the players' boats, the icons, and the number cards.
+   Everything big is a file in img/the-mind/, cut out of small carved models into flat tones, like a printed travel poster:
+   land.svg (the coast, dry), deep.svg (the same coast under water), storm.svg (the same in bad weather), ship, whale, belt, foot. */
 const MindArt = (() => {
   const svg = (w, h, inside, cls) => `<svg viewBox="0 0 ${w} ${h}"${cls ? ` class="${cls}"` : ""} aria-hidden="true">${inside}</svg>`;
+  const p = (d, fill) => `<path d="${d}" fill="${fill}"/>`;
 
-  // Eight little boats, one per seat: told apart by the picture on the sail as well as by color
-  const SAILS = [
-    ["#fff0c4", "#c4473c", `<path d="M23 12.500h10.900l3.200 5H23zM23 23h17l.9 4.500H23z" fill="#6b4fb0"/>`],
-    ["#6b4fb0", "#fff0c4", `<path d="M33.800 26.800a5.800 5.800 0 1 1-.4-9.600 4.900 4.900 0 0 0 .4 9.600z" fill="#ffd05c"/>`],
-    ["#ffd05c", "#6b4fb0", `<circle cx="27" cy="13" r="2" fill="#a93a35"/><circle cx="33" cy="18" r="2" fill="#a93a35"/><circle cx="27" cy="21.500" r="2" fill="#a93a35"/><circle cx="35" cy="26" r="2" fill="#a93a35"/>`],
-    ["#ffffff", "#ffd05c", `<path d="M23 21a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 4.800 1.800Q41 26 41 31H23z" fill="#5a78d1"/>`],
-    ["#c4473c", "#ffffff", `<path d="m30 15 1.900 4 4.400.500-3.200 3 .8 4.300-3.900-2.100-3.900 2.100.8-4.300-3.200-3 4.400-.5z" fill="#fff0c4" stroke="#fff0c4" stroke-linejoin="round"/>`],
-    ["#b4a8ea", "#fff0c4", `<path d="M25 22q5-5.500 10 0l3.500-3v6L35 22q-5 5.500-10 0z" fill="#221850"/><circle cx="28" cy="21.300" r="1" fill="#fff"/>`],
-    ["#f0b3a6", "#6b4fb0", `<path d="M24.500 27a6.500 6.500 0 0 1 13 0z" fill="#a93a35"/><path d="M31 14.500v3M24.800 17l2 2.400M37.200 17l-2 2.400" stroke="#a93a35" stroke-width="1.800" stroke-linecap="round"/>`],
-    ["#2f8f8a", "#ffd05c", `<path d="M23 10.500 31 31h-8zM33 12.200 41 31h-4.500L28.800 7.600z" fill="#fff0c4"/>`]
+  // Eight boats, one per seat. Each has its own rig, so they are told apart by shape as well as by color. Light falls from the left
+  const mast = d => `<path d="${d}" stroke="#C99A6B" stroke-width="1.600" stroke-linecap="round" fill="none"/>`;
+  const RIGS = [
+    // sloop
+    [mast("M22 4V33") + p("M23.500 4Q39 15 40 30H23.500z", "#FFF3E0") + p("M30 9.500Q39 18 40 30H34Q34 18 30 9.500z", "#D9BFD6") + p("M20.500 8V30H7Q15 21 20.500 8z", "#E07C74") + p("M20.500 8V30H15Q19 20 20.500 8z", "#B4506A"), "#C96A60", "#7A2F44"],
+    // square sail with a moon on it
+    [mast("M24 2V33") + p("M9 6H39V28Q24 23 9 28z", "#C9A6D8") + p("M29 6H39V28Q34 25.500 29 25z", "#9F82C6") + `<circle cx="22" cy="15" r="5.200" fill="#FFF3E0"/>`, "#8E74C2", "#5C48A4"],
+    // lateen
+    [mast("M20 9V33") + p("M5 28.500 38 2.500Q41 17 34 30 20 24.500 5 28.500z", "#FFD27A") + p("M38 2.500Q41 17 34 30 30 28 26.500 27.200 35 16 38 2.500z", "#D98B3A") + mast("M3.500 29.500 39 1.800"), "#B9805A", "#7A4A3C"],
+    // junk, with battens
+    [mast("M25 2V33") + p("M13 29 10 8Q26 1 39 9 41 20 36 29z", "#D65F62") + p("M30 4.600Q35 6 39 9 41 20 36 29H29Q33 17 30 4.600z", "#A33C55") + `<path d="M10.500 12.500 39.800 13.500M11.300 18 40 18.500M12 23.500 38.800 23.800" stroke="#FFE0C2" stroke-width="1.300"/>`, "#EBC188", "#B9805A"],
+    // two masts
+    [mast("M16 5V33M31 3V33") + p("M17 7 27.500 12V30H17z", "#8FC4BE") + p("M23 9.900 27.500 12V30H23z", "#5B959A") + p("M32 5 43 10.500V30H32z", "#8FC4BE") + p("M38.500 8.300 43 10.500V30H38.500z", "#5B959A") + p("M14.500 9V30H4.500Q11 21 14.500 9z", "#FFF3E0"), "#FFF3E0", "#D9BFD6"],
+    // steamer
+    [p("M26 8Q21 7 20 3.500 15 5 11 2 6 4 2 2.500 6 9 13 8.500 18 11 26 10.500z", "#C9B8E4") + p("M23 11H31V24H23z", "#E07C74") + p("M28 11H31V24H28z", "#B4506A") + p("M23 14H31V17H23z", "#FFF3E0") + p("M13 22H39V32H13z", "#FFF3E0") + p("M31 22H39V32H31z", "#D9BFD6") + p("M16 25H20V28.500H16zM22 25H26V28.500H22z", "#4A3896"), "#8E74C2", "#5C48A4"],
+    // gaff rig with stripes
+    [mast("M19 2V33") + p("M20.500 11 33 3 41 30H20.500z", "#F3B7B4") + p("M20.500 17 35.500 10.500 37 15.500 20.500 21.500zM20.500 26 39.600 22.500 41 28 20.500 30z", "#B4506A") + p("M17.500 8V30H6Q14 20 17.500 8z", "#FFF3E0"), "#93414F", "#5A2440"],
+    // a full round sail in gores
+    [mast("M24 3V33") + p("M12 29Q5 13 24 4 43 13 36 29 24 24 12 29z", "#8FA8E0") + p("M24 4Q16 13 18.500 27 21.500 26 24 26.300 26.500 26 29.500 27 32 13 24 4z", "#FFF3E0") + p("M24 4Q43 13 36 29 33 27.600 29.500 27 32 13 24 4z", "#6480C4"), "#FFD27A", "#D98B3A"]
   ];
-  const boat = i => {
-    const [main, jib, mark] = SAILS[i % 8];
-    return svg(48, 45, `<path d="M23 4Q42 15 41 31H23z" fill="${main}"/>${mark}<path d="M20 8v23H7Q15 22 20 8z" fill="${jib}"/><path d="M21.500 2.500V34" stroke="#221850" stroke-width="2.400" stroke-linecap="round"/><path d="M23 4Q42 15 41 31H23zM20 8v23H7Q15 22 20 8z" fill="none" stroke="#221850" stroke-width="1.500" stroke-linejoin="round"/><path d="M3.500 33.500h41L39 43H10.500z" fill="#221850" stroke="#221850" stroke-width="2" stroke-linejoin="round"/><path d="M6 36.300h36.500" stroke="#fff0c4" stroke-width="2.200"/>`, "boat");
-  };
+  const boat = i => { const [rig, lit, dark] = RIGS[i % 8]; return svg(48, 44, rig + p("M4 33H44L39 42H10z", lit) + p("M27 33H44L39 42H24z", dark) + p("M2.500 31.300H45.500V34H2.500z", "#FFE9BE"), "boat"); };
 
-  // A life is a lifebelt
-  const ring = `<circle cx="16" cy="16" r="10" fill="none" stroke="#221850" stroke-width="10.500"/><circle cx="16" cy="16" r="10" fill="none" stroke="#fffdf6" stroke-width="7.500"/><circle cx="16" cy="16" r="10" fill="none" stroke="#c4473c" stroke-width="7.500" stroke-dasharray="7.854 7.854" stroke-dashoffset="3.927"/>`;
-  const BELT = svg(32, 32, ring, "belt");
-  // A star is a starfish
-  const STAR = svg(32, 32, `<path d="M16 5l3.200 7.200 7.900.8-5.900 5.300 1.700 7.700-6.900-4-6.900 4 1.700-7.700L4.900 13l7.900-.8z" fill="#ffd05c" stroke="#221850" stroke-width="7" stroke-linejoin="round"/><path d="M16 5l3.200 7.200 7.900.8-5.900 5.300 1.700 7.700-6.900-4-6.900 4 1.700-7.700L4.900 13l7.900-.8z" fill="#ffd05c" stroke="#ffd05c" stroke-width="3.600" stroke-linejoin="round"/><g fill="#a86a08"><circle cx="16" cy="16.500" r="1.400"/><circle cx="16" cy="9.500" r="1.200"/><circle cx="9.800" cy="14.500" r="1.200"/><circle cx="22.200" cy="14.500" r="1.200"/><circle cx="12.300" cy="21.800" r="1.200"/><circle cx="19.700" cy="21.800" r="1.200"/></g>`, "fishstar");
+  // A life is a lifebelt, a star is a cut brass star
+  const BELT = svg(24, 24, `<circle cx="12" cy="12" r="8.21" fill="none" stroke="#FFF6E6" stroke-width="5.184"/><path d="M19.56 4.44A10.8 10.8 0 0 1 4.44 19.56L5.3 18.7A9.5 9.5 0 0 0 18.7 5.3Z" fill="#E5C9C4"/><path d="M21.4 17.32L17.32 21.4L14.32 17.12L17.12 14.32Z" fill="#C04A5E"/><path d="M6.68 21.4L2.6 17.32L6.88 14.32L9.68 17.12Z" fill="#C04A5E"/><path d="M2.6 6.68L6.68 2.6L9.68 6.88L6.88 9.68Z" fill="#C04A5E"/><path d="M17.32 2.6L21.4 6.68L17.12 9.68L14.32 6.88Z" fill="#C04A5E"/>`, "belt");
+  const STAR = svg(24, 24, `<path d="M12 12.8L12 1.2L14.86 8.86Z" fill="#FFD27A"/><path d="M12 12.8L14.86 8.86L23.03 9.22Z" fill="#D98B3A"/><path d="M12 12.8L23.03 9.22L16.63 14.31Z" fill="#FFD27A"/><path d="M12 12.8L16.63 14.31L18.82 22.18Z" fill="#D98B3A"/><path d="M12 12.8L18.82 22.18L12 17.67Z" fill="#FFD27A"/><path d="M12 12.8L12 17.67L5.18 22.18Z" fill="#D98B3A"/><path d="M12 12.8L5.18 22.18L7.37 14.31Z" fill="#FFD27A"/><path d="M12 12.8L7.37 14.31L0.97 9.22Z" fill="#D98B3A"/><path d="M12 12.8L0.97 9.22L9.14 8.86Z" fill="#FFD27A"/><path d="M12 12.8L9.14 8.86L12 1.2Z" fill="#D98B3A"/><path d="M12 1.2L14.86 8.86L23.03 9.22L16.63 14.31L18.82 22.18L12 17.67L5.18 22.18L7.37 14.31L0.97 9.22L9.14 8.86Z" fill="none" stroke="#8E4A2A" stroke-width="0.8"/>`, "star");
 
-  // Who lives down there. Faces right
-  const fish = (body, fin) => svg(44, 26, `<path d="M11 13Q3 3 2 5q-1 4 2 8-3 4-2 8 1 2 9-8z" fill="${fin}"/><path d="M20 5q4-5 11-4l-2 6zM20 21q3 5 9 4l-1-6z" fill="${fin}"/><path d="M8 13Q17 2 30 4q9 2 12 9-3 7-12 9Q17 24 8 13z" fill="${body}"/><path d="M27 4.500q-6 8.500 0 17M20.500 6q-5 7 0 14" fill="none" stroke="${fin}" stroke-width="2.600" stroke-linecap="round"/><circle cx="35" cy="11" r="2.900" fill="#fffdf6"/><circle cx="35.700" cy="11" r="1.500" fill="#221850"/>`);
-  const FISH = [fish("#ffd05c", "#e0705c"), fish("#e0705c", "#fff0c4"), fish("#b4a8ea", "#fff0c4")];
-  const JELLY = svg(34, 48, `<path d="M8 20q-4 7 0 12t-1 11M14 21q-3 8 0 13t-1 12M20 21q3 8 0 13t1 12M26 20q4 7 0 12t1 11" fill="none" stroke="#cfc6f5" stroke-width="2.200" stroke-linecap="round"/><path d="M2 21Q2 3 17 3t15 18a3.750 3.750 0 0 1-7.500 0 3.750 3.750 0 0 1-7.500 0 3.750 3.750 0 0 1-7.500 0A3.750 3.750 0 0 1 2 21z" fill="#e9b7d8"/><path d="M7 15Q8 8 14 7" fill="none" stroke="#fff" stroke-width="2.400" stroke-linecap="round"/><circle cx="12.500" cy="16" r="1.500" fill="#221850"/><circle cx="21.500" cy="16" r="1.500" fill="#221850"/>`);
-  const WHALE = svg(128, 62, `<path d="M20 31Q12 30 9 20 1 19 1 8q10-1 14 7 5-7 14-5-1 9-8 12 2 6 9 7z" fill="#8f82dd"/><path d="M18 27Q34 34 50 20 66 8 90 11q30 4 35 26-6 17-33 19Q38 60 18 27z" fill="#8f82dd"/><path d="M124 40q-8 15-32 16-26 1-44-10 24 3 44-3 18-5 32-3z" fill="#ded7fa"/><path d="M58 49q8 2 17 1M66 53.500q9 1.500 18 0M80 47q9-1 18-4" fill="none" stroke="#a79be2" stroke-width="1.800" stroke-linecap="round"/><path d="M72 44q-3 13-16 15 0-11 6-16z" fill="#7566c9"/><path d="M124 39.500q-10 .5-18-3" fill="none" stroke="#43379a" stroke-width="2" stroke-linecap="round"/><circle cx="101" cy="30" r="2.600" fill="#221850"/><circle cx="102" cy="29.200" r=".9" fill="#fff"/><path d="M60 20q5-4 11-5M56 27q4-3 8-4" stroke="#b4a8ea" stroke-width="2" stroke-linecap="round" fill="none"/>`);
-  const GULL = svg(30, 24, `<path d="M12 18v5M17 18v5M10 23h4M15 23h4" stroke="#e0a030" stroke-width="1.800" stroke-linecap="round"/><path d="M1 13q5-1 8-4 2-6 8-6 5 0 6 5 0 11-10 11Q5 19 1 13z" fill="#fffdf6"/><path d="M2 13q6 0 11-4 6 1 5 5-3 4-9 3.500Q4 17 2 13z" fill="#8f82dd"/><path d="M22.500 6 28 8.200l-5.500 1z" fill="#e0a030"/><circle cx="19.500" cy="6.700" r="1.200" fill="#221850"/>`);
+  // The moon and slow clouds, on the same 1600 x 300 sheet as the coast
+  const cloud = (x, y, w) => `M${x} ${y}h${w}q-6-7-18-6-6-8-20-5-10-8-24 0-14-4-20 4-12 0-18 7z`;
+  const SKY = `<svg class="sky" viewBox="0 0 1600 300" aria-hidden="true"><circle cx="699" cy="58" r="42" fill="#FFF6E0"/><path d="M731 30A42 42 0 0 1 673 91 47 47 0 0 0 731 30z" fill="#F8E2C8"/><g fill="#FFF1E6"><path d="${cloud(812, 22, 100)}${cloud(300, 40, 120)}${cloud(1240, 30, 110)}"/><path d="${cloud(648, 104, 96)}${cloud(864, 60, 120)}${cloud(470, 84, 100)}${cloud(1120, 78, 120)}${cloud(1390, 70, 100)}${cloud(120, 82, 110)}"/></g></svg>`;
+  // A few slim fish, far off
+  const SCHOOL = svg(96, 40, `<path d="${[[2, 18], [18, 9], [22, 24], [38, 15], [40, 31], [56, 7], [58, 22], [74, 14], [72, 30]].map(([x, y]) => `M${x} ${y}q7-4.500 15-.6l4-2.600-1 3.400 1 3.200-4-2.400Q${x + 8} ${y + 4} ${x} ${y}z`).join("")}" fill="#8474C8"/>`);
 
-  const HULL = svg(124, 34, `<path d="M4 6h116L107 30q-2 3-6 3H23q-4 0-6-3z" fill="#a5735f" stroke="#221850" stroke-width="2.600" stroke-linejoin="round"/><path d="M11 17.500h102M16.500 26h91" stroke="#7b5148" stroke-width="2"/><path d="M1.500 5.500h121" stroke="#221850" stroke-width="8" stroke-linecap="round"/><path d="M2 5h120" stroke="#fff0c4" stroke-width="4.400" stroke-linecap="round"/><g fill="none" stroke="#221850" stroke-width="1.400"><circle cx="30" cy="18" r="5.200" fill="#fff0c4"/><circle cx="94" cy="18" r="5.200" fill="#fff0c4"/></g><circle cx="30" cy="18" r="2" fill="#43379a"/><circle cx="94" cy="18" r="2" fill="#43379a"/>`, "hull");
-
-  // A printed number card. The tide on it stands as high as its number. Never read out: whoever uses it gives the words
+  // A printed number card, with a strip of sea along the foot. Never read out: whoever uses it gives the words
   const card = (v, cls) => `<span class="ncard${v > 99 ? " c100" : ""}${cls ? " " + cls : ""}" style="--n:${v}" data-n="${v}"><i></i><b>${v}</b></span>`;
   const back = cls => `<span class="ncard back${cls ? " " + cls : ""}"></span>`;
 
-  return { boat, BELT, STAR, FISH, JELLY, WHALE, GULL, HULL, card, back };
+  return { boat, BELT, STAR, SKY, SCHOOL, card, back };
 })();
