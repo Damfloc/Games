@@ -41,311 +41,15 @@
 <!-- Shared Modular Libraries -->
 <link rel="stylesheet" href="css/invite.css">
 <link rel="stylesheet" href="css/night.css">
+<link rel="stylesheet" href="css/imposter.css">
 <script src="js/shared/ui.js"></script>
 <script src="js/shared/invite.js"></script>
 <script src="js/shared/night.js"></script>
 <script src="js/shared/audio.js"></script>
 <script src="js/shared/network.js"></script>
 <script src="js/imposter-data.js"></script>
+<script src="js/imposter-art.js"></script>
 
-<style>
-  /* Imposter: the coral box from the home page, opened. Players are figures in a line-up on every screen. */
-  :root {
-    --coral: #f47a5b;
-    --ink: #2c1230;
-    --night: #2c1738;
-    --cream: #fff0e2;
-    --yellow: #ffd84d;
-
-    /* What things sit on. Panels and the night page swap these, and everything inside follows. */
-    --page: var(--coral);
-    --on-page: var(--ink);
-    --soft: #4a1a35;
-  }
-  body.escaped { --page: var(--night); --on-page: var(--cream); --soft: #dcc3d0; }
-
-  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-  html { -webkit-text-size-adjust: 100%; }
-
-  body {
-    font-family: Gabarito, "Trebuchet MS", sans-serif;
-    font-size: 1.0625rem;
-    line-height: 1.4;
-    color: var(--on-page);
-    background: var(--page);
-    min-height: 100vh;
-    overflow-x: hidden;
-    touch-action: manipulation;
-    -webkit-tap-highlight-color: transparent;
-  }
-  button, input { font: inherit; color: inherit; }
-  button { cursor: pointer; touch-action: manipulation; }
-  :focus-visible { outline: 3px solid var(--on-page); outline-offset: 3px; }
-
-  /* ---------- Top bar ---------- */
-  .top-navbar {
-    position: sticky;
-    top: 0;
-    z-index: 200;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    max-width: 592px;
-    min-height: 56px;
-    margin: 0 auto;
-    padding: env(safe-area-inset-top) 16px 0;
-    background: var(--page);
-  }
-  .wordmark { font-family: "Bowlby One", Impact, sans-serif; font-weight: 400; line-height: 1; color: inherit; text-decoration: none; }
-  .wordmark i { font: 400 1.32em/0 "DM Serif Display", Georgia, serif; }
-  .nav-brand { font-size: 1.2rem; }
-  /* The opening screen already has the big title */
-  body:has(#lobby-screen.active #entry-box:not([style*="none"])) .nav-brand { display: none; }
-  .nav-controls { display: flex; align-items: center; gap: 14px; margin-left: auto; }
-  .nav-room { display: flex; align-items: center; gap: 7px; font-weight: 600; white-space: nowrap; }
-  .network-status-dot { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--on-page); }
-  .network-status-dot.connected { background: var(--on-page); }
-  .network-status-dot.connecting { background: var(--yellow); }
-  .nav-btn { display: inline-flex; align-items: center; min-height: 44px; border: 0; background: none; font-weight: 600; white-space: nowrap; color: inherit; text-underline-offset: 4px; text-decoration-thickness: 2px; }
-  .nav-btn:hover { text-decoration-line: underline; }
-  #sound-btn { min-width: 32px; justify-content: center; }
-  #sound-btn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-  #sound-btn .off, #sound-btn.muted .on { display: none; }
-  #sound-btn.muted .off { display: inline; }
-
-  /* ---------- Page ---------- */
-  .app-container { max-width: 592px; margin: 0 auto; padding: 12px 16px max(40px, env(safe-area-inset-bottom)); }
-  .screen { display: none; }
-  .screen.active { display: block; }
-
-  h1, h2 { line-height: 1.08; letter-spacing: -.015em; text-wrap: balance; overflow-wrap: anywhere; }
-  h1 { font-size: clamp(2rem, 9vw, 2.75rem); font-weight: 800; }
-  h2 { font-size: 1.25rem; font-weight: 700; }
-  .title { font-size: clamp(2.9rem, 16vw, 6rem); font-weight: 400; letter-spacing: 0; }
-  .subtitle { margin-top: 10px; max-width: 46ch; color: var(--soft); text-wrap: pretty; }
-
-  .panel {
-    --page: var(--cream);
-    --on-page: var(--ink);
-    --soft: #6a4159;
-    padding: 20px;
-    color: var(--on-page);
-    background: var(--page);
-    border-radius: 6px 6px 3px 3px;
-    box-shadow: 0 8px 0 var(--night);
-  }
-  body.escaped .panel { box-shadow: 0 8px 0 #150a1c; }
-
-  /* ---------- Buttons and fields ---------- */
-  .btn-primary, .btn-secondary {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    min-height: 52px;
-    padding: 10px 20px;
-    border: 2px solid var(--on-page);
-    border-radius: 6px;
-    font-size: 1.125rem;
-    font-weight: 700;
-    line-height: 1.2;
-    overflow-wrap: anywhere;
-  }
-  .btn-primary { color: var(--page); background: var(--on-page); }
-  .btn-secondary { color: var(--on-page); background: transparent; }
-  .panel .btn-primary { color: var(--cream); }
-  @media (hover: hover) {
-    .btn-primary:hover:not(:disabled) { color: var(--yellow); }
-    body.escaped .next-round .btn-primary:hover { color: var(--night); background: var(--yellow); border-color: var(--yellow); }
-    .btn-secondary:hover:not(:disabled) { color: var(--page); background: var(--on-page); }
-  }
-  .btn-primary:active, .btn-secondary:active { transform: translateY(2px); }
-  .btn-primary:disabled { color: var(--on-page); background: transparent; border-style: dashed; cursor: default; transform: none; }
-
-  .input-label { display: block; margin-bottom: 6px; font-weight: 700; }
-  .text-input { width: 100%; min-height: 52px; padding: 10px 14px; font-size: 1.125rem; font-weight: 500; background: #fffaf5; border: 2px solid var(--on-page); border-radius: 6px; }
-  .text-input::placeholder { color: #8a6a7c; opacity: 1; }
-
-  .pill-group { display: flex; margin: 6px 0 18px; border: 2px solid var(--on-page); border-radius: 6px; overflow: hidden; }
-  .pill-option { flex: 1 1 0; min-width: 0; min-height: 46px; padding: 6px 4px; font-weight: 600; line-height: 1.15; background: none; border: 0; }
-  .pill-option + .pill-option { border-left: 2px solid var(--on-page); }
-  .pill-option.selected { color: var(--page); background: var(--on-page); }
-  .pill-option:focus-visible { outline-offset: -6px; }
-  .pill-option.selected:focus-visible { outline-color: var(--yellow); }
-  .pill-option[aria-disabled="true"] { cursor: default; }
-
-  /* ---------- The line-up ---------- */
-  .lineup { display: flex; flex-wrap: wrap; justify-content: center; list-style: none; row-gap: 14px; }
-  .who { flex: 1 1 96px; min-width: 0; max-width: 150px; text-align: center; }
-  /* Hats may stick out above; below, the ground hides the rest of the body */
-  .fig { display: block; width: 100%; height: 84px; overflow: visible; clip-path: inset(-40px -20px 0); }
-  .fig > * { transition: transform .25s cubic-bezier(.2, .9, .3, 1.3); }
-  .fig .body { fill: var(--cream); }
-  .panel .fig .body { fill: var(--coral); }
-  .fig .eyes { fill: var(--ink); }
-  .fig .sly { fill: var(--yellow); display: none; }
-  .fig .shut { fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; display: none; }
-  .is-away .calm, .is-sus .calm { display: none; }
-  .is-away .shut, .is-sus .sly { display: inline; }
-  .is-sus .fig .body, .panel .is-sus .fig .body { fill: var(--night); }
-  body.escaped .is-sus .fig .body { fill: #180b20; }
-  .is-away .fig .body { opacity: .6; }
-  .is-up .fig > * { transform: translateY(-14px); }
-  .who-name { display: block; padding: 6px 4px 0; border-top: 4px solid var(--on-page); font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
-  .who-note { display: block; min-height: 1.3em; font-size: 1rem; line-height: 1.3; color: var(--soft); }
-
-  /* ---------- Opening screen ---------- */
-  .hero-lineup { flex-wrap: nowrap; padding: 0 12px; margin-top: 18px; }
-  .hero-lineup .fig { height: clamp(74px, 20vw, 104px); }
-  .entry-form { display: flex; flex-direction: column; gap: 16px; }
-  .or { display: flex; align-items: center; gap: 12px; color: var(--soft); }
-  .or::before, .or::after { content: ""; flex: 1; border-top: 2px solid rgba(44, 18, 48, .22); }
-  .join { display: flex; gap: 10px; align-items: flex-end; }
-  .join > div { flex: 1; min-width: 0; }
-  .join button { width: auto; flex: none; }
-  #room-code-input { text-transform: uppercase; font-weight: 700; letter-spacing: .08em; }
-  #room-code-input::placeholder { text-transform: none; font-weight: 500; letter-spacing: 0; }
-  /* Came in by an invite link: joining is the main thing to do */
-  .invited .join { order: 1; }
-  .invited .or { order: 2; }
-  .invited .create { order: 3; }
-
-  /* ---------- Room ---------- */
-  .room-code { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 26px; }
-  .room-code p { font-weight: 600; }
-  .room-code-val { font: 400 clamp(2.6rem, 14vw, 4rem)/1 "Bowlby One", Impact, sans-serif; }
-  .room-code > div { flex: none; }
-  .room-code button { width: auto; flex: 0 1 auto; }
-  .row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-  .row h2 { flex: none; }
-  .row > span { color: var(--soft); text-align: right; line-height: 1.25; }
-  .roster { margin: 14px 0 28px; }
-  .settings { margin-bottom: 26px; }
-  .settings .row { margin-bottom: 16px; }
-  .settings .pill-group:last-child { margin-bottom: 0; }
-  .hint { margin-top: 10px; text-align: center; color: var(--soft); }
-  #guest-waiting-msg { text-align: center; font-weight: 700; }
-
-  /* ---------- Secret card: looks the same for everyone, so a glance across the table gives nothing away ---------- */
-  .secret-card {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    min-height: 320px;
-    margin: 18px 0 30px;
-    padding: 24px 20px;
-    text-align: center;
-    color: var(--ink);
-    background: var(--cream);
-    border: 0;
-    border-radius: 6px 6px 3px 3px;
-    box-shadow: 0 8px 0 var(--night);
-  }
-  .secret-card.revealed { color: var(--cream); background: var(--night); box-shadow: 0 8px 0 #150a1c; }
-  .secret-card > span, .secret-card > span > span { display: block; }
-  .secret-card .fig { width: 90px; height: 118px; margin: 0 auto 16px; }
-  .secret-card:not(.revealed) .fig .body { fill: var(--coral); }
-  .card-tap { font-size: 1.35rem; font-weight: 700; }
-  .card-role { font-size: 1.125rem; font-weight: 700; }
-  .card-lead { margin-top: 18px; }
-  .card-main { font-size: clamp(2rem, 9.5vw, 2.9rem); font-weight: 800; line-height: 1.08; letter-spacing: -.015em; color: var(--yellow); text-wrap: balance; overflow-wrap: anywhere; }
-  .card-category { margin-top: 6px; }
-  .card-tip { margin: 20px auto 0; max-width: 34ch; text-wrap: pretty; }
-  .card-hide { margin-top: 18px; font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
-
-  #ready-chips-grid { margin: 14px 0 18px; }
-  #reveal-countdown-box { text-align: center; }
-  .countdown-digit { font: 400 7rem/1 "Bowlby One", Impact, sans-serif; }
-  #reveal-countdown-box .btn-primary { margin-top: 18px; }
-
-  /* ---------- Talking ---------- */
-  .timer-banner { width: fit-content; margin: 0 auto 18px; padding: 2px 16px; border-radius: 6px; font-size: clamp(3rem, 16vw, 4.5rem); font-weight: 800; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-  .timer-banner.untimed { font-size: 1.25rem; letter-spacing: 0; }
-  .timer-banner.urgent { color: var(--yellow); background: var(--night); }
-  .turn { margin: 0 0 40px; }
-  #speaker-lineup { margin-bottom: 20px; }
-  .turn p { margin-top: 6px; color: var(--soft); }
-  .turn .btn-primary { margin-top: 16px; }
-  .actions { display: grid; gap: 12px; }
-  .rules { margin: 4px 0 24px; }
-  .rules summary { width: fit-content; padding: 10px 0; font-weight: 700; cursor: pointer; }
-  .rules ul { padding-left: 1.2em; }
-  .rules li { margin-bottom: 6px; }
-
-  /* ---------- Voting ---------- */
-  #voting-grid { margin: 26px 0 24px; row-gap: 22px; }
-  .vote-card { width: 100%; padding: 0 0 4px; background: none; border: 0; border-radius: 6px; }
-  .vote-card .fig { height: 96px; }
-  .vote-card.voted-for .who-name { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 4px; }
-  .vote-card:disabled { cursor: default; }
-  @media (hover: hover) { .vote-card:hover:not(:disabled) .fig > * { transform: translateY(-6px); } }
-  #voting-tally-status { margin-bottom: 12px; text-align: center; font-weight: 700; }
-  #force-reveal-verdict-btn { margin-top: 12px; }
-
-  /* ---------- Verdict ---------- */
-  #elimination-hero-box { padding-top: 8px; }
-  #verdict-lineup { margin: 26px 0 30px; }
-  #verdict-lineup .fig { height: 104px; }
-  .facts { display: grid; gap: 16px; }
-  .facts dt { color: var(--soft); }
-  .facts dd { font-size: 1.5rem; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
-  .facts dd + dd { font-size: 1.0625rem; font-weight: 400; margin-top: 2px; }
-  .scores { margin-top: 22px; }
-  .scoreboard-list { margin-top: 4px; list-style: none; }
-  .score-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 2px solid rgba(44, 18, 48, .16); font-weight: 600; }
-  .score-row:first-child { border-top: 0; }
-  .score-row .fig { width: 32px; height: 42px; flex: none; }
-  .score-row b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .score-row span { font-variant-numeric: tabular-nums; }
-  .next-round { display: flex; flex-direction: column; gap: 12px; margin-top: 30px; }
-  .next-round p { text-align: center; font-variant-numeric: tabular-nums; }
-
-  /* ---------- Checking your card again ---------- */
-  #peek-modal { position: fixed; inset: 0; z-index: 500; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(21, 10, 28, .82); overscroll-behavior: contain; }
-  .peek-card { width: 100%; max-width: 420px; padding: 28px 20px 20px; text-align: center; color: var(--cream); background: var(--night); border-radius: 6px; --page: var(--night); --on-page: var(--cream); }
-  .peek-card .btn-primary { margin-top: 24px; }
-
-  #confetti-canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1000; }
-  #toast {
-    position: fixed;
-    left: 50%;
-    bottom: max(24px, env(safe-area-inset-bottom));
-    z-index: 1100;
-    width: max-content;
-    max-width: calc(100vw - 32px);
-    padding: 12px 20px;
-    font-weight: 600;
-    text-align: center;
-    color: var(--ink);
-    background: var(--yellow);
-    border-radius: 6px;
-    opacity: 0;
-    visibility: hidden;
-    transform: translate(-50%, 12px);
-    transition: opacity .2s, transform .2s, visibility .2s;
-    pointer-events: none;
-  }
-  #toast.show { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
-
-  @media (max-width: 359px) {
-    .panel { padding: 16px; }
-    .nav-controls { gap: 8px; }
-    .nav-brand { font-size: 1rem; }
-    .pill-option { font-size: 1rem; }
-    .who-name { padding-inline: 0; font-size: .95rem; letter-spacing: -.01em; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { transition: none !important; }
-  }
-  /* the code names its game (three letters and four): beside it the invite button needs room */
-  .room-code-val { white-space: nowrap; font-size: clamp(1.4rem, 7.2vw, 3rem); }
-  .room-code-display button { overflow-wrap: normal; }
-  @media (max-width: 480px) { .nav-brand { font-size: 1.1rem; } .nav-controls { gap: 10px; } }
-  @media (max-width: 359px) { .nav-brand { font-size: .9rem; } .nav-controls { gap: 6px; } .nav-room { gap: 5px; font-size: .9375rem; } .nav-btn { font-size: .9375rem; } }
-</style>
 </head>
 <body>
 
@@ -373,8 +77,9 @@
     <div id="entry-box">
       <h1 class="wordmark title">Impo<i>s</i>ter</h1>
       <p class="subtitle">Everyone gets the same secret except one person, who only gets a hint. Talk it over, then vote out whoever is bluffing.</p>
-      <div class="lineup hero-lineup" id="hero-lineup" aria-hidden="true"></div>
+      <div class="hero" id="hero-lineup" aria-hidden="true"></div>
 
+      <div class="hero-floor">
       <div class="panel entry-form" id="entry-form">
         <div>
           <label class="input-label" for="player-name-input">Your name</label>
@@ -389,6 +94,7 @@
           </div>
           <button type="button" class="btn-secondary" id="join-btn" onclick="joinRoomByInput()">Join</button>
         </div>
+      </div>
       </div>
     </div>
 
@@ -406,19 +112,19 @@
         <h2>Who’s in</h2>
         <span id="roster-count-badge">0 players</span>
       </div>
-      <ul class="lineup roster" id="roster-grid"></ul>
+      <ul class="party roster" id="roster-grid"></ul>
 
       <div class="panel settings" id="host-settings-panel">
         <div class="row">
           <h2>Settings</h2>
           <span id="host-indicator"></span>
         </div>
-        <p class="input-label" id="difficulty-label">The imposter gets</p>
+        <p class="input-label" id="difficulty-label"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="m17.500 17.500 7 7" stroke="#2c1230" stroke-width="6.500" stroke-linecap="round"/><path d="m18 18 6 6" stroke="#e08a4a" stroke-width="2.800" stroke-linecap="round"/><circle cx="11.500" cy="11.500" r="8.500" fill="#a9d6ee" stroke="#2c1230" stroke-width="2.400"/><path d="M6.500 11q1-4 5-4.500" fill="none" stroke="#fff" stroke-width="2.200" stroke-linecap="round"/></svg>The imposter gets</p>
         <div class="pill-group" id="difficulty-pill-group" role="group" aria-labelledby="difficulty-label">
           <button type="button" class="pill-option selected" onclick="setClueDifficulty('vague')">A vague hint</button>
           <button type="button" class="pill-option" onclick="setClueDifficulty('category')">Only the category</button>
         </div>
-        <p class="input-label" id="time-label">Time to talk</p>
+        <p class="input-label" id="time-label"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M7.500 4h13q0 7-5 10 5 3 5 10h-13q0-7 5-10-5-3-5-10z" fill="#fff" stroke="#2c1230" stroke-width="2.200" stroke-linejoin="round"/><path d="M10 8h8q-1.500 3-4 4.500Q11.500 11 10 8zM9.500 22q1-4 4.500-4.500 3.500.5 4.500 4.500z" fill="#ee7355"/><path d="M5.500 4h17M5.500 24h17" stroke="#2c1230" stroke-width="3.400" stroke-linecap="round"/></svg>Time to talk</p>
         <div class="pill-group" id="time-pill-group" role="group" aria-labelledby="time-label">
           <button type="button" class="pill-option" onclick="setDiscussionTime(60)">1&nbsp;min</button>
           <button type="button" class="pill-option selected" onclick="setDiscussionTime(120)">2&nbsp;min</button>
@@ -438,26 +144,29 @@
     <h1>Round <span id="hud-round-num">1</span></h1>
     <p class="subtitle">Keep your screen to yourself for this part.</p>
 
-    <button type="button" class="secret-card hidden" id="secret-card" onclick="toggleSecretCardReveal()">
-      <span id="card-hidden-state">
-        <span id="card-figure"></span>
-        <span class="card-tap">Tap to see your card</span>
-        <span>Tap again to hide it.</span>
+    <!-- Shut: the same back for everybody. The words are only there while a finger is on it -->
+    <button type="button" class="secret-card" id="secret-card">
+      <span class="holder" id="card-figure"></span>
+      <span class="sheet">
+        <span class="side back" id="card-hidden-state">
+          <span class="keyhole" id="card-keyhole"></span>
+          <span class="plate"><span class="card-tap">Hold to see your card</span> <span>Let go to hide it.</span></span>
+        </span>
+        <span class="side front" id="card-revealed-state">
+          <span class="card-role" id="card-role-badge"></span>
+          <span class="card-lead" id="card-clue-label"></span>
+          <span class="card-main" id="card-person-name"></span>
+          <span class="card-category" id="card-category-name"></span>
+          <span class="card-tip" id="card-instructions"></span>
+        </span>
       </span>
-      <span id="card-revealed-state" style="display: none;">
-        <span class="card-role" id="card-role-badge"></span>
-        <span class="card-lead" id="card-clue-label"></span>
-        <span class="card-main" id="card-person-name"></span>
-        <span class="card-category" id="card-category-name"></span>
-        <span class="card-tip" id="card-instructions"></span>
-        <span class="card-hide">Hide my card</span>
-      </span>
+      <span class="hands" id="card-hands"></span>
     </button>
 
     <!-- Once everyone is ready -->
     <div id="reveal-countdown-box" style="display: none;">
       <h2>Everyone’s ready</h2>
-      <div class="countdown-digit" id="countdown-digit">3</div>
+      <div class="dial"><div class="countdown-digit" id="countdown-digit">3</div></div>
       <button type="button" class="btn-primary" onclick="forceStartDiscussionNow()">Start now</button>
     </div>
 
@@ -466,14 +175,19 @@
         <h2>Ready to talk?</h2>
         <span id="ready-counter-pill">0 of 0 ready</span>
       </div>
-      <ul class="lineup" id="ready-chips-grid"></ul>
+      <ul class="folk" id="ready-chips-grid"></ul>
       <button type="button" class="btn-primary" id="ready-toggle-btn" onclick="togglePlayerReady()">I’m ready</button>
     </div>
   </div>
 
   <!-- SCREEN 3: TALKING -->
   <div id="game-screen" class="screen">
-    <div class="timer-banner" id="game-timer-banner" role="timer"><span id="game-timer-text">02:00</span></div>
+    <div class="scene room">
+      <div class="art" id="talk-scene" aria-hidden="true"></div>
+      <div class="clock">
+        <div class="timer-banner" id="game-timer-banner" role="timer"><span id="game-timer-text">02:00</span></div>
+      </div>
+    </div>
 
     <div class="panel turn">
       <h1 id="current-speaker-name" aria-live="polite"></h1>
@@ -481,7 +195,7 @@
       <button type="button" class="btn-primary" id="next-speaker-btn" onclick="finishMyTurn()" style="display: none;">I’m done, next person</button>
     </div>
 
-    <ul class="lineup" id="speaker-lineup"></ul>
+    <ul class="folk" id="speaker-lineup"></ul>
 
     <details class="rules">
       <summary>How this round works</summary>
@@ -503,7 +217,7 @@
   <div id="voting-screen" class="screen">
     <h1>Who’s the imposter?</h1>
     <p class="subtitle">Tap the person you think is bluffing. The answer comes once everyone has voted.</p>
-    <ul class="lineup" id="voting-grid"></ul>
+    <ul class="board" id="voting-grid"></ul>
     <p id="voting-tally-status" aria-live="polite"></p>
     <button type="button" class="btn-primary" id="submit-vote-btn" onclick="submitMyVote()" disabled>Pick someone</button>
     <button type="button" class="btn-secondary" id="force-reveal-verdict-btn" onclick="forceRevealVerdict()" style="display: none;">Don’t wait for the rest</button>
@@ -511,11 +225,12 @@
 
   <!-- SCREEN 5: VERDICT -->
   <div id="elimination-screen" class="screen">
+    <div class="scene room" id="verdict-scene" aria-hidden="true"></div>
     <div id="elimination-hero-box" aria-live="polite">
       <h1 id="verdict-headline"></h1>
       <p class="subtitle" id="verdict-subtext"></p>
     </div>
-    <ul class="lineup" id="verdict-lineup"></ul>
+    <ul class="folk" id="verdict-lineup"></ul>
 
     <div class="panel" id="reveal-details-box" style="display: none;">
       <dl class="facts">
@@ -918,6 +633,8 @@
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") {
       checkAndRestoreConnection();
+    } else {
+      shutCards();
     }
   });
   window.addEventListener("focus", checkAndRestoreConnection);
@@ -933,6 +650,10 @@
     const msgId = clientId + "_" + Date.now() + "_" + Math.random().toString(36).substring(2, 6);
     payload.senderId = clientId;
     payload.msgId = msgId;
+    if (payload.roster) {
+      if (isCurrentUserHost()) learnSeats(Object.keys(payload.roster));
+      payload.roster = inSeatOrder(payload.roster);
+    }
 
     const message = new Paho.MQTT.Message(JSON.stringify(payload));
     message.destinationName = `games/imposter/${currentRoom}`;
@@ -1024,6 +745,7 @@
       // Accept sync only from the host (or adopt host if we don't know one yet)
       if (gameState.hostId && !isFromHost(data) && !(data.state && data.state.hostId === data.senderId)) return;
       if (data.roster) {
+        learnSeats(Object.keys(data.roster));
         // The host doesn't know us yet (it missed our join): announce again
         if (!data.roster[clientId] && playerName) publishMessage({ type: "PLAYER_JOIN", player: myPlayerCard() });
         Object.keys(data.roster).forEach(id => {
@@ -1127,7 +849,7 @@
     } else if (data.type === "START_GAME") {
       if (!isFromHost(data)) return;
       gameState = data.state;
-      if (data.roster) Object.assign(roomRoster, data.roster);
+      if (data.roster) { learnSeats(Object.keys(data.roster)); Object.assign(roomRoster, data.roster); }
       startMissionLocally();
     } else if (data.type === "NEXT_SPEAKER") {
       const order = gameState.speakerOrder || [];
@@ -1148,7 +870,7 @@
       if (!isFromHost(data)) return;
       if (verdictWaitTimer) { clearTimeout(verdictWaitTimer); verdictWaitTimer = null; }
       gameState = data.state;
-      if (data.roster) Object.assign(roomRoster, data.roster);
+      if (data.roster) { learnSeats(Object.keys(data.roster)); Object.assign(roomRoster, data.roster); }
       showVerdictLocally();
     } else if (data.type === "REQUEST_NEXT_ROUND") {
       if (isCurrentUserHost() && gameState.status === "elimination") {
@@ -1165,33 +887,41 @@
     dot.className = `network-status-dot ${status}`;
   }
 
-  /* The line-up: every player is a figure with something to tell them apart, the same on every phone */
-  const EXTRAS = [
-    '<path d="M30 17c-3-6 1-11 7-11-3 3-3 7-1 10z" fill="#2c1230"/>',
-    '<path d="M13 28a17 17 0 0 1 34 0z" fill="#0c6470"/><circle cx="30" cy="10" r="4.500" fill="#ffd84d"/>',
-    '<path d="M20 19 30 0l10 19q-10-4-20 0z" fill="#ffd84d"/><path d="m24.500 10.500 9-3.500 2 4-13 5z" fill="#c62a68"/>',
-    '<path d="M20 1h20v14H20z" fill="#2c1230"/><path d="M20 10h20v4H20z" fill="#c62a68"/><path d="M12 15h36v4.500H12z" fill="#2c1230"/>',
-    '<g fill="none" stroke="#2c1230" stroke-width="2.500"><circle cx="22.500" cy="32" r="6"/><circle cx="37.500" cy="32" r="6"/><path d="M28.500 32h3"/></g>',
-    '<path d="M30 14 18 7v14zM30 14l12-7v14z" fill="#c62a68"/><circle cx="30" cy="14" r="3.500" fill="#8f1647"/>',
-    '<path d="M13 27a17 17 0 0 1 33-3l12 3.500V31H13z" fill="#1c4a97"/>',
-    '<path d="M30 40c-3-3.500-10-2.500-12 2 5 1.500 10 1 12-1 2 2 7 2.500 12 1-2-4.500-9-5.500-12-2z" fill="#2c1230"/>'
-  ];
-  function drawFigure(extra) {
-    return '<svg class="fig" viewBox="0 0 60 84" aria-hidden="true">' +
-      '<path class="body" d="M5 104V84c0-22 8-32 15-38a17 17 0 1 1 20 0c7 6 15 16 15 38v20z"/>' +
-      '<g class="eyes calm"><circle cx="22.500" cy="32" r="2.600"/><circle cx="37.500" cy="32" r="2.600"/></g>' +
-      '<path class="sly" d="m16.500 27.500 11 5-9 2zM43.500 27.500l-11 5 9 2z"/>' +
-      '<path class="shut" d="M18.500 32q4 3.500 8 0M33.500 32q4 3.500 8 0"/>' +
-      (EXTRAS[extra] || '') + '</svg>';
+  /* Sixteen guests (js/imposter-art.js), handed out in the order people came in, so no two are the same and nobody changes
+     halfway. Never by role. That order is the order of the names in the host's own list, which every phone is sent anyway. */
+  let seats = [], seatsRoom = null;
+  function seatRoom() {
+    const room = currentRoom || madeRoom;
+    if (room !== seatsRoom) { seats = []; seatsRoom = room; }
+    return room || "";
   }
-  function playerFigure(p) {
-    let hash = 7;
-    for (const c of String((p && p.id) || "")) hash = (hash * 31 + c.charCodeAt(0)) >>> 0;
-    return drawFigure(hash % EXTRAS.length);
+  function learnSeats(ids) {
+    seatRoom();
+    ids.forEach(id => { if (!seats.includes(id)) seats.push(id); });
   }
-  // One person in a line-up. state: "is-away", "is-sus" (dark, yellow eyes), "is-up" (standing taller) or nothing
+  function inSeatOrder(roster) {
+    const sorted = {};
+    seats.forEach(id => { if (roster[id]) sorted[id] = roster[id]; });
+    return Object.assign(sorted, roster);
+  }
+  function charOf(id) {
+    const room = seatRoom();
+    if (isCurrentUserHost()) learnSeats(Object.keys(roomRoster));
+    let seat = seats.indexOf(id);
+    if (seat < 0) {   // not told yet: only for a moment
+      if (gameState.status === "lobby") return null;
+      seat = seats.length + Object.keys(roomRoster).filter(x => !seats.includes(x)).sort().indexOf(id);
+    }
+    let first = 0;
+    for (const c of room) first = (first * 31 + c.charCodeAt(0)) >>> 0;   // another room, another cast
+    return (first + seat * 5) % 16 + (seat & 16);
+  }
+  const headOf = id => { const i = charOf(id); return i === null ? ImpArt.CHAIR : ImpArt.head(i); };
+  const tintOf = id => ImpArt.tint(charOf(id) || 0);
+
+  // One person in a list: head, name, and what they are up to. state: "is-away", "is-sus" (dark, yellow eyes), "is-up" (their turn, or ready) or nothing
   function lineupItem(p, note, state = "") {
-    return `<li class="who ${state}">${playerFigure(p)}<span class="who-name">${escapeHTML(p.name)}</span><span class="who-note">${escapeHTML(note)}</span></li>`;
+    return `<li class="${state}"><span class="coin" style="background:${tintOf(p.id)}">${headOf(p.id)}</span><span class="who"><b class="who-name">${escapeHTML(p.name)}</b>${note ? `<span class="who-note">${note === "Ready" ? ImpArt.CHECK : ""}${escapeHTML(note)}</span>` : ""}</span></li>`;
   }
 
   // Still sent along with each player, but the page draws figures instead
@@ -1330,8 +1060,11 @@
       const isMe = p.id === clientId;
       const away = !isPlayerActive(p.id);
       const note = [isMe ? "You" : "", isHost ? "Host" : "", away ? "Away" : ""].filter(Boolean).join(", ");
-      grid.insertAdjacentHTML("beforeend", lineupItem(p, note, away ? "is-away" : ""));
+      const i = charOf(p.id);
+      grid.insertAdjacentHTML("beforeend", `<li class="${away ? "is-away" : ""}">${i === null ? ImpArt.CHAIR : ImpArt.guest(i)}<span class="place"><b class="who-name">${escapeHTML(p.name)}</b><span class="who-note">${escapeHTML(note)}</span></span></li>`);
     });
+    // Fill the table up with empty chairs
+    for (let k = players.length; k % 3; k++) grid.insertAdjacentHTML("beforeend", `<li class="free" aria-hidden="true">${ImpArt.CHAIR}<span class="place"></span></li>`);
   }
 
 
@@ -1480,12 +1213,10 @@
     switchScreen("reveal-screen");
     document.getElementById("hud-round-num").innerText = gameState.roundNumber;
 
-    // Reset card state to hidden
-    isCardRevealed = false;
-    const card = document.getElementById("secret-card");
-    card.className = "secret-card hidden";
-    document.getElementById("card-hidden-state").style.display = "block";
-    document.getElementById("card-revealed-state").style.display = "none";
+    // Back to shut, in the hands of your own guest: the same picture whatever is on the card
+    showCard(document.getElementById("secret-card"), false);
+    document.getElementById("card-figure").innerHTML = ImpArt.guest(charOf(clientId));
+    document.getElementById("card-hands").innerHTML = ImpArt.HAND(charOf(clientId)).repeat(2);
 
     // Setup card info
     const mine = myCard();
@@ -1502,25 +1233,33 @@
     if (readyPanel) readyPanel.style.display = "block";
 
     renderReadyStatusUI();
+    // The later pictures come in while everyone reads, so the last scene never waits for its moon
+    ["cork", "night", "roofs"].forEach(name => { new Image().src = `img/imposter/${name}.svg`; });
     playDramaticSuspense();
   }
 
-  let isCardRevealed = false;
-  function toggleSecretCardReveal() {
-    initAudio();
-    isCardRevealed = !isCardRevealed;
-    const card = document.getElementById("secret-card");
-
-    if (isCardRevealed) {
-      card.className = "secret-card revealed";
-      document.getElementById("card-hidden-state").style.display = "none";
-      document.getElementById("card-revealed-state").style.display = "block";
+  // A card is only open while it is held, so nobody can leave theirs lying open on the table
+  const isOpen = card => card.classList.contains("open");
+  function showCard(card, open) {
+    card.classList.toggle("open", open);
+  }
+  function shutCards() {
+    document.querySelectorAll(".secret-card.open").forEach(card => showCard(card, false));
+  }
+  function holdToSee(card) {
+    const show = () => {
+      if (isOpen(card)) return;
+      initAudio();
+      showCard(card, true);
       playTone(523.25, 0.2, 'triangle', 0.2); // the same for everyone, or the sound gives the imposter away
-    } else {
-      card.className = "secret-card hidden";
-      document.getElementById("card-hidden-state").style.display = "block";
-      document.getElementById("card-revealed-state").style.display = "none";
-    }
+    };
+    const hide = () => showCard(card, false);
+    card.addEventListener("pointerdown", show);
+    for (const ev of ["pointerup", "pointercancel", "pointerleave", "blur"]) card.addEventListener(ev, hide);
+    card.addEventListener("keydown", e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); show(); } });
+    card.addEventListener("keyup", e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); hide(); } });
+    card.addEventListener("click", e => { if (e.detail === 0) { if (isOpen(card)) hide(); else show(); } });   // a screen reader: no finger to hold
+    card.addEventListener("contextmenu", e => e.preventDefault());
   }
 
   /* ==========================================================================
@@ -1548,6 +1287,7 @@
     });
 
     renderReadyStatusUI();
+    showCard(document.getElementById("secret-card"), false);
     checkIfAllReady();
   }
 
@@ -1697,6 +1437,17 @@
         return lineupItem(p, [p.id === clientId ? "You" : "", away ? "Away" : ""].filter(Boolean).join(", "), p.id === speakerId ? "is-up" : away ? "is-away" : "");
       }).join("");
     }
+    paintScene("talk-scene", "table", p => ({ up: p.id === speakerId, away: !isPlayerActive(p.id) && p.id !== speakerId }));
+  }
+
+  // Everybody round the table (or at the window). Only drawn again when something in it changed
+  function paintScene(where, what, more, opts) {
+    const box = document.getElementById(where);
+    const people = (gameState.speakerOrder || []).map(id => roomRoster[id]).filter(Boolean).map(p => Object.assign({ i: charOf(p.id) }, more ? more(p) : {}));
+    const key = JSON.stringify([gameState.roundNumber, what, people, opts]);
+    if (box.dataset.key === key || !people.length) return;
+    box.dataset.key = key;
+    box.innerHTML = ImpArt[what](people, opts);
   }
 
   function finishMyTurn() {
@@ -1771,13 +1522,24 @@
     const isShowing = modal.style.display === "flex";
     if (isShowing) {
       modal.style.display = "none";
+      document.getElementById("modal-role-content").innerHTML = "";
     } else {
-      const mine = myCard();
-      document.getElementById("modal-role-content").innerHTML = `
-        <p class="card-role">${escapeHTML(mine.role)}</p>
-        <p class="card-lead">${escapeHTML(mine.lead)}</p>
-        <p class="card-main">${escapeHTML(mine.main)}</p>
-        <p class="card-category">${escapeHTML(mine.category)}</p>`;
+      const mine = myCard(), box = document.getElementById("modal-role-content");
+      box.innerHTML = `<button type="button" class="secret-card">
+        <span class="holder">${ImpArt.guest(charOf(clientId))}</span>
+        <span class="sheet">
+          <span class="side back"><span class="keyhole">${ImpArt.KEYHOLE}</span><span class="plate"><span class="card-tap">Hold to see your card</span> <span>Let go to hide it.</span></span></span>
+          <span class="side front">
+            <span class="card-role">${escapeHTML(mine.role)}</span>
+            <span class="card-lead">${escapeHTML(mine.lead)}</span>
+            <span class="card-main">${escapeHTML(mine.main)}</span>
+            <span class="card-category">${escapeHTML(mine.category)}</span>
+            <span class="card-tip">${escapeHTML(mine.tip)}</span>
+          </span>
+        </span>
+        <span class="hands">${ImpArt.HAND(charOf(clientId)).repeat(2)}</span>
+      </button>`;
+      holdToSee(box.firstElementChild);
       modal.style.display = "flex";
       document.getElementById("peek-close").focus();
     }
@@ -1838,10 +1600,9 @@
       players.forEach(p => {
         const li = document.createElement("li");
         const isSelf = p.id === clientId;
-        li.className = "who";
         li.innerHTML = `
           <button type="button" class="vote-card ${selectedVoteTargetId === p.id ? 'voted-for is-sus' : ''}" id="vote-card-${escapeHTML(p.id)}" ${isSelf ? 'disabled' : ''}>
-            ${playerFigure(p)}<span class="who-name">${isSelf ? 'You' : escapeHTML(p.name)}</span><span class="who-note vote-status-badge"></span>
+            <span class="photo" style="background:${tintOf(p.id)}">${ImpArt.guest(charOf(p.id))}</span><span class="who-name">${isSelf ? 'You' : escapeHTML(p.name)}</span><span class="who-note vote-status-badge"></span>
           </button>`;
         if (!isSelf) li.querySelector("button").onclick = () => selectVoteTarget(p.id);
         grid.appendChild(li);
@@ -2035,6 +1796,9 @@
     headline.innerText = "Counting the votes…";
     subtext.innerText = "One of you has been bluffing.";
     renderVerdictLineup(false);
+    const scene = document.getElementById("verdict-scene");
+    scene.className = "scene room";
+    paintScene("verdict-scene", "table", null, { dark: true });   // the light is out, and in the dark all eyes look the same
     detailsBox.style.display = "none";
     if (nextControls) nextControls.style.display = "none";
 
@@ -2061,6 +1825,8 @@
         playImposterAlarm();
       }
       renderVerdictLineup(true);
+      scene.className = isImposterCaught ? "scene room" : "scene outside";
+      paintScene("verdict-scene", isImposterCaught ? "caught" : "away", p => ({ imp: p.id === imposterId }));
 
       // Populate details box
       detailsBox.style.display = "block";
@@ -2111,7 +1877,7 @@
     sorted.forEach(p => {
       const row = document.createElement("li");
       row.className = "score-row";
-      row.innerHTML = `${playerFigure(p)}<b>${escapeHTML(p.name)}</b><span>${Number(p.score) || 0} points</span>`;
+      row.innerHTML = `<span class="coin" style="background:${tintOf(p.id)}">${headOf(p.id)}</span><b>${escapeHTML(p.name)}</b><span>${Number(p.score) || 0} points</span>`;
       board.appendChild(row);
     });
   }
@@ -2193,7 +1959,8 @@
   /* Screen Switcher */
   function switchScreen(screenId) {
     setNight(false);
-    if (screenId !== "game-screen") document.getElementById("peek-modal").style.display = "none"; // don't leave a card open into the vote
+    shutCards();
+    if (screenId !== "game-screen") { document.getElementById("peek-modal").style.display = "none"; document.getElementById("modal-role-content").innerHTML = ""; } // don't leave a card open into the vote
     document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
     const target = document.getElementById(screenId);
     if (target) target.classList.add("active");
@@ -2274,9 +2041,9 @@
     const codeInput = document.getElementById("room-code-input");
 
     const hero = document.getElementById("hero-lineup");
-    if (hero) hero.innerHTML = [1, 4, -1, 5, 2].map(extra => `<div class="who ${extra < 0 ? "is-sus" : ""}">${drawFigure(extra)}</div>`).join("");
-    const cardFigure = document.getElementById("card-figure");
-    if (cardFigure) cardFigure.innerHTML = drawFigure(-1);
+    if (hero) hero.innerHTML = ImpArt.hero();
+    document.getElementById("card-keyhole").innerHTML = ImpArt.KEYHOLE;
+    holdToSee(document.getElementById("secret-card"));
     document.addEventListener("keydown", e => {
       if (e.key === "Escape" && document.getElementById("peek-modal").style.display === "flex") toggleRoleModal();
     });
