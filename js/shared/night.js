@@ -27,7 +27,7 @@
     ['just-one', 'Just One', 'ONE', 3, 12, '20 min', '#2350c4', '#ffffff', '#ffcc2e'],
     ['coup', 'Coup', 'COU', 2, 6, '15 min', '#c9ccd3', '#2a0d16', '#7a1730'],
     ['avalon', 'Avalon', 'AVA', 5, 10, '30 min', '#ecdcb2', '#8f1c14', '#1d3576'],
-    ['saboteur', 'Saboteur', 'SAB', 3, 10, '30 min', '#442a1b', '#fbe9c6', '#e2a72e'],
+    ['saboteur', 'Saboteur', 'SAB', 3, 10, '30 min', '#3e2616', '#f4e9cf', '#d6b480'],
     ['headbands', 'Headbands', 'HDB', 2, 0, '15 min', '#f8c62e', '#3a2204', '#e0552b'],
     ['the-mind', 'The Mind', 'MND', 2, 8, '20 min', '#b4a8ea', '#221850', '#43379a'],
     ['codenames', 'Codenames', 'SPY', 4, 0, '20 min', '#1c4a97', '#ffffff', '#b92a26'],

@@ -1,0 +1,339 @@
+/* ==========================================================================
+   SABOTEUR.CSS: the look of saboteur.html, after box, room, board, guide, invite and night.css.
+   An old expedition sketchbook: everything is drawn in pen and watercolour. What you read stands on its cream pages,
+   inside the ink line that every card has too; the cover is dark leather. You begin outside, in front of the mine,
+   and are inside it for as long as you play. The mine itself is dark rock, except where you have dug and it is joined
+   to the start: there it is lit. Pictures: img/saboteur/, tunnels: js/saboteur-art.js.
+   ========================================================================== */
+:root {
+  --lid: #3e2616;            /* the cover, and the dark band on a card */
+  --print: #f4e9cf;
+  --print-soft: #dfcba6;
+  --card: #f4e9cf;           /* the paper of every drawing */
+  --ink: #301c10;
+  --ink-soft: #63452f;
+  --base: #d6b480;           /* the tan edge of the mine cards */
+  --accent: #ffc83d;         /* gold, and whatever is chosen */
+  --on-accent: #301c10;
+  --lettering: Piedra;
+  --width: 960px;
+  --rust: #8c3b1b;           /* the leather apron: the button that does it */
+  --earth: #1c1613;          /* where nobody has dug */
+  --hurt: #ffab85;           /* broken tools; they are also drawn in two pieces */
+}
+body { isolation: isolate; font-family: Grenze, Georgia, serif; font-size: 1.1875rem; line-height: 1.3; font-variant-numeric: lining-nums; background: #2b1d14; }
+
+/* ---------- Behind everything: outside at dusk, and inside the mine while a game is on ---------- */
+body::before, body::after { content: ""; position: fixed; z-index: -1; inset: 0; height: 100vh; height: 100lvh; background: url("../img/saboteur/bg-hill-tall.webp") 50% 50% / cover no-repeat; }
+body::after { background-image: url("../img/saboteur/bg-gallery-tall.webp"); opacity: 0; transition: opacity .8s; }
+body:has(#game-screen.active)::after { opacity: 1; }
+body::after { filter: saturate(.4) brightness(.38) contrast(.9); }   /* quieter behind the game: the cards and the mine come first */
+@media (orientation: landscape) {
+  body::before { background-image: url("../img/saboteur/bg-hill-wide.webp"); }
+  body::after { background-image: url("../img/saboteur/bg-gallery-wide.webp"); }
+}
+
+/* ---------- The cover and the pages ---------- */
+.top-navbar { max-width: none; padding-inline: max(16px, calc((100% - var(--width)) / 2 + 16px)); border-bottom: 3px solid var(--base); }
+.nav-brand { font-size: 1.5rem; }
+.nav-btn, .nav-room { font-size: 1.125rem; }
+.cover, .leave {
+  --page: var(--lid); --on-page: var(--print); --soft: var(--print-soft);
+  color: var(--print); background: var(--lid); border-radius: 11px; box-shadow: inset 0 0 0 4px var(--lid), inset 0 0 0 5.5px var(--base);
+}
+.panel, .page, #lobby-actions, #results-actions, #invite, #night-pick, #room-note {
+  --page: var(--card); --on-page: var(--ink); --soft: var(--ink-soft);
+  color: var(--ink); background: var(--card); border: 0; border-radius: 11px; box-shadow: inset 0 0 0 4px var(--card), inset 0 0 0 5.5px var(--ink);
+}
+.panel, .page { padding: 18px 20px 20px; }
+.panel h2, .page h2, #invite h2, #night-pick h2, .guide-head h2 { font-family: var(--lettering), Georgia, serif; font-weight: 400; font-size: 1.625rem; letter-spacing: .01em; line-height: 1; }
+.panel h3, .page h3, .guide-body h3 { font-size: 1.1875rem; }
+.row > span { font-size: 1.125rem; }
+.btn-primary, .btn-secondary { min-height: 50px; border: 2px solid var(--ink); border-radius: 7px; font-size: 1.25rem; }
+.btn-primary { color: #fff6e0; background: var(--rust); }
+.btn-secondary { color: var(--ink); background: #fffaeb; }
+.btn-primary:disabled, .btn-secondary:disabled { color: var(--ink); background: #e6d6b4; border-color: var(--ink-soft); }
+@media (hover: hover) {
+  .btn-primary:hover:not(:disabled) { color: var(--ink); background: var(--accent); border-color: var(--ink); }
+  .btn-secondary:hover:not(:disabled) { color: var(--print); background: var(--ink); }
+}
+.text-input { background: #fffaeb; border-color: var(--ink); border-radius: 7px; }
+.pill-group { border-radius: 7px; background: #fffaeb; }
+.leave { display: table; min-height: 44px; margin: 22px auto 0; padding: 6px 20px; }
+.nm { display: inline-block; max-width: 7.6em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; font-weight: 700; }
+.of { white-space: nowrap; }
+.sym { width: 1em; height: 1em; overflow: visible; }
+.bleed { margin-inline: -16px; }
+#toast { border: 2px solid var(--ink); }
+
+/* ---------- Opening ---------- */
+#landing-screen, #lobby-screen, #results-screen { max-width: 592px; }
+#landing-screen.active { display: flex; flex-direction: column; min-height: calc(100vh - 59px); min-height: calc(100dvh - 59px); padding-top: 14px; padding-bottom: 18px; }
+.opening .cover { padding: 18px 20px 16px; text-align: center; }
+.title { font-size: clamp(3.4rem, 18.5vw, 5.6rem); line-height: .85; }
+.opening .subtitle { margin: 8px auto 0; }
+.opening .entry-form { margin-top: auto; }
+
+/* ---------- Room ---------- */
+#lobby-screen > * + *, #results-screen > * + * { margin-top: 14px; }
+#lobby-screen .cover { padding: 16px 20px; }
+.room-code-display { margin: 0; align-items: center; }
+.room-code-val { font-size: clamp(1.7rem, 8vw, 3rem); }
+.room-code-display button { padding-inline: 12px; }
+.cover .night { margin: 4px 0 -8px; }
+.people { margin: 12px 0 0; }
+.people li > svg { width: 40px; }
+#lobby-settings { margin-bottom: 0; }
+.setting:last-child .hint { margin-bottom: 0; }
+#lobby-actions, #results-actions { padding: 14px 16px; }
+#lobby-actions .hint { min-height: 0; margin-top: 8px; }
+.how { margin-top: 14px; padding-block: 8px; }
+.how summary { padding: 8px 0; }
+
+/* ---------- A tunnel ---------- */
+
+.wash { fill: none; stroke: #a4632a; stroke-width: 13; stroke-opacity: .34; stroke-linejoin: round; }    /* lamplight on the rock */
+.wash.near { stroke-width: 6.5; stroke-opacity: .42; }
+.wall { fill: none; stroke: #301c10; stroke-width: 3; stroke-linejoin: round; }
+
+.wall.off { stroke: #120d0a; stroke-width: 2.6; }                     /* cut off from the start: no light, and hatched all over */
+
+.hatch { fill: none; stroke: #301c10; stroke-width: .75; stroke-linecap: round; }
+.edge { fill: none; stroke: #d6b480; stroke-width: 1.5; }
+
+/* ---------- Playing: everything fits one phone screen ---------- */
+#game-screen { padding-top: 0; }
+.play { display: flex; flex-direction: column; height: calc(100vh - 59px); height: calc(100dvh - 59px); min-height: 480px; }
+.play > .note { margin: 6px 0; padding: 8px 14px; line-height: 1.2; }
+#g-scene { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#g-low { flex: none; padding: 8px 0 10px; }
+/* a page lies open: the crew and the mine are put away */
+#g-scene:has(.sheet:not(:empty)) > :not(.sheet) { visibility: hidden; }
+
+/* The crew: name, cards in hand, broken tools. Whoever's turn it is stands on paper. */
+#g-crew { flex: none; background: var(--lid); }
+.crew { list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; padding: 4px 5px 5px; color: var(--print); --soft: var(--print-soft); }
+.crew.c3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.crew.c4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.mate { min-width: 0; padding: 2px 4px 3px; border-radius: 5px; line-height: 1.1; }
+.mate b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1rem; font-weight: 600; }
+.mate > span { display: flex; align-items: center; height: 17px; font-size: .9375rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--soft); }
+.mate .has { flex: none; min-width: 14px; padding: 0 2px; border: 1.5px solid currentColor; border-radius: 3px; font-size: .875rem; line-height: 13px; font-style: normal; font-weight: 700; text-align: center; }
+.mate .tools { display: flex; gap: 0; margin-left: auto; color: var(--hurt); }
+.mate .tools .sym { width: 13.5px; height: 13.5px; }
+.mate.acts { --soft: var(--ink); color: var(--ink); background: var(--card); }
+.mate.acts b { font-weight: 800; }
+.mate.acts .tools { color: #962d0c; }
+.mate.away b { font-style: italic; font-weight: 400; }
+.mate.gone b { text-decoration: line-through; font-weight: 400; }
+
+/* The mine */
+.mine-wrap { position: relative; flex: 1; min-height: 0; }
+#mine { position: absolute; inset: 0; min-height: 0; background: var(--earth); border-block: 3px solid var(--base); }   /* never taller than its place */
+.board-bar button, .secrets { border: 2px solid var(--ink); border-radius: 7px; background: var(--card); color: var(--ink); font-size: 1.125rem; }
+.board-bar button { padding: 0 9px; }
+.board-bar button[aria-disabled="true"] { opacity: 1; color: #75603f; }
+.board-bar button:focus-visible, .secrets:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+.mark { fill: none; stroke: #fff; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+.mark-back { fill: none; stroke: #1d110a; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+.ghost { fill: none; stroke: #fff; stroke-width: 3.4; stroke-dasharray: 7 5; }
+/* A place I can tap: a dashed frame with a plus, bigger to the finger than to the eye */
+.spot { position: absolute; width: 60px; height: 84px; padding: 0; border: 0; background: none; }
+.spot svg.reach { position: absolute; left: 0; top: 0; z-index: 0; overflow: visible; }
+.spot .reach path { fill: transparent; stroke: transparent; stroke-width: calc(2 * var(--grow, 9px)); pointer-events: all; }
+.spot svg { position: relative; display: block; width: 60px; height: 84px; z-index: 1; }   /* what is seen lies above every .reach, so it always wins */
+.spot .slot { fill: #5a3b17; fill-opacity: .9; stroke: var(--accent); stroke-width: 3.4; stroke-dasharray: 8 5; }
+.spot .plus { fill: none; stroke: var(--accent); stroke-width: 6; stroke-linecap: round; }
+.spot .grip { fill: none; stroke: #fff; stroke-width: 3; stroke-dasharray: 6 6; }
+.spot .hit { fill: #1d110a; fill-opacity: .62; stroke: #fff; stroke-width: 4; }
+.spot .strike { fill: none; stroke: #fff; stroke-width: 6; stroke-linecap: round; }
+.spot:focus-visible { outline: none; }
+.spot:focus-visible svg + svg { outline: 5px solid #fff; outline-offset: 2px; z-index: 2; }
+@media (hover: hover) { .spot:hover .slot { fill: #7a4d16; } .spot:hover .grip { stroke-dasharray: none; } }
+
+/* What only I know, while I hold the button. The lines fill up whatever the words leave, so it looks the same for all. */
+.secrets { position: absolute; left: 6px; bottom: 9px; z-index: 11; min-width: 88px; min-height: 44px; padding: 0 8px; font-weight: 700; }
+.secrets.open { color: var(--print); background: var(--lid); }
+.plate { position: absolute; left: 6px; bottom: 60px; z-index: 12; width: 224px; padding: 12px 16px; list-style: none; color: var(--ink); background: var(--card); border-radius: 11px; box-shadow: inset 0 0 0 4px var(--card), inset 0 0 0 5.5px var(--ink); font-size: 1.0625rem; font-weight: 500; line-height: 1.45; }
+.plate li { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.fill { flex: 1; height: .72em; min-width: 6px; background: repeating-linear-gradient(90deg, currentColor 0 1.5px, transparent 1.5px 5px); opacity: .6; }
+
+/* A sheet lies over crew and mine: my role, a goal, choosing a player, the end of a round */
+.sheet { container-type: size; position: absolute; inset: 0; z-index: 20; overflow-y: auto; overscroll-behavior: contain; padding: 10px 16px 6px; }
+.sheet:empty { display: none; }
+
+/* My card, or what lies at a goal: a card of the set. Same size, same frame, same places for the words for everybody. */
+.hush { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100%; gap: 10px; text-align: center; }
+.hush > .page { width: 100%; max-width: 400px; padding: 10px 16px 11px; font-size: 1.125rem; line-height: 1.2; text-wrap: balance; }
+.veil { position: relative; container-type: size; height: clamp(150px, 100cqh - 72px, 420px); aspect-ratio: 5 / 7; padding: 0; border: 0; border-radius: 7.3% / 5.2%; background: var(--card); color: var(--ink); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
+.veil img { display: block; width: 100%; height: 100%; }
+.veil:focus-visible { outline: 4px solid var(--accent); outline-offset: 2px; }
+.words { position: absolute; left: 5%; right: 5%; bottom: 4.2%; height: 18%; display: flex; flex-direction: column; justify-content: center; font-size: max(12px, 6.6cqw); line-height: 1.15; white-space: nowrap; }
+.words b { font-size: max(14px, 7.6cqw); }   /* small on purpose: only the one who holds the phone reads it */
+
+/* Choosing a player */
+.names { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.name-btn { display: flex; flex-direction: column; justify-content: center; min-width: 0; min-height: 52px; padding: 3px 10px; text-align: left; line-height: 1.2; color: var(--ink); background: var(--card); border: 2px solid var(--ink); border-radius: 8px; }
+.name-btn b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.name-btn > span { display: flex; align-items: center; gap: 5px; height: 21px; font-size: 1.0625rem; color: var(--ink-soft); }
+.name-btn .sym { width: 20px; height: 20px; color: #962d0c; }
+.name-btn:disabled { color: var(--print-soft); background: #34231a; border-style: dashed; border-color: var(--print-soft); cursor: default; }
+.name-btn:disabled > span { color: var(--print-soft); }
+.name-btn:disabled .sym { color: var(--hurt); }
+.name-btn:disabled b { font-weight: 500; }
+.name-btn[aria-pressed="true"] { background: var(--accent); outline: 2px solid var(--accent); outline-offset: 0; }
+.name-btn[aria-pressed="true"] > span { color: var(--ink); }
+.name-btn[aria-pressed="true"] .sym { color: #7d2305; }
+@media (hover: hover) { .name-btn:hover:not(:disabled) { background: #fffaeb; } .name-btn[aria-pressed="true"]:hover { background: var(--accent); } }
+
+/* The line that says what to do, my hand, and the bar with the buttons */
+.line { align-items: center; min-height: 36px; padding: 5px 14px; border-radius: 9px; }
+.line h1 { font-size: 1.3125rem; font-weight: 700; line-height: 1.1; letter-spacing: 0; min-width: 0; text-wrap: pretty; }
+.line [data-clock] { flex: none; font-size: 1.3125rem; }
+.hand { display: flex; gap: 4px; justify-content: center; margin: 9px -10px 0; }
+.hold-card { position: relative; flex: 0 1 76px; min-width: 0; padding: 0; border: 0; border-radius: 7px; background: none; color: inherit; }
+.paper { display: block; width: 100%; height: auto; border-radius: 9.5% / 6.8%; }
+button.hold-card { transition: transform .12s; }
+.hold-card[aria-pressed="true"] { transform: translateY(-5px); outline: 4px solid var(--accent); outline-offset: -1px; }
+.hold-card[aria-pressed="true"]:focus-visible { outline-color: #fff; }
+.hold-card:focus-visible { outline-offset: 1px; outline-color: #fff; }
+.hand.busy .hold-card:not([aria-pressed="true"]) .paper { filter: brightness(.62); }
+
+/* ---------- A card in my hand ---------- */
+.paper .sheetc { fill: #f4e9cf; }
+.paper .line1 { fill: none; stroke: #301c10; stroke-width: 1.4; }
+.paper .foot { fill: #d6b480; }
+.paper .foot.bad { fill: #3e2616; }
+.paper text { font: 700 17px Grenze, Georgia, serif; text-anchor: middle; fill: #301c10; }
+.paper .foot.bad + text { fill: #f4e9cf; }
+.paper .pip { fill: #f4e9cf; stroke: #301c10; stroke-width: 1.5; }
+.paper .pip + * { fill: #301c10; color: #301c10; }
+.paper .pip.bad { fill: #3e2616; stroke: #f4e9cf; }
+.paper .pip.bad + * { fill: #f4e9cf; color: #f4e9cf; }
+.paper .trail { fill: none; stroke: #8c3b1b; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.paper .blocked { opacity: .5; }
+.paper .stopped { fill: #ffab85; color: #ffab85; }
+.paper.gap { background: #1c1613b0; }
+.paper .laid { fill: none; stroke: var(--print); stroke-width: 2.5; stroke-dasharray: 6 5; }
+.no-cards { margin-top: 9px; padding: 10px 14px; }
+
+#g-bar { display: flex; align-items: center; min-height: 50px; margin-top: 9px; }
+.deeds { display: flex; gap: 8px; width: 100%; }
+.deeds button { flex: 1 1 0; width: auto; min-width: 0; padding-inline: 8px; }
+.deeds .slim { flex: 0 1 auto; padding-inline: 14px; }
+.deeds .wide { flex: 1.7 1 0; }
+.deeds.four { gap: 6px; }
+.deeds.four button { flex: 1 1 auto; padding-inline: 5px; font-size: 1.1875rem; }
+.news { width: 100%; padding: 7px 14px 8px; border-radius: 9px; line-height: 1.15; text-wrap: pretty; }
+.deeds .news { flex: 1 1 0; width: auto; align-self: center; }
+.news p + p { margin-top: 1px; color: var(--soft); font-size: 1.0625rem; }
+.news .nm { max-width: 6.6em; }
+
+/* ---------- The end of a round ---------- */
+.end { padding: 14px 16px 16px; }
+.end .scene { display: none; width: auto; height: 170px; margin: 0 auto 6px; }
+/* only where every name still fits under it */
+@container (min-height: 565px) { .end:not(:has(.many)):not(:has(.honest li:nth-child(5))) .scene { display: block; } }
+@container (min-height: 690px) { .end .scene { display: block; } }
+.end h2 { font-size: 1.875rem; }
+.end > p { margin-top: 4px; color: var(--soft); line-height: 1.2; }
+.caught { margin-top: 10px; padding: 10px 12px; color: var(--print); background: var(--lid); border-radius: 8px; }
+.caught p { font-weight: 600; margin-bottom: 7px; color: var(--print-soft); }
+.caught ul { list-style: none; display: grid; gap: 7px; }
+.caught li { display: flex; align-items: center; gap: 11px; min-width: 0; font-size: 1.625rem; font-weight: 700; line-height: 1.1; }
+.head { flex: none; width: 54px; height: 54px; border: 2px solid var(--base); border-radius: 7px; background: var(--card); }
+.caught b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.caught.many ul { gap: 5px; }
+.caught.many li { font-size: 1.375rem; }
+.caught.many .head { width: 40px; height: 40px; }
+.caught .none { margin: 0; font-size: 1.5rem; font-weight: 700; line-height: 1.15; color: var(--print); }
+.end h3 { margin-top: 12px; }
+.honest { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 5px 12px; margin-top: 5px; }
+.honest li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.honest .head { width: 32px; height: 32px; border: 1.5px solid var(--ink); border-radius: 5px; }
+.honest b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+
+/* ---------- Results ---------- */
+.winner { text-align: center; }
+.winner .scene { display: block; width: min(100%, 420px); height: auto; margin: 0 auto 6px; }
+.winner h1 { font-family: var(--lettering), Georgia, serif; font-weight: 400; font-size: clamp(2.3rem, 12vw, 3.6rem); line-height: 1; letter-spacing: .01em; }
+.winner h1.long { font-size: clamp(1.5rem, 7.2vw, 2.3rem); line-height: 1.08; }
+.winner h1 .wn { display: inline-block; white-space: nowrap; }   /* a name stays in one piece: the page shrinks it to fit */
+.winner p { margin-top: 6px; color: var(--soft); }
+.tally li { align-items: center; padding: 7px 0; }
+.tally .who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.tally .who .head { width: 42px; height: 42px; border-color: var(--ink); }
+.tally .who div { min-width: 0; line-height: 1.15; }
+.tally .who b { display: block; }
+.tally .who span { color: var(--soft); font-size: 1.0625rem; }
+.tally .sum { display: flex; align-items: center; gap: 7px; font-size: 1.5rem; font-weight: 800; }
+.tally .sum img { width: 27px; height: auto; }
+
+/* Held, not only tapped: no scrolling and no text menu under the finger */
+[data-k="veil"], [data-k="secrets"], [data-k="mygold"] { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+/* A short moment on the mine: rock falls, a goal turns over, the gold shines */
+.moment { position: absolute; z-index: 2; width: 60px; height: 84px; pointer-events: none; }
+.moment svg { display: block; width: 60px; height: 84px; overflow: visible; }
+
+/* ---------- Help ---------- */
+.guide-card.guide-card { padding: 0; box-shadow: none; border: 2px solid var(--ink); }
+.guide-tabs button { min-width: 0; }
+.guide-list li:has(.paper) { grid-template-columns: 58px minmax(0, 1fr); gap: 0 14px; align-items: center; }
+.guide-ico > .paper { width: 58px; height: auto; }
+.guide-ico > img { width: 40px; height: auto; }
+.guide-list li > .guide-ico > img { margin: 0 auto; }
+.guide-list p, .guide-how { font-size: 1.0625rem; }
+
+@media (max-width: 359px) {
+  .panel, .page { padding: 14px 16px 16px; }
+  .hush > .page, .news { padding: 7px 12px 8px; }
+  .line { padding: 4px 12px; }
+  .board-bar { gap: 4px; right: 4px; }
+  .board-bar button, .secrets { font-size: 1.0625rem; }
+  .board-bar button { padding: 0 7px; }
+  .secrets { left: 4px; min-width: 84px; padding: 0 4px; }
+  .people li { gap: 7px; }
+  .cover .room-code-val { font-size: 1.5rem; }
+  .room-code-display button { padding-inline: 9px; font-size: 1.125rem; }
+  .people li > svg { width: 34px; }
+}
+@media (max-height: 620px) {
+  .hold-card { flex-basis: 52px; }
+  .hand { margin-top: 8px; }
+}
+@media (max-width: 480px) {
+  .opening .cover { padding: 14px 16px 13px; }
+  .opening .subtitle { font-size: 1.0625rem; line-height: 1.2; }
+}
+@media (min-width: 720px) {
+  .crew.c3, .crew.c4, .crew { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); padding: 6px 16px; }
+  .crew { max-width: calc(var(--n) * 170px + 32px); }
+  .mate { padding: 4px 8px 5px; }
+  .mate b { font-size: 1.1875rem; }
+  .mate > span { height: 20px; font-size: 1.0625rem; }
+  .mate .tools .sym { width: 19px; height: 19px; }
+  #mine { border-inline: 3px solid var(--base); }
+  #g-low { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 10px 24px; padding: 12px 0 16px; }
+  .line { grid-column: 2; grid-row: 1; min-height: 46px; padding: 8px 18px; border-radius: 11px; }
+  .line h1, .line [data-clock] { font-size: 1.625rem; }
+  #g-hand { grid-column: 1; grid-row: 1 / 3; }
+  #g-hand:empty + #g-bar { grid-column: 1 / 3; }
+  #g-low:has(#g-hand:empty) .line { grid-column: 1 / 3; }
+  .hand { margin: 5px 0 0; gap: 8px; }
+  .hold-card { flex: 0 0 88px; }
+  #g-bar { grid-column: 2; grid-row: 2; margin: 0; align-items: flex-start; }
+  .deeds { max-width: 460px; }
+  #g-hand:empty + #g-bar .deeds { margin-inline: auto; }
+  .names { grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .sheet { padding: 20px 32px 10px; }
+  .end { max-width: 620px; margin: 0 auto; }
+  .end h2 { font-size: 2.75rem; }
+  .honest { grid-template-columns: repeat(3, 1fr); }
+}
+/* Wide: outside, the mine is on the left and the book lies to the right of it */
+@media (min-width: 1000px) and (orientation: landscape) {
+  #landing-screen { --width: 1180px; max-width: 1180px; }
+  #landing-screen.active { align-items: flex-end; justify-content: center; gap: 14px; }
+  #landing-screen > * { width: 440px; }
+  .opening .entry-form { margin-top: 0; }
+}
