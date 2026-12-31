@@ -152,13 +152,14 @@
   #active-turn-player-name.mine { font: 400 1.75rem/1.1 var(--lettering), Georgia, serif; letter-spacing: 0; }
   #current-phase-badge { margin-top: 3px; color: var(--soft); }
   .deck-pile-group { place-self: center; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-  .pile { width: 66px; text-align: center; font-size: .875rem; line-height: 1.2; font-weight: 600; }
-  .card-pile { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 68px; margin-bottom: 4px; overflow: hidden; border-radius: 6px; }
-  .draw-pile { background: var(--base); border: 3px solid #fff0d0; box-shadow: 0 3px 0 var(--ink); }
-  .draw-pile svg { width: 40px; height: 40px; }
-  .discard-pile { gap: 1px; padding: 2px; background: #fffaf0; box-shadow: 0 3px 0 #a9733a; }
-  .discard-pile .art { width: 34px; height: 26px; }
-  #discard-top-name { line-height: 1; }
+  .pile { text-align: center; font-size: .875rem; line-height: 1.2; font-weight: 600; }
+  /* Both piles are full cards: the engraved back, and the top discard exactly as it looks in a hand. */
+  .draw-pile, .discard-pile { zoom: var(--pile-zoom, .74); margin: 0 auto 6px; }
+  .draw-pile { width: 124px; height: 214px; border-radius: 9px; background: url(img/bang/back.webp) center / cover; box-shadow: 0 2px 0 #fbf0d6, 0 4px 0 var(--ink), 0 6px 0 #fbf0d6, 0 8px 0 var(--ink); }
+  .discard-pile { font-weight: 500; box-shadow: 0 3px 0 rgba(40, 14, 4, .55); }
+  .discard-pile.empty { justify-content: center; border: 2px dashed var(--ink); box-shadow: none; }
+  @media (min-width: 375px) { .pile { --pile-zoom: .82; } }
+  @media (min-width: 700px) { .pile { --pile-zoom: 1; } }
 
   .events-banner-row { display: grid; gap: 8px; margin: 6px 0 12px; }
   .event-banner-card { display: flex; align-items: center; gap: 12px; padding: 9px 14px; color: var(--ink); background: var(--accent); border-radius: 4px; line-height: 1.3; }
@@ -169,7 +170,6 @@
   .opponents-grid { display: contents; }
   .opponent-card { grid-area: var(--spot, auto / span 2); align-self: var(--at, stretch); }
   .deck-pile-group { grid-area: var(--piles, auto / span 2); }
-  @media (max-width: 699px) { .around[data-n="3"] .card-pile { height: 50px; } .around[data-n="3"] .discard-pile .art { height: 20px; } }
   .opponent-card { justify-content: flex-start; }
   .opponent-card .face { width: min(78px, 100%); height: auto; aspect-ratio: 1; margin-bottom: 1px; }
   .opponent-card.is-active-turn { outline: 4px solid var(--ink); outline-offset: -1px; }
@@ -273,8 +273,7 @@
   @media (hover: hover) { .shop-buy-btn:hover:not(:disabled) { color: var(--on-accent); background: var(--accent); } }
 
   /* ---------- Game over ---------- */
-  #game-over-screen { overflow-x: clip; }
-  #final-players-list { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 16px 11px; margin: 26px 0; }
+  #final-players-list { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 16px 11px; }
   #final-players-list .poster { gap: 5px; }
   #final-players-list .stamp { margin: 4px 0 2px; }
   #final-players-list .won { background: #fffaf0; }
@@ -348,7 +347,6 @@
     .opponents-grid .long { letter-spacing: -.035em; }
     #active-turn-player-name { font-size: 1.1875rem; }
     #active-turn-player-name.mine { font-size: 1.5rem; }
-    .pile { width: 60px; }
     .poster { padding-left: 4px; padding-right: 4px; }
     .char-choice-container { gap: 8px; }
     .char-choice-card { padding: 18px 7px 8px; }
@@ -371,14 +369,27 @@
   }
   /* phones: room code on the first screen */
   @media (max-width: 480px) {
-    .opening .hero { zoom: .64; margin-top: 14px; }
-    .opening .create { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .opening .create > * { margin: 0; padding-inline: 8px; font-size: 1.0625rem; }
+    #welcome-screen .hero { height: 150px; padding-bottom: 12px; }
+    #welcome-screen .sign { padding: 6px 10px 8px; margin-bottom: 12px; }
+    #welcome-screen .subtitle { margin-top: 4px; font-size: .9375rem; line-height: 1.3; }
+    .opening .hero .poster, .opening .hero .star { zoom: .56; }
+    .opening .create { gap: 8px; }
+    .opening .create > * { margin: 0; }
   }   /* end */
   /* ---------- The room: the town street, then the notice board ---------- */
-  #lobby-screen { padding-top: 0; }
+  #lobby-screen, #welcome-screen, #game-over-screen { padding-top: 0; }
   .town-view { height: clamp(230px, 27vw, 340px); margin-left: calc(50% - 50vw); width: 100vw; background: url(img/bang/town.webp) center 78% / cover; border-bottom: 4px solid var(--print); }
-  #lobby-screen .room-code-display, #lobby-screen h1.solo-only { position: relative; margin-top: -40px; padding: 12px 14px 14px; background: var(--paper); border-radius: 2px 2px 9px 3px; box-shadow: 3px 4px 0 #a9733a; }
+  #lobby-screen .room-code-display, #lobby-screen h1.solo-only, .sign { position: relative; z-index: 2; margin-top: -40px; padding: 12px 14px 14px; background: var(--paper); border-radius: 2px 2px 9px 3px; box-shadow: 3px 4px 0 #a9733a; }
+  .opening .sign { margin: -16px 0 22px; text-align: center; }
+  .opening .sign > * { margin-inline: auto; }
+  .opening .sign .subtitle { margin-top: 6px; color: var(--print); }
+  .opening .hero { margin: 0 0 0 calc(50% - 50vw); width: 100vw; height: clamp(250px, 27vw, 360px); align-items: flex-end; padding-bottom: 26px; background: url(img/bang/town.webp) center 78% / cover; border-bottom: 4px solid var(--print); }
+  .opening .hero .poster { box-shadow: 4px 6px 0 rgba(40, 14, 4, .55); }
+  .opening .hero .shots { display: none; }
+  #game-over-screen .sign { text-align: center; }
+  #game-over-screen .sign > * { margin-inline: auto; }
+  #game-over-screen .sign .subtitle { color: var(--print); }
+  #final-players-list { margin: 8px 0 4px; }
   .solo #lobby-screen h1.solo-only { margin-bottom: 20px; }
   .board { margin: 18px 0 22px; padding: 12px 12px 16px; background: #a9845a url(img/bang/wall.webp) top center / 420px auto; border: 6px solid #6b3314; border-radius: 4px; box-shadow: inset 0 0 0 2px var(--print), 0 8px 0 var(--base); }
   .board .row { display: inline-flex; padding: 5px 10px 7px; background: var(--paper); border-radius: 2px; }
@@ -394,6 +405,7 @@
   @media (max-width: 480px) {
     .expansions .toggle-card > .art { width: 56px; height: 44px; }
     .board { margin-inline: -6px; padding-inline: 8px; }
+    #game-over-screen #final-players-list { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 14px 8px; }
     .board .roster-grid { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 12px 8px; }
   }
   /* wide screens: the board and the expansions side by side */
@@ -448,9 +460,6 @@
 
 <!-- SCREEN 1: OPENING -->
 <div id="welcome-screen" class="screen opening active">
-  <h1 class="wordmark title">Bang</h1>
-  <p class="subtitle" id="welcome-text">A Wild West shootout with cards. Only the Sheriff’s role is known, so watch who shoots at whom. For 3 to 8 players, and bots can fill empty seats.</p>
-
   <div class="hero" aria-hidden="true">
     <svg class="shots" viewBox="0 0 343 232" preserveAspectRatio="xMidYMid meet"><g fill="#43190a"><circle cx="294" cy="38" r="6"/><circle cx="42" cy="150" r="6"/></g></svg>
     <div class="poster">
@@ -461,6 +470,11 @@
     <svg class="star" viewBox="32 0 68 81"><use href="#i-star" x="32" width="68" height="81" fill="#7a3a1a"/><circle cx="66" cy="40.500" r="13" fill="#dba862"/><circle cx="66" cy="40.500" r="9" fill="#7a3a1a"/></svg>
   </div>
 
+  <div class="sign">
+  <h1 class="wordmark title">Bang</h1>
+  <p class="subtitle" id="welcome-text">A Wild West shootout with cards. Only the Sheriff’s role is known, so watch who shoots at whom. For 3 to 8 players, and bots can fill empty seats.</p>
+  </div>
+
   <div class="panel entry-form" id="entry-form">
     <div>
       <label class="input-label" for="player-name-input">Your name</label>
@@ -468,7 +482,6 @@
     </div>
     <div class="create">
       <button type="button" class="btn-primary" id="create-btn" onclick="createRoom()">Make a room</button>
-      <button type="button" class="btn-secondary" onclick="startSoloBotMatch()">Play alone against bots</button>
     </div>
     <div class="or" id="or-text">or join your friends</div>
     <div class="join">
@@ -496,7 +509,7 @@
   <div class="board">
   <div class="row">
     <h2>Players</h2>
-    <span><span id="player-count-num">1</span> of <span id="max-players-label">8</span></span>
+    <span><span id="player-count-num">1</span> of <span id="max-players-label">7</span></span>
   </div>
   <ul class="roster-grid" id="roster-grid"></ul>
   <div class="host-tools" id="host-lobby-controls">
@@ -510,22 +523,22 @@
     <label class="toggle-card" id="toggle-dc-card">
       <img class="art" src="img/bang/cards/saloon.webp" alt="">
       <span><strong>Dodge City</strong> 40 more cards, 15 characters and room for an 8th player. Green cards wait a turn before you can use them.</span>
-      <input type="checkbox" id="toggle-dc" checked onchange="toggleExpansion('enableDodgeCity')">
+      <input type="checkbox" id="toggle-dc" onchange="toggleExpansion('enableDodgeCity')">
     </label>
     <label class="toggle-card" id="toggle-hn-card">
       <img class="art" src="img/bang/cards/star.webp" alt="">
       <span><strong>High Noon</strong> The Sheriff turns over a new rule for the whole town every round.</span>
-      <input type="checkbox" id="toggle-hn" checked onchange="toggleExpansion('enableHighNoon')">
+      <input type="checkbox" id="toggle-hn" onchange="toggleExpansion('enableHighNoon')">
     </label>
     <label class="toggle-card" id="toggle-wws-card">
       <img class="art" src="img/bang/cards/coach.webp" alt="">
       <span><strong>Wild West Show</strong> Stagecoach and Wells Fargo bring wild new rules. 8 more characters.</span>
-      <input type="checkbox" id="toggle-wws" checked onchange="toggleExpansion('enableWildWestShow')">
+      <input type="checkbox" id="toggle-wws" onchange="toggleExpansion('enableWildWestShow')">
     </label>
     <label class="toggle-card" id="toggle-gr-card">
       <img class="art" src="img/bang/cards/gold.webp" alt="">
       <span><strong>Gold Rush</strong> Earn gold and spend it in the shop. 24 shop cards and 8 more characters.</span>
-      <input type="checkbox" id="toggle-gr" checked onchange="toggleExpansion('enableGoldRush')">
+      <input type="checkbox" id="toggle-gr" onchange="toggleExpansion('enableGoldRush')">
     </label>
     <label class="toggle-card" id="toggle-shadow-card">
       <img class="art" src="img/bang/cards/mask.webp" alt="">
@@ -569,14 +582,11 @@
     <div class="opponents-grid" id="opponents-grid"></div>
     <div class="deck-pile-group">
       <div class="pile">
-        <div class="card-pile draw-pile"><svg fill="#dba862" aria-hidden="true"><use href="#i-star"/></svg></div>
+        <div class="draw-pile" aria-hidden="true"></div>
         <div>Deck <span id="deck-count-num">80</span></div>
       </div>
       <div class="pile">
-        <div class="card-pile discard-pile" id="discard-pile-card">
-          <span id="discard-art" aria-hidden="true"></span>
-          <span id="discard-top-name">Empty</span>
-        </div>
+        <div class="bang-card discard-pile empty" id="discard-pile-card">Empty</div>
         <div>Discard <span id="discard-count-num">0</span></div>
       </div>
     </div>
@@ -628,11 +638,12 @@
 
 <!-- SCREEN 4: GAME OVER -->
 <div id="game-over-screen" class="screen">
-  <div aria-live="polite">
+  <div class="town-view" aria-hidden="true"></div>
+  <div class="sign" aria-live="polite">
     <h1 class="big" id="winner-title"></h1>
     <p class="subtitle" id="winner-desc"></p>
   </div>
-  <ul id="final-players-list"></ul>
+  <div class="board"><ul id="final-players-list"></ul></div>
   <button type="button" class="btn-primary" onclick="rematchGame()">Play again</button>
   <button type="button" class="btn-secondary night-go" data-k="night">Play another game</button>
 </div>
@@ -748,10 +759,10 @@
      1. GLOBAL CONFIGURATION & EXPANSION TOGGLES
      ========================================================================== */
   const config = {
-    enableDodgeCity: true,
-    enableHighNoon: true,
-    enableWildWestShow: true,
-    enableGoldRush: true,
+    enableDodgeCity: false,
+    enableHighNoon: false,
+    enableWildWestShow: false,
+    enableGoldRush: false,
     enableShadowGunslingers: false
   };
 
@@ -1531,7 +1542,7 @@
   function cardHTML(c, extra = "") {
     const red = c.suit === "H" || c.suit === "D", stays = c.type && c.type !== "brown" && c.type !== "gold_brown";
     return `${cardArt(c)}<span class="card-name-title">${escapeHTML(c.name || "Card")}</span>
-      <span class="card-effect-text">${escapeHTML(plain(c.desc))}</span>
+      <span class="card-effect-text">${escapeHTML(plain(config.enableWildWestShow ? c.desc : String(c.desc || "").replace(/ \(Triggers Wild West Show!\)/, "")))}</span>
       ${c.suit || stays ? `<span class="card-foot">${c.suit ? `<span class="${red ? "red" : ""}">${c.value || ""}${getSuitSymbol(c.suit)}</span>` : ""}${stays ? "<span>Stays</span>" : ""}</span>` : ""}${extra}`;
   }
   function makeCard(c, extra, onclick, tag = "button") {
@@ -1562,6 +1573,7 @@
     try {
       localStorage.setItem("party_games_player_name", playerName);
       sessionStorage.setItem("party_bang_room", code);
+      sessionStorage.setItem("party_bang_host", code);   // a reload must give this tab its room back
     } catch(e) {}
 
     const existing = roomPlayers[clientId] || {};
@@ -1608,13 +1620,17 @@
       gameState.status = "lobby";
       gameState.seq = 0;
     }
+    let mine = false;
+    try { mine = sessionStorage.getItem("party_bang_host") === code; } catch(e) {}
+    if (mine && !gameState.hostId) gameState.hostId = clientId;   // a running match sends its own host and wins
+
     const existing = roomPlayers[clientId] || {};
     roomPlayers[clientId] = {
       ...existing,
       id: clientId,
       name: playerName || existing.name || "Cowboy",
       avatar: existing.avatar || getPlayerAvatar(playerName),
-      isHost: existing.isHost !== undefined ? existing.isHost : false,
+      isHost: mine || (existing.isHost !== undefined ? existing.isHost : false),
       isBot: false,
       hand: existing.hand || [],
       inPlay: existing.inPlay || []
@@ -4502,14 +4518,13 @@
   function updateDiscardPileUI() {
     const deckCountEl = document.getElementById("deck-count-num");
     const discardCountEl = document.getElementById("discard-count-num");
-    const discardTopName = document.getElementById("discard-top-name");
     if (deckCountEl && gameState.deck) deckCountEl.innerText = gameState.deck.length;
     if (discardCountEl && gameState.discardPile) discardCountEl.innerText = gameState.discardPile.length;
-    if (discardTopName && gameState.discardPile) {
-      const topDiscard = gameState.discardPile[gameState.discardPile.length - 1];
-      discardTopName.innerText = topDiscard ? (topDiscard.name || `${getSuitSymbol(topDiscard.suit)} ${topDiscard.value}`) : "Empty";
-      const art = document.getElementById("discard-art");
-      if (art) art.innerHTML = topDiscard ? cardArt(topDiscard) : "";
+    const card = document.getElementById("discard-pile-card");
+    if (card && gameState.discardPile) {
+      const top = gameState.discardPile[gameState.discardPile.length - 1];
+      card.className = `bang-card discard-pile ${top ? top.type || "brown" : "empty"}`;
+      card.innerHTML = top ? cardHTML(top) : "Empty";
     }
   }
 
