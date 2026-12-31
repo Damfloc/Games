@@ -14,9 +14,8 @@
    seated, ready   seated(), handOk()     hand: myHand.cards, each { id, c, v, name, fits: fits(id),
                                           asks: asksFor(id), after: Uno.leaves(cards, id) }
    drawn    myHand.drawn                  nothing: nothingDrawn()
-   call     canCallUno() && !calling      caught: catchable()
    Lines in uno.html: freshState 516, setMyHand 1190, cardName 1507, seated 1643, handOk 1645, fits 1646,
-   asksFor 1647, nothingDrawn 1649, canCallUno 1653, catchable 1658.
+   asksFor 1647, nothingDrawn 1649, canCallUno 1653.
    PAGE:
    function guideState() {
      const st = gameState, p = Uno.pack(st), ready = handOk(), cards = ready ? myHand.cards : [];
@@ -29,8 +28,7 @@
        mercy: p.mercy || 0, stacks: !!p.stackDraws, playDrawn: !!p.playDrawn, handMoves: !!p.handMoves,
        drawOn: !!(p.playDrawn || Uno.rule(st, "keepDraw")),
        seated: seated(), ready, drawn: myHand.drawn, nothing: st.phase === "drew" && nothingDrawn(),
-       hand: cards.map(id => Object.assign(Uno.card(id), { name: cardName(id), fits: fits(id), asks: asksFor(id), after: Uno.leaves(cards, id) })),
-       call: !!canCallUno() && !calling, caught: catchable() };
+       hand: cards.map(id => Object.assign(Uno.card(id), { name: cardName(id), fits: fits(id), asks: asksFor(id), after: Uno.leaves(cards, id) })) };
    }
    PAGE END */
 const UnoGuide = (() => {
@@ -54,8 +52,8 @@ const UnoGuide = (() => {
     m("Your turn", "draw", "Draw", "Take a card. With some rules you draw until one fits."),
     m("Your turn", "keep", "Keep it", "After drawing a card that fits, you may keep it and end your turn."),
     m("Your turn", "color", "Pick a color", "With a wild card, or when the round opens with one."),
-    m("Any time", "uno", "UNO!", "Call it when you go down to one card."),
-    m("Any time", "catch", "Catch!", "Somebody has one card and didn’t call: tap it and they draw two."),
+    m("Any time", "uno", "UNO!", "Call it when you go down to one card. Nothing reminds you."),
+    m("Any time", "catch", "Catch!", "Somebody has one card and didn’t call: tap it and they draw two. Watch the card counts."),
     m("Cards", "number", "Number", "Just play it. Numbers count their value in the score."),
     m("Cards", "skip", "Skip", "The next player misses a turn."),
     m("Cards", "rev", "Reverse", "Play goes the other way. With two players it works like Skip."),
@@ -134,12 +132,9 @@ const UnoGuide = (() => {
     if (S.paused) { out.say = "The game is paused until the others are back."; return out; }
     const myTurn = S.turn === S.me;
     const item = (key, label, text) => ({ key, name: label, text });
-    const catchIt = S.caught && { key: "catch", name: `Catch ${name(S.caught)}!`, why: "They have one card left and didn’t call UNO. They draw two.", how: "Tap “Catch!”.", act: { kind: "CATCH", target: S.caught } };
-    const callIt = S.call && { key: "uno", name: "Call “UNO!”", why: myTurn && S.hand.length > 1 ? "You are about to go down to one card. Call it now and nobody can catch you." : "You are down to one card. Call it before somebody catches you.", how: "Tap “UNO!”.", act: { kind: "UNO" } };
-    out.mine = myTurn || !!catchIt || !!callIt;
+    out.mine = myTurn;
 
     const list = [];                // every move possible now, the best first
-    if (callIt) list.push(callIt);
     const turnMoves = [];
     if (myTurn && S.ready) {
       if (S.phase === "color" || S.phase === "roulette") {
@@ -176,13 +171,11 @@ const UnoGuide = (() => {
       }
     }
     list.push(...turnMoves);
-    if (catchIt) list.unshift(catchIt);
 
     if (!out.mine) {
       out.say = S.phase === "roulette" ? `${name(S.turn)} is picking a color.` : `${name(S.turn)}’s turn. Meanwhile, look for the card you would play on ${S.color === null ? "their color" : COLOR[S.color]}.`;
       return out;
     }
-    if (!myTurn) out.say = callIt ? "You have one card: call it!" : `${name(S.caught)} forgot to call UNO.`;
     else if (!S.ready) out.say = "Your turn. Your cards are on the way.";
     else if (S.phase === "color") out.say = "You start: pick the color.";
     else if (S.phase === "roulette") out.say = "Color Roulette: pick a color.";

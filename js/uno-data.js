@@ -17,7 +17,7 @@
   const HAND = 7;
   const TWO_DECKS_FROM = 8;     // players
   const GRACE_MS = 1500;        // you can still call "UNO" this long after your card was played, before anyone can catch you
-  const CATCH_MS = 4000;        // ... and you can be caught at least this long, however quick the next player is
+  const CATCH_MS = 8000;        // ... and you can be caught at least this long, however quick the next player is
   const RELAXED_MS = 120000;    // "no clock" still ends a turn after this
   const IDLE_MS = 8000;         // turn length for someone who let two turns in a row run out
   const AWAY_MS = 5000;         // turn length for someone whose phone is gone

@@ -194,6 +194,7 @@
   .mine-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 50px; }
   #g-turn { flex: 1; min-width: 0; font-size: 1.25rem; font-weight: 700; line-height: 1.1; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   #g-turn.me { font: 400 1.75rem/1.1 var(--lettering), Impact, sans-serif; letter-spacing: 0; color: #ffcf33; }
+  #g-shout { flex: none; display: flex; gap: 8px; }
   .shout { flex: none; min-height: 48px; padding: 4px 18px 2px; border: 0; border-radius: 6px; font: 400 1.300rem/1 var(--lettering), Impact, sans-serif; white-space: nowrap; color: #18171c; background: #ffcf33; }
   .shout:disabled { color: #ffcf33; background: none; box-shadow: inset 0 0 0 2px #ffcf33; cursor: default; }
   .timer { flex: none; min-width: 1.700em; padding: 2px 4px; border-radius: 5px; font-size: 1.5rem; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
@@ -266,6 +267,7 @@
     #g-pack { display: none; }
   }
   @media (max-width: 420px) { body:not(:has(.opening.active)) .nav-controls { gap: 9px; } .nav-brand { font-size: 1.1rem; } .top-navbar { gap: 8px; } }
+  @media (max-width: 420px) { .mine-head { gap: 8px; } #g-turn:not(.me) { font-size: 1.0625rem; } .shout { padding-inline: 12px; } }
   @media (max-width: 359px) {
     body:not(:has(.opening.active)) .nav-brand { display: none; }
     .room-code-display { gap: 10px; }
@@ -274,7 +276,9 @@
     .middle { gap: 9px; }
     .fan .card { width: 104px; margin-left: -52px; }
     .fan { height: 180px; }
-    .shout { padding-inline: 10px; font-size: 1.125rem; }
+    .mine-head { gap: 6px; }
+    #g-shout { gap: 6px; }
+    .shout { padding-inline: 7px; font-size: 1rem; }
     #g-turn.me { font-size: 1.5rem; }
   }
 
@@ -403,7 +407,7 @@
       <li>Skip: the next player misses a turn. Reverse: play goes the other way. Draw Two: the next player draws two and misses a turn.</li>
       <li>Wild: goes on anything, and you pick the color.</li>
       <li>Wild Draw Four: you pick the color and the next player draws four and misses a turn. You’re only supposed to play it when you have no card of the color in play. The next player can challenge you: if you did have one, you draw the four. If you didn’t, they draw six.</li>
-      <li>Tap “UNO!” before you play your second to last card, or right after. If you forget, anyone can catch you, and you draw two.</li>
+      <li>Tap “UNO!” before you play your second to last card, or right after. Nothing reminds you. If you forget, anyone can tap “Catch!”, and you draw two.</li>
       <li>The first player with no cards wins the round and scores what the others are still holding: numbers count as printed, Skip, Reverse and Draw Two 20, wilds 50.</li>
     </ul>
     <ul id="how-pack" hidden></ul>
@@ -584,6 +588,8 @@
   let who7 = false;            // picking who to swap hands with
   let askKey = "", askAt = 0;  // since when the buttons ask what they ask now
   let calling = null;          // { key, at, until } my Uno call, until the host has it
+  let missUntil = 0;           // Catch! rests until then after a tap with nobody to catch
+  const MISS_MS = 3000;
   let tip = "";                // an answer to my last tap
   let lastEv = -1;             // last thing on the table I have shown
   let lastTurnSeq = -1;
@@ -1686,10 +1692,6 @@
     if (st.status !== "play" || !seated() || !handOk() || st.called[clientId]) return false;
     return (st.vuln && st.vuln.id === clientId) || (myTurnNow() && downToOne());
   }
-  function catchable() {
-    const st = gameState;
-    return st.status === "play" && !st.paused && st.vuln && st.vuln.id !== clientId && seated() && Date.now() >= loc(st.vuln.at) + Uno.GRACE_MS ? st.vuln.id : null;
-  }
   function pickingColor() {
     if (!myTurnNow() || pending) return false;
     return gameState.phase === "color" || gameState.phase === "roulette" || (picked !== null && fits(picked) && asksFor(picked) === "color");
@@ -1791,12 +1793,15 @@
     if (over > 8 || window.scrollY > 0) window.scrollTo({ top: key === "hand" && over > 8 ? over : 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
 
+  // Both buttons are always there and never light up: remembering to call it, and spotting who forgot, is the game
   function renderShout() {
-    const st = gameState, who = catchable();
+    const st = gameState;
     let h = "";
-    if (canCallUno()) h = `<button type="button" class="shout" data-k="uno" onclick="tapUno()" ${calling ? "disabled" : ""}>UNO!</button>`;
-    else if (st.called[clientId] && seated() && myTurnNow() && (myHand.cards.length === 2 || downToOne())) h = `<button type="button" class="shout" disabled>UNO!</button>`;
-    else if (who) h = `<button type="button" class="shout" data-k="catch" onclick="tapCatch()" aria-label="Catch ${escapeHTML(pname(who))}, who didn’t call it">Catch!</button>`;
+    if (st.status === "play" && seated()) {
+      const said = st.called[clientId] && st.counts[clientId] <= 2;
+      h = `<button type="button" class="shout" data-k="uno" onclick="tapUno()" ${calling || said || st.paused ? "disabled" : ""}>UNO!</button>` +
+        `<button type="button" class="shout" data-k="catch" onclick="tapCatch()" ${Date.now() < missUntil || st.paused ? "disabled" : ""}>Catch!</button>`;
+    }
     setHTML(document.getElementById("g-shout"), h);
   }
 
@@ -1815,12 +1820,9 @@
   function adviceText() {
     const st = gameState, p = Uno.pack(st);
     if (tip) return escapeHTML(tip);
-    const who = catchable();
     if (!myTurnNow()) {
       if (st.paused) return "The game goes on when at least two of you are here.";
       if (st.phase === "roulette") return `${escapeHTML(pname(st.turn))} picks a color, then turns cards until it comes.`;
-      if (st.vuln && st.vuln.id === clientId) return "Call it now, before someone catches you!";
-      if (who) return `${escapeHTML(pname(who))} has one card left and didn’t call it.`;
       return Uno.next(st, st.turn) === clientId ? "You’re next. You can already lift a card." : "";
     }
     if (pending) return "";
@@ -1852,7 +1854,6 @@
       return `Did ${escapeHTML(pname(st.w4by))} still have ${st.prevColor === null ? "the color" : COLOR_NAMES[st.prevColor].toLowerCase()}? If you challenge and you’re wrong, you draw ${st.pend + 2}.${add}`;
     }
     if (st.phase === "stack") return myHand.cards.some(fits) ? `Add a Draw Two, or draw ${st.pend}.` : `You have no Draw Two, so draw ${st.pend}.`;
-    if (who && !armed) return `${escapeHTML(pname(who))} has one card left and didn’t call it.`;
     if (armed) return `You have a card that fits. Tap again to draw anyway.`;
     if (myHand.cards.some(fits)) return `Lift a card: ${needText()}.`;
     return `Nothing fits ${needText()}. Draw ${Uno.rule(st, "keepDraw") ? "until something does" : "a card"}.`;
@@ -1986,14 +1987,22 @@
   function tapKeep() { if (myTurnNow() && !pending && gameState.phase === "drew" && !tooSoon()) { picked = null; send({ kind: "KEEP" }); } }
   function tapChallenge() { if (myTurnNow() && !pending && gameState.phase === "challenge" && gameState.canCh) send({ kind: "CHALLENGE" }); }
   function tapUno() {
-    if (!canCallUno()) return;
+    if (!canCallUno()) {
+      if (gameState.status === "play" && !gameState.paused && seated()) { tip = "Not yet. Call it when you’re going down to one card."; renderAll(); }
+      return;
+    }
+    tip = "";
     calling = { key: gameState.key, at: Date.now(), until: Date.now() + 15000 };
     sendAction({ kind: "UNO", key: gameState.key });
     renderAll();
   }
   function tapCatch() {
-    const who = catchable();
-    if (who) sendAction({ kind: "CATCH", key: gameState.key, target: who });
+    const st = gameState;
+    if (st.status !== "play" || st.paused || !seated() || Date.now() < missUntil) return;
+    // Also sent while they can still call it: the host holds it until their moment is over
+    if (st.vuln && st.vuln.id !== clientId) { tip = ""; sendAction({ kind: "CATCH", key: st.key, target: st.vuln.id }); }
+    else { tip = "Nobody to catch."; missUntil = Date.now() + MISS_MS; setTimeout(renderAll, MISS_MS + 20); }   // so it can’t be tapped nonstop
+    renderAll();
   }
   function confirmLeave() {
     if (!seated() || confirm("Leave this game? Your cards go back into the pile.")) leaveRoom();
@@ -2010,8 +2019,7 @@
       mercy: p.mercy || 0, stacks: !!p.stackDraws, playDrawn: !!p.playDrawn, handMoves: !!p.handMoves,
       drawOn: !!(p.playDrawn || Uno.rule(st, "keepDraw")),
       seated: seated(), ready, drawn: myHand.drawn, nothing: st.phase === "drew" && nothingDrawn(),
-      hand: cards.map(id => Object.assign(Uno.card(id), { name: cardName(id), fits: fits(id), asks: asksFor(id), after: Uno.leaves(cards, id) })),
-      call: !!canCallUno() && !calling, caught: catchable() };
+      hand: cards.map(id => Object.assign(Uno.card(id), { name: cardName(id), fits: fits(id), asks: asksFor(id), after: Uno.leaves(cards, id) })) };
   }
 
   /* The pictures of the moves: the page's own cards, shapes and buttons */
@@ -2146,8 +2154,6 @@
       if (!badHandAt) badHandAt = now;
       if (now - badHandAt > 900 && now - lastHandAsk > 2000) { lastHandAsk = now; sendAction({ kind: "HAND_AGAIN", key: st.key }); }
     } else badHandAt = 0;
-    const who = catchable() || "";
-    if (tickUI.who !== who) { tickUI.who = who; renderAll(); }
   }
   setInterval(tickUI, 200);
 
