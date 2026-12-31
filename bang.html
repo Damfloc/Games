@@ -1028,7 +1028,7 @@
     if (!gameState.generalStoreCards || gameState.generalStoreCards.length === 0) hide("general-store-modal");
     if (gameState.status !== "char_select") hide("character-select-modal");
     if (gameState.activePlayerId !== clientId) {
-      if (activeDiscardPrompt && !activeDiscardPrompt.allowCancel) cancelDiscardSelection();
+      if (activeDiscardPrompt) cancelDiscardSelection();
       if (activeTheftState) closeCardTheftModal();
       const picker = document.getElementById("target-picker-modal");
       if (picker && picker.classList.contains("active")) closeTargetPicker(true);
@@ -5680,7 +5680,7 @@
   let activeDiscardPrompt = null;
   let selectedDiscardIndices = [];
 
-  function promptDiscardSelection({ count, title, message, allowCancel = false, onConfirm }) {
+  function promptDiscardSelection({ count, title, message, allowCancel = false, cancelLabel = "Cancel", onConfirm }) {
     const me = roomPlayers[clientId];
     if (!me || !me.hand || me.hand.length === 0) {
       if (onConfirm) onConfirm([]);
@@ -5709,7 +5709,7 @@
 
     if (titleEl) titleEl.innerText = activeDiscardPrompt.title;
     if (msgEl) msgEl.innerText = activeDiscardPrompt.message;
-    if (cancelBtn) cancelBtn.style.display = allowCancel ? "" : "none";
+    if (cancelBtn) { cancelBtn.style.display = allowCancel ? "" : "none"; cancelBtn.innerText = cancelLabel; }
 
     renderDiscardModalCards();
     if (modal) modal.classList.add("active");
@@ -6545,8 +6545,9 @@
         promptDiscardSelection({
           count: excess,
           title: "Too many cards",
-          message: `You may keep ${maxHandSize}. Pick ${excess === 1 ? "1 card" : excess + " cards"} to discard.`,
-          allowCancel: false,
+          message: `You may keep ${maxHandSize}. Pick ${excess === 1 ? "1 card" : excess + " cards"} to discard, or go back and play some first.`,
+          allowCancel: true,
+          cancelLabel: "Keep playing",
           onConfirm: (discardedList) => {
             const names = discardedList.map(c => c.name).join(", ");
             addActivityLog(`${me.name} discarded ${names} to match hand limit.`);
