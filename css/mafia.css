@@ -1,0 +1,271 @@
+/* ==========================================================================
+   MAFIA.CSS: the look of mafia.html, after box, invite and night.css.
+   A page of a hand-drawn crime story. The street lies behind everything, by night or by day; what is said stands in
+   caption boxes; and everyone in the room is a window: lit while they are in the game, blinds down once they are out.
+   A role card is one of those windows from close by, and its back is the blinds down.
+   Like the cards, every screen has one red thing: the button to press, and what you picked.
+   Pictures: img/mafia/ (js/mafia-art.js makes the windows).
+   ========================================================================== */
+:root {
+  --lid: #8f1318;            /* the home page box */
+  --print: #f4edcb;
+  --print-soft: #f0dfc4;
+  --card: #ece6c6;           /* lamplight: caption boxes */
+  --ink: #0f1215;
+  --ink-soft: #41464a;
+  --base: #0f1215;
+  --accent: #f6e9a6;
+  --on-accent: #0f1215;
+  --lettering: Limelight;
+  --red: #b9161b;
+  --slate: #2c343b;          /* blinds in the dark */
+  --width: 620px;
+  /* Lines drawn with a pen: never quite straight, never quite the same width */
+  --pen: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cpath fill='%230f1215' fill-rule='evenodd' d='M1 2.500 28 .8 61 1.800 88.500.600l.900 30-1 29 .800 29.500-29-1-32 1.200L1.400 88 .500 60l1.300-31zM7.500 7.500v75h75v-75z'/%3E%3C/svg%3E");
+  --frame: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cpath fill='%23b4bcbd' d='M2 2h86v86H2zm14 14v58h58V16z' fill-rule='evenodd'/%3E%3Cpath fill='%230f1215' fill-rule='evenodd' d='M1 1.500 28 .3 61 1l28.500-.7L89 31l.8 29-.6 29.500-28-.6L28 89.800.700 89 .200 60 1 29zM4.600 5 5 31l-.8 29 .700 25.200 23 .300 33-.700 24.300.500L85 60l.6-29-.7-26.300L61 5.200 28 4.300zM13.500 14 14 31l-.6 29 .6 16.200 14 .300 33-.600 15 .400.500-16.300L76 31l.400-17.400L61 14l-33-.6zM16.500 17 28 16.500l33 .600 12.400-.3L73.100 31l.5 29-.4 13.300L61 73l-33 .500-11.300-.3L17 60l-.7-29z'/%3E%3C/svg%3E");
+  --frame-red: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cpath fill='%23d3201f' d='M2 2h86v86H2zm14 14v58h58V16z' fill-rule='evenodd'/%3E%3Cpath fill='%230f1215' fill-rule='evenodd' d='M1 1.500 28 .3 61 1l28.500-.7L89 31l.8 29-.6 29.500-28-.6L28 89.800.700 89 .200 60 1 29zM4.600 5 5 31l-.8 29 .700 25.200 23 .300 33-.700 24.300.500L85 60l.6-29-.7-26.300L61 5.200 28 4.300zM13.500 14 14 31l-.6 29 .6 16.200 14 .300 33-.600 15 .400.500-16.300L76 31l.400-17.400L61 14l-33-.6zM16.500 17 28 16.500l33 .600 12.400-.3L73.100 31l.5 29-.4 13.300L61 73l-33 .500-11.300-.3L17 60l-.7-29z'/%3E%3C/svg%3E");
+}
+html { scroll-padding: 70px 0 170px; }
+body { isolation: isolate; font-family: "Alegreya Sans", "Trebuchet MS", sans-serif; font-size: 1.1875rem; line-height: 1.3; background: #2c343b; }
+
+/* ---------- The street behind everything: night, and the same street by day on top of it ---------- */
+body::before, body::after { content: ""; position: fixed; z-index: -1; inset: 0; height: 100vh; height: 100lvh; background: url("../img/mafia/bg-night-tall.webp") 50% 50% / cover no-repeat; }
+body::after { background-image: url("../img/mafia/bg-day-tall.webp"); opacity: 0; transition: opacity .9s; }
+body.sky-day::after { opacity: 1; }
+@media (orientation: landscape) {
+  body::before { background-image: url("../img/mafia/bg-night-wide.webp"); }
+  body::after { background-image: url("../img/mafia/bg-day-wide.webp"); }
+}
+
+.top-navbar { max-width: none; padding-inline: max(16px, calc((100% - var(--width)) / 2 + 16px)); background: var(--lid); border-bottom: 4px solid var(--ink); }
+.nav-brand { font-size: 1.5rem; }
+
+/* ---------- Caption boxes ---------- */
+.caption, .panel, #invite, #night-pick {
+  --page: var(--card); --on-page: var(--ink); --soft: var(--ink-soft);
+  color: var(--ink); background: var(--card);
+  border: 4px solid var(--ink); border-image: var(--pen) 7 / 4px stretch; background-clip: padding-box; border-radius: 0; box-shadow: none;
+}
+.caption { padding: 10px 14px 12px; }
+.panel { padding: 14px 16px 18px; }
+.big, .panel h2, #invite h2, #night-pick h2 { font-family: var(--lettering), Georgia, serif; font-weight: 400; letter-spacing: 0; line-height: 1.05; }
+.big { font-size: clamp(2.1rem, 10.5vw, 3rem); }
+.panel h2 { font-size: 1.5rem; }
+.caption .subtitle { margin-top: 2px; }
+#role-reveal-screen .subtitle { margin-inline: auto; }
+
+.btn-primary { color: #fff; background: var(--red); border-color: var(--ink); border-radius: 2px; font-size: 1.25rem; }
+.btn-secondary { background: #fbf8e6; border-color: var(--ink); border-radius: 2px; font-size: 1.25rem; }
+.btn-primary:disabled, .btn-secondary:disabled { background: transparent; }
+.text-input { background: #fffdf2; border-color: var(--ink); border-radius: 2px; }
+#toast { border: 3px solid var(--ink); border-radius: 0; }
+
+/* ---------- One window ---------- */
+.win { position: relative; display: block; overflow: hidden; aspect-ratio: 10 / 13; border: 7px solid var(--ink); border-image: var(--frame) 17 / 7px stretch; background: var(--slate) url("../img/mafia/lit.webp") 50% 50% / cover; background-origin: padding-box; background-clip: padding-box; }
+.win img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; user-select: none; -webkit-user-select: none; }
+.blind { position: absolute; inset: 0; background: url("../img/mafia/shut.webp") 50% 100% / cover; transform: translateY(-101%); }
+.blind.back { background-image: url("../img/mafia/back.webp"); }
+.unlit .blind { transform: none; }
+.lights-on .blind { animation: up .7s .1s cubic-bezier(.3, 0, .2, 1) backwards; }
+@keyframes up { from { transform: none; } }
+
+/* What stands with a window: the name on the sill, a word on the glass, a word over the corner */
+.frame-box { position: relative; display: block; }
+.note { position: absolute; left: -2px; right: -2px; bottom: 2px; padding: 3px 0 4px; font-size: 1rem; font-weight: 700; line-height: 1.05; text-align: center; color: #fbf6dc; background: var(--ink); }
+.tag { position: absolute; top: -5px; right: -7px; padding: 1px 8px 2px; font-size: 1.0625rem; font-weight: 800; line-height: 1.2; white-space: nowrap; color: var(--ink); background: #fff; border: 3px solid var(--ink); }
+.name { position: relative; display: block; margin: -2px -8px 0; padding: 3px 1px 4px; font-weight: 700; line-height: 1.05; text-align: center; overflow-wrap: anywhere; color: var(--ink); background: var(--card) padding-box; border: 3px solid var(--ink); border-image: var(--pen) 7 / 3px stretch; }
+.name.long { font-size: 1rem; letter-spacing: -.01em; }
+.unlit .name { color: #e4e6dc; background-color: var(--slate); }
+
+/* ---------- The house on this street: its windows are the players ---------- */
+.house { padding: 26px 8px 12px; background: url("../img/mafia/wall-night.webp") 50% 0 / 512px; border: solid var(--ink); border-width: 0 4px 5px; position: relative; }
+.house::before { content: ""; position: absolute; left: -12px; right: -12px; top: 0; height: 14px; background: #7b868c padding-box; border: 4px solid var(--ink); border-image: var(--pen) 7 / 4px stretch; }
+.sky-day .house { background-image: url("../img/mafia/wall-day.webp"); }
+.sky-day .house::before { background-color: #dfe5e6; }
+.house ul { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 8px 0; list-style: none; }
+.house li { flex: none; width: calc(100% / var(--cols)); padding: 5px 11px; }
+.house { --cols: 3; }
+.house.n4 { --cols: 2; }
+.house.n4 li { max-width: 126px; }
+.house.many { --cols: 4; }
+.house.many li { padding-inline: 8px; }
+.house.many .note, .house.many .name.long { font-size: .9375rem; }
+.house.many .name { font-size: 1rem; }
+.pane { display: block; width: 100%; text-align: center; color: inherit; background: none; border: 0; }
+.pane:disabled { cursor: default; }
+.pane:focus-visible { outline: 4px solid #fff; outline-offset: 5px; box-shadow: 0 0 0 5px var(--ink); }
+
+/* The one you picked: the same for every role, on every screen */
+.pane[aria-pressed="true"] .win { border-image-source: var(--frame-red); border-image-width: 9px; }
+.pane[aria-pressed="true"] .name { color: #fff; background-color: var(--red); }
+@media (hover: hover) { .pane:hover:not(:disabled) .name { background-color: #fff; } .pane[aria-pressed="true"]:hover:not(:disabled) .name { background-color: var(--red); } }
+
+/* ---------- Opening screen ---------- */
+.opening.active { display: flex; flex-direction: column; min-height: calc(100vh - 56px); min-height: calc(100svh - 56px); padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+.title { margin-top: 6px; font-size: clamp(4.2rem, 25vw, 7rem); line-height: .95; text-align: center; color: #f6eebf; -webkit-text-stroke: .1em var(--ink); paint-order: stroke fill; }
+.opening .caption { margin: 8px auto 0; padding: 7px 12px 9px; }
+.opening .subtitle { margin: 0; max-width: 44ch; font-size: 1.125rem; line-height: 1.22; color: var(--ink); }
+/* three windows standing on the form, as large as the phone has room for; the street stays free above them */
+.hero { flex: 1 1 0; min-height: 0; display: flex; align-items: flex-end; justify-content: center; gap: 12px; padding: 14px 0 0; }
+.hero .win { flex: none; height: min(100%, 33vw, 170px); margin-bottom: -4px; }
+.hero .win:nth-child(2) { height: min(100%, 41vw, 200px); }
+@media (max-height: 699px) { .hero { min-height: 10px; padding: 0; } .hero .win { display: none; } }
+.entry-form .or { color: var(--ink-soft); }
+
+/* ---------- Room ---------- */
+#lobby-screen { padding-top: 16px; }
+#lobby-screen > * + * { margin-top: 16px; }
+.room-code-display { margin-bottom: 0; }
+.room-code-val { font-size: clamp(2rem, 10.5vw, 3rem); color: var(--red); }
+.room-code-display p { line-height: 1.1; }
+.night { margin-bottom: 0; }
+/* the house has its sign on the roof edge */
+.sign { position: relative; z-index: 1; margin: 0 12px -4px; padding: 4px 12px 6px; }
+.sign h2 { font: 400 1.5rem/1.05 var(--lettering), Georgia, serif; letter-spacing: 0; }
+.lobby-go p { text-align: center; }
+.lobby-go .hint:not(:empty) { margin-top: 8px; color: var(--soft); }
+#guest-waiting-msg { font-weight: 700; }
+.roles-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 16px; margin: 14px 5px 0; list-style: none; }
+.roles-list li { min-width: 0; }
+.roles-list .name { margin-inline: -5px; }
+.roles .row { flex-wrap: wrap; gap: 0 12px; }
+.roles .row > span { white-space: nowrap; }
+.rules summary { width: fit-content; margin-top: 10px; padding: 12px 0; font-weight: 700; cursor: pointer; }
+.rules dt { font-weight: 800; }
+.rules dd { margin-bottom: 10px; text-wrap: pretty; }
+.rules p { margin-bottom: 12px; }
+
+/* ---------- Your role: a window with the blinds down. Same for every role, so a glance across the table gives nothing away ---------- */
+#role-reveal-screen .caption { text-align: center; }
+.blinds { position: relative; display: block; width: 100%; max-width: 390px; margin: 16px auto 0; padding: 0; overflow: hidden; color: var(--ink); background: var(--card) padding-box; border: 10px solid var(--ink); border-image: var(--frame) 17 / 10px stretch; border-radius: 0; }
+.blinds > .blind { background-position: 50% 45%; transform: none; transition: transform .45s cubic-bezier(.4, 0, .2, 1); }
+.blinds[aria-expanded="true"] > .blind { transform: translateY(-101%); }
+.tap { position: absolute; left: 50%; top: 74%; top: min(74%, 100svh - 335px); transform: translateX(-50%); width: max-content; padding: 6px 16px 8px; font-size: 1.375rem; font-weight: 800; background: var(--card) padding-box; border: 4px solid var(--ink); border-image: var(--pen) 7 / 4px stretch; }
+.blinds[aria-expanded="true"] .tap { display: none; }
+.inside { display: block; padding: 12px 14px 8px; text-align: center; visibility: hidden; }
+.blinds[aria-expanded="true"] .inside { visibility: visible; }
+.blinds:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
+.role-text { display: block; }
+.role-text > * { display: block; }
+.role-text .win { width: clamp(126px, 20vh, 220px); margin: 0 auto; }
+.role-name { margin-top: 6px; font: 400 2rem/1.05 var(--lettering), Georgia, serif; }
+.role-side { font-weight: 800; }
+.role-desc { min-height: 3.9em; margin-top: 6px; line-height: 1.25; text-wrap: pretty; }
+.role-known { min-height: calc(var(--lines, 4) * 1.25em); margin-top: 6px; line-height: 1.25; text-wrap: pretty; overflow-wrap: anywhere; }
+.shut-it { display: block; margin-top: 4px; font-weight: 800; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+#watch-street:empty { display: none; }
+#watch-street { margin-top: 24px; }
+
+#role-modal .modal-card { max-width: 420px; padding: 0; background: none; border: 0; border-image: none; }
+#role-modal .blinds { margin: 0; max-width: none; }
+#role-modal .under { padding: 6px 14px 14px; margin-top: -4px; position: relative; }
+/* the line under it waits for the blinds as well, whatever it says: the mayor has a button there */
+#role-modal-card:not([aria-expanded="true"]) + .under .slot > * { visibility: hidden; }
+
+/* ---------- Night, day and the end ---------- */
+#role-reveal-screen.active, #night-screen.active, #day-screen.active, #game-over-screen.active { display: flex; flex-direction: column; min-height: calc(100vh - 56px); min-height: calc(100dvh - 56px); padding-bottom: 0; }
+.scene { position: relative; min-height: 88px; padding: 8px 92px 12px 14px; }
+.clock { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 78px; height: 64px; font: 400 2.4rem/1 var(--lettering), Georgia, serif; color: #f6eebf; background: var(--ink); }
+.scene .say, .scene .news { margin-right: -78px; }
+.say { min-height: 3.75em; margin-top: 4px; font-size: 1.1875rem; font-weight: 700; line-height: 1.25; text-wrap: pretty; overflow-wrap: anywhere; }
+.news { margin-top: 6px; }
+.news h2 { font: 800 1.375rem/1.1 "Alegreya Sans", sans-serif; }
+.news p { margin-top: 2px; line-height: 1.25; text-wrap: pretty; overflow-wrap: anywhere; }
+.news .ask { color: var(--soft); }
+.my-card-btn { display: inline-flex; align-items: center; gap: 9px; min-height: 48px; padding: 2px 0; }
+.my-card-btn[hidden] { display: none; }
+.my-card-btn i { flex: none; width: 32px; height: 42px; background: url("../img/mafia/back.webp") 50% 45% / cover; border: 2px solid var(--ink); }
+#night-screen .street, #day-screen .street, #game-over-screen .street { margin-top: auto; padding-top: 34px; }
+.curb {
+  --page: var(--ink); --on-page: #f6eebf; --soft: #d5d3bd;
+  position: sticky; bottom: 0; z-index: 5; margin: 0 -16px; padding: 10px 16px max(14px, env(safe-area-inset-bottom));
+  color: var(--on-page); background: var(--ink); box-shadow: 0 0 0 100vmax var(--ink); clip-path: inset(0 -100vmax); text-align: center;
+}
+.curb .btn-primary, .curb .btn-secondary { border-color: #f6eebf; }
+.curb .btn-secondary { background: transparent; }
+.curb .btn-primary:disabled { color: #f6eebf; }
+.curb p { font-weight: 700; }
+.slot { display: grid; place-items: center; min-height: 48px; line-height: 1.2; overflow-wrap: anywhere; }
+.slot .btn-text { min-height: 48px; }
+.vote-row { display: flex; gap: 10px; }
+.vote-row .btn-primary { flex: 1; min-width: 0; min-height: 58px; padding-inline: 10px; }
+.skip-vote-btn { flex: none; flex-direction: column; gap: 0; width: 104px; min-height: 58px; padding: 4px; }
+.skip-vote-btn small { font-size: 1rem; font-weight: 600; }
+.skip-vote-btn[aria-pressed="true"] { color: #fff; background: var(--red); }
+#role-reveal-screen .curb { margin-top: auto; }
+#role-reveal-screen .blinds { margin-bottom: 18px; }
+#reveal-countdown-msg { margin-bottom: 8px; font-variant-numeric: tabular-nums; }
+#reveal-countdown-msg:empty { display: none; }
+
+/* ---------- Questions and the verdict ---------- */
+#start-ask-body { margin: 6px 0 16px; }
+#start-ask-windows { display: flex; justify-content: center; gap: 12px; margin-bottom: 12px; }
+#start-ask-windows .win { width: 74px; }
+.two { display: flex; gap: 10px; }
+.two button { padding-inline: 8px; }
+.verdict { padding: 20px 18px 18px; text-align: center; }
+.verdict:focus { outline: none; }   /* focused only so it is read out loud */
+#verdict-window { display: flex; justify-content: center; gap: 12px; margin-bottom: 14px; }
+.verdict .win { width: clamp(150px, 32vh, 236px); }
+.verdict .all-lit .win { width: 92px; }
+.verdict h2 { font-size: 2rem; }
+.verdict #verdict-modal-body { min-height: 3.9em; margin-top: 6px; font-size: 1.25rem; }
+.verdict #verdict-modal-countdown { font-weight: 800; font-variant-numeric: tabular-nums; }
+/* The one big moment: the blinds go up on who they really were */
+.shows .blind { animation: up .6s 1.1s cubic-bezier(.4, 0, .2, 1) backwards; }
+
+/* ---------- The end: the blinds are up on everyone, and the windows are a little larger ---------- */
+#game-over-screen .house.many { --cols: 3; }
+#game-over-screen .big { font-size: clamp(1.9rem, 9vw, 3rem); }
+#game-over-screen .news { margin-top: 2px; }
+#game-over-screen .news p:first-child { font-weight: 700; }
+.was-out .win img { filter: brightness(.62) saturate(.7); }
+#rematch-host-box .btn-secondary { margin-top: 10px; }
+
+@media (min-width: 560px) {
+  #rematch-host-box button { display: inline-flex; vertical-align: top; width: calc(50% - 8px); margin: 0; }
+  #rematch-host-box .btn-secondary { margin: 0 0 0 10px; }
+  .house { --cols: 4; padding: 30px 16px 16px; }
+  .house.n4 { --cols: 4; }
+  .house.many, #game-over-screen .house.many { --cols: 5; }
+  .roles-list { grid-template-columns: repeat(4, 1fr); }
+}
+@media (max-width: 359px) {
+  body { font-size: 1.125rem; }
+  .house { padding-inline: 4px; }
+  .house.many { --cols: 3; }
+  .house li, .house.many li { padding-inline: 7px; }
+  .note { font-size: .9375rem; }
+  .roles-list { gap: 12px 12px; }
+  .nav-brand { font-size: 1.25rem; }
+  .room-code-display { gap: 10px; }
+  .inside { padding-inline: 10px; }
+  .roles-list .name { font-size: .9375rem; letter-spacing: -.02em; }
+  .invite-btn.invite-btn { padding-inline: 8px; font-size: 1.125rem; }
+}
+@media (min-width: 1000px) {
+  :root { --width: 1000px; }
+  #role-reveal-screen { max-width: 620px; }
+  .scene { width: 620px; margin-inline: auto; }
+  .say { min-height: 2.5em; }
+  #night-screen, #day-screen, #game-over-screen { max-width: 860px; }
+  .curb > * { max-width: 560px; margin-inline: auto; }
+  /* a small house for a few people, so the street stays in view */
+  .house { --cols: 6; max-width: 780px; margin-inline: auto; }
+  .house.n4, .house.eight, #game-over-screen .house.eight { --cols: 4; max-width: 540px; }
+  .house.many:not(.eight), #game-over-screen .house.many:not(.eight) { --cols: 6; max-width: none; }
+  /* the form on the left, the street stays free */
+  .opening.active { display: grid; grid-template: "title hero" auto "say hero" auto "form hero" auto / 460px 1fr; align-content: end; gap: 14px 50px; padding-bottom: 5vh; }
+  .opening .title { grid-area: title; text-align: left; }
+  .opening .caption { grid-area: say; margin: 0; }
+  .opening .hero { grid-area: hero; padding: 0; align-self: end; }
+  .opening .entry-form { grid-area: form; }
+  .hero .win { height: 230px; } .hero .win:nth-child(2) { height: 270px; }
+  #lobby-screen.active { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+  #lobby-screen > * + * { margin-top: 0; }
+  #lobby-screen .left { display: grid; gap: 20px; }
+  #lobby-screen .house.house { --cols: 3; max-width: none; } #lobby-screen .house.many { --cols: 4; }
+}
+@media (max-width: 999px) { #lobby-screen .left > * + * { margin-top: 16px; } }
+@media (max-height: 480px) { .curb { position: static; } }   /* a phone on its side: no room to keep the buttons in view */
+@media (max-width: 374px) { .role-desc { min-height: 5em; } }   /* four lines there, so the card is as tall for every role */

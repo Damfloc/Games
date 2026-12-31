@@ -20,7 +20,7 @@
   const GAMES = [
     ['wavelength', 'Wavelength', 'WAVE', 2, 0, '20 min', '#0c6470', '#fdf3dc', '#f0a23b'],
     ['bang', 'Bang', 'BANG', 1, 8, '30 min', '#dba862', '#43190a', '#7a3a1a'],
-    ['mafia', 'Mafia', 'MAF', 4, 0, '30 min', '#5c1020', '#f8e6d8', '#1f0b10'],
+    ['mafia', 'Mafia', 'MAF', 4, 0, '30 min', '#8f1318', '#f4edcb', '#0f1215'],
     ['apples-to-apples', 'Apples to Apples', 'APL', 3, 10, '30 min', '#7dbb3c', '#14290a', '#c5281c'],
     ['exploding-kittens', 'Exploding Kittens', 'EXK', 2, 10, '15 min', '#f2a3ad', '#2e1018', '#b81d2c'],
     ['quiplash', 'Quiplash', 'QUI', 3, 16, '15 min', '#ff8f1f', '#151c47', '#151c47'],
