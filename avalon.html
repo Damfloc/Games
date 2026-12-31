@@ -8,7 +8,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="apple-touch-icon" href="img/icon-180.png">
 <link rel="manifest" href="site.webmanifest">
-<meta name="theme-color" content="#17110c">
+<meta name="theme-color" content="#ecdcb2">
 
 <!-- Open Graph / Social Previews -->
 <meta property="og:type" content="website">
@@ -34,12 +34,13 @@
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..800&family=Uncial+Antiqua&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500..800&family=Uncial+Antiqua&display=swap">
 <link rel="stylesheet" href="css/box.css">
 <link rel="stylesheet" href="css/guide.css">
 <link rel="stylesheet" href="css/invite.css">
 <link rel="stylesheet" href="css/night.css">
 <link rel="stylesheet" href="css/room.css">
+<link rel="stylesheet" href="css/avalon.css">
 
 <!-- Shared Modular Libraries -->
 <script src="js/shared/ui.js"></script>
@@ -52,123 +53,6 @@
 <script src="js/shared/room.js"></script>
 <script src="js/shared/guide.js"></script>
 <script src="js/avalon-guide.js"></script>
-<style>
-  /* Avalon: a painted land behind a great Round Table. A painted face at every place, the five quests in gold and enamel
-     in the middle, and a painting for your character. What is secret is only shown while held down, and every character
-     card has the same frame. */
-  :root {
-    --lid: #17110c;
-    --print: #fbf1da;
-    --print-soft: #dccba6;
-    --card: #f1e3c0;
-    --ink: #2a1a0c;
-    --ink-soft: #5c4426;
-    --base: #8c6a32;
-    --accent: #ffd36b;
-    --on-accent: #2a1a0c;
-    --lettering: "Uncial Antiqua";
-    --gold: #d9ab55;
-    --gold-dark: #7d5a22;
-    --plate: #1b130d;
-    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.045 .06' numOctaves='5' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -1.6 0 0 0 1.25'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
-  }
-  /* The land stays still behind everything, dimmed so the words stay easy to read */
-  body { isolation: isolate; }
-  body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(#0d090680, #0d090699 55%, #0d0906d9), #17110c url("img/avalon/hall.webp") 50% 0 / cover no-repeat; }
-  .top-navbar { background: #120c08eb; max-width: none; padding-inline: max(16px, calc((100% - var(--width)) / 2 + 16px)); border-bottom: 2px solid var(--gold-dark); }
-  .panel { border: 2px solid var(--gold-dark); background-image: var(--grain); background-blend-mode: soft-light; }
-  .opening .title { font-size: clamp(3.6rem, 22vw, 6rem); margin-top: clamp(20px, 9vh, 90px); color: #ffe4a3; text-align: center; text-shadow: 0 3px 0 #4a2f10, 0 8px 22px #000; }
-  .opening .subtitle { text-align: center; text-shadow: 0 2px 6px #000; }
-  .status { display: flex; justify-content: space-between; min-height: 26px; color: var(--soft); font-weight: 600; text-shadow: 0 2px 4px #000; }
-  #g-turn { margin: 2px 0 14px; font-size: 1.45rem; line-height: 1.15; text-align: center; text-wrap: balance; overflow-wrap: anywhere; text-shadow: 0 2px 6px #000; }
-
-  /* ---------- The Round Table ---------- */
-  .round { --m: 56px; --sw: 80px; position: relative; width: 100%; max-width: 480px; aspect-ratio: 1; margin: 0 auto 26px; }
-  .top { position: absolute; inset: calc(var(--m) / 2); border-radius: 50%; background: #533619; border: 6px solid #2f1e10; box-shadow: inset 0 0 0 10px #48301a, 0 0 0 2px var(--gold-dark), 0 14px 30px #000a; }
-  .middle { position: absolute; inset: 22% 17%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
-  .quests { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 5px; max-width: 214px; }
-  .quest { display: grid; place-items: center; align-content: center; width: 38px; height: 38px; border: 2px solid var(--gold); border-radius: 50%; background: radial-gradient(circle at 35% 30%, #4a3418, #1d1309); box-shadow: 0 0 0 2px #170f07, 0 4px 6px #000a; color: #ffe4a3; font-size: .5625rem; font-weight: 800; line-height: 1; text-align: center; }
-  .quest b { display: block; font-size: 1.15rem; line-height: 1; }
-  .quest.now { border-color: #fff3c9; box-shadow: 0 0 0 3px var(--accent), 0 0 16px 5px #ffd36b99; }
-  .quest.good { color: #ffe9ae; background: radial-gradient(circle at 35% 30%, #4c8fc4, #10365c); }
-  .quest.bad { color: #ffe9d8; background: radial-gradient(circle at 35% 30%, #c2505a, #5b0f19); }
-  .quest svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .track { display: flex; align-items: center; justify-content: center; gap: 5px; list-style: none; }
-  .track li { width: 15px; height: 15px; border: 2px solid var(--gold); border-radius: 50%; background: #1d1309; font-size: 0; }
-  .track li.on { background: #c2404c; border-color: #ffd9c2; }
-  .track li:last-child { border-style: double; border-width: 4px; }
-  .score { display: flex; gap: 12px; font-size: .8125rem; font-weight: 800; }
-  .score span { padding: 1px 8px 2px; border-radius: 3px; background: #123a5e; color: #fff; }
-  .score span + span { background: #6b1520; }
-
-  .round ul { list-style: none; position: absolute; inset: 0; pointer-events: none; }
-  .round li.at { position: absolute; width: var(--sw); height: var(--m); left: calc(50% + var(--cos) * (50% - var(--m) / 2) - var(--sw) / 2); top: calc(50% + var(--sin) * (50% - var(--m) / 2) - var(--m) / 2); }
-  .seat { display: block; width: var(--sw); height: var(--m); min-width: 0; padding: 0; border: 0; background: none; color: var(--print); pointer-events: auto; }
-  .medal { position: relative; display: grid; place-items: center; width: var(--m); height: var(--m); margin: 0 auto; border: 2px solid var(--gold-dark); border-radius: 50%; background: var(--plate); box-shadow: 0 4px 8px #0009; }
-  .medal .arms { width: 58%; height: auto; }
-  .medal .crown { position: absolute; left: calc(50% - 17px); top: -16px; width: 34px; height: 19px; filter: drop-shadow(0 2px 2px #000); }
-  .medal .mark { position: absolute; right: -7px; top: -5px; width: 21px; height: 21px; padding: 3px; border: 2px solid var(--ink); border-radius: 50%; background: var(--accent); fill: none; stroke: var(--ink); stroke-width: 3; }
-  .plate { position: relative; display: block; width: max-content; max-width: 100%; margin: -6px auto 0; padding: 0 6px 1px; overflow: hidden; border: 1px solid var(--gold-dark); border-radius: 3px; background: var(--plate); font-size: .75rem; font-weight: 700; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
-  .token { position: absolute; left: 50%; bottom: 6px; translate: -50% 0; z-index: 1; padding: 0 7px; border: 1px solid var(--ink); border-radius: 3px; background: var(--card); color: var(--ink); font-size: .6875rem; font-weight: 800; line-height: 1.45; white-space: nowrap; }
-  .token.no { color: #fff; background: #8e2431; }
-  .seat.team .medal { border-color: var(--accent); background: #6a4d17; box-shadow: 0 0 0 3px var(--accent); }
-  .seat.team .plate { color: var(--ink); background: var(--accent); border-color: var(--accent); }
-  button.seat .medal { outline: 2px dashed var(--print); outline-offset: 5px; }
-  button.seat.team .medal { outline-style: solid; }
-  button.seat:focus-visible { outline: 0; } button.seat:focus-visible .medal { outline: 3px solid #fff; }
-  .seat.evil .medal { border-color: #e0525f; box-shadow: 0 0 0 3px #8e2431; }
-  .seat.gone { opacity: .5; }
-
-  /* ---------- Cards ---------- */
-  .portrait { display: block; width: 100%; height: auto; aspect-ratio: 10 / 13; border-radius: 6px; }
-  .secret { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 0 14px; align-items: center; width: 100%; min-height: 164px; padding: 11px; border: 2px solid var(--gold); border-radius: 10px; background: #1d140df2; box-shadow: 0 0 0 4px #120c07, 0 0 0 5px var(--gold-dark), 0 10px 24px #000a; color: var(--print); text-align: left; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; line-height: 1.3; }
-  .secret .portrait { grid-row: 1 / 3; border: 1px solid var(--gold); }
-  .secret img { pointer-events: none; }
-  .secret strong { display: block; align-self: end; font-size: 1.25rem; line-height: 1.25; color: #ffe4a3; }
-  .secret span { display: block; align-self: start; color: var(--soft); overflow-wrap: anywhere; }
-  #g-mine { margin-top: 16px; }
-  #g-actions, .first { display: grid; gap: 12px; }
-  .first { margin-bottom: 24px; }
-  #g-actions p { text-align: center; text-wrap: balance; overflow-wrap: anywhere; text-shadow: 0 2px 4px #000; }
-  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-  .pair .btn-secondary { min-height: 68px; color: var(--ink); background: var(--grain), var(--card); background-blend-mode: soft-light; border: 2px solid var(--gold-dark); font: 400 1.35rem var(--lettering), Gabarito, serif; box-shadow: 0 5px 0 var(--gold-dark), 0 10px 16px #000a; }
-
-  .played { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; list-style: none; }
-  .played li { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; width: 64px; height: 90px; border: 3px solid var(--gold); border-radius: 8px; background: radial-gradient(circle at 40% 25%, #4c8fc4, #10365c); color: #ffe9ae; font-size: .8125rem; font-weight: 800; box-shadow: 0 6px 10px #000a; }
-  .played li.bad { color: #ffe9d8; background: radial-gradient(circle at 40% 25%, #c2505a, #5b0f19); }
-  .played svg { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-
-  @keyframes turn-over { from { transform: rotateY(90deg); opacity: 0; } to { transform: none; opacity: 1; } }
-  @keyframes rise { from { transform: translateY(18px); opacity: 0; } to { transform: none; opacity: 1; } }
-  .fresh .token, .fresh.played li { animation: turn-over .45s ease-out both; animation-delay: var(--d, 0s); }
-  .ending { display: block; width: 100%; height: auto; margin: 0 auto 14px; border: 2px solid var(--gold); border-radius: 8px; box-shadow: 0 0 0 4px #120c07, 0 0 0 5px var(--gold-dark), 0 12px 26px #000a; animation: rise .7s ease-out both; }
-  @media (prefers-reduced-motion: reduce) { .fresh .token, .fresh.played li, .ending { animation: none; } }
-
-  .more { margin-top: 16px; }
-  .more summary { min-height: 44px; padding: 8px 0; font-weight: 700; cursor: pointer; }
-  .more ul { list-style: none; }
-  .more li { padding: 7px 0; border-top: 1px solid #d9ab5555; overflow-wrap: anywhere; }
-  .more li span { color: var(--soft); }
-  #g-cast li { display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 0 12px; align-items: center; }
-  #g-cast .portrait { grid-row: 1 / 3; }
-
-  #a-how p, #a-how li { color: var(--soft); margin-bottom: 8px; }
-  #a-how ol { padding-left: 20px; }
-  #r-banner { text-align: center; margin-bottom: 18px; }
-  #r-banner h1 { font: 400 clamp(2rem, 10vw, 3rem)/1.1 var(--lettering), Gabarito, sans-serif; }
-  #r-banner p { margin-top: 8px; color: var(--soft); text-wrap: balance; overflow-wrap: anywhere; }
-  .cast { list-style: none; }
-  .cast li { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 8px 0; border-top: 1px solid #d9ab5555; }
-  .cast .portrait { flex: none; width: 54px; }
-  .cast .arms { flex: none; width: 28px; height: 33px; }
-  .cast div { min-width: 0; }
-  .cast b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .cast span { color: var(--soft); }
-  #r-board h2 { margin: 18px 0 6px; font-family: var(--lettering), Gabarito, serif; font-weight: 400; color: #ffe4a3; }
-  .paintings { margin-top: 10px; font-size: .9375rem; }
-  @media (max-width: 374px) { .round { --m: 46px; --sw: 68px; } .quest { width: 32px; height: 32px; } .quest b { font-size: 1rem; } .quests { max-width: 112px; gap: 6px 4px; } .middle { gap: 8px; inset: 20% 22%; } .score { gap: 6px; font-size: .75rem; } .track li { width: 12px; height: 12px; } }
-  @media (min-width: 480px) { .round { --m: 68px; --sw: 112px; } .quest { width: 48px; height: 48px; font-size: .6875rem; } .quest b { font-size: 1.4rem; } .quests { max-width: 280px; } .plate { font-size: .875rem; } }
-</style>
 </head>
 <body>
 
@@ -192,8 +76,10 @@
 
 <!-- SCREEN 1: OPENING -->
 <div id="landing-screen" class="screen opening active">
-  <h1 class="wordmark title">Avalon</h1>
-  <p class="subtitle">Send loyal knights on quests, and find out who at the table is a traitor. For 5 to 10 players, each with their own phone.</p>
+  <div class="leaf painted titlepage">
+    <h1 class="wordmark title"><span class="initial"><b>A</b></span><span>valon</span></h1>
+    <p class="subtitle">Send loyal knights on quests, and find out who at the table is a traitor. For 5 to 10 players, each with their own phone.</p>
+  </div>
   <div class="panel entry-form" id="entry-form">
     <div>
       <label class="input-label" for="player-name-input">Your name</label>
@@ -213,21 +99,31 @@
 
 <!-- SCREEN 2: ROOM (room.js fills the list, the settings and the start button) -->
 <div id="lobby-screen" class="screen">
-  <div class="room-code-display">
-    <div>
-      <p>Room code</p>
-      <div class="room-code-val" id="lobby-room-code-display" translate="no">----</div>
+  <div class="leaf painted code-leaf">
+    <div class="room-code-display">
+      <div>
+        <p>Room code</p>
+        <div class="room-code-val" id="lobby-room-code-display" translate="no">----</div>
+      </div>
+      <button type="button" class="btn-secondary invite-btn" onclick="shareLink(event)">Invite friends</button>
     </div>
-    <button type="button" class="btn-secondary invite-btn" onclick="shareLink(event)">Invite friends</button>
   </div>
-  <div class="row">
-    <h2>Who’s in</h2>
-    <span id="lobby-count-title"></span>
+  <div class="leaf">
+    <div class="row">
+      <h2>Who’s in</h2>
+      <span id="lobby-count-title"></span>
+    </div>
+    <div class="roll">
+      <ul id="lobby-roster" role="list"></ul>
+      <ul id="a-empty" aria-hidden="true"></ul>
+    </div>
   </div>
-  <ul class="people" id="lobby-roster"></ul>
-  <div class="panel" id="lobby-settings"></div>
+  <div class="side">
+    <div class="leaf court" id="a-court"></div>
+    <div class="panel" id="lobby-settings"></div>
+  </div>
   <div id="lobby-actions"></div>
-  <details class="how">
+  <details class="leaf how">
     <summary>How to play</summary>
     <div id="a-how"></div>
   </details>
@@ -238,13 +134,15 @@
 <div id="game-screen" class="screen">
   <p id="room-note" class="note" role="status" hidden></p>
   <p id="q-says" class="sr" role="status"></p>
-  <div class="status"><span id="q-where"></span><span data-clock role="timer"></span></div>
-  <h1 id="g-turn" aria-live="polite"></h1>
+  <div class="leaf now">
+    <div class="status"><span id="q-where"></span><span data-clock role="timer"></span></div>
+    <h1 id="g-turn" aria-live="polite"></h1>
+  </div>
   <div id="g-table"></div>
   <div id="g-actions"></div>
   <div id="g-mine"></div>
-  <details class="more" id="g-past" hidden><summary>Quests so far</summary><ul id="g-quests"></ul></details>
-  <details class="more"><summary>Who is in this game</summary><ul id="g-cast"></ul></details>
+  <details class="leaf more" id="g-past" hidden><summary>Quests so far</summary><ul id="g-quests"></ul></details>
+  <details class="leaf more"><summary>Who is in this game</summary><ul class="who" id="g-cast"></ul></details>
   <button type="button" class="btn-text leave" onclick="confirmLeave()">Leave room</button>
 </div>
 
@@ -264,31 +162,40 @@
   const Name = id => id === clientId ? "You" : name(id);
   const and = l => l.length > 1 ? l.slice(0, -1).join(", ") + " and " + l[l.length - 1] : l[0] || "";
   const ROLE = AvalonGuide.NAMES, ABOUT = AvalonGuide.ABOUT;
-  window.CONFETTI_COLORS = ["#ffd36b", "#fbf3e4", "#c9954f"];
+  window.CONFETTI_COLORS = ["#f0c04a", "#f3e7c8", "#1d3576", "#9c1f17"];
   let open = false;      // my secret is held open
 
   /* ---------- Ten shields, told apart by their pattern as well as their colors ---------- */
   const SHAPE = "M3 2h26v16c0 9-6 14-13 18C9 32 3 27 3 18z";
   const ARMS = [
-    ["#1f5f8f", "#fff", "M16 0h16v37H16z"], ["#b3261e", "#ffd36b", "M0 13h32v9H0z"], ["#2f6b3a", "#fff", "M12 0h8v37h-8zM0 12h32v8H0z"], ["#ffd36b", "#2c1735", "M0 24 16 11 32 24v9L16 20 0 33z"],
-    ["#fff", "#b3261e", "M16 8a9 9 0 1 0 .010 0z"], ["#2c1735", "#f0a23b", "M0 0 32 32v9L0 9z"], ["#e3763c", "#fff", "M0 0h32v10H0z"], ["#7ec4cf", "#1b3560", "M8 0h5v37H8zM19 0h5v37h-5z"],
-    ["#f3b7c6", "#7a1730", "M16 7 25 18 16 29 7 18z"], ["#8c9a3a", "#fff", "M0 18h16v19H0zM16 0h16v18H16z"]
+    ["#24479c", "#f6ebcd", "M16 0h16v37H16z"], ["#a3251b", "#e9bd4e", "M0 13h32v9H0z"], ["#2c6144", "#f6ebcd", "M12 0h8v37h-8zM0 12h32v8H0z"], ["#e9bd4e", "#2b1a10", "M0 24 16 11 32 24v9L16 20 0 33z"],
+    ["#f6ebcd", "#a3251b", "M16 8a9 9 0 1 0 .010 0z"], ["#2b1a10", "#e9bd4e", "M0 0 32 32v9L0 9z"], ["#7d3560", "#f6ebcd", "M0 0h32v11H0z"], ["#7fb3dc", "#1d3576", "M8 0h5v37H8zM19 0h5v37h-5z"],
+    ["#d9843a", "#2b1a10", "M16 7 25 18 16 29 7 18z"], ["#4d8a5f", "#e9bd4e", "M0 18h16v19H0zM16 0h16v18H16z"]
   ];
-  const arms = i => { const [a, b, d] = ARMS[i % 10]; return `<svg class="arms" viewBox="0 0 32 38" aria-hidden="true"><clipPath id="sh${i}"><path d="${SHAPE}"/></clipPath><path d="${SHAPE}" fill="${a}"/><path d="${d}" fill="${b}" clip-path="url(#sh${i})"/><path d="${SHAPE}" fill="none" stroke="#2c1735" stroke-width="2.500"/></svg>`; };
-  const CROWN = `<svg class="crown" viewBox="0 0 26 14" aria-hidden="true"><path d="M2 13V3l6 4 5-6 5 6 6-4v10z" fill="#ffd36b" stroke="#2a1a0c" stroke-width="1.500" stroke-linejoin="round"/></svg>`;
-  const CHALICE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14c0 6-3 9-7 9S5 9 5 3zM12 12v6M7 21c1-4 9-4 10 0zM9 6h6"/></svg>`, BROKEN = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 2.500 3v5l-2-1.500-2.500 2V5zM9.500 14l2.500-1.500 2.500 1v3M6 17h12M12 17v4M10 22h4"/></svg>`;
-  const OK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 5 5L19 7"/></svg>`, NO = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>`;
-
+  const arms = i => { const [a, b, d] = ARMS[i % 10]; return `<svg class="arms" viewBox="0 0 32 38" aria-hidden="true"><clipPath id="sh${i}"><path d="${SHAPE}"/></clipPath><path d="${SHAPE}" fill="${a}"/><path d="${d}" fill="${b}" clip-path="url(#sh${i})"/><path d="${SHAPE}" fill="none" stroke="#2b1a10" stroke-width="2.500"/><path d="M6 4.500h20" stroke="#fff" stroke-opacity=".45" stroke-width="1.600" stroke-linecap="round"/></svg>`; };
+  const NO_ARMS = `<svg viewBox="0 0 32 38" aria-hidden="true"><path d="${SHAPE}" fill="none" stroke="#5a4024" stroke-width="2" stroke-dasharray="4 3"/></svg>`;
+  const CROWN = `<svg class="crown" viewBox="0 0 26 16" aria-hidden="true"><g stroke="#2b1a10" stroke-width="1.200" stroke-linejoin="round"><path d="M5 11c0-5 3-8 8-8s8 3 8 8z" fill="#a3251b"/><path d="M2.500 14.500 1.500 5l5.500 4.500L13 2l6 7.500L24.500 5l-1 9.500z" fill="#f0c04a"/><circle cx="1.800" cy="4.200" r="1.300" fill="#f0c04a"/><circle cx="13" cy="1.900" r="1.300" fill="#f0c04a"/><circle cx="24.200" cy="4.200" r="1.300" fill="#f0c04a"/></g></svg>`;
   const quest = (q, i) => {
     const now = i === V.at && q.ok === null;
-    return q.ok === null ? `<div class="quest${now ? " now" : ""}" role="img" aria-label="Quest ${i + 1}${now ? ", now" : ""}: ${q.size} players${q.need > 1 ? ", two fails needed" : ""}"><b>${q.size}</b>${q.need > 1 ? "2 fails" : ""}</div>`
-      : `<div class="quest ${q.ok ? "good" : "bad"}" role="img" aria-label="Quest ${i + 1} ${q.ok ? "succeeded" : "failed"}">${q.ok ? CHALICE : BROKEN}</div>`;
+    return q.ok === null ? `<div class="quest${now ? " now" : ""}${q.need > 1 ? " two" : ""}" style="${petal(i)}" role="img" aria-label="Quest ${i + 1}${now ? ", now" : ""}: ${q.size} players${q.need > 1 ? ", two fails needed" : ""}"><b>${q.size}</b>${q.need > 1 ? "2 fails" : ""}</div>`
+      : `<div class="quest ${q.ok ? "good" : "bad"}" style="${petal(i)}" role="img" aria-label="Quest ${i + 1} ${q.ok ? "succeeded" : "failed"}"></div>`;
   };
+  // The table top: a ray for every seat and one between, and the rose of the quests. half: between two petals
+  const petal = (i, half) => { const a = Math.PI * (2 * (i + (half ? .5 : 0)) / 5 - .5); return `--x:${Math.cos(a).toFixed(4)};--y:${Math.sin(a).toFixed(4)}`; };
+  function tableTop(n) {
+    const at = (r, a) => `${(r * Math.cos(a)).toFixed(2)} ${(r * Math.sin(a)).toFixed(2)}`, w = Math.PI / n;
+    let rays = "";
+    for (let k = 0; k < 2 * n; k++) { const m = Math.PI / 2 + k * w; rays += `<path d="M0 0L${at(99, m - w / 2)}A99 99 0 0 1 ${at(99, m + w / 2)}z" fill="${k % 2 ? "#efe0b8" : "#2c5a41"}"/>`; }
+    const five = f => [0, 1, 2, 3, 4].map(i => `<g transform="rotate(${i * 72})">${f}</g>`).join("");
+    return `<svg viewBox="-100 -100 200 200" aria-hidden="true"><g stroke="#2b1a10" stroke-width="1.200">${rays}<circle r="99" fill="none" stroke-width="2"/>` +
+      `<circle r="75" fill="#d6a63c" stroke-width="1.600"/><circle r="71" fill="#1d3576"/></g><circle r="68" fill="none" stroke="#d6a63c" stroke-width=".8"/>` +
+      `<g stroke="#2b1a10" stroke-width="1.300" stroke-linejoin="round">${five('<path d="M0 0 9 50 0 69-9 50z" fill="#4d8a5f" transform="rotate(36)"/>')}${five('<path d="M0-14C-31-24-35-62-13-67-6-68-2-66 0-63c2-3 6-5 13-4C35-62 31-24 0-14z" fill="#a3251b"/>')}<circle r="24.500" fill="#d6a63c"/><circle r="22" fill="#f6ebcd"/></g></svg>`;
+  }
   function seat(p, i) {
     const leader = p.id === V.leader && !V.over, team = V.team.includes(p.id) && ["team", "vote", "voted", "quest", "quested"].includes(V.phase);
     const said = V.phase === "voted" && !p.left && !isAway(p.id);
     const note = p.left ? "Left" : isAway(p.id) ? "Away" : said ? (p.vote ? "Yes" : "No") : V.phase === "vote" ? (p.done ? "Voted" : "") : V.phase === "roles" ? (p.done ? "Ready" : "")
-      : V.phase === "quest" && team ? (p.done ? "Played" : "On the quest") : V.phase === "assassin" ? (p.evil ? "Evil" : "Good") : "";
+      : V.phase === "quest" && team && p.done ? "Played" : V.phase === "assassin" ? (p.evil ? "Evil" : "Good") : "";
     const pick = V.me && !p.left && !gameState.paused && (V.phase === "team" && V.leader === clientId || V.phase === "assassin" && V.wait.who.includes(clientId) && !p.evil);
     const on = V.phase === "assassin" ? U.aim === p.id : team;
     const token = note ? `<span class="token${said && !p.vote ? " no" : ""}">${note}</span>` : "";
@@ -303,17 +210,18 @@
     const at = k => { const a = Math.PI / 2 + 2 * Math.PI * k / n; return `--cos:${Math.cos(a).toFixed(4)};--sin:${Math.sin(a).toFixed(4)}`; };
     const seats = V.players.map((_, k) => { const i = (mine + k) % n; return `<li class="at" style="${at(k)}">${seat(V.players[i], i)}</li>`; }).join("");
     const won = V.quests.filter(q => q.ok === true).length, lost = V.quests.filter(q => q.ok === false).length;
-    return `<div class="round${fresh()}"><div class="top"></div><div class="middle"><div class="quests">${V.quests.map(quest).join("")}</div>` +
-      `<ol class="track" role="img" aria-label="${V.rejected} of 5 teams rejected">${[0, 1, 2, 3, 4].map(k => `<li class="${k < V.rejected ? "on" : ""}"></li>`).join("")}</ol>` +
+    return `<div class="round${fresh()}"><div class="top">${tableTop(n)}</div><div class="rose">${V.quests.map(quest).join("")}` +
+      `<ol class="track" role="img" aria-label="${V.rejected} of 5 teams rejected">${[0, 1, 2, 3, 4].map(k => `<li class="${k < V.rejected ? "on" : ""}" style="${petal(k, true)}"></li>`).join("")}</ol>` +
       `<div class="score"><span>Good ${won}</span><span>Evil ${lost}</span></div></div><ul>${seats}</ul></div>`;
   }
   function secret() {
     if (!V.me || V.phase === "assassin") return "";
-    const text = open ? `<strong>${ROLE[V.me.role]}, ${V.me.evil ? "evil" : "good"}</strong><span>${AvalonGuide.know(V, id => escapeHTML(pname(id)))}</span>` : "<strong>Hold to see who you are</strong><span>Keep it to yourself.</span>";
-    return `<button type="button" class="secret" data-k="secret">${open ? AvalonArt.portrait(V.me.role) : AvalonArt.back()}${text}</button>`;
+    const text = open ? `<strong><span class="sr">${ROLE[V.me.role]}. </span>You’re ${V.me.evil ? "evil" : "good"}</strong>${AvalonGuide.know(V, id => escapeHTML(pname(id)))}` : "<strong>Hold to see who you are</strong>Keep it to yourself.";
+    return `<button type="button" class="secret" data-k="secret">${open ? AvalonArt.card(V.me.role) : AvalonArt.back()}<div>${text}</div></button>`;
   }
   const button = (k, text, act, off) => `<button type="button" class="btn-primary" data-k="${k}" onclick="${act}" ${sending() || off ? "disabled" : ""}>${text}</button>`;
   const second = (k, text, act) => `<button type="button" class="btn-secondary" data-k="${k}" onclick="${act}" ${sending() ? "disabled" : ""}>${text}</button>`;
+  const choice = (k, card, name, act) => `<button type="button" class="choice" data-k="${k}" aria-label="${name}" onclick="${act}" ${sending() ? "disabled" : ""}>${AvalonArt.card(card)}</button>`;
   const waitFor = () => V.wait.who.length ? `<p>Waiting for ${and(V.wait.who.slice(0, 3).map(name))}${V.wait.who.length > 3 ? ` and ${V.wait.who.length - 3} more` : ""}.</p>` : "";
   // The two cards lie left and right by luck, so where the finger goes says nothing
   function flip() { let h = 7; for (const c of clientId + gameState.gameId + V.step) h = (h * 31 + c.charCodeAt(0)) >>> 0; return (h >>> 5) % 2 === 1; }
@@ -323,7 +231,18 @@
     let h = 9; for (const c of gameState.gameId + V.step) h = (h * 33 + c.charCodeAt(0)) >>> 0;
     const list = q.team.map((_, i) => i >= q.fails);
     for (let i = list.length - 1; i > 0; i--) { h = (h * 48271 + 7) >>> 0; const j = (h >>> 8) % (i + 1); [list[i], list[j]] = [list[j], list[i]]; }
-    return `<ul class="played${fresh()}" aria-hidden="true">${list.map((ok, i) => `<li class="${ok ? "" : "bad"}" style="--d:${(i * .35).toFixed(2)}s">${ok ? CHALICE + "Success" : BROKEN + "Fail"}</li>`).join("")}</ul>`;
+    return `<ul class="played${fresh()}" aria-hidden="true">${list.map((ok, i) => `<li style="--d:${(i * .35).toFixed(2)}s">${AvalonArt.card(ok ? "success" : "fail")}</li>`).join("")}</ul>`;
+  }
+
+  /* ---------- The room: empty places, and the characters these settings and this many players give ---------- */
+  function room() {
+    if (V || gameState.status !== "lobby") return;
+    const ids = Object.keys(roomRoster).length, n = Math.min(10, Math.max(5, ids)), seen = {};
+    setHTML(byId("a-empty"), `<li class="none">${NO_ARMS}<span>Empty seat</span></li>`.repeat(Math.max(0, 10 - ids)));
+    AvalonRules.start(Array.from({ length: n }, (_, i) => "p" + i), gameState.opts, () => .5, null).players.forEach(p => { seen[p.role] = (seen[p.role] || 0) + 1; });
+    const list = evil => Object.keys(ROLE).filter(r => seen[r] && ABOUT[r].startsWith("Evil") === evil), sum = l => l.reduce((s, r) => s + seen[r], 0);
+    const cards = l => `<ul>${l.map(r => `<li>${AvalonArt.card(r)}${seen[r] > 1 ? `<span class="many" aria-hidden="true">${seen[r]}</span>` : ""}<span class="sr">${ROLE[r]}${seen[r] > 1 ? `, ${seen[r]} of them` : ""}</span></li>`).join("")}</ul>`;
+    setHTML(byId("a-court"), `<div class="row"><h2>Who is in this game</h2><span>${n} players</span></div><h3>${sum(list(false))} good</h3>${cards(list(false))}<h3>${sum(list(true))} evil</h3>${cards(list(true))}`);
   }
 
   let U = { aim: "", at: "", since: 0 };
@@ -337,7 +256,7 @@
     let turn = "", act = "";
     if (V.phase === "roles") {
       turn = "Look at who you are";
-      act = secret() + (mine ? button("ready", "I know who I am", "tap({t:'ready'})") : waitFor());
+      act = (mine ? button("ready", "I know who I am", "tap({t:'ready'})") : waitFor());
     } else if (V.phase === "team") {
       turn = L === clientId ? `Pick ${V.size} players for this quest` : `${name(L)} picks ${V.size} players`;
       act = mine ? `<p>Talk it over, then tap the shields. ${n} of ${V.size} picked.</p>` + button("propose", "Vote on this team", "tap({t:'propose'})", n !== V.size)
@@ -351,8 +270,8 @@
       act = `<p>${yes} yes, ${all - yes} no.${V.passed ? "" : V.rejected === 4 ? " That was the fifth one." : " The next leader picks a new team."}</p>` + (me ? button("next", "Go on", "tap({t:'next'})") : "");
     } else if (V.phase === "quest") {
       turn = mine ? "You’re on the quest" : "The quest is on";
-      const cards = [second("card-a", "Success", "tap({t:'card',ok:true})"), second("card-b", "Fail", "tap({t:'card',ok:false})")];
-      act = mine ? `<p>Play a card in secret. Good players can only play Success.</p><div class="pair">${(flip() ? cards.reverse() : cards).join("")}</div>` : waitFor();
+      const cards = [choice("card-a", "success", "Success", "tap({t:'card',ok:true})"), choice("card-b", "fail", "Fail", "tap({t:'card',ok:false})")];
+      act = mine ? `<p>Play a card in secret. Good players can only play Success.</p><div class="pair pick2">${(flip() ? cards.reverse() : cards).join("")}</div>` : waitFor();
     } else if (V.phase === "quested") {
       const q = V.quests[V.at], s = q.team.length - q.fails;
       turn = q.ok ? "The quest succeeded" : "The quest failed";
@@ -360,26 +279,31 @@
     } else if (V.phase === "assassin") {
       turn = mine ? "Who is Merlin?" : "Three quests succeeded, but…";
       act = mine ? `<p>Talk with the other evil players, then tap the one you think is Merlin. Get it right and evil wins.</p>` + button("kill", U.aim ? `<span>It’s ${name(U.aim)}</span>` : "Pick somebody", "tapKill()", !U.aim)
-        : `<p>${Name(V.wait.who[0])} is the Assassin and may name Merlin. If that’s right, evil wins after all.</p>`;
+        : `<div class="name-it">${AvalonArt.card("assassin")}<p>${Name(V.wait.who[0])} is the Assassin and may name Merlin. If that’s right, evil wins after all.</p></div>`;
     }
     setHTML(byId("g-turn"), turn);
-    const first = V.phase === "roles";   // who I am comes first, above the table
-    setHTML(byId("g-table"), first ? `<div class="first">${act}</div>` : table());
-    setHTML(byId("g-actions"), first ? table() : act);
-    setHTML(byId("g-mine"), V.phase === "roles" ? "" : secret());
+    // who I am, the cards I choose from and the cards turned over come first, above the table
+    const roles = V.phase === "roles", first = roles || V.phase === "quest" && mine || V.phase === "quested", leaf = act ? `<div class="leaf act">${act}</div>` : "";
+    byId("game-screen").classList.toggle("lead", first);
+    setHTML(byId("g-table"), first ? `<div class="first">${roles ? secret() : ""}${leaf}</div>` : table());
+    setHTML(byId("g-actions"), first ? table() : leaf);
+    setHTML(byId("g-mine"), roles ? "" : secret());
+    // many long names: smaller letters, never a bigger box (its size would tell the others something)
+    const words = document.querySelector(".secret div");
+    if (words) for (let s = 17; s > 11 && words.scrollHeight > words.clientHeight + 1; s--) words.style.fontSize = s + "px";
     const past = V.quests.map((q, i) => q.ok === null ? "" : `<li><b>Quest ${i + 1} ${q.ok ? "succeeded" : "failed"}${q.fails ? `, ${q.fails} Fail` : ""}</b><br><span>${and(q.team.map(Name))}</span></li>`).join("");
     byId("g-past").hidden = !past;
     setHTML(byId("g-quests"), past);
-    setHTML(byId("g-cast"), Object.keys(ROLE).filter(r => V.roles[r]).map(r => `<li>${AvalonArt.portrait(r)}<b>${ROLE[r]}${V.roles[r] > 1 ? ` (${V.roles[r]})` : ""}</b> <span>${ABOUT[r]}</span></li>`).join(""));
+    setHTML(byId("g-cast"), Object.keys(ROLE).filter(r => V.roles[r]).map(r => `<li>${AvalonArt.card(r)}<div><h3>${ROLE[r]}${V.roles[r] > 1 ? ` (${V.roles[r]})` : ""}</h3><p>${ABOUT[r]}</p></div></li>`).join(""));
   }
 
   function results() {
     const why = V.why === "rejected" ? "Five teams in a row were rejected." : V.why === "merlin" ? `The Assassin found Merlin: it was ${name(V.killed)}.`
       : V.why === "missed" ? (V.killed ? `The Assassin named ${name(V.killed)}, but that wasn’t Merlin.` : "The Assassin didn’t find Merlin.")
       : V.why === "left" ? "Too many players left." : V.side === "evil" ? "Three quests failed." : "Three quests succeeded.";
-    setHTML(byId("r-banner"), `${V.side ? AvalonArt.ending(V.side) : ""}<h1>${V.side === "good" ? "Good wins" : V.side === "evil" ? "Evil wins" : "Nobody wins"}</h1><p>${why}</p>`);
-    const list = evil => V.players.map((p, i) => p.evil !== evil ? "" : `<li>${AvalonArt.portrait(p.role)}${arms(i)}<div><b>${escapeHTML(p.id === clientId ? "You" : pname(p.id))}</b><span>${ROLE[p.role]}</span></div></li>`).join("");
-    setHTML(byId("r-board"), `<h2>Good</h2><ul class="cast">${list(false)}</ul><h2>Evil</h2><ul class="cast">${list(true)}</ul>`);
+    setHTML(byId("r-banner"), `<div class="leaf painted plate-page">${V.side ? AvalonArt.ending(V.side) : ""}<h1>${V.side === "good" ? "Good wins" : V.side === "evil" ? "Evil wins" : "Nobody wins"}</h1><p>${why}</p></div>`);
+    const list = evil => V.players.map((p, i) => p.evil !== evil ? "" : `<li>${AvalonArt.card(p.role)}${arms(i)}<b class="who-was">${escapeHTML(p.id === clientId ? "You" : pname(p.id))}</b><span class="sr">, ${ROLE[p.role]}</span></li>`).join("");
+    setHTML(byId("r-board"), `<div class="leaf"><h2>Good</h2><ul class="cast">${list(false)}</ul></div><div class="leaf"><h2>Evil</h2><ul class="cast">${list(true)}</ul></div>`);
   }
 
   /* ---------- Taps ---------- */
@@ -425,15 +349,14 @@
   }
 
   Guide.setup({
-    name: "Avalon", goal: AvalonGuide.goal, turns: AvalonGuide.turns, moves: AvalonGuide.moves,
+    name: "Avalon", goal: AvalonGuide.goal, turns: AvalonGuide.turns, moves: AvalonGuide.moves.map(m => ROLE[m.key] ? Object.assign({ icon: AvalonArt.card(m.key) }, m) : m),
     now() {
       if (!V || V.over || gameState.status !== "play") return null;
       if (gameState.paused) return { say: "Paused until they are back.", mine: false, best: null, also: [], not: [] };
       return AvalonGuide.now(V, id => escapeHTML(pname(id)));
     }
   });
-  byId("a-how").innerHTML = Guide.html("goal") + Guide.html("turns") + "<p>Every character is explained under Help, at the top.</p>" +
-    '<p class="paintings">The paintings are by Bierstadt, Leighton and Wyeth.</p>';
+  byId("a-how").innerHTML = Guide.html("goal") + Guide.html("turns") + "<p>Every character is explained under Help, at the top.</p>";
 
   startRoom({
     key: "avalon", title: "Avalon", prefix: "AVA-", min: 5, max: 10,
@@ -444,7 +367,8 @@
       { name: "mordred", label: "Mordred", note: "Evil, and Merlin can’t see them. From 7 players, or without Morgana.", value: false, toggle: true },
       { name: "oberon", label: "Oberon", note: "Evil, but the other evil players don’t know. From 7 players, or without Morgana.", value: false, toggle: true }
     ],
-    draw: () => { draw(); Guide.refresh(); }, changed
+    icon: (id, i) => arms(i),
+    draw: () => { room(); draw(); Guide.refresh(); }, changed
   });
 </script>
 </body>
