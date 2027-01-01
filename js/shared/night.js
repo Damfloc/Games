@@ -38,7 +38,7 @@
     ['imposter', 'Imposter', 'IMP', 3, 0, '15 min', '#f47a5b', '#2c1230', '#2c1738'],
     ['battleship', 'Battleships', 'SEA', 2, 6, '20 min', '#12315a', '#e9f1f8', '#7c93ab'],
     ['draw-telephone', 'Draw Telephone', 'TEL', 3, 10, '20 min', '#a5dfc2', '#143c30', '#f2f2ea'],
-    ['catan', 'Catan', 'CTN', 3, 4, '1½ hours', '#4a5a22', '#fbf6e4', '#efc850'],
+    ['catan', 'Catan', 'CTN', 3, 4, '1½ hours', '#1c4a6b', '#f6ecd6', '#e2bf7d'],
     ['ticket-to-ride', 'Ticket to Ride', 'TTR', 2, 5, '1 hour', '#b4482a', '#fff3d9', '#f2e3c0'],
     ['Fibbage', 'Fibbage', 'FIB', 3, 8, '20 min', '#3d2f8f', '#f4f1ff', '#c5e04c'],
     ['family-feud', 'Family Feud', 'FEU', 2, 16, '20 min', '#35c2c0', '#2c1233', '#ff9148'],
