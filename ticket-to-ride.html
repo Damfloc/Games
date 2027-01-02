@@ -429,12 +429,6 @@
   .tick.shown .worth i { color: var(--ink); }
   .e-panel .tick > span { background: #fbf4e3; }
   .e-panel .tick > span::before, .e-panel .tick > span::after { background: var(--lid); }
-  /* the opening screen: the brass nameplate, the words stay for those who can't see it */
-  .opening .title { width: 100%; max-width: 420px; aspect-ratio: 750 / 272; color: transparent; font-size: 2rem; white-space: nowrap; overflow: hidden; background: url(img/ticket/title.webp) center / cover; border: 2px solid #c9a04a; border-radius: 6px; }
-  .train { display: block; margin-top: 16px; max-width: 420px; height: 150px; border: 2px solid #3b2608; border-radius: 6px; background: url(img/ticket/ticket.webp) center 60% / cover; }
-  @media (max-height: 700px) and (max-width: 899px) { .train { height: 96px; } }
-  .room-code-val { font-weight: 800; }
-  @media (max-width: 420px) { .room-code-val { font-size: clamp(1.25rem, 6.3vw, 1.7rem); letter-spacing: 0; } }
   @media (max-width: 359px) {
     .take { height: 66px; }
     .take > svg { height: 28px; }
@@ -442,6 +436,64 @@
     .tick > span { grid-template-columns: 38px minmax(0, 1fr) auto auto; }
   }
   @media (min-width: 900px) { .take { height: 82px; } .take > svg { height: 40px; } }
+  /* ---------- The station: the start and room screens are the model itself, with wooden station boards on it ---------- */
+  body:has(#landing-screen.active), body:has(#lobby-screen.active) { --width: 1500px; isolation: isolate; }
+  body:has(#landing-screen.active)::before, body:has(#lobby-screen.active)::before { content: ""; position: fixed; inset: 0; z-index: -1; }
+  body:has(#landing-screen.active)::before { background: #8d9a55 url(img/ticket/station-tall.webp) center 14px / max(100%, 375px) auto no-repeat; }
+  body:has(#lobby-screen.active)::before { background: #7c8a4a url(img/ticket/yard.webp) 52% 0 / cover no-repeat; }
+  body:has(#landing-screen.active) .top-navbar, body:has(#lobby-screen.active) .top-navbar { background: var(--lid); box-shadow: 0 0 0 100vmax var(--lid); clip-path: inset(0 -100vmax); }
+  .opening .title { display: block; width: min(100%, 420px); margin: 0 auto; aspect-ratio: 1000 / 194; color: transparent; font-size: 2rem; white-space: nowrap; overflow: hidden; background: url(img/ticket/plate.webp) center / 100% 100%; }
+  .opening .entry-form, #lobby-screen .room-code-display, #lobby-screen #lobby-settings, #lobby-screen #lobby-actions, #lobby-screen .how {
+    color: var(--ink); background: var(--card); --page: var(--card); --on-page: var(--ink); --soft: var(--ink-soft); border: 6px solid #4a2e1a; border-radius: 4px; box-shadow: inset 0 0 0 2px #c9a04a; }
+  .opening .subtitle { margin: 0; max-width: none; color: var(--ink); font-size: 1rem; line-height: 1.3; }
+  .opening .entry-form .btn-primary, #lobby-actions .btn-primary:not(:disabled) { color: var(--ink); background: var(--accent); border-color: var(--ink); box-shadow: inset 0 -4px 0 #d9a514; }
+  .opening .entry-form { max-width: 520px; margin: clamp(120px, calc(100svh - 505px), 240px) auto 0; }
+
+  #lobby-screen.active { display: flex; flex-direction: column; gap: 8px; max-width: 560px; }
+  #lobby-screen .room-code-display { align-items: center; margin: 0; padding: 7px 10px; }
+  #lobby-screen > .row, #lobby-screen > .leave, #lobby-screen > .night { align-self: flex-start; margin: 0; padding: 3px 12px; color: var(--ink); background: var(--card); border: 2px solid #4a2e1a; border-radius: 4px; }
+  #lobby-screen > .row { gap: 14px; }
+  #lobby-screen > .night { padding-block: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
+  #lobby-screen > .night p { margin: 0; }
+  #lobby-screen > .row > span { color: var(--ink-soft); }
+  #lobby-screen > .leave { align-self: center; margin-top: 8px; min-height: 44px; }
+  /* one line of track per player: the name board, then the engine standing on the rails */
+  #lines { display: grid; gap: 6px; }
+  #lobby-screen .people { grid-template-columns: 1fr; gap: 6px; margin: 0; }
+  #lobby-screen .people:empty { display: none; }
+  #lobby-screen .people li { display: grid; grid-template-columns: minmax(0, 44%) minmax(0, 1fr); align-items: end; gap: 6px; min-height: 72px; padding: 0; background: url(img/ticket/track.webp) left bottom / auto 30px repeat-x; }
+  #lobby-screen .people li > div { order: -1; align-self: center; padding: 3px 8px; color: var(--ink); background: var(--card); border: 2px solid #4a2e1a; border-radius: 3px; }
+  #lobby-screen .people li > div > span { color: var(--ink-soft); }
+  #lobby-screen .people b { color: var(--ink); white-space: normal; overflow-wrap: anywhere; line-height: 1.15; }
+  #lobby-screen .people b svg { width: 26px; height: 12px; margin-right: 5px; vertical-align: -1px; }
+  #lobby-screen .people li > .engine { width: 100%; max-width: 340px; height: auto; max-height: 96px; margin-bottom: 20px; object-fit: contain; object-position: bottom; justify-self: center; filter: drop-shadow(0 3px 2px rgb(0 0 0 / .45)); }
+  #lobby-screen #lobby-settings, #lobby-screen #lobby-actions, #lobby-screen .how { margin: 0; padding: 10px 12px; }
+  #lobby-screen #lobby-actions:empty { display: none; }
+  #lobby-actions .hint { margin: 6px 0 0; }
+  @media (max-width: 420px) { .room-code-val { font-size: clamp(1.15rem, 5.8vw, 1.6rem); letter-spacing: 0; } #lobby-screen .room-code-display { gap: 8px; } #lobby-screen .invite-btn { padding-inline: 8px; font-size: 1rem; } }
+  @media (min-width: 900px) {
+    body:has(#landing-screen.active)::before { background: #8d9a55 url(img/ticket/station.webp) 50% 62% / cover no-repeat; }
+    .opening .title { margin: 22px 0 0 clamp(0px, 4vw, 70px); width: 540px; }
+    .opening .entry-form { margin: 18px 0 0 clamp(20px, 5.4vw, 90px); width: 500px; }
+    body:has(#lobby-screen.active)::before { background: #8ea05a url(img/ticket/yard.webp) 50% 100% / cover no-repeat; }
+    #lobby-screen.active { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 420px); grid-auto-flow: row; grid-template-rows: auto auto auto auto auto 1fr; gap: 14px 24px; max-width: 1500px; padding-top: 24px; align-content: start; }
+    #lobby-screen .room-code-display { grid-area: 1 / 1; padding: 14px 20px; }
+    #lobby-screen > .night { grid-area: 1 / 2; align-self: center; justify-self: start; }
+    #lobby-screen > .row { grid-area: 2 / 1; justify-self: start; }
+    #lines { grid-area: 3 / 1 / 7 / 3; grid-template-columns: 1fr 1fr; gap: 12px 24px; align-content: start; }
+    #lobby-screen .people { display: contents; }
+    #lobby-screen .room-code-val { font-size: clamp(1.5rem, 2.1vw, 2.4rem); }
+    #lobby-screen .invite-btn { padding-inline: 12px; }
+    #lobby-screen #lobby-settings { grid-area: 1 / 3 / 3 / 4; }
+    #lobby-screen #lobby-actions { grid-area: 3 / 3; }
+    #lobby-screen .how { grid-area: 4 / 3; align-self: start; }
+    #lobby-screen > .leave { grid-area: 5 / 3; }
+    #lobby-screen .people li { grid-template-columns: minmax(0, 36%) minmax(0, 1fr); min-height: 128px; align-self: end; background-size: auto 44px; }
+    #lobby-screen .people li > .engine { max-width: 420px; max-height: 120px; margin-bottom: 30px; }
+  }
+  }
+  .room-code-val { font-weight: 800; }
+  @media (max-width: 420px) { .room-code-val { font-size: clamp(1.25rem, 6.3vw, 1.7rem); letter-spacing: 0; } }
 </style>
 </head>
 <body>
@@ -466,9 +518,8 @@
 
 <div id="landing-screen" class="screen opening active">
   <h1 class="wordmark title">Ticket to Ride</h1>
-  <p class="subtitle">Collect wagons, claim routes and join the cities on your secret tickets. For 2 to 5 players, each with their own phone.</p>
-  <div class="train" id="e-train" aria-hidden="true"></div>
   <div class="panel entry-form" id="entry-form">
+    <p class="subtitle">Collect wagons, claim routes and join the cities on your secret tickets. For 2 to 5 players, each with their own phone.</p>
     <div>
       <label class="input-label" for="player-name-input">Your name</label>
       <input type="text" class="text-input" id="player-name-input" name="player-name" maxlength="16" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false">
@@ -497,7 +548,10 @@
     <h2>Who’s in</h2>
     <span id="lobby-count-title"></span>
   </div>
+  <div id="lines">
   <ul class="people" id="lobby-roster"></ul>
+  <ul class="people" id="lobby-free" aria-label="Free places"></ul>
+  </div>
   <div class="panel" id="lobby-settings"></div>
   <div id="lobby-actions"></div>
   <details class="how">
@@ -910,6 +964,13 @@
      js/shared/room.js does the rest.
      ========================================================================== */
   const $ = id => document.getElementById(id);
+
+  // The room: every player has their own engine, in their color and with their mark; a free place is an empty wagon
+  const engine = i => (i < 5 ? `<img class="engine" src="img/ticket/engine${i}.webp" alt="" width="640" height="150">` : "");
+  function drawFree() {
+    const n = Math.max(0, 5 - $("lobby-roster").children.length);
+    setHTML($("lobby-free"), `<li><img class="engine" src="img/ticket/flat.webp" alt="" width="640" height="116"><div><b>Free place</b><span>Waiting for a player</span></div></li>`.repeat(n));
+  }
   const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const NOTHING = { open: [], blind: false, tickets: false, claim: {} };
   const S = {};                // what only this phone knows about the game on the screen
@@ -1407,7 +1468,7 @@
     key: "ticket", title: "Ticket to Ride", prefix: "TTR-", min: 2, max: 5,
     rules: TicketRules,
     opts: [{ name: "turn", label: "Time for a turn", note: "Normal: 75 seconds a turn.", value: "normal", choices: [["normal", "Normal"], ["none", "No limit"]] }],
-    draw: () => { draw(); Guide.refresh(); }, changed, icon: (id, i) => pic("p-" + i)
+    draw: () => { drawFree(); draw(); Guide.refresh(); }, changed, icon: (id, i) => engine(i)
   });
 </script>
 </body>
