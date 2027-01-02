@@ -8,7 +8,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="apple-touch-icon" href="img/icon-180.png">
 <link rel="manifest" href="site.webmanifest">
-<meta name="theme-color" content="#9c3516">
+<meta name="theme-color" content="#8f2f1f">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Ticket to Ride - Join Room">
 <meta property="og:description" content="You’re invited to Ticket to Ride. Claim routes and join the cities on your secret tickets.">
@@ -21,7 +21,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Gabarito:wght@400..800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Besley:wght@700;800&family=Cabin+Condensed:wght@700&family=Gabarito:wght@400..800&display=swap">
 <link rel="stylesheet" href="css/box.css">
 <link rel="stylesheet" href="css/room.css">
 <link rel="stylesheet" href="css/board.css">
@@ -43,17 +43,17 @@
   /* Ticket to Ride: a railway poster of a country, printed in flat inks. The map is the one bold place; the trains of
      the players fill it during the game. Everything else is the box: rust lid, cream tray with my cards. */
   :root {
-    --lid: #9c3516;            /* rust: the box */
+    --lid: #8f2f1f;            /* rust: the box */
     --print: #fff8ea;
-    --print-soft: #ffdfc9;
-    --card: #fff4dc;           /* cream: the tray, sheets */
-    --ink: #14262e;            /* blue-black: text and every outline in the drawings */
-    --ink-soft: #47565c;
-    --base: #e3c48e;
+    --print-soft: #ffe2cc;
+    --card: #fbf4e3;           /* cream: the tray, sheets */
+    --ink: #2b211a;            /* brown-black: text and every outline in the drawings */
+    --ink-soft: #5a4a3c;
+    --base: #b08a54;
     --accent: #ffd23f;         /* signal yellow: picked city, my turn, last turns */
-    --on-accent: #14262e;
-    --lettering: "Alfa Slab One";
-    --sea: #1c5566;
+    --on-accent: #2b211a;
+    --lettering: "Besley";
+    --sea: #2f7385;
     --surf: #3b7f8d;
     --land: #dde6c4;
     --upland: #c9d8b0;
@@ -71,7 +71,7 @@
 
   /* ---------- Players: a row of tiles on a phone (.riders), a table in the sheet and on wide screens (.ledger) ---------- */
   .riders { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; width: 100%; padding: 0 6px 6px; border: 0; background: none; text-align: left; color: var(--print); }
-  .rider { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 1px; padding: 3px 4px 4px; border: 2px solid transparent; border-radius: 5px; background: #7d260b; line-height: 1.15; font-size: .8125rem; }
+  .rider { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 1px; padding: 3px 4px 4px; border: 2px solid transparent; border-radius: 5px; background: #76250f; line-height: 1.15; font-size: .8125rem; }
   .rider .name { grid-column: 1 / -1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
   .rider .pts { font-size: 1rem; line-height: 1.2; }
   .rider small { display: flex; align-items: center; gap: 2px; font-size: .8125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -401,6 +401,47 @@
     .final th span { gap: 4px; }
     .final tbody th { font-size: .9375rem; }
   }
+  /* ---------- The model railway: photographs of the layout, brass and wood ---------- */
+  .slab, .now [data-clock], .sheet h2, .tick .worth i, .e-head h1, .e-card h2, .deedlist b { font-weight: 800; }
+  .poster text { font-family: "Cabin Condensed", Gabarito, sans-serif; fill: #241c14; }
+  .city text, .fname { stroke: #eef0d2; }
+  .city .dot { fill: none; stroke: none; }
+  .city.picked .halo { stroke-width: 2.4; }
+  .city.picked .dot { fill: none; }
+  .is-far .city .k { transform: scale(calc(var(--k) * .62)); }
+  .trail { stroke: #ffcf33; stroke-width: 23.5; }
+  .trail-edge { stroke: #7a5200; stroke-width: 27; }
+  .tray { background: var(--card) url(img/ticket/wood.webp); }
+  .take, .hand, .deed { border-color: #3b2608; }
+  .take { background: var(--card); height: 74px; gap: 2px; box-shadow: 0 3px 0 #6b4a24; }
+  .take > svg { width: 100%; max-width: 74px; height: 34px; }
+  .take > svg.mark { width: 26px; height: 11px; }
+  .take.pile { background: #2b211a; }
+  .hand { background: var(--card); }
+  .deed { background: var(--card); }
+  .deed[aria-expanded="true"] { color: var(--card); background: var(--ink); }
+  .deed[aria-disabled="true"] { background: var(--card); }
+  .tick > span { background: var(--card); border-color: #3b2608; grid-template-columns: 52px minmax(0, 1fr) auto auto; }
+  .tick .no { background: url(img/ticket/ticket.webp) center / cover; margin-left: -12px; border-right: 2px solid #3b2608; font-size: 1rem; }
+  .tick .no b { display: grid; place-items: center; width: 27px; height: 27px; border-radius: 50%; background: var(--card); border: 1.5px solid #3b2608; font-size: 1rem; }
+  .tick.shown > span { background: var(--accent); }
+  .tick .worth i { color: #a5301c; }
+  .tick.shown .worth i { color: var(--ink); }
+  .e-panel .tick > span { background: #fbf4e3; }
+  .e-panel .tick > span::before, .e-panel .tick > span::after { background: var(--lid); }
+  /* the opening screen: the brass nameplate, the words stay for those who can't see it */
+  .opening .title { width: 100%; max-width: 420px; aspect-ratio: 750 / 272; color: transparent; font-size: 2rem; white-space: nowrap; overflow: hidden; background: url(img/ticket/title.webp) center / cover; border: 2px solid #c9a04a; border-radius: 6px; }
+  .train { display: block; margin-top: 16px; max-width: 420px; height: 150px; border: 2px solid #3b2608; border-radius: 6px; background: url(img/ticket/ticket.webp) center 60% / cover; }
+  @media (max-height: 700px) and (max-width: 899px) { .train { height: 96px; } }
+  .room-code-val { font-weight: 800; }
+  @media (max-width: 420px) { .room-code-val { font-size: clamp(1.25rem, 6.3vw, 1.7rem); letter-spacing: 0; } }
+  @media (max-width: 359px) {
+    .take { height: 66px; }
+    .take > svg { height: 28px; }
+    .take > svg.mark { height: 9px; }
+    .tick > span { grid-template-columns: 38px minmax(0, 1fr) auto auto; }
+  }
+  @media (min-width: 900px) { .take { height: 82px; } .take > svg { height: 40px; } }
 </style>
 </head>
 <body>
@@ -523,14 +564,14 @@
 
   // The eight card colors: ink, the mark's ink, and the mark itself (LIVERY). The mark is the same on map, cards and hand.
   const PAINT = {
-    red: ["#cf3527", "#ffe3da"], orange: ["#f08a1d", "#4a2300"], yellow: ["#f7cb2b", "#574000"], green: ["#2c8443", "#dcf5d6"],
-    blue: ["#2465bd", "#dbe9ff"], pink: ["#ec83ba", "#5a1140"], white: ["#ffffff", "#6d777b"], black: ["#2b2c33", "#d2d3da"], grey: ["#b3bab5", ""]
+    red: ["#cf2f20", "#ffffff"], orange: ["#f07f12", "#3a1a00"], yellow: ["#fbcb1e", "#3f2e00"], green: ["#1f7d3c", "#ffffff"],
+    blue: ["#1d5fc0", "#ffffff"], pink: ["#f087b9", "#4b0a33"], white: ["#ffffff", "#4a5256"], black: ["#25252b", "#ffffff"], grey: ["#a9a8a3", ""]
   };
   // The five players, by seat: ink, mark's ink, shape. None of them is a card color.
   const PLAYER = [
-    { ink: "#6d3fae", mark: "#fff", shape: "circle" }, { ink: "#54cfb4", mark: "#14262e", shape: "square" },
-    { ink: "#7d4a28", mark: "#fff", shape: "triangle" }, { ink: "#bfe03c", mark: "#14262e", shape: "diamond" },
-    { ink: "#9ad4f7", mark: "#14262e", shape: "cross" }
+    { ink: "#6a35b8", mark: "#fff", shape: "circle" }, { ink: "#2fc4a6", mark: "#14262e", shape: "square" },
+    { ink: "#7a4322", mark: "#fff", shape: "triangle" }, { ink: "#c3e52f", mark: "#14262e", shape: "diamond" },
+    { ink: "#8fd0fa", mark: "#14262e", shape: "cross" }
   ];
 
   // A color's mark, filling a w x h box around 0,0. lines: draw as a stroke, else as a fill
@@ -577,21 +618,15 @@
   // Symbols: w-<color> and w-loco (cards, side view), s-<color> (a stripe of the color), p-<seat> (a player's train piece),
   // ticket, punched, cards. Put sprites() into the page once, then use pic("w-red", "class").
   const pic = (id, cls = "", label = "") => `<svg viewBox="${VIEW[id.split("-")[0]] || VIEW[id]}" class="${cls}" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}><use href="#${id}"/></svg>`;
-  const VIEW = { w: "0 0 64 32", s: "0 0 40 18", p: "0 0 40 18", ticket: "0 0 27 18", punched: "0 0 27 18", cards: "0 0 14 16", hole: "0 0 16 16" };
+  const VIEW = { w: "0 0 64 42", s: "0 0 40 18", p: "0 0 40 18", ticket: "0 0 27 18", punched: "0 0 27 18", cards: "0 0 14 16", hole: "0 0 16 16" };
   function sprites() {
     const I = "#14262e";
     const wheels = xs => xs.map(x => `<circle cx="${x}" cy="27" r="3.6" fill="#fff" stroke="${I}" stroke-width="2.4"/>`).join("");
     let out = "";
-    for (const c of HAND) if (c !== "loco") {
-      out += `<symbol id="w-${c}" viewBox="0 0 64 32"><path d="M0 23.500H64" stroke="${I}" stroke-width="2.4"/>${wheels([14, 23, 41, 50])}` +
-        `<rect x="5.500" y="6" width="53" height="17.500" rx="2" fill="${PAINT[c][0]}"/><path transform="translate(32 14.700)" d="${LIVERY[c](51, 16)}" ${ink(c, 16)}/>` +
-        `<rect x="5.500" y="6" width="53" height="17.500" rx="2" fill="none" stroke="${I}" stroke-width="2.4"/><path d="M4 5.500Q32 -1 60 5.500z" fill="${I}" stroke="${I}" stroke-width="2" stroke-linejoin="round"/></symbol>`;
-      out += `<symbol id="s-${c}" viewBox="-20 -9 40 18">${slab(c)}</symbol>`;
+    for (const c of HAND) {
+      out += `<symbol id="w-${c}" viewBox="0 0 64 42"><image href="img/ticket/card-${c}.webp" width="64" height="42"/></symbol>`;
+      if (c !== "loco") out += `<symbol id="s-${c}" viewBox="-20 -9 40 18">${slab(c)}</symbol>`;
     }
-    // the locomotive: every color in its stripe, because it stands for any of them
-    const stripe = HAND.slice(0, 8).map((c, i) => `<rect x="${23 + i * 4}" y="14" width="4" height="5" fill="${PAINT[c][0]}"/>`).join("");
-    out += `<symbol id="w-loco" viewBox="0 0 64 32"><path d="M0 23.500H64" stroke="${I}" stroke-width="2.4"/><path d="M5 3h16v4h-2v3h28V3.500h-2V1h9v2.500h-2V10h3q5 1 5 7v7H7V7H5z" fill="${I}"/>` +
-      `<rect x="10" y="8" width="6.500" height="6" fill="#ffd23f"/>${stripe}<path d="M58 24l5 4H52z" fill="${I}"/><circle cx="15" cy="25" r="5" fill="#fff" stroke="${I}" stroke-width="2.6"/><circle cx="29" cy="25" r="5" fill="#fff" stroke="${I}" stroke-width="2.6"/>${wheels([43, 52])}<path d="M15 25H29" stroke="${I}" stroke-width="2"/></symbol>`;
     out += `<symbol id="s-loco" viewBox="-20 -9 40 18"><rect x="-18" y="-7" width="36" height="14" rx="2" fill="${I}" stroke="${I}" stroke-width="2"/>${HAND.slice(0, 8).map((c, i) => `<rect x="${-16 + i * 4}" y="-3.500" width="4" height="7" fill="${PAINT[c][0]}"/>`).join("")}</symbol>`;
     out += `<symbol id="s-grey" viewBox="-20 -9 40 18">${slab("grey")}</symbol>`;
     PLAYER.forEach((p, i) => (out += `<symbol id="p-${i}" viewBox="-20 -9 40 18"><path d="M-20 0H20" stroke="${I}" stroke-width="4"/><rect x="-16.500" y="-7" width="33" height="14" rx="3.500" fill="${p.ink}" stroke="${I}" stroke-width="2.4"/><path d="${shapeAt(p.shape, 0, 0, 4)}" fill="${p.mark}"/></symbol>`));
@@ -621,42 +656,40 @@
   const spot = l => `transform="translate(${f1(l.x)} ${f1(l.y)}) rotate(${l.deg})"`;
   const poly = pts => "M" + pts.map(p => p.join(" ")).join("L");
 
-  // Land, sea, river, mountains: never changes
-  function posterLand() {
-    const coast = poly(TICKET_MAP.land) + "z", river = poly(TICKET_MAP.river);
-    const waves = [[-60, 90], [-50, 300], [-70, 470], [30, 625], [500, 612], [560, 560], [640, 622], [930, 620], [1030, 480], [1040, 250], [1025, 30], [880, -10], [640, 12], [420, -12], [190, 0], [5, 20], [330, 655], [820, 660], [560, 680], [250, -60], [700, -60], [100, 700]];
-    const peak = ([x, y]) => `<path d="M${x - 21} ${y + 14}L${x} ${y - 19}L${x + 21} ${y + 14}z" fill="#8fb09a"/><path d="M${x} ${y - 19}L${x + 21} ${y + 14}H${x + 4}L${x - 3} ${y}z" fill="#6d9583"/><path d="M${x - 7.500} ${y - 7}L${x} ${y - 19}L${x + 7.500} ${y - 7}L${x + 3} ${y - 9.500}L${x} ${y - 5}L${x - 3.500} ${y - 9.500}z" fill="#fff"/>`;
-    return `<clipPath id="coast"><path d="${coast}"/></clipPath>
-      <path d="${waves.map(([x, y]) => `M${x} ${y}q6-6 12 0t12 0t12 0`).join("")}" fill="none" stroke="#3b7f8d" stroke-width="2.4" stroke-linecap="round"/>
-      <path d="${coast}" fill="none" stroke="#3b7f8d" stroke-width="15" stroke-linejoin="round"/>
-      <path d="${coast}" transform="translate(0 7)" fill="#103d4b"/>
-      <path d="${coast}" fill="#dde6c4"/>
-      <g clip-path="url(#coast)">
-        <path d="M120 250C110 150 170 60 260 75C340 85 385 130 372 210C362 280 330 350 270 372C190 398 130 340 120 250z" fill="#cbdbb2"/>
-        <path d="M600 -20C620 90 700 140 690 230C684 320 620 330 640 420C655 500 740 500 800 560C850 610 1010 700 1040 600V-20z" fill="#eaeabb"/>
-        <path d="M60 640C90 560 170 500 280 520C380 540 420 600 520 560V660H60z" fill="#eaeabb"/>
-      </g>
-      <path d="${river}" fill="none" stroke="#1c5566" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
-      ${TICKET_MAP.mountains.slice().sort((a, b) => a[1] - b[1]).map(peak).join("")}
-      <g class="near" transform="translate(592 588)"><path d="M-30 4H30L22 16H-22z" fill="#fff4dc"/><path d="M-16 -5H14V4H-16z" fill="#fff"/><path d="M-4 -18H5V-5H-4z" fill="#cf5a33"/><path d="M-1 -25q8-9 18-4t18-3" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M-40 19q6-6 12 0t12 0t12 0t12 0t12 0t12 0" fill="none" stroke="#3b7f8d" stroke-width="3" stroke-linecap="round"/></g>`;
-  }
+  // The model itself: a picture of the country (art/ticket-ai/land.py made it from TICKET_MAP's coast, river and mountains)
+  const posterLand = () => `<image href="img/ticket/map.webp" x="-60" y="-49" width="1120" height="737.8" preserveAspectRatio="none"/>`;
 
-  // One free route, one closed route, one claimed route
+  // One free route (model track with a strip of its color), one closed (rails taken up), one claimed (wagons)
+  const INKS = "#241c14", HALO = "#eef0d2";
+  const box = (x, y, w, h, more = "") => `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" ${more}/>`;
+  const run = (r, l) => l.len / 2 + (TWIN[r.id] === undefined ? 2.2 : 5);     // the track runs on under the town
+  const ties = (half, h, w, step, fill) => {
+    let d = "";
+    for (let i = -Math.floor(half / step); i <= half / step; i++) d += `M${f1(i * step)} ${-h / 2}v${h}`;
+    return `<path d="${d}" stroke="${fill}" stroke-width="${w}" fill="none"/>`;
+  };
+  const line = (half, y, w, c) => `<path d="M${f1(-half)} ${y}H${f1(half)}" stroke="${c}" stroke-width="${w}"/>`;
   function freeRoute(r, can) {
-    const l = LINE[r.id], w = l.cell - 2.5;
-    return `<g ${spot(l)} data-r="${r.id}">${can ? `<rect class="casing" x="${f1(-l.len / 2 - 2)}" y="-8" width="${f1(l.len + 4)}" height="16" rx="3"/>` : ""}` +
-      `<path class="slots" d="${boxes(l, w, SLOT_H)}" fill="${PAINT[r.color][0]}"/>` +
-      (r.color === "grey" ? "" : l.at.map(x => `<path transform="translate(${f1(x)} 0)" d="${LIVERY[r.color](w - 2, SLOT_H - 1)}" ${ink(r.color, SLOT_H)}/>`).join("")) + "</g>";
+    const l = LINE[r.id], half = run(r, l), long = r.color === "yellow" || r.color === "black";
+    const marks = r.color === "grey" ? "" : l.at.map(x => `<path transform="translate(${f1(x)} 0)" d="${LIVERY[r.color](long ? Math.min(20, l.cell - 3) : 16, 6.8)}" ${ink(r.color, 7.8)}/>`).join("");
+    return `<g ${spot(l)} data-r="${r.id}">` +
+      (can ? box(-l.len / 2 - 2, -9, l.len + 4, 18, `rx="3" fill="${INKS}"`) + box(-l.len / 2 - .6, -7.6, l.len + 1.2, 15.2, 'rx="2" fill="#fff"')
+        : box(-half + 1, -3.6, 2 * half, 10.5, 'fill="#1d1a10" opacity=".22"') + ties(half, 12, 2.3, 4.4, "#675f38")) +
+      box(-l.len / 2, -4.5, l.len, 9, `class="slots" fill="${INKS}"`) + l.at.map(x => box(x - l.cell / 2 + 1, -3.4, l.cell - 2, 6.8, `fill="${PAINT[r.color][0]}"`)).join("") + marks +
+      line(half, -4.3, 1.3, "#8d877b") + line(half, 4.3, 1.3, "#8d877b") + line(half, -4.6, .7, "#f2eee3") + line(half, 4, .7, "#f2eee3") + "</g>";
   }
   function shutRoute(r) {
-    const l = LINE[r.id];
-    return `<g class="shut" ${spot(l)} data-r="${r.id}"><path class="slots" d="${boxes(l, l.cell - 2.5, SLOT_H - 1.5)}"/><path d="${l.at.map(x => `M${f1(x - 3)} -3l6 6m0-6l-6 6`).join("")}"/></g>`;
+    const l = LINE[r.id], x = "M-3.300 -3.300L3.300 3.300M3.300 -3.300L-3.300 3.300";
+    return `<g class="shut" ${spot(l)} data-r="${r.id}">${ties(l.len / 2, 7.4, 1.7, 5, "#6d5a3c")}${l.at.map(k => `<g transform="translate(${f1(k)} 0)"><path d="${x}" stroke="${HALO}" stroke-width="4" stroke-linecap="round"/><path d="${x}" stroke="#5b4a33" stroke-width="1.900" stroke-linecap="round"/></g>`).join("")}</g>`;
   }
   function wagons(r, seat) {
-    const l = LINE[r.id], p = PLAYER[seat], w = l.cell - 3.5, h = WAGON_H;
-    const body = l.at.map(x => `<rect x="${f1(x - w / 2)}" y="${-h / 2}" width="${f1(w)}" height="${h}" rx="3.500"/>`).join("");
-    return `<g data-r="${r.id}"><g ${spot(l)}><path class="track" d="M${f1(-l.len / 2 - 3)} 0H${f1(l.len / 2 + 3)}"/><g class="wagons" fill="${p.ink}">${body}</g></g>` +
-      `<path d="${l.at.map(x => shapeAt(p.shape, l.x + l.ux * x, l.y + l.uy * x, 3.5)).join("")}" fill="${p.mark}"/></g>`;
+    const l = LINE[r.id], p = PLAYER[seat], w = l.cell - 3, h = WAGON_H + .6, x = -w / 2, y = -h / 2;
+    const car = box(x, y, w, h, `rx="2.400" fill="${INKS}"`) + box(x + 1.1, y + 1.1, w - 2.2, h - 2.2, `rx="1.500" fill="${p.ink}"`) +
+      box(x + 1.1, y + 1.1, w - 2.2, 2.3, 'rx="1.200" fill="#000" opacity=".26"') + box(x + 1.1, -y - 3.4, w - 2.2, 2.3, 'rx="1.200" fill="#000" opacity=".26"') +
+      box(x + 2.2, -2.9, w - 4.4, 1.5, 'fill="#fff" opacity=".42"');
+    const low = l.at.map(k => box(k + x, y, w, h, 'rx="2.400"')).join("");
+    return `<g data-r="${r.id}"><g fill="#15120a" opacity=".42" transform="translate(1.7 2.6)"><g ${spot(l)}>${low}</g></g><g ${spot(l)}>${box(-run(r, l), -1.4, 2 * run(r, l), 2.8, `fill="${INKS}"`)}${l.at.map(k => `<g transform="translate(${f1(k)} 0)">${car}</g>`).join("")}</g>` +
+      `<path d="${l.at.map(k => shapeAt(p.shape, l.x + l.ux * k, l.y + l.uy * k, 4.1)).join("")}" fill="${p.mark}"/></g>`;
   }
   // All routes, in both drawings. way: route ids of the picked ticket's way (from ticketWay)
   function posterRoutes(v, way = []) {
@@ -676,22 +709,22 @@
     const mark = lit.length <= free.length * .4;
     return (trail ? `<path class="trail-edge" d="${trail}"/><path class="trail" d="${trail}"/>` : "") +
       `<g class="near">${lit.map(r => freeRoute(r, mark)).join("")}${rest.map(r => freeRoute(r)).join("")}${ROUTES.filter(r => shut(r) && !own(r)).map(shutRoute).join("")}${taken.map(r => wagons(r, seat[v.owner[r.id]])).join("")}</g>` +
-      `<g class="far"><path d="${free.map(ends).join("")}" stroke="#8aa58c" stroke-width="6"/>${far}${trail ? `<g fill="none" stroke-linecap="round"><path d="${trail}" stroke="#14262e" stroke-width="34"/><path d="${trail}" stroke="#ffd23f" stroke-width="27"/>${v.players.map(p => `<path d="${way.filter(id => v.owner[id] === p.id).map(id => ends(ROUTE[id])).join("")}" stroke="${PLAYER[p.seat].ink}" stroke-width="13"/>`).join("")}</g>` : ""}</g>`;
+      `<g class="far"><path d="${free.map(ends).join("")}" stroke="#55603c" stroke-width="4.5"/>${far}${trail ? `<g fill="none" stroke-linecap="round"><path d="${trail}" stroke="#14262e" stroke-width="34"/><path d="${trail}" stroke="#ffd23f" stroke-width="27"/>${v.players.map(p => `<path d="${way.filter(id => v.owner[id] === p.id).map(id => ends(ROUTE[id])).join("")}" stroke="${PLAYER[p.seat].ink}" stroke-width="13"/>`).join("")}</g>` : ""}</g>`;
   }
 
   // Cities with names. mark: { picked: city id, tickets: [ticket ids whose two cities get the same number],
   //   still: the cities open nothing now, so they are no buttons }
-  const NAME_AT = { top: [0, -14, "middle"], bottom: [0, 23.5, "middle"], left: [-13, 4.5, "end"], right: [13, 4.5, "start"] };
+  const NAME_AT = {"gul": [-8, -10, "end"], "tar": [-8, -10, "end"], "sno": [0, -13, "middle"], "amb": [8, -10, "start"], "thi": [8, 18, "start"], "win": [8, -10, "start"], "ott": [8, -10, "start"], "ket": [-13, 4, "end"], "eag": [13, 4, "start"], "qui": [-13, 4, "end"], "dap": [13, 4, "start"], "yar": [-13, 4, "end"], "fox": [13, 4, "start"], "sal": [13, 4, "start"], "iro": [-13, 4, "end"], "mil": [8, 19, "start"], "lar": [-13, 4, "end"], "nut": [13, 4, "start"], "har": [8, 19, "start"], "zep": [0, 22, "middle"], "bad": [13, 4, "start"], "ree": [-13, 4, "end"], "vin": [8, 19, "start"], "moo": [8, 19, "start"], "jun": [-13, 4, "end"], "sor": [13, 4, "start"], "cin": [13, 4, "start"], "peb": [-13, 4, "end"], "elm": [-8, 19, "end"], "bri": [8, 19, "start"], "wic": [-13, 4, "end"], "rav": [0, -13, "middle"], "dus": [0, 22, "middle"], "umb": [-8, 19, "end"], "hol": [8, 19, "start"], "puf": [0, 22, "middle"]};
   function posterCities(v, mark = {}) {
     const tags = {};
     (mark.tickets || []).forEach((t, i) => [TICKET[t].a, TICKET[t].b].forEach(c => (tags[c] = tags[c] || []).push(i + 1)));
     const list = TICKET_MAP.cities.slice().sort((a, b) => (a.id === mark.picked) - (b.id === mark.picked) || !!tags[a.id] - !!tags[b.id]);
     return list.map(c => {
-      const [dx, dy, anchor] = NAME_AT[c.side];
+      const [dx, dy, anchor] = NAME_AT[c.id];
       const tag = tags[c.id] ? `<g class="k">${tags[c.id].map((n, i, all) => ticketTag(n, (i - (all.length - 1) / 2) * 25)).join("")}</g>` : "";
       const can = v.me ? ROUTES.filter(r => (r.a === c.id || r.b === c.id) && v.me.can.claim[r.id]).length : 0;
       return `<g class="city${c.id === mark.picked ? " picked" : ""}" data-city="${c.id}" data-k="city-${c.id}"${mark.still ? "" : ' role="button" tabindex="0"'} aria-label="${c.name}${tags[c.id] ? ", on ticket " + tags[c.id].join(" and ") : ""}${can ? `, you can claim ${many(can, "route")} here` : ""}" transform="translate(${c.x} ${c.y})">` +
-        `<circle class="hit" r="21"/><g class="k"><circle class="halo" r="13"/><circle class="dot" r="6.500"/></g><text class="near" x="${dx}" y="${dy}" text-anchor="${anchor}">${c.name}</text>${tag}</g>`;
+        `<circle class="hit" r="21"/><g class="k"><circle class="halo" r="15"/><circle cx="1" cy="1.8" r="11.8" fill="#1d1a10" opacity=".32"/><circle r="11.4" fill="#efe7d0" stroke="#241c14" stroke-width="1.2"/><circle r="6.6" fill="#241c14"/><circle r="4.1" fill="#fff"/><circle class="dot" r="6.5"/></g><text class="near" x="${dx}" y="${dy}" text-anchor="${anchor}">${c.name}</text>${tag}</g>`;
     }).join("");
   }
   const ticketTag = (n, x) => `<g transform="translate(${x} 0)"><path d="M-12-8.500h24v5a3.500 3.500 0 0 0 0 7v5h-24v-5a3.500 3.500 0 0 0 0-7z" fill="#ffd23f" stroke="#14262e" stroke-width="2"/><text y="5" text-anchor="middle" style="font-size:14px;font-weight:800;stroke:none">${n}</text></g>`;
@@ -813,7 +846,7 @@
   // One ticket. no: its number on the map; shown: its way is drawn on the map. still: only read, with these points
   function ticketCard(id, { no = "", done = false, shown = false, text = "", attrs = "", still = "" } = {}) {
     const t = TICKET[id], tag = still ? "div" : "button";
-    return `<${tag} ${still ? "" : `type="button" data-ticket="${id}" data-k="ticket-${id}" aria-pressed="${shown}" `}class="tick${done ? " done" : ""}${shown ? " shown" : ""}${still && !done ? " missed" : ""}" ${attrs}><span><i class="no slab" style="font-style:normal">${no}</i>` +
+    return `<${tag} ${still ? "" : `type="button" data-ticket="${id}" data-k="ticket-${id}" aria-pressed="${shown}" `}class="tick${done ? " done" : ""}${shown ? " shown" : ""}${still && !done ? " missed" : ""}" ${attrs}><span><i class="no slab" style="font-style:normal">${no === "" ? "" : `<b>${no}</b>`}</i>` +
       `<span><b>${CITY[t.a].name} to ${CITY[t.b].name}</b><small>${text}</small></span>${done ? pic("hole", "hole") : ""}<span class="worth"><i>${still || t.pts}</i>points</span></span></${tag}>`;
   }
   function ticketSheet(v, shown) {
@@ -845,7 +878,7 @@
     return v.open.map((c, i) => {
       if (!c) return `<span class="take empty"></span>`;
       const ok = can.open.includes(i), barred = second && c === "loco" && v.turn === clientId;
-      return `<button type="button" class="take${barred ? " barred" : ""}" data-open="${i}" data-card="${c}" data-k="open-${i}" aria-disabled="${!ok}" aria-label="Take ${c === "loco" ? "the locomotive" + (barred ? ", not as your second card" : ", counts as both cards") : c}">${pic("w-" + c)}${barred ? "<span class=\"nn\">not now</span>" : WORD[c] || c}</button>`;
+      return `<button type="button" class="take${barred ? " barred" : ""}" data-open="${i}" data-card="${c}" data-k="open-${i}" aria-disabled="${!ok}" aria-label="Take ${c === "loco" ? "the locomotive" + (barred ? ", not as your second card" : ", counts as both cards") : c}">${pic("w-" + c)}${pic("s-" + c, "mark")}${barred ? "<span class=\"nn\">not now</span>" : WORD[c] || c}</button>`;
     }).join("") + `<button type="button" class="take pile" data-blind data-k="blind" aria-disabled="${!can.blind}" aria-label="Take a card from the pile, ${v.piles.cards} left"><span class="slab">${v.piles.cards}</span>pile</button>`;
   }
   // got: { color: n } cards that just came in, marked for a moment
@@ -1338,7 +1371,7 @@
   }, 250);
 
   document.body.insertAdjacentHTML("afterbegin", sprites());
-  $("e-train").innerHTML = ["loco", "red", "orange", "yellow", "green", "blue"].map(c => pic("w-" + c)).join("");
+  
   window.CONFETTI_COLORS = ["#9c3516", "#fff4dc", "#ffd23f", "#1c5566"];
   /* ---------- Help (js/shared/guide.js): the advice is in js/ticket-guide.js, the pictures are ours.
      My tickets are closed on this page, so the advice names them only while "Hold to look" is held ---------- */
